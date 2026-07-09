@@ -1,0 +1,23 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../Raymond'sPennyQuest/data"
+		},
+		{
+			"path": "../Raymond'sPennyQuest/editor"
+		},
+		{
+			"path": "../Raymond'sPennyQuest/Koz_Engine_Lib"
+		},
+		{
+			"path": "../Raymond'sPennyQuest/rendering"
+		},
+		{
+			"path": "../Raymond'sPennyQuest/tools"
+		}
+	],
+	"settings": {}
+}
