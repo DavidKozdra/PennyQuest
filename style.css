@@ -148,6 +148,94 @@ body.flash::before {
   animation: flashOut 140ms forwards;
 }
 
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(255, 107, 53, 0.22),
+      transparent 28rem
+    ),
+    repeating-radial-gradient(
+      circle at center,
+      #2a1a0f 0 1rem,
+      #1a0f08 1rem 2rem
+    );
+  transition:
+    opacity 260ms ease,
+    visibility 260ms ease;
+}
+.boot-splash.done {
+  opacity: 0;
+  visibility: hidden;
+}
+.boot-splash-panel {
+  width: min(38rem, 92vw);
+  padding: 1rem;
+  overflow: hidden;
+  background: #1a0f08;
+  color: var(--paper);
+}
+.boot-splash-kicker {
+  color: var(--mint);
+  font-family: "Press Start 2P";
+  font-size: 0.5625rem;
+}
+.boot-splash-title {
+  margin-top: 0.5rem;
+  font-family: "Press Start 2P";
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+.boot-splash-crack {
+  display: block;
+  width: min(24rem, 86vw);
+  height: auto;
+  margin: 0.75rem auto 0;
+  filter: drop-shadow(0.25rem 0.25rem 0 #000);
+}
+.boot-splash-bar {
+  height: 1rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  background: #000;
+  border: 0.1875rem solid #000;
+}
+.boot-splash-bar > div {
+  width: 12%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--mint) 0 0.75rem,
+    var(--accent) 0.75rem 1.5rem
+  );
+  animation: bootLoad 900ms ease-out forwards;
+}
+.boot-splash-marquee {
+  margin-top: 0.875rem;
+  overflow: hidden;
+  border-top: 0.1875rem solid #000;
+  border-bottom: 0.1875rem solid #000;
+  background: #2a1a0f;
+}
+.boot-splash-marquee-track {
+  display: inline-block;
+  min-width: 100%;
+  padding: 0.5rem 0;
+  white-space: nowrap;
+  color: var(--accent);
+  font-family: "Press Start 2P";
+  font-size: 0.5rem;
+  text-shadow: 0.125rem 0.125rem 0 #000;
+  animation: bootMarquee 9s linear infinite;
+}
+
 .app {
   position: relative;
   z-index: 2;
@@ -291,6 +379,10 @@ body.flash::before {
   font-family: "Press Start 2P";
   font-size: 0.5rem;
   color: #1a0f08;
+}
+.open-roll-chip {
+  animation: rollIdle 1.4s ease-in-out infinite;
+  transform-origin: center;
 }
 
 /* ---- balatro card treatment (from demo.html) ---- */
@@ -531,6 +623,28 @@ body.flash::before {
   }
   100% {
     transform: scale(1) rotate(0);
+  }
+}
+@keyframes rollIdle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-0.125rem) rotate(0.5deg);
+  }
+}
+@keyframes bootLoad {
+  to {
+    width: 100%;
+  }
+}
+@keyframes bootMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
   }
 }
 @keyframes thud {

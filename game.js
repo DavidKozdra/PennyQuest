@@ -90,6 +90,10 @@
   const LUCKY_COST = 25;
   const DAYS_PER_WEEK = 7;
   const ENERGY_MAX = 60;
+  const BEDDING_UPGRADES = [
+    { level: 1, name: "RAYMOND'S PILLOW", cost: 10000, unlockWeek: 3, energyMax: 95, desc: "Raymond sells you his pillow. Max energy becomes 95⚡." },
+    { level: 2, name: "BETTER BED", cost: 50000, unlockWeek: 4, energyMax: 120, desc: "A real bed for long penny nights. Max energy becomes 120⚡." },
+  ];
   const CRACK_ENERGY = 20;
   const HALF_DRINK = { cost: 25, energy: 20 };
   const FULL_DRINK = { cost: 200, energy: 26 }; // 30% more time than the half
@@ -98,10 +102,13 @@
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
-  const CASH_OUT_RATE = 200; // cents per red penny when cashing out
-  const BASE_RENT = 1000; // Raymond's flat weekly rent: $10, doubles every 4 weeks
+  const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
+  const BASE_RENT = 1000; // Raymond's weekly rent starts at $10 and scales by week number
   const RED_PREMIUM_COST = 2; // premium pack for red pennies
   const RED_RECHARGE_COST = 1; // full energy recharge for red pennies
+  const RED_PACK_DAILY_CASH_COST = 100000;
+  const RED_PACK_DAILY_RED_COST = 50;
+  const PRESS_RELEASE_COST = 100000;
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 3+
 
   // Pack registry. Every pack cracks through the same reveal flow.
@@ -316,10 +323,14 @@
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
     redPennies: 0, printers: 0,
+    beddingLevel: 0,
+    redPackDaily: false,
+    redPackLastBought: { week: 0, day: 0 },
     settings: { volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2 },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
+    marketPulse: 0,
     quote: "Copper is the future, kid. Buy the dip.",
     filter: "ALL",
     openRoll: null,   // { seed, pennies, index, collected: [], phase: "crack"|"reveal"|"done" }
@@ -349,7 +360,9 @@
           upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
           lifetimeEarned: G.lifetimeEarned,
           week: G.week, day: G.day, energy: G.energy,
-          redPennies: G.redPennies, printers: G.printers, weekStats: G.weekStats,
+          redPennies: G.redPennies, printers: G.printers, beddingLevel: G.beddingLevel, weekStats: G.weekStats,
+          redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
+          marketPulse: G.marketPulse,
           settings: G.settings,
         });
       } catch (_e) {}
@@ -373,9 +386,13 @@
       G.lifetimeEarned = data.lifetimeEarned ?? 0;
       G.week = data.week ?? 1;
       G.day = data.day ?? 1;
-      G.energy = data.energy ?? ENERGY_MAX;
       G.redPennies = data.redPennies ?? 0;
       G.printers = data.printers ?? 0;
+      G.beddingLevel = Math.min(2, Math.max(0, Number(data.beddingLevel) || 0));
+      G.redPackDaily = !!data.redPackDaily;
+      G.redPackLastBought = Object.assign({ week: 0, day: 0 }, data.redPackLastBought || {});
+      G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
+      G.energy = Math.min(data.energy ?? currentEnergyMax(), currentEnergyMax());
       G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2 }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
@@ -723,6 +740,18 @@
     return rollSheets[key];
   }
 
+  const BOOT_LOADING_LINES = [
+    "RICH THANKS TO RAYMOND",
+    "HE KNOWS EVERYTHING",
+    "REDSHIT SINKING SHIP OF LIES",
+    "FOLEY IS A GOD",
+    "BULL STUFF MARKETING LLC SAYS COPPER IS THE BEST BUY",
+    "RAYMOND CHECKS THE WRAPPER TWICE",
+    "COPPER FUTURES ARE NOT READY FOR THIS",
+    "PENNY TRUTH LOADING",
+    "THE TABLE KNOWS",
+  ];
+
   // Sprite players ticked from the master rAF loop
   const spritePlayers = new Set();
   function playSprite(canvas, opts) {
@@ -791,6 +820,70 @@
   }
 
   const fmt$ = (cents) => `$${(cents / 100).toFixed(2)}`;
+  function currentEnergyMax() {
+    const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
+    return upgrade ? upgrade.energyMax : ENERGY_MAX;
+  }
+  function redPackAvailable() {
+    const last = G.redPackLastBought || { week: 0, day: 0 };
+    if (G.redPackDaily) return last.week !== G.week || last.day !== G.day;
+    return last.week !== G.week;
+  }
+  function redPackLimitLabel() {
+    return G.redPackDaily ? "once per day" : "once per week";
+  }
+  function redPackCooldownLabel() {
+    return G.redPackDaily ? "available tomorrow" : "available next week";
+  }
+  function pushHype(next) {
+    G.hype = Math.max(0.75, Math.min(1.95, next));
+    G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
+  }
+  let bootSplashStop = null;
+  function initBootSplash() {
+    const marquee = document.getElementById("boot-splash-marquee");
+    if (marquee) {
+      const shuffled = BOOT_LOADING_LINES
+        .map((text) => ({ text, sort: Math.random() }))
+        .sort((a, b) => a.sort - b.sort)
+        .map((entry) => entry.text);
+      marquee.textContent = `${[...shuffled, ...shuffled].join("  //  ")}  //  `;
+    }
+    const canvas = document.getElementById("boot-splash-crack");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const sheet = getRollSheet("standard");
+    ctx.imageSmoothingEnabled = false;
+    let frame = 0;
+    let acc = 0;
+    let last = performance.now();
+    let stopped = false;
+    function tick(t) {
+      if (stopped) return;
+      acc += t - last;
+      last = t;
+      while (acc >= 80) {
+        acc -= 80;
+        frame = (frame + 1) % SPR.frames;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(sheet, frame * SPR.fw, 0, SPR.fw, SPR.fh, 0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    bootSplashStop = () => { stopped = true; };
+  }
+  function finishBootSplash() {
+    const splash = document.getElementById("boot-splash");
+    const fill = document.getElementById("boot-splash-fill");
+    if (fill) fill.style.width = "100%";
+    if (!splash) return;
+    setTimeout(() => splash.classList.add("done"), 650);
+    setTimeout(() => {
+      if (bootSplashStop) bootSplashStop();
+      splash.remove();
+    }, 1200);
+  }
 
   // -------------------------------------------------------------------------
   // State machine + screens
@@ -820,8 +913,8 @@
       <div class="chip">📦 Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}</div>
       <div class="chip">🏆 Best: ${fmt$(G.bestFind)}</div>
       <div class="chip">📅 Week ${G.week} • Day ${G.day}/${DAYS_PER_WEEK}</div>
-      <div class="chip">⚡ ${G.energy}
-        <span class="weekbar"><div class="${G.energy < CRACK_ENERGY ? "low" : ""}" style="width:${Math.min(100, (G.energy / ENERGY_MAX) * 100)}%"></div></span>
+      <div class="chip">⚡ ${G.energy}/${currentEnergyMax()}
+        <span class="weekbar"><div class="${G.energy < CRACK_ENERGY ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
       <div class="chip" style="color:#ff6b6b;display:inline-flex;align-items:center;gap:0.375rem;">${pixelIcon("redpenny", 1)} ${G.redPennies}</div>
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
@@ -892,14 +985,16 @@
     ["🐻 WELCOME TO THE TABLE", "Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a roll costs <b>${CRACK_ENERGY}⚡</b> — when you're out of energy, END DAY and start fresh."],
     ["🪙 READING PENNIES", "Every penny has a Year, Grade, Error, Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
     ["💰 WHAT'S IT WORTH", "Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+. Watch the market — copper hype multiplies every find."],
-    ["🏠 RAYMOND'S RENT", "Raymond collects flat rent at week's end — <b>$10</b>, doubling every month. Can't pay? It becomes debt. Red Pennies 🔴 can bail you out."],
+    ["🏠 RAYMOND'S RENT", "Raymond collects rent at week's end — <b>$10 × the current week</b>. Can't pay? It becomes debt you can repay with cash or Red Pennies 🔴."],
     ["🔴 RED PENNIES", "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond can't take these."],
   ];
 
-  function showTiredModal() {
+  function showTiredModal(packKey) {
     if (document.querySelector(".modal-wrap")) return;
     play("thud");
+    const pk = PACKS[packKey] || PACKS.standard;
     const canHalf = G.cash >= HALF_DRINK.cost;
+    const canFull = fullDrinkAvailable() && G.cash >= FULL_DRINK.cost;
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
@@ -907,18 +1002,27 @@
         <div style="font-size:3rem;">😴</div>
         <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;color:#1a0f08;">TOO TIRED</div>
         <div style="font-family:'VT323';font-size:1.25rem;line-height:1.3;color:#3a2510;">
-          ${G.energy}⚡ left — cracking a roll takes ${CRACK_ENERGY}⚡.<br>Sleep it off, or chug something.
+          <b>${pk.name}</b> needs <b>${pk.energy}⚡</b> — you have <b>${G.energy}⚡</b>.<br>Sleep it off, or chug something.
         </div>
         <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
           <button id="tired-sleep" style="background:#1a0f08;color:#f4e4bc;">END DAY 🌙</button>
-          ${canHalf ? `<button id="tired-drink" style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ (+${HALF_DRINK.energy}⚡)</button>` : ``}
+          ${canHalf ? `<button id="tired-half" style="background:var(--mint);color:#1a0f08;">HALF DRINK — 25¢ · ${G.energy}⚡ → ${Math.min(currentEnergyMax(), G.energy + HALF_DRINK.energy)}⚡</button>` : ``}
+          ${canFull ? `<button id="tired-full" style="background:#00c97d;color:#1a0f08;">FULL DRINK — $2 · ${G.energy}⚡ → ${Math.min(currentEnergyMax(), G.energy + FULL_DRINK.energy)}⚡</button>` : ``}
           <button id="tired-cancel">KEEP BROWSING</button>
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.querySelector("#tired-sleep").addEventListener("click", () => { wrap.remove(); endDay(); });
-    const dr = wrap.querySelector("#tired-drink");
-    if (dr) dr.addEventListener("click", () => { wrap.remove(); buyDrink(false); });
+    const drink = (full) => {
+      wrap.remove();
+      if (!buyDrink(full)) return;
+      if (G.energy >= pk.energy) crackRoll(packKey); // auto-retry the crack they wanted
+      else showTiredModal(packKey);
+    };
+    const dh = wrap.querySelector("#tired-half");
+    if (dh) dh.addEventListener("click", () => drink(false));
+    const df = wrap.querySelector("#tired-full");
+    if (df) df.addEventListener("click", () => drink(true));
     wrap.querySelector("#tired-cancel").addEventListener("click", () => { wrap.remove(); play("pop"); });
   }
 
@@ -973,17 +1077,23 @@
     const buy = el.querySelector("#btn-buy-pack");
     const priceLabel = pk.currency === "red" ? `🔴 ${pk.cost}` : fmt$(pk.cost);
     const affordable = pk.currency === "red" ? G.redPennies >= pk.cost : G.cash >= pk.cost;
-    buy.textContent = `BUY — ${priceLabel}`;
-    buy.disabled = !affordable;
-    buy.style.background = affordable ? "var(--copper)" : "";
-    buy.style.color = affordable ? "white" : "";
+    const packAvailable = selPack !== "red" || redPackAvailable();
+    buy.textContent = selPack === "red" && !packAvailable ? `BUY — ${redPackCooldownLabel()}` : `BUY — ${priceLabel}`;
+    buy.disabled = !affordable || !packAvailable;
+    buy.style.background = affordable && packAvailable ? "var(--copper)" : "";
+    buy.style.color = affordable && packAvailable ? "white" : "";
     const crack = el.querySelector("#btn-crack");
-    crack.textContent = `CRACK 🔨 (${owned})`;
+    const tooTired = owned > 0 && G.energy < pk.energy;
+    crack.textContent = tooTired ? `CRACK 🔨 needs ${pk.energy}⚡` : `CRACK 🔨 (${owned})`;
     crack.disabled = owned <= 0;
-    el.querySelector("#btn-end-day").style.animation = G.energy < CRACK_ENERGY ? "rollShake 0.8s infinite" : "";
+    crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
+    crack.style.opacity = tooTired ? "0.85" : "1";
+    // wiggle END DAY only when nothing the player owns is crackable
+    const cheapest = Math.min(...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy), CRACK_ENERGY);
+    el.querySelector("#btn-end-day").style.animation = G.energy < cheapest ? "rollShake 0.8s infinite" : "";
     el.querySelector("#counter-statgrid").innerHTML = [
       ["Cash", fmt$(G.cash)], ["Packs", String(Object.values(G.packs).reduce((a, b) => a + b, 0))],
-      ["Day", `W${G.week} • D${G.day}`], ["Energy", `${G.energy}⚡`],
+      ["Day", `W${G.week} • D${G.day}`], ["Energy", `<span style="${G.energy < pk.energy ? "color:#ff4444;" : ""}">${G.energy}⚡</span>`],
       ["Collection", String(G.collection.length)], ["Best Find", fmt$(G.bestFind)],
     ].map(([k, v]) => `
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;">
@@ -1017,7 +1127,7 @@
 
           <div id="open-active" style="max-width:56.25rem;margin:0 auto;position:relative;display:none;">
             <div style="display:flex;justify-content:center;margin-bottom:0.625rem;">
-              <div id="open-roll-chip" class="roll-rect" style="animation:rollShake 140ms infinite;"></div>
+              <div id="open-roll-chip" class="roll-rect open-roll-chip"></div>
             </div>
             <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:1.125rem;padding:1rem;flex-wrap:wrap;position:relative;min-height:20rem;">
               <div style="display:flex;flex-direction:column;align-items:center;gap:0.625rem;min-width:12.5rem;flex:0 0 auto;">
@@ -1366,6 +1476,10 @@
   function buyPack(key) {
     const pk = PACKS[key];
     if (!pk || G.week < pk.unlockWeek) return;
+    if (key === "red" && !redPackAvailable()) {
+      toast(`🔴 Red Pack is ${redPackLimitLabel()}; ${redPackCooldownLabel()}.`);
+      return;
+    }
     if (pk.currency === "red") {
       if (G.redPennies < pk.cost) return;
       G.redPennies -= pk.cost;
@@ -1374,6 +1488,7 @@
       G.cash -= pk.cost;
     }
     G.packs[key] = (G.packs[key] || 0) + 1;
+    if (key === "red") G.redPackLastBought = { week: G.week, day: G.day };
     play("buy"); moneyBurst();
     renderTopbar(); renderCounter(); scheduleSave();
   }
@@ -1381,11 +1496,13 @@
   function crackRoll(packKey) {
     const key = PACKS[packKey] ? packKey : "standard";
     const pk = PACKS[key];
-    if ((G.packs[key] || 0) <= 0 || (G.openRoll && G.openRoll.phase !== "done")) {
-      if (G.openRoll) gsm.setState("open");
+    if (G.openRoll && G.openRoll.phase !== "done") {
+      toast("📦 Finish your open pack first.");
+      gsm.setState("open");
       return;
     }
-    if (G.energy < pk.energy) { showTiredModal(); return; }
+    if ((G.packs[key] || 0) <= 0) return;
+    if (G.energy < pk.energy) { showTiredModal(key); return; }
     G.energy -= pk.energy;
     G.weekStats.rolls += 1;
     G.packs[key] -= 1;
@@ -1509,11 +1626,19 @@
   }
 
   // ---- SHOP screen ----
+  const SHOP_TABS = [
+    ["supplies", "SUPPLIES"],
+    ["red", "RED CORNER"],
+    ["upgrades", "TOOLS"],
+    ["comfort", "COMFORT"],
+    ["market", "MARKET"],
+  ];
+  let shopTab = "supplies";
   screensCtl.registerScreen("shop", {
     validStates: ["shop"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="shop-body" style="max-width:61.25rem;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(17.5rem,1fr));gap:0.875rem;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="shop-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
       return s;
     },
     show() { renderShop(); },
@@ -1536,38 +1661,91 @@
           <button data-upg="${key}" ${maxed || G.cash < cost ? "disabled" : ""} style="min-width:6rem;background:${maxed ? "#555" : "var(--mint)"};color:#1a0f08;">${maxed ? "MAXED" : fmt$(cost)}</button>
         </div>`;
     }).join("");
-    body.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:0.875rem;">
-        <div style="text-align:center;">${pixelIcon("raymond", 4.5)}</div>
-        <div style="font-family:'Press Start 2P';font-size:0.75rem;text-align:center;color:#1a0f08;">RAYMOND'S DEALS</div>
-        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.5rem;color:#3a2510;text-align:center;font-style:italic;">"${G.quote}"</div>
-        <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
-          <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">📦 Penny packs live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
-          <button id="shop-half-drink" ${G.cash < HALF_DRINK.cost ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ · +${HALF_DRINK.energy}⚡ today</button>
-          ${fullDrinkAvailable()
-            ? `<button id="shop-full-drink" ${G.cash < FULL_DRINK.cost ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — $2 · +${FULL_DRINK.energy}⚡ (30% more than the half)</button>`
-            : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🥤 Full energy drink unlocks <b>Day 3</b></div>`}
-          ${G.week >= 2
-            ? `<button id="shop-printer" ${G.cash < PRINTER_COST ? "disabled" : ""} style="background:#8d5a2b;color:white;">PENNY PRINTER — $5 · turns copper into ${PRINTER_PENNIES_PER_DAY} pennies/day, Raymond pays ${PRINTER_PENNY_VALUE}¢ each (own ${G.printers})</button>`
-            : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🖨️ Penny printer unlocks <b>Week 2</b></div>`}
-        </div>
-
-        <div style="margin-top:0.875rem;border-top:0.1875rem dashed #1a0f08;padding-top:0.625rem;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#cc3322;display:flex;align-items:center;gap:0.5rem;">${pixelIcon("redpenny", 1.25)} RED PENNY CORNER (you have ${G.redPennies})</div>
-          <div style="margin-top:0.5rem;display:grid;gap:0.5rem;">
-            <button id="shop-red-pack" ${G.redPennies < RED_PREMIUM_COST ? "disabled" : ""} style="background:#7a1010;color:white;">RED PACK — 🔴 ${RED_PREMIUM_COST} · premium pool, 5× red odds</button>
-            <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= ENERGY_MAX ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — 🔴 ${RED_RECHARGE_COST} · energy back to ${ENERGY_MAX}⚡</button>
-            ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — 🔴 ${bailOutCost()} · Raymond forgives half</button>` : ``}
+    const beddingRows = BEDDING_UPGRADES.map((item) => {
+      const owned = G.beddingLevel >= item.level;
+      const locked = G.week < item.unlockWeek;
+      const disabled = owned || locked || G.cash < item.cost;
+      const label = owned ? "OWNED" : locked ? `WEEK ${item.unlockWeek}` : fmt$(item.cost);
+      return `
+        <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
+          <div style="font-size:2rem;line-height:1;min-width:2.25rem;text-align:center;">${item.level === 1 ? "🛏️" : "🏠"}</div>
+          <div style="flex:1;">
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${item.name}</div>
+            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${item.desc}</div>
           </div>
+          <button data-bedding="${item.level}" ${disabled ? "disabled" : ""} style="min-width:6rem;background:${owned ? "#555" : "var(--mint)"};color:#1a0f08;">${label}</button>
+        </div>`;
+    }).join("");
+    const tabNav = SHOP_TABS.map(([key, label]) => `
+      <button data-shop-tab="${key}" class="${shopTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${shopTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
+    `).join("");
+    const suppliesPanel = `
+      <div style="display:grid;gap:0.5rem;">
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">📦 Penny packs live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
+        <button id="shop-half-drink" ${G.cash < HALF_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ · +${HALF_DRINK.energy}⚡ today</button>
+        ${fullDrinkAvailable()
+          ? `<button id="shop-full-drink" ${G.cash < FULL_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — $2 · +${FULL_DRINK.energy}⚡ (30% more than the half)</button>`
+          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🥤 Full energy drink unlocks <b>Day 3</b></div>`}
+        ${G.week >= 2
+          ? `<button id="shop-printer" ${G.cash < PRINTER_COST ? "disabled" : ""} style="background:#8d5a2b;color:white;">PENNY PRINTER — $5 · turns copper into ${PRINTER_PENNIES_PER_DAY} pennies/day, Raymond pays ${PRINTER_PENNY_VALUE}¢ each (own ${G.printers})</button>`
+          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🖨️ Penny printer unlocks <b>Week 2</b></div>`}
+      </div>`;
+    const redPanel = `
+      <div style="display:grid;gap:0.5rem;">
+        <button id="shop-red-pack" ${G.redPennies < RED_PREMIUM_COST || !redPackAvailable() ? "disabled" : ""} style="background:#7a1010;color:white;">RED PACK — 🔴 ${RED_PREMIUM_COST} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}</button>
+        ${G.redPackDaily
+          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🔴 Daily Red Pack access owned.</div>`
+          : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">DAILY RED PACK ACCESS — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
+             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">DAILY RED PACK ACCESS — 🔴 ${RED_PACK_DAILY_RED_COST}</button>`}
+        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — 🔴 ${RED_RECHARGE_COST} · energy back to ${currentEnergyMax()}⚡</button>
+        ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
+        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — 🔴 ${bailOutCost()} · Raymond forgives half</button>` : ``}
+      </div>`;
+    const comfortPanel = `
+      <div style="display:grid;gap:0.625rem;">
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">⚡ Max energy: <b>${currentEnergyMax()}⚡</b></div>
+        ${beddingRows}
+      </div>`;
+    const marketPanel = `
+      <div style="display:grid;gap:0.5rem;">
+        <button id="shop-press-release" ${G.cash < PRESS_RELEASE_COST ? "disabled" : ""} style="background:#005f46;color:#f4e4bc;">BULL STUFF MARKETING LLC — PRESS RELEASE ${fmt$(PRESS_RELEASE_COST)}</button>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">Copper hype: <b>${G.hype.toFixed(2)}x</b>${G.marketPulse > 0 ? ` · bullish pulse ${G.marketPulse}` : ""}</div>
+      </div>`;
+    const panelByTab = {
+      supplies: suppliesPanel,
+      red: redPanel,
+      upgrades: `<div style="display:grid;gap:0.625rem;">${upgradeRows}</div>`,
+      comfort: comfortPanel,
+      market: marketPanel,
+    };
+    const activeLabel = (SHOP_TABS.find(([key]) => key === shopTab) || SHOP_TABS[0])[1];
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
+        <div class="paper-bg pixel-border" style="padding:0.75rem;">
+          <div style="text-align:center;">${pixelIcon("raymond", 3.5)}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin-bottom:0.625rem;">RAYMOND'S DEALS</div>
+          <div style="display:grid;gap:0.375rem;">${tabNav}</div>
         </div>
-      </div>
-      <div style="display:grid;gap:0.625rem;">${upgradeRows}</div>`;
+        <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${activeLabel}</div>
+            <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;font-style:italic;">"${G.quote}"</div>
+          </div>
+          <div style="margin-top:0.875rem;">${panelByTab[shopTab] || panelByTab.supplies}</div>
+        </div>
+      </div>`;
+    body.querySelectorAll("[data-shop-tab]").forEach((b) => b.addEventListener("click", () => { shopTab = b.dataset.shopTab; play("pop"); renderShop(); }));
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
-    body.querySelector("#shop-red-pack").addEventListener("click", () => { buyPack("red"); renderShop(); });
-    body.querySelector("#shop-red-recharge").addEventListener("click", buyRecharge);
+    const rp = body.querySelector("#shop-red-pack"); if (rp) rp.addEventListener("click", () => { buyPack("red"); renderShop(); });
+    const rdc = body.querySelector("#shop-red-daily-cash"); if (rdc) rdc.addEventListener("click", () => buyRedPackDailyAccess("cash"));
+    const rdr = body.querySelector("#shop-red-daily-red"); if (rdr) rdr.addEventListener("click", () => buyRedPackDailyAccess("red"));
+    const rr = body.querySelector("#shop-red-recharge"); if (rr) rr.addEventListener("click", buyRecharge);
+    const spr = body.querySelector("#shop-press-release"); if (spr) spr.addEventListener("click", publishPressRelease);
+    const pd = body.querySelector("#shop-pay-debt"); if (pd) pd.addEventListener("click", payDebtWithCash);
     const bo = body.querySelector("#shop-red-bailout"); if (bo) bo.addEventListener("click", bailOut);
+    body.querySelectorAll("[data-bedding]").forEach((b) => b.addEventListener("click", () => buyBedding(Number(b.dataset.bedding))));
     body.querySelectorAll("[data-upg]").forEach((b) => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
     paintIcons(body);
   }
@@ -1593,15 +1771,20 @@
           <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
         </div>
         <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
-          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${(h / 1.6) * 100}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
+          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / 1.95) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
         </div>
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Current copper hype multiplies all finds. It drifts every 8 seconds. Raymond says: <i>"${G.quote}"</i></div>
+        <div style="margin-top:0.75rem;display:grid;gap:0.5rem;">
+          <button id="market-press-release" ${G.cash < PRESS_RELEASE_COST ? "disabled" : ""} style="background:#005f46;color:#f4e4bc;">BULL STUFF MARKETING LLC — PRESS RELEASE ${fmt$(PRESS_RELEASE_COST)}</button>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">Pitch copper as the best buy. Usually bullish; sometimes the market shrugs. ${G.marketPulse > 0 ? `<b>${G.marketPulse}</b> boosted market ticks queued.` : ""}</div>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
-          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S RENT</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} weekly. Doubles monthly.</div></div>
+          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S RENT</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} this week. $10 × week.</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
         </div>
       </div>`;
+    const pr = scr.container.el.querySelector("#market-press-release"); if (pr) pr.addEventListener("click", publishPressRelease);
   }
 
   // ---- DEBT screen ----
@@ -1625,21 +1808,23 @@
       <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;">
         Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}⚡</b><br>
         Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
-        Raymond collects <b>${fmt$(weeklyRent())}</b> rent when the week ends (doubles monthly).<br>
+        Raymond collects <b>${fmt$(weeklyRent())}</b> rent when the week ends ($10 × week ${G.week}).<br>
         Current cash: <b>${fmt$(G.cash)}</b><br>
         ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — Raymond is watching.</span><br>` : ""}
         Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — each gives <b>+2%</b> penny value, kept through resets.
       </div>
       <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY 🌙</button>
+        ${G.debt > 0 ? `<button id="btn-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
         ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">TRADE 🔴 ${bailOutCost()} TO CLEAR DEBT</button>` : ``}
-        <button id="btn-reset-run" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
+        <button id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
         <button id="btn-debt-back">BACK TO TABLE</button>
       </div>
       <div style="margin-top:0.875rem;font-family:'VT323';font-size:1rem;opacity:.7;">“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond</div>`;
     scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
     scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
     scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
+    const pd = scr.container.el.querySelector("#btn-pay-debt"); if (pd) pd.addEventListener("click", payDebtWithCash);
     const bo = scr.container.el.querySelector("#btn-bailout"); if (bo) bo.addEventListener("click", bailOut);
   }
 
@@ -1657,17 +1842,16 @@
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
-    const cashRed = Math.floor(G.cash / CASH_OUT_RATE);
     body.innerHTML = `
       <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.75rem;">SETTINGS</div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0.625rem 0 0.375rem;">GAME</div>
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
-        Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (+${G.redPennies * 2}% penny value, kept through resets)
+        Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (+${G.redPennies * 2}% penny value, kept through resets)<br>
+        Reset bonus: <b style="color:#cc3322;">🔴 ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
       </div>
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button id="set-cashout" ${cashRed <= 0 ? "disabled" : ""} style="background:#cc3322;color:white;">CASH OUT — ${fmt$(CASH_OUT_RATE)} → 🔴 1 (get ${cashRed})</button>
-        <button id="set-reset" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
+        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
         <button id="set-tutorial">PLAY TUTORIAL 📖</button>
       </div>
 
@@ -1690,7 +1874,6 @@
       <label style="display:flex;gap:0.5rem;align-items:center;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;">
         <input id="set-motion" type="checkbox" ${G.settings.reduceMotion ? "checked" : ""}> Reduce motion (calm background, no holo shimmer)
       </label>`;
-    body.querySelector("#set-cashout").addEventListener("click", cashOut);
     body.querySelector("#set-reset").addEventListener("click", resetRun);
     const vol = body.querySelector("#set-volume");
     vol.addEventListener("input", () => {
@@ -1744,7 +1927,7 @@
 
   const INTRO_LINES = [
     { id: "l1", text: "Look kid, I am here to teach you the copper game.", nextId: "l2" },
-    { id: "l2", text: "Rent's a flat $10 a week. Doubles every month. Landlord rules.", nextId: "l3" },
+    { id: "l2", text: "Rent's $10 times the week number. Week five is fifty bucks. Landlord rules.", nextId: "l3" },
     { id: "l3", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l4" }] },
     { id: "l4", text: "Good. Find me the copper. I need it as bad as my coke habit." },
   ];
@@ -1821,17 +2004,24 @@
     play("thud");
     if (G.day >= DAYS_PER_WEEK) { endWeek(); return; }
     G.day += 1;
-    G.energy = ENERGY_MAX;
+    G.energy = currentEnergyMax();
     if (G.day === 3 && G.week === 1) toast("🥤 FULL ENERGY DRINKS now in the shop!");
     toast(`🌙 Day ${G.day} begins.`);
     scheduleSave();
     refreshAll();
   }
 
-  function weeklyRent() { return BASE_RENT * Math.pow(2, Math.floor((G.week - 1) / 4)); }
+  function weeklyRent() { return BASE_RENT * Math.max(1, Math.floor(G.week)); }
 
   function endWeek() {
     const s = G.weekStats;
+    const previousDebt = G.debt;
+    const debtPayment = Math.min(G.cash, previousDebt);
+    if (debtPayment > 0) {
+      G.cash -= debtPayment;
+      G.debt -= debtPayment;
+    }
+    const remainingPreviousDebt = G.debt;
     const owed = weeklyRent();
     const cut = Math.min(G.cash, owed);
     const shortfall = owed - cut;
@@ -1840,7 +2030,7 @@
     const red = Math.floor(s.earned / 200);
     G.redPennies += red;
     const finishedWeek = G.week;
-    G.week += 1; G.day = 1; G.energy = ENERGY_MAX;
+    G.week += 1; G.day = 1; G.energy = currentEnergyMax();
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     play("win"); shake(); flash();
 
@@ -1855,6 +2045,7 @@
           Earned: <b>${fmt$(s.earned)}</b><br>
           Key dates: <b>${s.keys}</b> • Errors: <b>${s.errors}</b><br>
           Best find: <b>${fmt$(s.best)}</b><br>
+          ${previousDebt > 0 ? `Previous debt auto-paid: <b style="color:#ff4444;">-${fmt$(debtPayment)}</b>${remainingPreviousDebt > 0 ? ` (${fmt$(remainingPreviousDebt)} still owed before rent)` : ""}<br>` : ``}
           Raymond's rent (${fmt$(owed)}): <b style="color:#ff4444;">-${fmt$(cut)}</b><br>
           ${shortfall > 0 ? `<span style="color:#ff4444;">Short ${fmt$(shortfall)} — added to your debt. Trade Red Pennies at the ledger to save the run.</span><br>` : ``}
           Red Pennies earned: <b style="color:#ff6b6b;">🔴 ${red}</b>
@@ -1873,22 +2064,74 @@
 
   function buyDrink(full) {
     const d = full ? FULL_DRINK : HALF_DRINK;
-    if (G.cash < d.cost || (full && !fullDrinkAvailable())) return;
+    if (G.cash < d.cost || G.energy >= currentEnergyMax() || (full && !fullDrinkAvailable())) return false;
+    const before = G.energy;
     G.cash -= d.cost;
-    G.energy += d.energy;
+    G.energy = Math.min(currentEnergyMax(), G.energy + d.energy);
     play("buy");
-    toast(`🥤 ${full ? "FULL" : "HALF"} ENERGY DRINK: +${d.energy}⚡`);
-    renderTopbar(); renderShop(); scheduleSave();
+    toast(`🥤 ${full ? "FULL" : "HALF"} ENERGY DRINK: +${G.energy - before}⚡`);
+    scheduleSave();
+    refreshAll();
+    return true;
   }
 
-  function cashOut() {
-    const red = Math.floor(G.cash / CASH_OUT_RATE);
-    if (red <= 0) { toast(`Need at least ${fmt$(CASH_OUT_RATE)} to cash out.`); return; }
-    if (!confirm(`Cash out ${fmt$(red * CASH_OUT_RATE)} for 🔴 ${red} Red Pennies?`)) return;
-    G.cash -= red * CASH_OUT_RATE;
-    G.redPennies += red;
+  function payDebtWithCash() {
+    if (G.debt <= 0 || G.cash <= 0) return;
+    const paid = Math.min(G.cash, G.debt);
+    G.cash -= paid;
+    G.debt -= paid;
+    if (G.debt < 1) G.debt = 0;
     play("cash"); moneyBurst();
-    toast(`🔴 CASHED OUT: +${red} Red Pennies`);
+    toast(G.debt > 0 ? `Paid ${fmt$(paid)} debt. ${fmt$(G.debt)} still owed.` : `Debt cleared with ${fmt$(paid)} cash.`);
+    scheduleSave();
+    refreshAll();
+  }
+
+  function buyBedding(level) {
+    const item = BEDDING_UPGRADES.find((entry) => entry.level === level);
+    if (!item || G.beddingLevel >= item.level || G.week < item.unlockWeek || G.cash < item.cost) return;
+    G.cash -= item.cost;
+    G.beddingLevel = item.level;
+    G.energy = currentEnergyMax();
+    play("buy"); moneyBurst();
+    toast(`${item.name}: max energy is now ${item.energyMax}⚡.`);
+    scheduleSave();
+    refreshAll();
+  }
+
+  function buyRedPackDailyAccess(currency) {
+    if (G.redPackDaily) return;
+    if (currency === "red") {
+      if (G.redPennies < RED_PACK_DAILY_RED_COST) return;
+      G.redPennies -= RED_PACK_DAILY_RED_COST;
+    } else {
+      if (G.cash < RED_PACK_DAILY_CASH_COST) return;
+      G.cash -= RED_PACK_DAILY_CASH_COST;
+    }
+    G.redPackDaily = true;
+    play("buy"); moneyBurst();
+    toast("🔴 Red Packs are now available once per day.");
+    scheduleSave();
+    refreshAll();
+  }
+
+  function publishPressRelease() {
+    if (G.cash < PRESS_RELEASE_COST) return;
+    G.cash -= PRESS_RELEASE_COST;
+    const success = marketRng.random() < 0.7;
+    if (success) {
+      const bump = 0.25 + marketRng.random() * 0.4;
+      G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
+      pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
+      G.quote = "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
+      toast(`📣 PRESS RELEASE HIT: copper hype ${G.hype.toFixed(2)}x`);
+      play("cash"); moneyBurst();
+    } else {
+      pushHype(G.hype + marketRng.random() * 0.08);
+      G.quote = "Bull Stuff Marketing LLC used too many exclamation marks. The market barely moved.";
+      toast("📣 Press release fizzled. Copper twitched, then stared back.");
+      play("thud");
+    }
     scheduleSave();
     refreshAll();
   }
@@ -1908,9 +2151,9 @@
   }
 
   function buyRecharge() {
-    if (G.redPennies < RED_RECHARGE_COST || G.energy >= ENERGY_MAX) return;
+    if (G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax()) return;
     G.redPennies -= RED_RECHARGE_COST;
-    G.energy = ENERGY_MAX;
+    G.energy = currentEnergyMax();
     play("buy");
     toast(`⚡ FULL RECHARGE for 🔴 ${RED_RECHARGE_COST}.`);
     renderTopbar(); renderShop(); scheduleSave();
@@ -1926,8 +2169,12 @@
   }
 
   function resetRun() {
+    if (G.debt > 0) {
+      toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
+      return;
+    }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep your Red Pennies and gain 🔴 ${red} more. Cash, rolls, collection, upgrades and printers all reset.`)) return;
+    if (!confirm(`Walk away and reset? You keep your Red Pennies and gain 🔴 ${red} more. Cash, rolls, collection, upgrades, bedding, daily Red Pack access and printers all reset.`)) return;
     G.redPennies += red;
     G.cash = 500; G.debt = 0;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, red: 0 };
@@ -1935,7 +2182,9 @@
     G.setCounts = collectionModel.normalizeCollection({});
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.energy = ENERGY_MAX; G.printers = 0;
+    G.week = 1; G.day = 1; G.energy = ENERGY_MAX; G.printers = 0; G.beddingLevel = 0;
+    G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
+    G.marketPulse = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
     play("thud"); flash(); shake();
@@ -1955,10 +2204,11 @@
     "My cousin knows a guy who knows copper.",
   ];
   setInterval(() => {
-    G.hype = 0.8 + marketRng.random() * 0.8;
-    G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
+    const pulse = G.marketPulse > 0 ? 0.18 + marketRng.random() * 0.22 : 0;
+    if (G.marketPulse > 0) G.marketPulse -= 1;
+    pushHype(0.8 + marketRng.random() * 0.8 + pulse);
     G.quote = QUOTES[Math.floor(marketRng.random() * QUOTES.length)];
-    if (gsm.is("market")) renderMarket();
+    if (gsm.is("market") || gsm.is("shop")) refreshAll();
   }, 8000);
 
   // -------------------------------------------------------------------------
@@ -1996,6 +2246,7 @@
   // -------------------------------------------------------------------------
   // Boot
   // -------------------------------------------------------------------------
+  initBootSplash();
   const STATES = ["intro", "counter", "open", "collection", "shop", "market", "debt", "settings"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
@@ -2034,5 +2285,6 @@
   }
 
   renderTopbar(); renderTabs();
+  finishBootSplash();
   requestAnimationFrame(loop);
 })();
