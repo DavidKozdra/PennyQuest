@@ -642,6 +642,21 @@
     return packKey === "premium" ? balancePremiumRoll(rollSeed, pennies) : pennies;
   }
 
+  // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
+  // contain one key date, so the opening session delivers a real "wow" instead of a
+  // stingy all-zinc roll. Everything else uses the normal seeded path — this only
+  // ever fires once per save (gated on totalOpened === 0 at the call site). The key
+  // is forced into a random slot so it doesn't always land in position 0.
+  function generateWelcomeRoll(rollSeed, upgrades, packKey) {
+    const key = PACKS[packKey] ? packKey : "standard";
+    const size = PACKS[key].size;
+    const luckySlot = new SeededStream((rollSeed >>> 0) ^ fnv1a("welcome-slot")).int(0, size - 1);
+    const pennies = Array.from({ length: size }, (_, i) =>
+      generatePenny(rollSeed, i, upgrades, i === luckySlot, key)
+    );
+    return key === "premium" ? balancePremiumRoll(rollSeed, pennies) : pennies;
+  }
+
   function premiumRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("premium-roll-target"));
     const tier = rng.random();
@@ -733,7 +748,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, uiScale: 2, visualFilter: "film" },
+    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film" },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
@@ -860,7 +875,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, uiScale: 2, visualFilter: "film" }, data.settings);
+      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film" }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
     } catch (_e) { return false; }
@@ -907,6 +922,50 @@
       }
     } catch (_e) {}
   }
+
+  // -------------------------------------------------------------------------
+  // Analytics — provider-agnostic, privacy-first, non-blocking.
+  //
+  // track(name, props) is called from a handful of funnel points (first crack,
+  // first big find, day/week end, run reset, session start). Events are only
+  // ever sent if window.PQ_ANALYTICS_URL is set AND the player hasn't opted out
+  // (G.settings.analyticsOptOut). Until an endpoint is configured this is a
+  // no-op beyond a tiny in-memory ring buffer, so nothing leaves the device and
+  // there is no third-party dependency. Point PQ_ANALYTICS_URL at Cloudflare Web
+  // Analytics, Plausible, or our own Worker later — call sites don't change.
+  // No cookies, no PII: we send an anonymous per-install id and event props only.
+  // -------------------------------------------------------------------------
+  const analytics = (() => {
+    const recent = [];
+    let anonId = null;
+    function installId() {
+      if (anonId) return anonId;
+      try {
+        anonId = localStorage.getItem("pq-anon-id");
+        if (!anonId) {
+          anonId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+          localStorage.setItem("pq-anon-id", anonId);
+        }
+      } catch (_e) { anonId = "anon"; }
+      return anonId;
+    }
+    function track(name, props) {
+      const evt = { name, props: props || {}, t: Date.now() };
+      recent.push(evt);
+      if (recent.length > 50) recent.shift();
+      try {
+        const url = window.PQ_ANALYTICS_URL;
+        if (!url) return;                                   // no endpoint → local no-op
+        if (G && G.settings && G.settings.analyticsOptOut) return; // respect opt-out
+        const body = JSON.stringify({ id: installId(), name: evt.name, props: evt.props, t: evt.t });
+        // Prefer sendBeacon (survives page unload); fall back to keepalive fetch.
+        if (navigator.sendBeacon) navigator.sendBeacon(url, body);
+        else fetch(url, { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
+      } catch (_e) { /* analytics must never break the game */ }
+    }
+    return { track, recent };
+  })();
+  function track(name, props) { analytics.track(name, props); }
 
   // -------------------------------------------------------------------------
   // FX canvas: engine particle pool rendered as chunky pixels
@@ -1505,6 +1564,8 @@
       uniquePennyTypesLifetime: normalizeMap(source.uniquePennyTypesLifetime),
       debtAlternationPattern: normalizeDebtPattern(source.debtAlternationPattern),
       cutThroatRaymondWin: source.cutThroatRaymondWin === true,
+      welcomeRollUsed: source.welcomeRollUsed === true,
+      firstBigFindTracked: source.firstBigFindTracked === true,
     };
   }
   function resetRunStats(stats) {
@@ -2557,6 +2618,13 @@
     G.stats = normalizeStats(G.stats);
     G.cash += v;
     if (v > G.bestFind) G.bestFind = v;
+    // First "wow" find (>= $5) of this install — the moment we want to correlate
+    // with retention. Fires once; BIG_FIND_CENTS is the same feel-good threshold.
+    const BIG_FIND_CENTS = 500;
+    if (v >= BIG_FIND_CENTS && !G.stats.firstBigFindTracked) {
+      G.stats.firstBigFindTracked = true;
+      track("first_big_find", { cents: v, year: p.year || "", key: !!p.isKey, red: !!p.isRed });
+    }
     G.totalOpened += 1;
     if (p.isRed) {
       G.redPennies += 1;
@@ -2749,9 +2817,15 @@
     G.packs[key] -= 1;
     recordPackOpen(key, true);
     const seed = rollRng.int(1, 2 ** 31 - 1);
+    // Guarantee a memorable first crack (see generateWelcomeRoll). totalOpened is
+    // still 0 here — it's incremented per revealed penny below/in the open screen.
+    const firstEverCrack = (G.totalOpened || 0) === 0 && !G.stats.welcomeRollUsed;
+    if (firstEverCrack) { G.stats.welcomeRollUsed = true; track("first_crack", { pack: key }); }
     G.openRoll = {
       seed, pack: key,
-      pennies: generateRoll(seed, G.upgrades, key),
+      pennies: firstEverCrack
+        ? generateWelcomeRoll(seed, G.upgrades, key)
+        : generateRoll(seed, G.upgrades, key),
       index: 0, collected: [], collectedCents: 0,
       phase: "crack",
     };
@@ -3792,7 +3866,8 @@
       ${settingsToggleRow("set-motion", G.settings.reduceMotion, "Reduce motion", "Calm background, no holo shimmer.")}
       ${settingsToggleRow("set-particles", G.settings.reduceParticles, "Reduce particles", "Skips coin bursts and confetti effects.")}
       ${settingsToggleRow("set-contrast", G.settings.highContrast, "High contrast", "Darker text and heavier borders for readability.")}
-      ${settingsToggleRow("set-largetext", G.settings.largeText, "Larger text", "Bumps up interface text size across the game.")}`;
+      ${settingsToggleRow("set-largetext", G.settings.largeText, "Larger text", "Bumps up interface text size across the game.")}
+      ${settingsToggleRow("set-analytics-optout", G.settings.analyticsOptOut, "Opt out of anonymous analytics", "No cookies or personal data are ever collected; this turns off the anonymous play-count pings entirely.")}`;
 
     const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel };
     const activeLabel = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
@@ -3856,6 +3931,8 @@
     if (contrast) contrast.addEventListener("change", (e) => { G.settings.highContrast = e.target.checked; applySettings(); scheduleSave(); });
     const largetext = body.querySelector("#set-largetext");
     if (largetext) largetext.addEventListener("change", (e) => { G.settings.largeText = e.target.checked; applySettings(); scheduleSave(); });
+    const analyticsOptOut = body.querySelector("#set-analytics-optout");
+    if (analyticsOptOut) analyticsOptOut.addEventListener("change", (e) => { G.settings.analyticsOptOut = e.target.checked; scheduleSave(); });
   }
 
   // ---- INTRO overlay (engine typewriter dialogue) ----
@@ -4219,6 +4296,7 @@
       else endWeek();
       return;
     }
+    track("day_end", { week: G.week, day: G.day, cash: G.cash });
     G.day += 1;
     refillEnergy();
     recoverPennyWorkers();
@@ -4260,6 +4338,7 @@
     if (G.debtWeeks >= 2) {
       G.lost = true;
       G.openRoll = null; G.current = null;
+      track("game_over", { week: G.week, lifetimeCents: G.lifetimeEarned });
       play("thud"); shake(); flash();
       scheduleSave();
       gsm.setState("lost");
@@ -4275,6 +4354,7 @@
       G.crewUnlocked = true;
       G.pipes += CREW_UNLOCK_PIPE_GRANT;
     }
+    track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
     G.week += 1; G.day = 1;
     G.draftPending = true;
     G.draftOffers = [];
@@ -4668,6 +4748,7 @@
     }
     const red = redPenniesOnReset();
     if (!confirm(`Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
+    track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
@@ -4836,6 +4917,11 @@
   // After boot, tabs move freely between the main screens; intro is one-way.
   gsm.setTransitionRules({ "*": TABS.map((t) => t.toLowerCase()).concat("lost") });
   if (!hasSave) startIntro();
+  track("session_start", {
+    returning: !!hasSave,
+    week: G.week,
+    pwa: (new URLSearchParams(location.search).get("source") === "pwa") || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
+  });
 
   // Dev/demo hook: index.html?demo=counter|open|collection|shop|market|debt
   // jumps straight to a state with sample data. Never touches your save.

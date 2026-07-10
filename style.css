@@ -1950,7 +1950,12 @@ footer {
   }
   .tabrow button {
     flex: 0 0 auto;
-    min-height: 2.5rem;
+    /* Physical touch ergonomics don't scale with rem — the root font clamps to
+       ~11px on a narrow phone, which would shrink rem-based targets well under
+       the ~44px tap minimum. Use absolute px so tabs stay thumb-friendly. */
+    min-height: 44px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
     white-space: nowrap;
   }
   .chip {
@@ -1995,7 +2000,9 @@ footer {
   .screen button,
   .modal-wrap button {
     max-width: 100%;
-    min-height: 2.5rem;
+    /* Absolute px, not rem: the root font clamps to ~11px on a narrow phone, so
+       a 2.5rem min-height would be ~28px — under the ergonomic tap minimum. */
+    min-height: 44px;
     white-space: normal;
     line-height: 1.25;
   }
