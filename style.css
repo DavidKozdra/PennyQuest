@@ -1,5 +1,6 @@
 html {
-  font-size: calc(16px * var(--ui-scale, 2));
+  /* scaled, but capped so the 61.25rem main column always fits the viewport */
+  font-size: min(calc(16px * var(--ui-scale, 2)), calc(100vw / 66));
 }
 @import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap");
 :root {
@@ -225,7 +226,6 @@ body.flash::before {
   display: block;
 }
 .table-bg {
-  transform: scale(1.2);
   background: var(--table);
   background-image: radial-gradient(
     rgba(0, 0, 0, 0.15) 0.0625rem,
