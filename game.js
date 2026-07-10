@@ -128,13 +128,13 @@
   const PREMIUM_ROLL_MIN = 200;
   const PREMIUM_ROLL_MAX = 4000;
   const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
-  // Per-penny red odds. Halved from the originals (0.003 / 0.008 / 0.04) —
-  // reds were far too common once the additive bonuses below stacked on top.
-  const RED_CHANCE_STANDARD = 0.0015;
-  const RED_CHANCE_PREMIUM = 0.004;
-  const RED_CHANCE_REDPACK = 0.02;
+  // Per-penny red odds. Reds are prestige currency, not normal income.
+  const RED_CHANCE_STANDARD = 0.00045;
+  const RED_CHANCE_PREMIUM = 0.0014;
+  const RED_CHANCE_REDPACK = 0.008;
   // Hard ceiling: Red Hunter stacks are endless, so the sum must be clamped.
-  const RED_CHANCE_MAX = 0.05;
+  const RED_CHANCE_MAX = 0.015;
+  const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 250;
   // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
@@ -307,7 +307,7 @@
     historian: { name: "Historian", desc: "+old/key odds", apply(up, worker) { up.radar += 1 + Math.floor((worker.xp || 0) / 600); } },
     scrapper: { name: "Scrapper", desc: "+pipe finds", apply(up) { up.pipeBonus = (up.pipeBonus || 0) + 0.02; } },
     hype: { name: "Hype Rat", desc: "+worker sale value", apply(up) { up.workerValue = (up.workerValue || 0) + 0.08; } },
-    red: { name: "Red Hunter", desc: "+red penny odds", apply(up) { up.redBonus = (up.redBonus || 0) + 0.002; } },
+    red: { name: "Red Hunter", desc: "+red penny odds", apply(up) { up.redBonus = (up.redBonus || 0) + 0.0006; } },
   };
 
   const MARKET_SEASONS = {
@@ -316,7 +316,7 @@
     zinc: { name: "Zinc Panic", desc: "Zinc trash is suddenly collectible.", value: 1, zincValue: 1.8, hypeDrift: -0.03, contract: 1 },
     convention: { name: "Collector Convention", desc: "Contracts pay 35% more.", value: 1, hypeDrift: 0.02, contract: 1.35 },
     crackdown: { name: "Fraud Crackdown", desc: "Raw pennies sell worse; authenticated ones shine.", value: 1, rawPenalty: 0.85, authBonus: 1.12, hypeDrift: -0.04, contract: 1.1 },
-    redweek: { name: "Red Week", desc: "Red penny odds and red rewards rise.", value: 1.05, redBonus: 0.004, hypeDrift: 0.04, contract: 1.15 },
+    redweek: { name: "Red Week", desc: "Red penny odds and red rewards rise.", value: 1.05, redBonus: 0.0015, hypeDrift: 0.04, contract: 1.15 },
   };
 
   const PRESTIGE_PERKS = {
@@ -356,8 +356,8 @@
       ],
     },
     red_shrine: {
-      name: "Red Penny Shrine", rewardText: "+15% red penny odds",
-      bonus: { redChance: 0.15 },
+      name: "Red Penny Shrine", rewardText: "+5% red penny odds",
+      bonus: { redChance: 0.05 },
       slots: [
         { id: "red", label: "Red pennies", count: 8, match: { red: true } },
         { id: "redkey", label: "Red or key-date trophies", count: 12, match: { redOrKey: true } },
@@ -1285,10 +1285,14 @@
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount));
   }
+  function redPennyValueMult(count = G.redPennies) {
+    const red = Math.max(0, Number(count) || 0);
+    return 1 + Math.min(0.35, red * 0.002) + Math.min(0.35, Math.log1p(red) * 0.025);
+  }
   function finalPennyValue(penny) {
     const season = currentSeason();
     const albums = albumBonuses();
-    let mult = G.hype * (1 + G.redPennies * 0.02) * season.value;
+    let mult = G.hype * redPennyValueMult() * season.value;
     mult *= 1 + prestigeLevel("copperBlood") * 0.05 + (albums.value || 0);
     if (!penny.isCopper && season.zincValue) mult *= season.zincValue;
     if (season.rawPenalty && penny.authenticator && penny.authenticator.name === "Raw / Unverified") mult *= season.rawPenalty;
@@ -1940,7 +1944,7 @@
     err.style.color = p.error.bad ? "#a05a00" : p.error.rare ? "#7a00ff" : "#1a0f08";
     err.style.animation = (p.error.name !== "None" && !p.error.bad) ? "glitch 0.4s steps(2) infinite" : "";
     el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
-    el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${(1 + G.redPennies * 0.02).toFixed(2)}x`;
+    el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${redPennyValueMult().toFixed(2)}x`;
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
 
     // stamp slam (delayed, with sound)
@@ -2988,7 +2992,7 @@
         Raymond's goal is <b>${fmt$(weeklyRent())}</b> when the week ends.<br>
         Current cash: <b>${fmt$(G.cash)}</b><br>
         ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — debt streak ${G.debtWeeks}/2.</span><br>` : ""}
-        Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — each gives <b>+2%</b> penny value, kept through resets.
+        Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — current value boost <b>${redPennyValueMult().toFixed(2)}x</b>, kept through resets.
       </div>
       <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY 🌙</button>
@@ -3051,7 +3055,7 @@
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0.625rem 0 0.375rem;">GAME</div>
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
-        Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (+${G.redPennies * 2}% penny value, kept through resets)<br>
+        Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (${redPennyValueMult().toFixed(2)}x penny value, kept through resets)<br>
         Reset bonus: <b style="color:#cc3322;">🔴 ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
       </div>
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
@@ -3247,7 +3251,7 @@
   // Raymond's weekly cut (engine countdown timer) + market hype drift
   // -------------------------------------------------------------------------
   function fullDrinkAvailable() { return G.week > 1 || G.day >= 3; }
-  function redPenniesOnReset() { return Math.floor(G.lifetimeEarned / 500); }
+  function redPenniesOnReset() { return Math.floor(Math.sqrt(Math.max(0, G.lifetimeEarned) / 25000)); }
 
   function refreshAll() {
     renderTopbar(); renderTabs();
@@ -3328,7 +3332,7 @@
       renderTopbar(); renderTabs();
       return;
     }
-    const red = Math.floor(s.earned / 200);
+    const red = Math.floor(s.earned / WEEKLY_RED_EARN_RATE);
     G.redPennies += red;
     const finishedWeek = G.week;
     const crewUnlockWeek = Math.max(2, CREW_UNLOCK_AFTER_WEEK - prestigeLevel("crewUnion"));
@@ -3685,7 +3689,7 @@
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
     play("thud"); flash(); shake();
-    toast(`🔴 FRESH START. Red Pennies: ${G.redPennies} (+${G.redPennies * 2}% penny value)`);
+    toast(`🔴 FRESH START. Red Pennies: ${G.redPennies} (${redPennyValueMult().toFixed(2)}x penny value)`);
     scheduleSave();
     gsm.setState("counter");
     refreshAll();

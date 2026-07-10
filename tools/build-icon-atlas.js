@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+"use strict";
+
+// tools/build-icon-atlas.js — rasterize data/iconSprites.js into a sprite sheet.
+//
+//   node tools/build-icon-atlas.js
+//
+// Emits three files into assets/images/:
+//   ui-icons.png   the sheet: one row of 16x16 frames, RGBA
+//   ui-icons.json  AtlasManager-shaped atlas (Koz_Engine_Lib/Assets/atlasHelper.js)
+//   ui-icons.css   generated .spr / .spr-<key> rules the game actually uses
+//
+// Node builtins only — this repo has no package.json. The PNG is encoded by
+// hand (zlib deflate + CRC32), which is a few dozen lines for a truecolor sheet
+// and avoids pulling in an image library.
+//
+// Output is deterministic: same input bytes in, same output bytes out. The
+// deflate level is pinned and no timestamps are written.
+
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
+
+const { ICON_SPRITES } = require("../data/iconSprites.js");
+
+const ROOT = path.resolve(__dirname, "..");
+const OUT_DIR = path.join(ROOT, "assets", "images");
+const PNG_NAME = "ui-icons.png";
+
+// ---------------------------------------------------------------------------
+// PNG encoding
+// ---------------------------------------------------------------------------
+
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body), 0);
+  return Buffer.concat([len, body, crc]);
+}
+
+/**
+ * Encode RGBA pixels as a truecolor-with-alpha PNG.
+ * @param {number} width
+ * @param {number} height
+ * @param {Buffer} rgba - width*height*4 bytes
+ */
+function encodePng(width, height, rgba) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;  // bit depth
+  ihdr[9] = 6;  // color type: RGBA
+  ihdr[10] = 0; // deflate
+  ihdr[11] = 0; // adaptive filtering
+  ihdr[12] = 0; // no interlace
+
+  // Filter type 0 (None) per scanline. The sheet is tiny and mostly flat, so
+  // fancier filters buy nothing and would only risk nondeterminism.
+  const stride = width * 4;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 0;
+    rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  }
+
+  const idat = zlib.deflateSync(raw, { level: 9 });
+
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", idat),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Rasterize
+// ---------------------------------------------------------------------------
+
+function parseHex(hex) {
+  const s = hex.replace("#", "");
+  if (s.length !== 6) throw new Error(`Expected #rrggbb, got "${hex}"`);
+  return [
+    parseInt(s.slice(0, 2), 16),
+    parseInt(s.slice(2, 4), 16),
+    parseInt(s.slice(4, 6), 16),
+  ];
+}
+
+function build() {
+  const { meta, order, frames } = ICON_SPRITES;
+  const fw = meta.frameWidth;
+  const fh = meta.frameHeight;
+
+  // `order` is the contract: it fixes each frame's x offset. Validate both
+  // directions so a typo or a forgotten entry fails the build loudly rather
+  // than silently shifting every atlas coordinate.
+  const declared = Object.keys(frames);
+  const missing = order.filter((k) => !frames[k]);
+  const orphaned = declared.filter((k) => !order.includes(k));
+  if (missing.length) throw new Error(`order lists unknown frames: ${missing.join(", ")}`);
+  if (orphaned.length) throw new Error(`frames not in order: ${orphaned.join(", ")}`);
+
+  const width = fw * order.length;
+  const height = fh;
+  const rgba = Buffer.alloc(width * height * 4); // zero = transparent
+
+  const atlas = { meta: { frameWidth: fw, frameHeight: fh, image: PNG_NAME }, frames: {} };
+
+  order.forEach((key, index) => {
+    const def = frames[key];
+    const ox = index * fw;
+    atlas.frames[key] = { x: ox, y: 0 };
+
+    if (def.rows.length !== fh) {
+      throw new Error(`"${key}" has ${def.rows.length} rows, expected ${fh}`);
+    }
+
+    def.rows.forEach((row, y) => {
+      if (row.length !== fw) {
+        throw new Error(`"${key}" row ${y} is ${row.length} wide, expected ${fw}`);
+      }
+      for (let x = 0; x < fw; x++) {
+        const ch = row[x];
+        if (ch === ".") continue; // transparent
+        const hex = def.pal[ch];
+        if (!hex) throw new Error(`"${key}" row ${y}: no palette entry for "${ch}"`);
+        const [r, g, b] = parseHex(hex);
+        const o = ((y * width) + ox + x) * 4;
+        rgba[o] = r; rgba[o + 1] = g; rgba[o + 2] = b; rgba[o + 3] = 255;
+      }
+    });
+  });
+
+  return { width, height, rgba, atlas, fw, count: order.length, order };
+}
+
+// ---------------------------------------------------------------------------
+// CSS
+// ---------------------------------------------------------------------------
+
+function buildCss({ count, order }) {
+  // Everything is sized in `em` so a single rule scales from a 0.5625rem chip
+  // up to a hero icon: the span is 1em square, and the whole sheet is scaled to
+  // `count` em wide. Frame k then sits at background-position-x = -k em.
+  const rules = order
+    .map((key, i) => `.spr-${key} { background-position: ${i === 0 ? "0" : `-${i}em`} 0; }`)
+    .join("\n");
+
+  return `/* assets/images/ui-icons.css — GENERATED by tools/build-icon-atlas.js. Do not edit. */
+/* Regenerate with: node tools/build-icon-atlas.js */
+
+.spr {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  background-image: url("ui-icons.png");
+  background-size: ${count}em 1em;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+}
+
+/* Hero-sized icons (tutorial slides, the too-tired panel). */
+.spr-lg {
+  width: 3rem;
+  height: 3rem;
+  vertical-align: middle;
+}
+
+${rules}
+`;
+}
+
+// ---------------------------------------------------------------------------
+
+function main() {
+  const sheet = build();
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+
+  const png = encodePng(sheet.width, sheet.height, sheet.rgba);
+  fs.writeFileSync(path.join(OUT_DIR, PNG_NAME), png);
+  fs.writeFileSync(
+    path.join(OUT_DIR, "ui-icons.json"),
+    JSON.stringify(sheet.atlas, null, 2) + "\n"
+  );
+  fs.writeFileSync(path.join(OUT_DIR, "ui-icons.css"), buildCss(sheet));
+
+  const rel = path.relative(ROOT, OUT_DIR);
+  console.log(`[icon-atlas] ${sheet.count} frames -> ${sheet.width}x${sheet.height}`);
+  console.log(`[icon-atlas] ${rel}/${PNG_NAME}  (${png.length} bytes)`);
+  console.log(`[icon-atlas] ${rel}/ui-icons.json`);
+  console.log(`[icon-atlas] ${rel}/ui-icons.css`);
+}
+
+if (require.main === module) main();
+
+module.exports = { build, encodePng, buildCss };
