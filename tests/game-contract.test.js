@@ -38,7 +38,7 @@ describe("game contract", () => {
   test("market is available through the shop tab instead of the main tab row", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain('const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
+    expect(source).toContain('const TABS = ["COUNTER", "RUN", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
     expect(source).toContain('["market", "MARKET"]');
     expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
   });
@@ -116,5 +116,40 @@ describe("game contract", () => {
     expect(source).toContain('runTermTotal("goal", 1)');
     expect(source).toContain('runTermTotal("volatility", 1)');
     expect(source).toContain("G.runTerms = rollRunTerms();");
+  });
+
+  test("pack mastery is permanent and improves pack-specific outcomes", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const PACK_MASTERY_THRESHOLDS = [10, 50, 250, 1000];");
+    expect(source).toContain("function recordPackOpen(key, announce)");
+    expect(source).toContain("recordPackOpen(key, true);");
+    expect(source).toContain("recordPackOpen(worker.packKey, false);");
+    expect(source).toContain("packMastery: G.packMastery");
+    expect(source).toContain('packMasteryLevel(penny.sourcePack || "standard")');
+  });
+
+  test("weekly Copper Draft offers three choices and stacks run perks", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const COPPER_DRAFT_DEFS = {");
+    expect(source).toContain("while (G.draftOffers.length < 3 && pool.length)");
+    expect(source).toContain("function showCopperDraft(onDone)");
+    expect(source).toContain("G.runPerks[key] += 1;");
+    expect(source).toContain("G.draftPending = true;");
+    expect(source).toContain("showCopperDraft(() => showCrewUnlockCutscene");
+  });
+
+  test("run terms and drafted build live on the dedicated Run screen", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const counterMarkup = source.slice(source.indexOf('// ---- COUNTER screen ----'), source.indexOf('const TUTORIAL_STEPS'));
+
+    expect(source).toContain('screensCtl.registerScreen("run"');
+    expect(source).toContain('function renderRun()');
+    expect(source).toContain('id="run-terms-panel"');
+    expect(source).toContain('id="run-build-panel"');
+    expect(source).toContain('id="run-mastery-panel"');
+    expect(counterMarkup).not.toContain('id="run-terms"');
+    expect(counterMarkup).not.toContain('id="run-build"');
   });
 });

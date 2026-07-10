@@ -444,6 +444,8 @@
 
   // Raymond writes three hostile clauses into every new run. The clauses are
   // deliberately mixed: some are pure pressure, while others create builds.
+  // He holds them back until week 3 so the opening run stays clean.
+  const TERMS_START_WEEK = 3;
   const RUN_TERM_DEFS = {
     bank_markup: { name: "BANK MARKUP", desc: "Cash packs cost 60% more.", packCost: 1.6, bad: true },
     raymonds_share: { name: "RAYMOND'S SHARE", desc: "Weekly goals are 25% higher.", goal: 1.25, bad: true },
@@ -454,6 +456,23 @@
     copper_crazed: { name: "COPPER CRAZED", desc: "Copper is +15%; zinc is -25%.", copperValue: 1.15, zincValue: 0.75 },
     raymonds_friend: { name: "RAYMOND'S FRIEND", desc: "Raymond lowers the weekly goal by 12%.", goal: 0.88 },
     raw_deal: { name: "RAW DEAL", desc: "Raw coins gain 30%; authenticated coins lose 10%.", rawValue: 1.3, authValue: 0.9 },
+  };
+
+  const PACK_MASTERY_THRESHOLDS = [10, 50, 250, 1000];
+  const PACK_MASTERY_NAMES = ["Familiar", "Specialist", "Expert", "Raymond Certified"];
+
+  // One permit is drafted each week. Stacking is intentional: a run that
+  // commits to errors or raw coins should play differently from a broad build.
+  const COPPER_DRAFT_DEFS = {
+    key_hole: { name: "KEYHOLE MAGNIFIER", desc: "+0.4% key-date chance per stack.", tag: "HUNT", keyChance: 0.004 },
+    mint_whisperer: { name: "MINT WHISPERER", desc: "Better grades and +4% value per stack.", tag: "GRADE", gradeRoll: 0.035, value: 0.04 },
+    error_desk: { name: "ERROR DESK", desc: "+4% error chance and +10% error value per stack.", tag: "ERROR", errorChance: 0.04, errorValue: 0.1 },
+    red_signal: { name: "RED SIGNAL", desc: "+0.035% red chance per stack.", tag: "RED", redChance: 0.00035 },
+    bank_friend: { name: "BANK TELLER FRIEND", desc: "Cash packs cost 8% less per stack.", tag: "ECONOMY", packDiscount: 0.08 },
+    floor_mattress: { name: "FLOOR MATTRESS", desc: "+8 maximum energy per stack.", tag: "ENERGY", energy: 8 },
+    fake_receipts: { name: "FAKE RECEIPTS", desc: "Raymond's weekly goal falls 6% per stack.", tag: "DEBT", goalDiscount: 0.06 },
+    raw_pipeline: { name: "RAW PIPELINE", desc: "Raw coins gain 20% value per stack.", tag: "RAW", rawValue: 0.2 },
+    wrapper_twice: { name: "WRAPPER TWICE", desc: "Pack mastery value bonuses count 50% stronger.", tag: "MASTERY", masteryPower: 0.5 },
   };
 
   const PEDIA_CATALOG = [
@@ -509,7 +528,8 @@
     // beat $5); premium pulls richer but is damped+capped (avg ~$7.60/pack,
     // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
     const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
-    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
+    const masteryLevel = packMasteryLevel(pk);
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
     const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
     const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
@@ -546,7 +566,7 @@
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
-    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
+    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + masteryLevel * 0.008 + runPerkTotal("gradeRoll") + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
     if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
     if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
     let grade;
@@ -559,7 +579,7 @@
     let error = ERRORS[6];
     const errorBoost = pk === "mold" ? 0.17 : pk === "auction" ? 0.06 : 0;
     const termErrorBoost = runTermTotal("errorChance", 0);
-    if (r() < 0.09 + errorBoost + termErrorBoost + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
+    if (r() < 0.09 + errorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
       const e = r();
       if (e < 0.12) error = ERRORS[0];
       else if (e < 0.27) error = ERRORS[1];
@@ -602,7 +622,7 @@
 
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const redBase = pk === "red" ? RED_CHANCE_REDPACK : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
-    const redStacked = redBase + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0);
+    const redStacked = redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance");
     const isRed = !forceKey && r() < Math.min(RED_CHANCE_MAX, redStacked);
 
     return {
@@ -691,6 +711,10 @@
     albums: {},
     pennypedia: { entries: {}, catalog: {} },
     runTerms: [],
+    packMastery: {},
+    runPerks: {},
+    draftOffers: [],
+    draftPending: true,
     contracts: [],
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
     achievements: {},
@@ -709,7 +733,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2, visualFilter: "film" },
+    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, uiScale: 2, visualFilter: "film" },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
@@ -745,6 +769,10 @@
           albums: G.albums,
           pennypedia: G.pennypedia,
           runTerms: G.runTerms,
+          packMastery: G.packMastery,
+          runPerks: G.runPerks,
+          draftOffers: G.draftOffers,
+          draftPending: G.draftPending,
           contracts: G.contracts,
           contractStats: G.contractStats,
           achievements: G.achievements,
@@ -791,6 +819,10 @@
       G.albums = normalizeAlbums(data.albums);
       G.pennypedia = normalizePennypedia(data.pennypedia);
       G.runTerms = normalizeRunTerms(data.runTerms);
+      G.packMastery = normalizePackMastery(data.packMastery);
+      G.runPerks = normalizeRunPerks(data.runPerks);
+      G.draftOffers = normalizeDraftOffers(data.draftOffers);
+      G.draftPending = data.draftPending == null ? true : !!data.draftPending;
       G.contracts = Array.isArray(data.contracts) ? data.contracts : [];
       G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, data.contractStats || {});
       G.achievements = normalizeAchievements(data.achievements);
@@ -828,7 +860,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2, visualFilter: "film" }, data.settings);
+      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, uiScale: 2, visualFilter: "film" }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
     } catch (_e) { return false; }
@@ -855,6 +887,7 @@
     return audioCtx;
   }
   function play(id) {
+    if (G.settings.muteSfx) return;
     if ((G.settings.volume ?? 1) <= 0) return;
     const def = sounds.get(id);
     if (!def) return;
@@ -886,6 +919,7 @@
   addEventListener("resize", sizeFx);
 
   function burstAt(x, y, opts) {
+    if (G.settings.reduceParticles) return;
     const o = opts || {};
     fx.spawnBurst(x, y, {
       count: o.count || 20,
@@ -1286,6 +1320,8 @@
   function flash() { if (G.settings.reduceFlash) return; document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
   function applySettings() {
     document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion);
+    document.body.classList.toggle("high-contrast", !!G.settings.highContrast);
+    document.body.classList.toggle("large-text", !!G.settings.largeText);
     document.documentElement.style.setProperty("--ui-scale", String(G.settings.uiScale ?? 2));
     document.body.dataset.filter = G.settings.visualFilter || "film";
   }
@@ -1344,6 +1380,59 @@
     if (!Array.isArray(value)) return [];
     return [...new Set(value.filter((key) => RUN_TERM_DEFS[key]))].slice(0, 3);
   }
+  function normalizePackMastery(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
+  }
+  function packMasteryLevel(key) {
+    const opened = Math.max(0, Number(G.packMastery && G.packMastery[key]) || 0);
+    return PACK_MASTERY_THRESHOLDS.filter((target) => opened >= target).length;
+  }
+  function recordPackOpen(key, announce) {
+    G.packMastery = normalizePackMastery(G.packMastery);
+    const before = packMasteryLevel(key);
+    G.packMastery[key] += 1;
+    const after = packMasteryLevel(key);
+    if (announce && after > before) {
+      toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);
+      play("win");
+    }
+  }
+  function normalizeRunPerks(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(COPPER_DRAFT_DEFS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
+  }
+  function normalizeDraftOffers(value) {
+    return Array.isArray(value) ? [...new Set(value.filter((key) => COPPER_DRAFT_DEFS[key]))].slice(0, 3) : [];
+  }
+  function runPerkLevel(key) {
+    return Math.max(0, Number(G.runPerks && G.runPerks[key]) || 0);
+  }
+  function runPerkTotal(property) {
+    // The initial weekly goal is calculated while G itself is being created.
+    try {
+      return Object.entries(COPPER_DRAFT_DEFS).reduce((total, [key, def]) => total + (Number(def[property]) || 0) * runPerkLevel(key), 0);
+    } catch (_error) {
+      return 0;
+    }
+  }
+  function ensureDraftOffers() {
+    G.draftOffers = normalizeDraftOffers(G.draftOffers);
+    if (G.draftOffers.length === 3) return G.draftOffers;
+    const pool = Object.keys(COPPER_DRAFT_DEFS);
+    G.draftOffers = [];
+    while (G.draftOffers.length < 3 && pool.length) {
+      G.draftOffers.push(pool.splice(Math.floor(marketRng.random() * pool.length), 1)[0]);
+    }
+    return G.draftOffers;
+  }
+  // Raymond doesn't spring his clauses until week 3 — the early game stays clean.
+  function activeRunTerms() {
+    let week = 1;
+    try { week = G.week; } catch (_error) { return []; }
+    if (!(week >= TERMS_START_WEEK)) return [];
+    return normalizeRunTerms(G.runTerms);
+  }
   function rollRunTerms() {
     const pool = Object.keys(RUN_TERM_DEFS);
     const picked = [];
@@ -1357,7 +1446,7 @@
     let activeTerms = [];
     // calculateWeeklyGoal is used while the initial G object is being built.
     // During that one call G is still in its temporal dead zone.
-    try { activeTerms = normalizeRunTerms(G.runTerms); } catch (_error) { return fallback; }
+    try { activeTerms = activeRunTerms(); } catch (_error) { return fallback; }
     const values = activeTerms.map((key) => RUN_TERM_DEFS[key][property]).filter((value) => typeof value === "number");
     if (!values.length) return fallback;
     if (property === "goal" || property.endsWith("Value") || property === "packCost" || property === "volatility") {
@@ -1366,7 +1455,7 @@
     return values.reduce((sum, value) => sum + value, 0);
   }
   function runTermBlocksPack(key) {
-    return normalizeRunTerms(G.runTerms).some((termKey) => (RUN_TERM_DEFS[termKey].blocks || []).includes(key));
+    return activeRunTerms().some((termKey) => (RUN_TERM_DEFS[termKey].blocks || []).includes(key));
   }
   function recordPennypedia(penny) {
     G.pennypedia = normalizePennypedia(G.pennypedia);
@@ -1619,7 +1708,9 @@
     if (pk.currency !== "cash") return pk.cost;
     const seasonMult = currentSeason().packCost || 1;
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
-    return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount * runTermTotal("packCost", 1)));
+    const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
+    const masteryDiscount = Math.max(0.9, 1 - packMasteryLevel(key) * 0.025);
+    return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * runTermTotal("packCost", 1)));
   }
   function redPennyValueMult(count = G.redPennies) {
     const red = Math.max(0, Number(count) || 0);
@@ -1638,6 +1729,11 @@
     mult *= penny.isCopper ? runTermTotal("copperValue", 1) : runTermTotal("zincValue", 1);
     const isRaw = penny.authenticator && penny.authenticator.name === "Raw / Unverified";
     mult *= isRaw ? runTermTotal("rawValue", 1) : runTermTotal("authValue", 1);
+    if (isRaw) mult *= 1 + runPerkTotal("rawValue");
+    if (penny.error && penny.error.name !== "None") mult *= 1 + runPerkTotal("errorValue");
+    mult *= 1 + runPerkTotal("value");
+    const masteryPower = 1 + runPerkTotal("masteryPower");
+    mult *= 1 + packMasteryLevel(penny.sourcePack || "standard") * 0.025 * masteryPower;
     return Math.max(1, Math.round(penny.value * mult));
   }
   // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
@@ -1647,7 +1743,7 @@
     const share = Math.max(0, currentCash) * WEEKLY_GOAL_RATE;
     let albumDiscount = 0;
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
-    const discount = Math.min(0.5, prestigeLevel("raymondCredit") * 0.03 + albumDiscount);
+    const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
     return Math.max(1, Math.round((flat + share) * (1 - discount) * runTermTotal("goal", 1)));
   }
   function nextWorkerIdFrom(workers) {
@@ -1691,7 +1787,7 @@
   }
   function currentEnergyMax() {
     const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
-    return upgrade ? upgrade.energyMax : ENERGY_MAX;
+    return (upgrade ? upgrade.energyMax : ENERGY_MAX) + runPerkTotal("energy");
   }
   function normalizeEnergy(value = G.energy) {
     const max = currentEnergyMax();
@@ -1850,7 +1946,7 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
+  const TABS = ["COUNTER", "RUN", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
 
   function makeScreen(parent) {
     const el = document.createElement("div");
@@ -1926,6 +2022,67 @@
     }
   }
 
+  // ---- RUN strategy screen ----
+  screensCtl.registerScreen("run", {
+    validStates: ["run"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div class="run-screen">
+          <header class="run-screen-head pixel-border">
+            <div><span>RAYMOND FILE #${Date.now().toString(36).slice(-5).toUpperCase()}</span><h1>RUN STRATEGY</h1></div>
+            <div id="run-week-stamp"></div>
+          </header>
+          <section id="run-terms-panel" class="run-panel"></section>
+          <section id="run-build-panel" class="run-panel"></section>
+          <section id="run-mastery-panel" class="run-panel"></section>
+        </div>`;
+      s.el.addEventListener("click", (event) => {
+        if (event.target.closest("#btn-run-draft")) showCopperDraft();
+      });
+      return s;
+    },
+    show() { renderRun(); },
+  });
+
+  function renderRun() {
+    const scr = screensCtl.screens.run; if (!scr || !scr.container) return;
+    const el = scr.container.el;
+    el.querySelector("#run-week-stamp").innerHTML = `<b>WEEK ${G.week}</b><span>DAY ${G.day}/${DAYS_PER_WEEK}</span>`;
+
+    const activeTerms = activeRunTerms();
+    const termsPanel = el.querySelector("#run-terms-panel");
+    if (activeTerms.length) {
+      termsPanel.innerHTML = `<div class="run-panel-head"><div><span>RAYMOND'S CLAUSES</span><h2>${activeTerms.length} TERMS ACTIVE</h2></div><small>These rules remain for the run.</small></div>
+        <div class="run-term-grid">${activeTerms.map((key) => {
+          const term = RUN_TERM_DEFS[key];
+          return `<article class="run-term-card ${term.bad ? "bad" : "good"}"><span>${term.bad ? "PRESSURE" : "ANGLE"}</span><b>${escapeHtml(term.name)}</b><p>${escapeHtml(term.desc)}</p></article>`;
+        }).join("")}</div>`;
+    } else {
+      const weeksLeft = Math.max(1, TERMS_START_WEEK - G.week);
+      termsPanel.innerHTML = `<div class="run-panel-head"><div><span>RAYMOND'S CLAUSES</span><h2>FILED WEEK ${TERMS_START_WEEK}</h2></div><small>${weeksLeft === 1 ? "Arrive next week" : `Arrive in ${weeksLeft} weeks`}</small></div>
+        <div class="run-locked-notice"><b>NO CLAUSES YET</b><p>Raymond is still rewriting the parts where everything becomes your fault.</p></div>`;
+    }
+
+    const buildPicks = Object.entries(normalizeRunPerks(G.runPerks)).filter((entry) => entry[1] > 0);
+    el.querySelector("#run-build-panel").innerHTML = `
+      <div class="run-panel-head"><div><span>COPPER DRAFT</span><h2>YOUR BUILD</h2></div>${G.draftPending ? `<button id="btn-run-draft">CHOOSE WEEK ${G.week} PERMIT</button>` : `<small>Next permit after Raymond's weekly cut</small>`}</div>
+      <div class="run-permit-list">${buildPicks.length ? buildPicks.map(([key, level]) => {
+        const perk = COPPER_DRAFT_DEFS[key];
+        return `<article><span>${escapeHtml(perk.tag)}</span><div><b>${escapeHtml(perk.name)}</b><p>${escapeHtml(perk.desc)}</p></div><strong>×${level}</strong></article>`;
+      }).join("") : `<div class="run-empty-build"><b>NO PERMITS</b><p>Choose a permit to give this run a direction.</p></div>`}</div>`;
+
+    const masteryRows = Object.keys(PACKS).map((key) => {
+      const opened = Math.max(0, Number(G.packMastery && G.packMastery[key]) || 0);
+      const level = packMasteryLevel(key);
+      const next = PACK_MASTERY_THRESHOLDS[level];
+      const previous = level ? PACK_MASTERY_THRESHOLDS[level - 1] : 0;
+      const pct = next ? Math.min(100, ((opened - previous) / (next - previous)) * 100) : 100;
+      return `<div class="run-mastery-row"><div><b>${escapeHtml(PACKS[key].name)}</b><small>${level ? PACK_MASTERY_NAMES[level - 1] : "Untrained"}</small></div><div class="run-mastery-track"><i><span style="width:${pct}%"></span></i><small>${next ? `${opened}/${next}` : `${opened} opened · max`}</small></div><strong>${level}/4</strong></div>`;
+    }).join("");
+    el.querySelector("#run-mastery-panel").innerHTML = `<div class="run-panel-head"><div><span>PERMANENT PROGRESS</span><h2>PACK MASTERY</h2></div><small>Odds, value and bank discounts improve at every tier.</small></div><div class="run-mastery-list">${masteryRows}</div>`;
+  }
+
   // ---- COUNTER screen ----
   let counterIdleSprite = null;
   screensCtl.registerScreen("counter", {
@@ -1939,7 +2096,6 @@
               <div style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;">RAYMOND'S FOLDING TABLE</div>
               <div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
             </div>
-            <div id="run-terms" class="run-terms" aria-label="Raymond's active run terms"></div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
                 <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" style="width:16rem;height:11rem;"></canvas>
@@ -1948,6 +2104,7 @@
                   <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
                     <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
+                    <div id="pack-mastery" class="pack-mastery"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
                   <button id="pack-next" aria-label="Next penny roll pack" style="min-width:2.75rem;">▶</button>
@@ -2064,10 +2221,6 @@
       ? Math.round(colCache.valueSum / Math.max(1, Math.floor(G.totalOpened / ROLL_SIZE) || 1))
       : 0;
     el.querySelector("#counter-stats-line").textContent = `Total Opened: ${G.totalOpened} • Avg Roll: ${fmt$(avg)}`;
-    el.querySelector("#run-terms").innerHTML = `<span class="run-terms-label">RAYMOND'S TERMS</span>${normalizeRunTerms(G.runTerms).map((key) => {
-      const term = RUN_TERM_DEFS[key];
-      return `<span class="run-term ${term.bad ? "bad" : "good"}" title="${escapeHtml(term.desc)}"><b>${escapeHtml(term.name)}</b><small>${escapeHtml(term.desc)}</small></span>`;
-    }).join("")}`;
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0];
     const pk = PACKS[selPack];
@@ -2075,6 +2228,13 @@
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
     el.querySelector("#pack-name").textContent = pk.name;
     el.querySelector("#pack-count").innerHTML = `you have ${owned} • ${pk.size} pennies • ${pk.energy}${icon("energy")} to crack`;
+    const masteryOpened = Math.max(0, Number(G.packMastery && G.packMastery[selPack]) || 0);
+    const masteryLevel = packMasteryLevel(selPack);
+    const nextMastery = PACK_MASTERY_THRESHOLDS[masteryLevel];
+    const previousTarget = masteryLevel ? PACK_MASTERY_THRESHOLDS[masteryLevel - 1] : 0;
+    const masteryPct = nextMastery ? Math.min(100, ((masteryOpened - previousTarget) / (nextMastery - previousTarget)) * 100) : 100;
+    el.querySelector("#pack-mastery").innerHTML = `<div><span>MASTERY ${masteryLevel}/4${masteryLevel ? ` · ${PACK_MASTERY_NAMES[masteryLevel - 1]}` : ""}</span><span>${nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} OPENED`}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
+    el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
     el.querySelector("#pack-desc").textContent = pk.desc;
     const buy = el.querySelector("#btn-buy-pack");
     const cost = packCost(selPack);
@@ -2587,6 +2747,7 @@
     if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;
     G.weekStats.rolls += 1;
     G.packs[key] -= 1;
+    recordPackOpen(key, true);
     const seed = rollRng.int(1, 2 ** 31 - 1);
     G.openRoll = {
       seed, pack: key,
@@ -2649,6 +2810,7 @@
       worker.budget -= cost;
       worker.energy -= pk.energy;
       worker.packsOpened += 1;
+      recordPackOpen(worker.packKey, false);
       G.weekStats.rolls += 1;
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
@@ -3526,11 +3688,18 @@
   }
 
   // ---- SETTINGS screen ----
+  const SETTINGS_TABS = [
+    ["game", "GAME"],
+    ["sound", "SOUND"],
+    ["visuals", "VISUALS"],
+    ["access", "ACCESSIBILITY"],
+  ];
+  let settingsTab = "game";
   screensCtl.registerScreen("settings", {
     validStates: ["settings"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#14202a;min-height:70vh;"><div id="settings-body" class="pixel-border" style="max-width:35rem;margin:0 auto;background:#f4e4bc;color:#1a0f08;padding:1rem;"></div></div>`;
+      s.el.innerHTML = `<div style="padding:1rem;background:#14202a;min-height:70vh;"><div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
       return s;
     },
     show() { renderSettings(); },
@@ -3549,15 +3718,20 @@
     ["off", "Off", "No overlay filter."],
   ];
 
+  function settingsToggleRow(id, checked, label, hint) {
+    return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
+        <input id="${id}" type="checkbox" ${checked ? "checked" : ""} style="margin-top:0.15rem;flex-shrink:0;">
+        <span>${label}${hint ? `<br><small style="color:#5a2a0f;">${hint}</small>` : ""}</span>
+      </label>`;
+  }
+
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
     const visualFilter = G.settings.visualFilter || "film";
     const currentFilter = VISUAL_FILTERS.find(([value]) => value === visualFilter) || VISUAL_FILTERS[0];
-    body.innerHTML = `
-      <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.75rem;">SETTINGS</div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0.625rem 0 0.375rem;">GAME</div>
+    const gamePanel = `
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
         Red Pennies: <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> (${redPennyValueMult().toFixed(2)}x penny value, kept through resets)<br>
         Reset bonus: <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
@@ -3583,15 +3757,25 @@
             </div>
           </div>`;
         }).join("")}
-      </div>
+      </div>`;
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VOLUME</div>
+    const soundPanel = `
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">VOLUME</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
         <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
         <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
       </div>
+      ${settingsToggleRow("set-mute", G.settings.muteSfx, "Mute all sound effects", "Silences every click, crack and cash chime.")}
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">UI SCALE</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">SOUND TEST</div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button data-sound-test="pop">CLICK</button>
+        <button data-sound-test="cash">CASH</button>
+        <button data-sound-test="win">WIN</button>
+      </div>`;
+
+    const visualsPanel = `
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">UI SCALE</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
         <input id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}" style="flex:1;">
         <span id="set-scale-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
@@ -3601,39 +3785,77 @@
       <select id="set-filter" style="width:100%;font-family:'VT323';font-size:1.25rem;padding:0.375rem;background:#fff;color:#1a0f08;border:0.1875rem solid #000;">
         ${VISUAL_FILTERS.map(([value, label]) => `<option value="${value}" ${visualFilter === value ? "selected" : ""}>${label}</option>`).join("")}
       </select>
-      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(currentFilter[2])}</div>
+      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(currentFilter[2])}</div>`;
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">ACCESSIBILITY</div>
-      <label style="display:flex;gap:0.5rem;align-items:center;font-family:'VT323';font-size:1.1875rem;cursor:pointer;">
-        <input id="set-flash" type="checkbox" ${G.settings.reduceFlash ? "checked" : ""}> Reduce flashing & screen shake
-      </label>
-      <label style="display:flex;gap:0.5rem;align-items:center;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;">
-        <input id="set-motion" type="checkbox" ${G.settings.reduceMotion ? "checked" : ""}> Reduce motion (calm background, no holo shimmer)
-      </label>`;
-    body.querySelector("#set-reset").addEventListener("click", resetRun);
+    const accessPanel = `
+      ${settingsToggleRow("set-flash", G.settings.reduceFlash, "Reduce flashing & screen shake")}
+      ${settingsToggleRow("set-motion", G.settings.reduceMotion, "Reduce motion", "Calm background, no holo shimmer.")}
+      ${settingsToggleRow("set-particles", G.settings.reduceParticles, "Reduce particles", "Skips coin bursts and confetti effects.")}
+      ${settingsToggleRow("set-contrast", G.settings.highContrast, "High contrast", "Darker text and heavier borders for readability.")}
+      ${settingsToggleRow("set-largetext", G.settings.largeText, "Larger text", "Bumps up interface text size across the game.")}`;
+
+    const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel };
+    const activeLabel = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
+    const tabNav = SETTINGS_TABS.map(([key, label]) => `
+      <button data-settings-tab="${key}" class="${settingsTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${settingsTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
+    `).join("");
+
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
+        <div class="paper-bg pixel-border" style="padding:0.75rem;">
+          <div style="text-align:center;font-size:2.25rem;">${icon("book")}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin:0.375rem 0 0.625rem;">OPTIONS</div>
+          <div style="display:grid;gap:0.375rem;">${tabNav}</div>
+        </div>
+        <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;color:#1a0f08;">
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:0.875rem;">${activeLabel}</div>
+          <div>${panelByTab[settingsTab] || panelByTab.game}</div>
+        </div>
+      </div>`;
+
+    body.querySelectorAll("[data-settings-tab]").forEach((b) => b.addEventListener("click", () => { settingsTab = b.dataset.settingsTab; play("pop"); renderSettings(); }));
+
+    const reset = body.querySelector("#set-reset"); if (reset) reset.addEventListener("click", resetRun);
+    const tut = body.querySelector("#set-tutorial"); if (tut) tut.addEventListener("click", showTutorial);
     body.querySelectorAll("[data-prestige]").forEach((b) => b.addEventListener("click", () => buyPrestige(b.dataset.prestige)));
+    body.querySelectorAll("[data-sound-test]").forEach((b) => b.addEventListener("click", () => play(b.dataset.soundTest)));
+
     const vol = body.querySelector("#set-volume");
-    vol.addEventListener("input", () => {
-      G.settings.volume = vol.value / 100;
-      body.querySelector("#set-volume-num").textContent = `${vol.value}%`;
-      scheduleSave();
-    });
-    vol.addEventListener("change", () => play("pop"));
+    if (vol) {
+      vol.addEventListener("input", () => {
+        G.settings.volume = vol.value / 100;
+        body.querySelector("#set-volume-num").textContent = `${vol.value}%`;
+        scheduleSave();
+      });
+      vol.addEventListener("change", () => play("pop"));
+    }
+    const mute = body.querySelector("#set-mute");
+    if (mute) mute.addEventListener("change", (e) => { G.settings.muteSfx = e.target.checked; scheduleSave(); if (!e.target.checked) play("pop"); });
+
     const sc = body.querySelector("#set-scale");
-    sc.addEventListener("input", () => {
+    if (sc) sc.addEventListener("input", () => {
       G.settings.uiScale = Number(sc.value) / 100;
       body.querySelector("#set-scale-num").textContent = `${sc.value}%`;
       applySettings(); scheduleSave();
     });
-    body.querySelector("#set-tutorial").addEventListener("click", showTutorial);
-    body.querySelector("#set-filter").addEventListener("change", (e) => {
+    const filter = body.querySelector("#set-filter");
+    if (filter) filter.addEventListener("change", (e) => {
       G.settings.visualFilter = e.target.value;
       const nextFilter = VISUAL_FILTERS.find(([value]) => value === e.target.value) || VISUAL_FILTERS[0];
       body.querySelector("#set-filter-desc").textContent = nextFilter[2];
       applySettings(); scheduleSave(); play("pop");
     });
-    body.querySelector("#set-flash").addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
-    body.querySelector("#set-motion").addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
+
+    const flash = body.querySelector("#set-flash");
+    if (flash) flash.addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
+    const motion = body.querySelector("#set-motion");
+    if (motion) motion.addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
+    const particles = body.querySelector("#set-particles");
+    if (particles) particles.addEventListener("change", (e) => { G.settings.reduceParticles = e.target.checked; scheduleSave(); });
+    const contrast = body.querySelector("#set-contrast");
+    if (contrast) contrast.addEventListener("change", (e) => { G.settings.highContrast = e.target.checked; applySettings(); scheduleSave(); });
+    const largetext = body.querySelector("#set-largetext");
+    if (largetext) largetext.addEventListener("change", (e) => { G.settings.largeText = e.target.checked; applySettings(); scheduleSave(); });
   }
 
   // ---- INTRO overlay (engine typewriter dialogue) ----
@@ -3773,7 +3995,9 @@
   function refreshAll() {
     renderTopbar(); renderTabs();
     if (gsm.is("counter")) renderCounter();
+    if (gsm.is("run")) renderRun();
     if (gsm.is("open")) renderOpen();
+    if (gsm.is("collection")) renderCollection();
     if (gsm.is("shop")) renderShop();
     if (gsm.is("crew")) renderCrew();
     if (gsm.is("debt")) renderDebt();
@@ -3917,6 +4141,54 @@
     overlayRoot.appendChild(wrap);
   }
 
+  function showCopperDraft(onDone) {
+    if (!G.draftPending) { if (onDone) onDone(); return; }
+    if (document.querySelector(".copper-draft-wrap")) return;
+    const offers = ensureDraftOffers();
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap copper-draft-wrap";
+    wrap.innerHTML = `
+      <div class="copper-draft pixel-border">
+        <div class="copper-draft-head">
+          <div>${pixelIcon("raymond", 2.5)}</div>
+          <div><span>WEEK ${G.week} PERMIT</span><h2>RAYMOND'S COPPER DRAFT</h2><p>Pick one. Stack it later or turn the run in a new direction.</p></div>
+        </div>
+        <div class="copper-draft-grid">${offers.map((key) => {
+          const def = COPPER_DRAFT_DEFS[key];
+          const current = runPerkLevel(key);
+          return `<button data-draft-pick="${key}" class="copper-draft-card">
+            <span>${escapeHtml(def.tag)}</span>
+            <b>${escapeHtml(def.name)}</b>
+            <small>${escapeHtml(def.desc)}</small>
+            <em>${current ? `STACK ${current} → ${current + 1}` : "NEW BUILD PIECE"}</em>
+          </button>`;
+        }).join("")}</div>
+        <div class="copper-draft-quote">"I made three good permits. Legally, one of them has to be yours."</div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
+    wrap.querySelectorAll("[data-draft-pick]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.draftPick;
+        if (!G.draftPending || !COPPER_DRAFT_DEFS[key]) return;
+        const energyBefore = currentEnergyMax();
+        G.runPerks = normalizeRunPerks(G.runPerks);
+        G.runPerks[key] += 1;
+        G.draftPending = false;
+        G.draftOffers = [];
+        const energyGain = currentEnergyMax() - energyBefore;
+        if (energyGain > 0) G.energy = normalizeEnergy(G.energy + energyGain);
+        G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+        play("win"); moneyBurst();
+        wrap.remove();
+        toast(`${COPPER_DRAFT_DEFS[key].name} added to the run. Stack ${G.runPerks[key]}.`);
+        scheduleSave();
+        refreshAll();
+        if (onDone) onDone();
+      });
+    });
+  }
+
   function endDay() {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
     if (G.printers > 0) {
@@ -4004,6 +4276,8 @@
       G.pipes += CREW_UNLOCK_PIPE_GRANT;
     }
     G.week += 1; G.day = 1;
+    G.draftPending = true;
+    G.draftOffers = [];
     // Goal is 15% of the cash you START the week with, so this must run after
     // debt and Raymond's cut have already come out of G.cash.
     const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
@@ -4110,10 +4384,10 @@
       wrap.remove();
       play("pop");
       if (crewUnlockedNow) {
-        showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); });
+        showCopperDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }));
         return;
       }
-      refreshAll();
+      showCopperDraft();
     });
     scheduleSave();
     renderTopbar();
@@ -4405,6 +4679,10 @@
     G.albums = normalizeAlbums(G.albums);
     G.pennypedia = normalizePennypedia(G.pennypedia);
     G.runTerms = rollRunTerms();
+    G.packMastery = normalizePackMastery(G.packMastery);
+    G.runPerks = normalizeRunPerks({});
+    G.draftOffers = [];
+    G.draftPending = true;
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.stats = resetRunStats(G.stats);
@@ -4438,6 +4716,10 @@
     G.albums = normalizeAlbums(G.albums);
     G.pennypedia = normalizePennypedia(G.pennypedia);
     G.runTerms = rollRunTerms();
+    G.packMastery = normalizePackMastery(G.packMastery);
+    G.runPerks = normalizeRunPerks({});
+    G.draftOffers = [];
+    G.draftPending = true;
     G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
@@ -4525,7 +4807,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["intro", "counter", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["intro", "counter", "run", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -4539,6 +4821,9 @@
   G.albums = normalizeAlbums(G.albums);
   G.pennypedia = normalizePennypedia(G.pennypedia);
   G.runTerms = normalizeRunTerms(G.runTerms);
+  G.packMastery = normalizePackMastery(G.packMastery);
+  G.runPerks = normalizeRunPerks(G.runPerks);
+  G.draftOffers = normalizeDraftOffers(G.draftOffers);
   if (G.runTerms.length < 3) G.runTerms = rollRunTerms();
   G.achievements = normalizeAchievements(G.achievements);
   G.stats = normalizeStats(G.stats);

@@ -55,6 +55,10 @@ port will restore your run.
   collection and industry.
 - **Raymond's Terms** — every run receives three clauses that can change pack prices and
   availability, weekly goals, drop odds, valuations, or copper-hype volatility.
+- **Copper Draft** — choose one of three permits each week and stack them into a focused
+  run build: error hunting, raw coins, red odds, energy, cheap packs, debt control, and more.
+- **Pack Mastery** — every pack tracks 10/50/250/1000 opens permanently. Higher mastery
+  improves that pack's odds, value, bank discount, and wrapper treatment; crew opens count.
 
   ![Raymond's ledger](docs/screenshots/debt.png)
 
