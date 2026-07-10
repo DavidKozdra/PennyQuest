@@ -392,7 +392,7 @@
       G.redPackDaily = !!data.redPackDaily;
       G.redPackLastBought = Object.assign({ week: 0, day: 0 }, data.redPackLastBought || {});
       G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
-      G.energy = Math.min(data.energy ?? currentEnergyMax(), currentEnergyMax());
+      G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
       G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2 }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
@@ -824,6 +824,14 @@
     const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
     return upgrade ? upgrade.energyMax : ENERGY_MAX;
   }
+  function normalizeEnergy(value = G.energy) {
+    const max = currentEnergyMax();
+    const n = Number(value);
+    return Math.max(0, Math.min(Number.isFinite(n) ? n : max, max));
+  }
+  function refillEnergy() {
+    G.energy = currentEnergyMax();
+  }
   function redPackAvailable() {
     const last = G.redPackLastBought || { week: 0, day: 0 };
     if (G.redPackDaily) return last.week !== G.week || last.day !== G.day;
@@ -1093,7 +1101,7 @@
     el.querySelector("#btn-end-day").style.animation = G.energy < cheapest ? "rollShake 0.8s infinite" : "";
     el.querySelector("#counter-statgrid").innerHTML = [
       ["Cash", fmt$(G.cash)], ["Packs", String(Object.values(G.packs).reduce((a, b) => a + b, 0))],
-      ["Day", `W${G.week} • D${G.day}`], ["Energy", `<span style="${G.energy < pk.energy ? "color:#ff4444;" : ""}">${G.energy}⚡</span>`],
+      ["Day", `W${G.week} • D${G.day}`], ["Energy", `<span style="${G.energy < pk.energy ? "color:#ff4444;" : ""}">${G.energy}/${currentEnergyMax()}⚡</span>`],
       ["Collection", String(G.collection.length)], ["Best Find", fmt$(G.bestFind)],
     ].map(([k, v]) => `
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;">
@@ -1496,6 +1504,7 @@
   function crackRoll(packKey) {
     const key = PACKS[packKey] ? packKey : "standard";
     const pk = PACKS[key];
+    G.energy = normalizeEnergy();
     if (G.openRoll && G.openRoll.phase !== "done") {
       toast("📦 Finish your open pack first.");
       gsm.setState("open");
@@ -1503,7 +1512,7 @@
     }
     if ((G.packs[key] || 0) <= 0) return;
     if (G.energy < pk.energy) { showTiredModal(key); return; }
-    G.energy -= pk.energy;
+    G.energy = normalizeEnergy(G.energy - pk.energy);
     G.weekStats.rolls += 1;
     G.packs[key] -= 1;
     const seed = rollRng.int(1, 2 ** 31 - 1);
@@ -1806,7 +1815,7 @@
         <div style="height:100%;width:${(G.day / DAYS_PER_WEEK) * 100}%;background:${G.day >= DAYS_PER_WEEK ? "#ff4444" : "var(--mint)"};transition:width 300ms;"></div>
       </div>
       <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;">
-        Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}⚡</b><br>
+        Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}/${currentEnergyMax()}⚡</b><br>
         Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
         Raymond collects <b>${fmt$(weeklyRent())}</b> rent when the week ends ($10 × week ${G.week}).<br>
         Current cash: <b>${fmt$(G.cash)}</b><br>
@@ -2004,7 +2013,7 @@
     play("thud");
     if (G.day >= DAYS_PER_WEEK) { endWeek(); return; }
     G.day += 1;
-    G.energy = currentEnergyMax();
+    refillEnergy();
     if (G.day === 3 && G.week === 1) toast("🥤 FULL ENERGY DRINKS now in the shop!");
     toast(`🌙 Day ${G.day} begins.`);
     scheduleSave();
@@ -2030,7 +2039,7 @@
     const red = Math.floor(s.earned / 200);
     G.redPennies += red;
     const finishedWeek = G.week;
-    G.week += 1; G.day = 1; G.energy = currentEnergyMax();
+    G.week += 1; G.day = 1; refillEnergy();
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     play("win"); shake(); flash();
 
@@ -2064,10 +2073,11 @@
 
   function buyDrink(full) {
     const d = full ? FULL_DRINK : HALF_DRINK;
+    G.energy = normalizeEnergy();
     if (G.cash < d.cost || G.energy >= currentEnergyMax() || (full && !fullDrinkAvailable())) return false;
     const before = G.energy;
     G.cash -= d.cost;
-    G.energy = Math.min(currentEnergyMax(), G.energy + d.energy);
+    G.energy = normalizeEnergy(G.energy + d.energy);
     play("buy");
     toast(`🥤 ${full ? "FULL" : "HALF"} ENERGY DRINK: +${G.energy - before}⚡`);
     scheduleSave();
@@ -2092,7 +2102,7 @@
     if (!item || G.beddingLevel >= item.level || G.week < item.unlockWeek || G.cash < item.cost) return;
     G.cash -= item.cost;
     G.beddingLevel = item.level;
-    G.energy = currentEnergyMax();
+    refillEnergy();
     play("buy"); moneyBurst();
     toast(`${item.name}: max energy is now ${item.energyMax}⚡.`);
     scheduleSave();
@@ -2151,9 +2161,10 @@
   }
 
   function buyRecharge() {
+    G.energy = normalizeEnergy();
     if (G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax()) return;
     G.redPennies -= RED_RECHARGE_COST;
-    G.energy = currentEnergyMax();
+    refillEnergy();
     play("buy");
     toast(`⚡ FULL RECHARGE for 🔴 ${RED_RECHARGE_COST}.`);
     renderTopbar(); renderShop(); scheduleSave();
@@ -2182,7 +2193,7 @@
     G.setCounts = collectionModel.normalizeCollection({});
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.energy = ENERGY_MAX; G.printers = 0; G.beddingLevel = 0;
+    G.week = 1; G.day = 1; G.printers = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.marketPulse = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
