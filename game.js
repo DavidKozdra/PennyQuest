@@ -394,6 +394,13 @@
     const r = el.getBoundingClientRect();
     burstAt(r.left + r.width / 2, r.top + r.height / 2, opts);
   }
+  let lastPointer = { x: innerWidth / 2, y: innerHeight / 2 };
+  document.addEventListener("pointerdown", (e) => { lastPointer = { x: e.clientX, y: e.clientY }; });
+  function moneyBurst() {
+    burstAt(lastPointer.x, lastPointer.y, { count: 18, color: "#00ff9d", speed: 160, size: 5 });
+    burstAt(lastPointer.x, lastPointer.y, { count: 8, color: "#ffd700", speed: 110, size: 4 });
+  }
+
   function copperExplosion(el) {
     const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -624,16 +631,6 @@
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY 🌙</button>
                 </div>
               </div>
-              <div style="flex:1;min-width:16.25rem;background:#fff7d6;border:0.25rem solid #1a0f08;padding:0.75rem;box-shadow:0.25rem 0.25rem 0 #000;color:#3a2510;">
-                <div style="font-family:'Press Start 2P';font-size:0.625rem;margin-bottom:0.5rem;color:#1a0f08;">THE GOAL</div>
-                <div style="font-size:1.125rem;line-height:1.25;">
-                  1. Buy rolls for <b>$0.50</b> — crack them open<br>
-                  2. Each penny = Year / Grade / Error / Auth / Demand<br>
-                  3. Read each penny <b>or COLLECT ALL</b> to skip ahead<br>
-                  4. Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+<br>
-                  <span style="background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.375rem;">Rolls cost ${CRACK_ENERGY}⚡. End the day when you're spent. Raymond collects flat rent weekly — it doubles every month.</span>
-                </div>
-              </div>
             </div>
             <div id="counter-statgrid" style="margin-top:1.125rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(8.75rem,1fr));gap:0.625rem;"></div>
           </div>
@@ -644,9 +641,78 @@
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
       return s;
     },
-    show() { renderCounter(); },
+    show() {
+      renderCounter();
+      if (!G.settings.tutorialSeen) showTutorial();
+    },
     hide() { if (counterIdleSprite) { counterIdleSprite.stop(); counterIdleSprite = null; } },
   });
+
+  const TUTORIAL_STEPS = [
+    ["🐻 WELCOME TO THE TABLE", "Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a roll costs <b>${CRACK_ENERGY}⚡</b> — when you're out of energy, END DAY and start fresh."],
+    ["🪙 READING PENNIES", "Every penny has a Year, Grade, Error, Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
+    ["💰 WHAT'S IT WORTH", "Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+. Watch the market — copper hype multiplies every find."],
+    ["🏠 RAYMOND'S RENT", "Raymond collects flat rent at week's end — <b>$10</b>, doubling every month. Can't pay? It becomes debt. Red Pennies 🔴 can bail you out."],
+    ["🔴 RED PENNIES", "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond can't take these."],
+  ];
+
+  function showTiredModal() {
+    if (document.querySelector(".modal-wrap")) return;
+    play("thud");
+    const canHalf = G.cash >= HALF_DRINK.cost;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:24rem;width:100%;text-align:center;">
+        <div style="font-size:3rem;">😴</div>
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;color:#1a0f08;">TOO TIRED</div>
+        <div style="font-family:'VT323';font-size:1.25rem;line-height:1.3;color:#3a2510;">
+          ${G.energy}⚡ left — cracking a roll takes ${CRACK_ENERGY}⚡.<br>Sleep it off, or chug something.
+        </div>
+        <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
+          <button id="tired-sleep" style="background:#1a0f08;color:#f4e4bc;">END DAY 🌙</button>
+          ${canHalf ? `<button id="tired-drink" style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ (+${HALF_DRINK.energy}⚡)</button>` : ``}
+          <button id="tired-cancel">KEEP BROWSING</button>
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.querySelector("#tired-sleep").addEventListener("click", () => { wrap.remove(); endDay(); });
+    const dr = wrap.querySelector("#tired-drink");
+    if (dr) dr.addEventListener("click", () => { wrap.remove(); buyDrink(false); });
+    wrap.querySelector("#tired-cancel").addEventListener("click", () => { wrap.remove(); play("pop"); });
+  }
+
+  function showTutorial() {
+    let step = 0;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    const render = () => {
+      const [title, body] = TUTORIAL_STEPS[step];
+      const last = step === TUTORIAL_STEPS.length - 1;
+      wrap.innerHTML = `
+        <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:26rem;width:100%;text-align:center;">
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">${title}</div>
+          <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;color:#3a2510;text-align:left;">${body.replace("${CRACK_ENERGY}", String(CRACK_ENERGY))}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.5rem;margin-top:0.75rem;opacity:.6;">${step + 1} / ${TUTORIAL_STEPS.length}</div>
+          <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;">
+            <button id="tut-skip">SKIP</button>
+            <button id="tut-next" style="background:var(--accent);color:white;">${last ? "LET'S GO 🔨" : "NEXT ▶"}</button>
+          </div>
+        </div>`;
+      wrap.querySelector("#tut-skip").addEventListener("click", done);
+      wrap.querySelector("#tut-next").addEventListener("click", () => {
+        play("pop");
+        if (last) done(); else { step += 1; render(); }
+      });
+    };
+    const done = () => {
+      wrap.remove();
+      G.settings.tutorialSeen = true;
+      scheduleSave();
+    };
+    render();
+    overlayRoot.appendChild(wrap);
+  }
 
   function renderCounter() {
     const scr = screensCtl.screens.counter; if (!scr || !scr.container) return;
@@ -664,6 +730,7 @@
     buy.style.background = G.cash >= ROLL_COST ? "var(--copper)" : "";
     buy.style.color = G.cash >= ROLL_COST ? "white" : "";
     el.querySelector("#btn-crack").disabled = G.rolls <= 0;
+    el.querySelector("#btn-end-day").style.animation = G.energy < CRACK_ENERGY ? "rollShake 0.8s infinite" : "";
     const prem = el.querySelector("#btn-crack-prem");
     prem.style.display = G.premiumRolls > 0 ? "" : "none";
     prem.textContent = `CRACK PREMIUM 💎 (${G.premiumRolls})`;
@@ -1033,7 +1100,7 @@
   function buyRoll() {
     if (G.cash < ROLL_COST) return;
     G.cash -= ROLL_COST; G.rolls += 1;
-    play("buy"); flash();
+    play("buy"); moneyBurst();
     renderTopbar(); renderCounter(); scheduleSave();
   }
 
@@ -1043,7 +1110,7 @@
       if (G.openRoll) gsm.setState("open");
       return;
     }
-    if (G.energy < CRACK_ENERGY) { toast("⚡ TOO TIRED. End the day or grab an energy drink."); return; }
+    if (G.energy < CRACK_ENERGY) { showTiredModal(); return; }
     G.energy -= CRACK_ENERGY;
     G.weekStats.rolls += 1;
     if (premium) G.premiumRolls -= 1; else G.rolls -= 1;
@@ -1091,7 +1158,7 @@
     if (G.cash < cost) return;
     G.cash -= cost;
     G.upgrades[key] += 1;
-    play("buy"); flash();
+    play("buy"); moneyBurst();
     renderTopbar(); renderShop(); scheduleSave();
   }
 
@@ -1355,6 +1422,7 @@
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="set-cashout" ${cashRed <= 0 ? "disabled" : ""} style="background:#cc3322;color:white;">CASH OUT — ${fmt$(CASH_OUT_RATE)} → 🔴 1 (get ${cashRed})</button>
         <button id="set-reset" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
+        <button id="set-tutorial">PLAY TUTORIAL 📖</button>
       </div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VOLUME</div>
@@ -1390,6 +1458,7 @@
       body.querySelector("#set-scale-num").textContent = `${sc.value}%`;
       applySettings(); scheduleSave();
     });
+    body.querySelector("#set-tutorial").addEventListener("click", showTutorial);
     body.querySelector("#set-flash").addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
     body.querySelector("#set-motion").addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
   }
@@ -1566,7 +1635,7 @@
     if (G.cash < PREMIUM_COST) return;
     G.cash -= PREMIUM_COST;
     G.premiumRolls += 1;
-    play("buy"); flash();
+    play("buy"); moneyBurst();
     toast("💎 PREMIUM PACK. Raymond hand-picked these. Allegedly.");
     renderTopbar(); renderShop(); scheduleSave();
     if (gsm.is("counter")) renderCounter();
@@ -1578,7 +1647,7 @@
     if (!confirm(`Cash out ${fmt$(red * CASH_OUT_RATE)} for 🔴 ${red} Red Pennies?`)) return;
     G.cash -= red * CASH_OUT_RATE;
     G.redPennies += red;
-    play("cash"); flash();
+    play("cash"); moneyBurst();
     toast(`🔴 CASHED OUT: +${red} Red Pennies`);
     scheduleSave();
     refreshAll();
@@ -1593,7 +1662,7 @@
     if (!confirm(`Trade 🔴 ${cost} Red Pennies to clear your ${fmt$(G.debt)} debt? Raymond forgives the other half. He likes the red ones.`)) return;
     G.redPennies -= cost;
     G.debt = 0;
-    play("cash"); flash();
+    play("cash"); moneyBurst();
     toast(`🔴 DEBT CLEARED. Raymond pockets the reds and says nothing.`);
     scheduleSave(); refreshAll();
   }
@@ -1602,7 +1671,7 @@
     if (G.redPennies < RED_PREMIUM_COST) return;
     G.redPennies -= RED_PREMIUM_COST;
     G.premiumRolls += 1;
-    play("buy"); flash();
+    play("buy"); moneyBurst();
     toast(`💎 Premium pack for 🔴 ${RED_PREMIUM_COST}. Raymond respects the red.`);
     renderTopbar(); renderShop(); scheduleSave();
   }
@@ -1620,7 +1689,7 @@
     if (G.week < 2 || G.cash < PRINTER_COST) return;
     G.cash -= PRINTER_COST;
     G.printers += 1;
-    play("buy"); flash();
+    play("buy"); moneyBurst();
     toast(`🖨️ Penny printer installed. ${PRINTER_PENNIES_PER_DAY} pennies a night, ${PRINTER_PENNY_VALUE}¢ each.`);
     renderTopbar(); renderShop(); scheduleSave();
   }
