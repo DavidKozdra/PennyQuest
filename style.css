@@ -110,3 +110,10 @@
     .chip{font-size:8px;}
     .brand{display:none;}
   }
+
+  /* accessibility: reduce motion */
+  body.reduce-motion .vortex{animation:none;opacity:.12 !important;}
+  body.reduce-motion .vortex::after{animation:none;}
+  body.reduce-motion .pcard .holo{animation:none;}
+  body.reduce-motion .scanlines{display:none;}
+  body.reduce-motion .roll-rect{animation:none !important;}

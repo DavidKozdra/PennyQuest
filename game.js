@@ -12,7 +12,6 @@
   const { GameStateManager }      = KE.Core.gameStateManager;
   const { UIScreenController }    = KE.Core.uiScreenController;
   const { SeededRNG, SeededStream, fnv1a } = KE.World.seededRng;
-  const { CountdownTimer }        = KE.Time.countdownTimer;
   const { SaveAPI }               = KE.SaveLoad.saveApi;
   const { createLocalStorageDriver } = KE.SaveLoad.storageDrivers;
   const { computeStageCosts }     = KE.Economy.stagedAcquisition;
@@ -90,7 +89,17 @@
   const ROLL_SIZE = 50;
   const ROLL_COST = 50;
   const LUCKY_COST = 25;
-  const WEEK_SECONDS = 90;
+  const DAYS_PER_WEEK = 7;
+  const ENERGY_MAX = 60;
+  const CRACK_ENERGY = 20;
+  const HALF_DRINK = { cost: 25, energy: 20 };
+  const FULL_DRINK = { cost: 200, energy: 26 }; // 30% more time than the half
+  const PRINTER_COST = 500;
+  const PRINTER_PENNIES_PER_DAY = 2;
+  const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
+  const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
+  const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
+  const CASH_OUT_RATE = 200; // cents per red penny when cashing out
 
   function pennyStream(rollSeed, index) {
     return new SeededStream(((rollSeed >>> 0) + index * 99991) ^ fnv1a("penny"));
@@ -102,12 +111,15 @@
    *   value = base × rarity × demandFactor × distanceFactor × holidayDemandBoost
    * mapped as demand×auth → demandFactor, grade → distanceFactor, error → holidayDemandBoost.
    */
-  function generatePenny(rollSeed, index, upgrades, forceKey) {
+  function generatePenny(rollSeed, index, upgrades, forceKey, premium) {
     const up = upgrades || {};
     const rng = pennyStream(rollSeed, index);
     const r = () => rng.random();
 
-    const keyChance = Math.min(0.25, 0.04 + (up.radar || 0) * 0.03);
+    // Basic packs are stingy; premium packs pull from a much richer pool.
+    const keyChance = Math.min(0.25, (premium ? 0.08 : 0.015) + (up.radar || 0) * 0.03);
+    const oldBand = premium ? 0.12 : 0.04;
+    const midBand = premium ? 0.35 : 0.15;
     let isKey = false, isCopper = false;
     let label = "", baseYear = 0, base = 1, rarityMod = 1;
 
@@ -126,10 +138,10 @@
       label = pickDef.label; baseYear = pickDef.year;
       base = pickDef.baseValue; rarityMod = pickDef.rarity;
       isKey = true; isCopper = true;
-    } else if (tier < keyChance + 0.08) {
+    } else if (tier < keyChance + oldBand) {
       baseYear = 1930 + Math.floor(r() * 30); label = String(baseYear);
       base = 12 + Math.floor(r() * 24); rarityMod = 1.6 + r() * 0.9; isCopper = true;
-    } else if (tier < keyChance + 0.26) {
+    } else if (tier < keyChance + midBand) {
       baseYear = 1960 + Math.floor(r() * 23); label = String(baseYear);
       base = 4 + Math.floor(r() * 6); rarityMod = 1.1 + r() * 0.5; isCopper = true;
     } else {
@@ -138,7 +150,8 @@
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
-    let gradeRoll = r() + (up.gloves || 0) * 0.08;
+    let gradeRoll = r() + (up.gloves || 0) * 0.08 + (premium ? 0.3 : 0);
+    if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
     if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
     let grade;
     if (gradeRoll < 0.1) grade = GRADES[4];
@@ -179,17 +192,21 @@
       }
     );
 
+    // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
+    const isRed = !forceKey && r() < (premium ? 0.008 : 0.003);
+
     return {
       id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
       year: label, baseYear, mint,
       grade, error, authenticator: auth,
-      marketDemand, rarityMod, base, value,
-      isKey, isCopper,
+      marketDemand, rarityMod, base,
+      value: isRed ? RED_PENNY_VALUE : value,
+      isKey, isCopper, isRed,
     };
   }
 
-  function generateRoll(rollSeed, upgrades) {
-    return Array.from({ length: ROLL_SIZE }, (_, i) => generatePenny(rollSeed, i, upgrades));
+  function generateRoll(rollSeed, upgrades, premium) {
+    return Array.from({ length: ROLL_SIZE }, (_, i) => generatePenny(rollSeed, i, upgrades, false, premium));
   }
 
   function computeBreakdown(pennies) {
@@ -231,7 +248,11 @@
     collection: [],
     setCounts: collectionModel.normalizeCollection({}),
     upgrades: { magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 },
-    bestFind: 0, totalOpened: 0,
+    bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
+    week: 1, day: 1, energy: ENERGY_MAX,
+    redPennies: 0, printers: 0, premiumRolls: 0,
+    settings: { volume: 1, reduceFlash: false, reduceMotion: false },
+    weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
     quote: "Copper is the future, kid. Buy the dip.",
@@ -261,6 +282,10 @@
           collection: G.collection.slice(0, 400),
           setCounts: G.setCounts,
           upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
+          lifetimeEarned: G.lifetimeEarned,
+          week: G.week, day: G.day, energy: G.energy,
+          redPennies: G.redPennies, printers: G.printers, weekStats: G.weekStats,
+          premiumRolls: G.premiumRolls, settings: G.settings,
         });
       } catch (_e) {}
     }, 250);
@@ -278,6 +303,15 @@
       G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 }, data.upgrades);
       G.bestFind = data.bestFind ?? 0;
       G.totalOpened = data.totalOpened ?? 0;
+      G.lifetimeEarned = data.lifetimeEarned ?? 0;
+      G.week = data.week ?? 1;
+      G.day = data.day ?? 1;
+      G.energy = data.energy ?? ENERGY_MAX;
+      G.redPennies = data.redPennies ?? 0;
+      G.printers = data.printers ?? 0;
+      G.premiumRolls = data.premiumRolls ?? 0;
+      G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false }, data.settings);
+      G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
     } catch (_e) { return false; }
   }
@@ -303,6 +337,7 @@
     return audioCtx;
   }
   function play(id) {
+    if ((G.settings.volume ?? 1) <= 0) return;
     const def = sounds.get(id);
     if (!def) return;
     try {
@@ -312,7 +347,7 @@
           try {
             const osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = wave; osc.frequency.value = freq;
-            gain.gain.setValueAtTime(def.volume, ctx.currentTime);
+            gain.gain.setValueAtTime(def.volume * (G.settings.volume ?? 1), ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(); osc.stop(ctx.currentTime + dur);
@@ -475,8 +510,9 @@
   // Juice helpers (from demo.html)
   // -------------------------------------------------------------------------
   const scene = document.getElementById("scene");
-  function shake() { scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
-  function flash() { document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
+  function shake() { if (G.settings.reduceFlash) return; scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
+  function flash() { if (G.settings.reduceFlash) return; document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
+  function applySettings() { document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion); }
 
   const FINE_POINTER = matchMedia("(pointer:fine)").matches;
   function attachTilt(card, maxY = 22, maxX = 18) {
@@ -513,7 +549,7 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "MARKET", "DEBT"];
+  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "MARKET", "DEBT", "SETTINGS"];
 
   function makeScreen(parent) {
     const el = document.createElement("div");
@@ -527,15 +563,16 @@
   const tabrow = document.getElementById("tabrow");
 
   function renderTopbar() {
-    const secs = weekTimer.remainingSeconds();
     topbar.innerHTML = `
       <span class="brand">🐻 RAYMOND'S PENNY QUEST</span>
       <div class="chip">💰 ${fmt$(G.cash)}</div>
       <div class="chip">📦 Rolls: ${G.rolls}</div>
       <div class="chip">🏆 Best: ${fmt$(G.bestFind)}</div>
-      <div class="chip">⏳ Week: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}
-        <span class="weekbar"><div class="${secs < 15 ? "low" : ""}" style="width:${(secs / WEEK_SECONDS) * 100}%"></div></span>
+      <div class="chip">📅 Week ${G.week} • Day ${G.day}/${DAYS_PER_WEEK}</div>
+      <div class="chip">⚡ ${G.energy}
+        <span class="weekbar"><div class="${G.energy < CRACK_ENERGY ? "low" : ""}" style="width:${Math.min(100, (G.energy / ENERGY_MAX) * 100)}%"></div></span>
       </div>
+      <div class="chip" style="color:#ff6b6b;">🔴 ${G.redPennies}</div>
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
   }
 
@@ -570,6 +607,8 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-roll"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;">CRACK OPEN 🔨</button>
+                  <button id="btn-crack-prem" style="background:#7a00ff;color:white;">CRACK PREMIUM 💎</button>
+                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY 🌙</button>
                 </div>
               </div>
               <div style="flex:1;min-width:260px;background:#fff7d6;border:4px solid #1a0f08;padding:12px;box-shadow:4px 4px 0 #000;color:#3a2510;">
@@ -579,7 +618,7 @@
                   2. Each penny = Year / Grade / Error / Auth / Demand<br>
                   3. Read each penny <b>or COLLECT ALL</b> to skip ahead<br>
                   4. Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+<br>
-                  <span style="background:#1a0f08;color:#f4e4bc;padding:2px 6px;">Raymond takes 50% every 90s. Find the copper gold.</span>
+                  <span style="background:#1a0f08;color:#f4e4bc;padding:2px 6px;">Rolls cost ${CRACK_ENERGY}⚡. End the day when you're spent. Raymond takes 50% at week's end.</span>
                 </div>
               </div>
             </div>
@@ -587,7 +626,9 @@
           </div>
         </div>`;
       s.el.querySelector("#btn-buy-roll").addEventListener("click", buyRoll);
-      s.el.querySelector("#btn-crack").addEventListener("click", crackRoll);
+      s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(false));
+      s.el.querySelector("#btn-crack-prem").addEventListener("click", () => crackRoll(true));
+      s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
       return s;
     },
     show() { renderCounter(); },
@@ -610,8 +651,12 @@
     buy.style.background = G.cash >= ROLL_COST ? "var(--copper)" : "";
     buy.style.color = G.cash >= ROLL_COST ? "white" : "";
     el.querySelector("#btn-crack").disabled = G.rolls <= 0;
+    const prem = el.querySelector("#btn-crack-prem");
+    prem.disabled = G.premiumRolls <= 0;
+    prem.textContent = `CRACK PREMIUM 💎 (${G.premiumRolls})`;
     el.querySelector("#counter-statgrid").innerHTML = [
       ["Cash", fmt$(G.cash)], ["Rolls", String(G.rolls)],
+      ["Day", `W${G.week} • D${G.day}`], ["Energy", `${G.energy}⚡`],
       ["Collection", String(G.collection.length)], ["Best Find", fmt$(G.bestFind)],
     ].map(([k, v]) => `
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:10px;">
@@ -799,8 +844,11 @@
       </div>`;
     face.style.animation = "none"; void face.offsetWidth;
     face.style.animation = p.value <= 1 ? "thud 260ms ease-out" : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
-    el.querySelector("#pcard").classList.toggle("rare", p.isKey || hyped > 60);
-    el.querySelector("#key-badge").style.display = p.isKey ? "block" : "none";
+    face.style.background = p.isRed ? "radial-gradient(circle at 30% 30%, #ff9a8a 0%, #cc3322 40%, #661111 100%)" : "";
+    el.querySelector("#pcard").classList.toggle("rare", p.isKey || p.isRed || hyped > 60);
+    const badge = el.querySelector("#key-badge");
+    badge.style.display = (p.isKey || p.isRed) ? "block" : "none";
+    badge.textContent = p.isRed ? "RED!" : "KEY!";
     el.querySelector("#base-line").textContent = `BASE ${p.base}¢ × ${p.rarityMod.toFixed(1)} RARE`;
     el.querySelector("#gold-line").style.display = hyped > 60 ? "block" : "none";
     el.querySelector("#sad-line").style.display = p.value <= 1 ? "block" : "none";
@@ -866,11 +914,18 @@
 
   // ---- collect / advance ----
   function collectPenny(p) {
-    const v = Math.max(1, Math.round(p.value * G.hype));
+    const v = Math.max(1, Math.round(p.value * G.hype * (1 + G.redPennies * 0.02)));
     const kept = Object.assign({}, p, { value: v, collectedValue: v });
     G.cash += v;
     if (v > G.bestFind) G.bestFind = v;
     G.totalOpened += 1;
+    if (p.isRed) { G.redPennies += 1; toast(`🔴 RED PENNY! Worth $1 — and Raymond can't take these.`); }
+    G.lifetimeEarned += v;
+    G.weekStats.earned += v;
+    G.weekStats.opened += 1;
+    if (p.isKey) G.weekStats.keys += 1;
+    if (p.error.name !== "None") G.weekStats.errors += 1;
+    if (v > G.weekStats.best) G.weekStats.best = v;
     G.collection.unshift(kept);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
     return kept;
@@ -969,16 +1024,20 @@
     renderTopbar(); renderCounter(); scheduleSave();
   }
 
-  function crackRoll() {
-    if (G.rolls <= 0 || (G.openRoll && G.openRoll.phase !== "done")) {
+  function crackRoll(premium) {
+    premium = premium === true;
+    if ((premium ? G.premiumRolls : G.rolls) <= 0 || (G.openRoll && G.openRoll.phase !== "done")) {
       if (G.openRoll) gsm.setState("open");
       return;
     }
-    G.rolls -= 1;
+    if (G.energy < CRACK_ENERGY) { toast("⚡ TOO TIRED. End the day or grab an energy drink."); return; }
+    G.energy -= CRACK_ENERGY;
+    G.weekStats.rolls += 1;
+    if (premium) G.premiumRolls -= 1; else G.rolls -= 1;
     const seed = rollRng.int(1, 2 ** 31 - 1);
     G.openRoll = {
-      seed,
-      pennies: generateRoll(seed, G.upgrades),
+      seed, premium,
+      pennies: generateRoll(seed, G.upgrades, premium),
       index: 0, collected: [], collectedCents: 0,
       phase: "crack",
     };
@@ -997,7 +1056,7 @@
     if (missedGold) {
       p = generatePenny(seed, 1, G.upgrades, true);
     } else {
-      const v = 1 + Math.floor(marketRng.random() * 5);
+      const v = 2 + Math.floor(marketRng.random() * 2);
       p = {
         id: `lucky-${seed}`, year: String(1995 + Math.floor(marketRng.random() * 29)), baseYear: 1995,
         mint: "", grade: marketRng.random() < 0.5 ? GRADES[3] : GRADES[4],
@@ -1152,14 +1211,26 @@
         <div style="font-family:'Press Start 2P';font-size:12px;text-align:center;color:#1a0f08;">RAYMOND'S DEALS</div>
         <div style="font-family:'VT323';font-size:18px;margin-top:8px;color:#3a2510;text-align:center;font-style:italic;">"${G.quote}"</div>
         <div style="margin-top:14px;display:grid;gap:8px;">
-          <button id="shop-buy-roll" ${G.cash < ROLL_COST ? "disabled" : ""} style="background:var(--copper);color:white;">BUY ROLL - 50¢ (You have ${G.rolls})</button>
-          <button id="shop-lucky" ${G.cash < LUCKY_COST ? "disabled" : ""} style="background:#2a1a0f;color:#f4e4bc;">LUCKY STARS 25¢ — pre-opened, Raymond might've missed one</button>
+          <button id="shop-buy-roll" ${G.cash < ROLL_COST ? "disabled" : ""} style="background:var(--copper);color:white;">PENNY PACK — 50¢ · "copper gold" (you have ${G.rolls})</button>
+          <button id="shop-lucky" ${G.cash < LUCKY_COST ? "disabled" : ""} style="background:#2a1a0f;color:#f4e4bc;">RAYMOND'S LUCKY STARS — 25¢ · pre-opened, he's lazy, sometimes misses a good one</button>
+          <button id="shop-premium" ${G.cash < PREMIUM_COST ? "disabled" : ""} style="background:#7a00ff;color:white;">PREMIUM PACK — $5 · guaranteed Mints, heavy high-value pool (you have ${G.premiumRolls})</button>
+          <button id="shop-half-drink" ${G.cash < HALF_DRINK.cost ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ · +${HALF_DRINK.energy}⚡ today</button>
+          ${fullDrinkAvailable()
+            ? `<button id="shop-full-drink" ${G.cash < FULL_DRINK.cost ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — $2 · +${FULL_DRINK.energy}⚡ (30% more than the half)</button>`
+            : `<div class="chip">🥤 Full energy drink unlocks Day 3</div>`}
+          ${G.week >= 2
+            ? `<button id="shop-printer" ${G.cash < PRINTER_COST ? "disabled" : ""} style="background:#8d5a2b;color:white;">PENNY PRINTER — $5 · turns copper into ${PRINTER_PENNIES_PER_DAY} pennies/day, Raymond pays ${PRINTER_PENNY_VALUE}¢ each (own ${G.printers})</button>`
+            : `<div class="chip">🖨️ Penny printer unlocks Week 2</div>`}
         </div>
-        <div style="margin-top:12px;font-family:'VT323';font-size:16px;opacity:.7;color:#3a2510;">Lucky Stars usually $0.01–$0.05. 5% chance Raymond missed copper gold. Raymond is... not thorough.</div>
+        <div style="margin-top:12px;font-family:'VT323';font-size:16px;opacity:.7;color:#3a2510;">Lucky Stars usually $0.02–$0.03. 5% chance Raymond missed copper gold. Raymond is... not thorough.</div>
       </div>
       <div style="display:grid;gap:10px;">${upgradeRows}</div>`;
     body.querySelector("#shop-buy-roll").addEventListener("click", () => { buyRoll(); renderShop(); });
+    body.querySelector("#shop-premium").addEventListener("click", buyPremiumPack);
     body.querySelector("#shop-lucky").addEventListener("click", buyLuckyStar);
+    const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
+    const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
+    const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
     body.querySelectorAll("[data-upg]").forEach((b) => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
   }
 
@@ -1208,31 +1279,81 @@
 
   function renderDebt() {
     const scr = screensCtl.screens.debt; if (!scr || !scr.container) return;
-    const secs = weekTimer.remainingSeconds();
     scr.container.el.querySelector("#debt-body").innerHTML = `
-      <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:10px;">WEEKLY CUT</div>
+      <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:10px;">RAYMOND'S LEDGER</div>
       <div style="height:18px;background:#000;border:3px solid #000;margin-bottom:12px;">
-        <div style="height:100%;width:${(secs / WEEK_SECONDS) * 100}%;background:${secs < 20 ? "#ff4444" : "var(--mint)"};transition:width 1s linear;"></div>
+        <div style="height:100%;width:${(G.day / DAYS_PER_WEEK) * 100}%;background:${G.day >= DAYS_PER_WEEK ? "#ff4444" : "var(--mint)"};transition:width 300ms;"></div>
       </div>
-      <div style="font-family:'VT323';font-size:20px;line-height:1.25;">
-        Raymond takes <b>50%</b> of your cash every ${WEEK_SECONDS} seconds.<br>
-        Timer: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}<br>
+      <div style="font-family:'VT323';font-size:20px;line-height:1.35;">
+        Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}⚡</b><br>
+        Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
+        Raymond takes <b>50%</b> of your cash when the week ends.<br>
         Current cash: <b>${fmt$(G.cash)}</b><br>
-        ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — Raymond is watching.</span>` : ""}
+        ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — Raymond is watching.</span><br>` : ""}
+        Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — each gives <b>+2%</b> penny value, kept through resets.
       </div>
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="btn-pay-early" style="background:var(--accent);color:white;">PAY EARLY — 50%</button>
+        <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY 🌙</button>
+        <button id="btn-reset-run" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
         <button id="btn-debt-back">BACK TO TABLE</button>
       </div>
-      <div style="margin-top:14px;font-family:'VT323';font-size:16px;opacity:.7;">“You think copper grows on trees, kid? I need my cut. The market waits for no bear.” — Raymond</div>`;
-    scr.container.el.querySelector("#btn-pay-early").addEventListener("click", () => {
-      if (G.cash === 0) { G.debt += 25; }
-      else { G.cash -= Math.floor(G.cash * 0.5); }
-      weekTimer.start(WEEK_SECONDS, onRaymondCut);
-      play("thud"); flash();
-      renderTopbar(); renderDebt(); scheduleSave();
-    });
+      <div style="margin-top:14px;font-family:'VT323';font-size:16px;opacity:.7;">“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond</div>`;
+    scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
+    scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
     scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
+  }
+
+  // ---- SETTINGS screen ----
+  screensCtl.registerScreen("settings", {
+    validStates: ["settings"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div style="padding:16px;background:#14202a;min-height:70vh;"><div id="settings-body" class="pixel-border" style="max-width:560px;margin:0 auto;background:#f4e4bc;color:#1a0f08;padding:16px;"></div></div>`;
+      return s;
+    },
+    show() { renderSettings(); },
+  });
+
+  function renderSettings() {
+    const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
+    const body = scr.container.el.querySelector("#settings-body");
+    const cashRed = Math.floor(G.cash / CASH_OUT_RATE);
+    body.innerHTML = `
+      <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:12px;">SETTINGS</div>
+
+      <div style="font-family:'Press Start 2P';font-size:10px;margin:10px 0 6px;">GAME</div>
+      <div style="font-family:'VT323';font-size:18px;line-height:1.3;">
+        Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (+${G.redPennies * 2}% penny value, kept through resets)
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="set-cashout" ${cashRed <= 0 ? "disabled" : ""} style="background:#cc3322;color:white;">CASH OUT — ${fmt$(CASH_OUT_RATE)} → 🔴 1 (get ${cashRed})</button>
+        <button id="set-reset" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
+      </div>
+
+      <div style="font-family:'Press Start 2P';font-size:10px;margin:16px 0 6px;">VOLUME</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
+        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:10px;min-width:44px;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
+      </div>
+
+      <div style="font-family:'Press Start 2P';font-size:10px;margin:16px 0 6px;">ACCESSIBILITY</div>
+      <label style="display:flex;gap:8px;align-items:center;font-family:'VT323';font-size:19px;cursor:pointer;">
+        <input id="set-flash" type="checkbox" ${G.settings.reduceFlash ? "checked" : ""}> Reduce flashing & screen shake
+      </label>
+      <label style="display:flex;gap:8px;align-items:center;font-family:'VT323';font-size:19px;cursor:pointer;margin-top:6px;">
+        <input id="set-motion" type="checkbox" ${G.settings.reduceMotion ? "checked" : ""}> Reduce motion (calm background, no holo shimmer)
+      </label>`;
+    body.querySelector("#set-cashout").addEventListener("click", cashOut);
+    body.querySelector("#set-reset").addEventListener("click", resetRun);
+    const vol = body.querySelector("#set-volume");
+    vol.addEventListener("input", () => {
+      G.settings.volume = vol.value / 100;
+      body.querySelector("#set-volume-num").textContent = `${vol.value}%`;
+      scheduleSave();
+    });
+    vol.addEventListener("change", () => play("pop"));
+    body.querySelector("#set-flash").addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
+    body.querySelector("#set-motion").addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
   }
 
   // ---- INTRO overlay (engine typewriter dialogue) ----
@@ -1322,23 +1443,131 @@
   // -------------------------------------------------------------------------
   // Raymond's weekly cut (engine countdown timer) + market hype drift
   // -------------------------------------------------------------------------
-  const weekTimer = new CountdownTimer();
-  function onRaymondCut() {
-    if (gsm.is("intro")) { weekTimer.start(WEEK_SECONDS, onRaymondCut); return; }
-    if (G.cash === 0) {
-      G.debt += 50;
-      toast("🐻 NO CASH? NOW YOU OWE RAYMOND.");
-    } else {
-      const cut = Math.floor(G.cash * 0.5);
-      G.cash -= cut;
-      toast(`🐻 RAYMOND TOOK HIS CUT: ${fmt$(cut)}`);
-    }
-    play("thud"); flash(); shake();
-    renderTopbar();
-    if (gsm.is("debt")) renderDebt();
+  function fullDrinkAvailable() { return G.week > 1 || G.day >= 3; }
+  function redPenniesOnReset() { return Math.floor(G.lifetimeEarned / 500); }
+
+  function refreshAll() {
+    renderTopbar(); renderTabs();
     if (gsm.is("counter")) renderCounter();
+    if (gsm.is("shop")) renderShop();
+    if (gsm.is("debt")) renderDebt();
+    if (gsm.is("market")) renderMarket();
+    if (gsm.is("settings")) renderSettings();
+  }
+
+  function endDay() {
+    if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    if (G.printers > 0) {
+      const income = G.printers * PRINTER_PENNIES_PER_DAY * PRINTER_PENNY_VALUE;
+      G.cash += income;
+      G.lifetimeEarned += income;
+      toast(`🖨️ Printers made ${G.printers * PRINTER_PENNIES_PER_DAY} pennies → Raymond paid ${fmt$(income)}`);
+    }
+    play("thud");
+    if (G.day >= DAYS_PER_WEEK) { endWeek(); return; }
+    G.day += 1;
+    G.energy = ENERGY_MAX;
+    if (G.day === 3 && G.week === 1) toast("🥤 FULL ENERGY DRINKS now in the shop!");
+    toast(`🌙 Day ${G.day} begins.`);
     scheduleSave();
-    weekTimer.start(WEEK_SECONDS, onRaymondCut);
+    refreshAll();
+  }
+
+  function endWeek() {
+    const s = G.weekStats;
+    const cut = G.cash === 0 ? 0 : Math.floor(G.cash * 0.5);
+    if (G.cash === 0) G.debt += 50; else G.cash -= cut;
+    const red = Math.floor(s.earned / 200);
+    G.redPennies += red;
+    const finishedWeek = G.week;
+    G.week += 1; G.day = 1; G.energy = ENERGY_MAX;
+    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
+    play("win"); shake(); flash();
+
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:18px;max-width:480px;width:100%;text-align:center;">
+        <div style="font-size:48px;">🐻</div>
+        <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:10px;">WEEK ${finishedWeek} — RAYMOND INVITES YOU IN</div>
+        <div style="font-family:'VT323';font-size:20px;text-align:left;max-width:340px;margin:0 auto;line-height:1.35;">
+          Pennies opened: <b>${s.opened}</b> (${s.rolls} rolls)<br>
+          Earned: <b>${fmt$(s.earned)}</b><br>
+          Key dates: <b>${s.keys}</b> • Errors: <b>${s.errors}</b><br>
+          Best find: <b>${fmt$(s.best)}</b><br>
+          ${cut > 0
+            ? `Raymond's 50% cut: <b style="color:#ff4444;">-${fmt$(cut)}</b>`
+            : `<span style="color:#ff4444;">No cash. Raymond adds $0.50 to your debt.</span>`}<br>
+          Red Pennies earned: <b style="color:#ff6b6b;">🔴 ${red}</b>
+        </div>
+        ${G.week === 2 ? `<div style="margin-top:10px;font-family:'Press Start 2P';font-size:9px;background:#1a0f08;color:#f4e4bc;padding:8px;">NEW IN SHOP: PENNY PRINTER 🖨️</div>` : ""}
+        <div style="font-family:'VT323';font-size:17px;margin-top:10px;opacity:.8;">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : "Copper was cold this week. Do better."}"</div>
+        <div style="margin-top:14px;"><button id="week-continue" style="background:var(--accent);color:white;">START WEEK ${G.week}</button></div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.querySelector("#week-continue").addEventListener("click", () => { wrap.remove(); play("pop"); refreshAll(); });
+    scheduleSave();
+    renderTopbar();
+  }
+
+  function buyDrink(full) {
+    const d = full ? FULL_DRINK : HALF_DRINK;
+    if (G.cash < d.cost || (full && !fullDrinkAvailable())) return;
+    G.cash -= d.cost;
+    G.energy += d.energy;
+    play("buy");
+    toast(`🥤 ${full ? "FULL" : "HALF"} ENERGY DRINK: +${d.energy}⚡`);
+    renderTopbar(); renderShop(); scheduleSave();
+  }
+
+  function buyPremiumPack() {
+    if (G.cash < PREMIUM_COST) return;
+    G.cash -= PREMIUM_COST;
+    G.premiumRolls += 1;
+    play("buy"); flash();
+    toast("💎 PREMIUM PACK. Raymond hand-picked these. Allegedly.");
+    renderTopbar(); renderShop(); scheduleSave();
+    if (gsm.is("counter")) renderCounter();
+  }
+
+  function cashOut() {
+    const red = Math.floor(G.cash / CASH_OUT_RATE);
+    if (red <= 0) { toast(`Need at least ${fmt$(CASH_OUT_RATE)} to cash out.`); return; }
+    if (!confirm(`Cash out ${fmt$(red * CASH_OUT_RATE)} for 🔴 ${red} Red Pennies?`)) return;
+    G.cash -= red * CASH_OUT_RATE;
+    G.redPennies += red;
+    play("cash"); flash();
+    toast(`🔴 CASHED OUT: +${red} Red Pennies`);
+    scheduleSave();
+    refreshAll();
+  }
+
+  function buyPrinter() {
+    if (G.week < 2 || G.cash < PRINTER_COST) return;
+    G.cash -= PRINTER_COST;
+    G.printers += 1;
+    play("buy"); flash();
+    toast(`🖨️ Penny printer installed. ${PRINTER_PENNIES_PER_DAY} pennies a night, ${PRINTER_PENNY_VALUE}¢ each.`);
+    renderTopbar(); renderShop(); scheduleSave();
+  }
+
+  function resetRun() {
+    const red = redPenniesOnReset();
+    if (!confirm(`Walk away and reset? You keep your Red Pennies and gain 🔴 ${red} more. Cash, rolls, collection, upgrades and printers all reset.`)) return;
+    G.redPennies += red;
+    G.cash = 500; G.rolls = 0; G.debt = 0;
+    G.collection = [];
+    G.setCounts = collectionModel.normalizeCollection({});
+    G.upgrades = { magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 };
+    G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
+    G.week = 1; G.day = 1; G.energy = ENERGY_MAX; G.printers = 0; G.premiumRolls = 0;
+    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
+    G.openRoll = null; G.current = null;
+    play("thud"); flash(); shake();
+    toast(`🔴 FRESH START. Red Pennies: ${G.redPennies} (+${G.redPennies * 2}% penny value)`);
+    scheduleSave();
+    gsm.setState("counter");
+    refreshAll();
   }
 
   const QUOTES = [
@@ -1360,14 +1589,12 @@
   // -------------------------------------------------------------------------
   // Master loop: particles, sprites, typewriter, timer chip
   // -------------------------------------------------------------------------
-  let lastT = performance.now(), topbarAcc = 0;
+  let lastT = performance.now();
   function loop(t) {
     const dt = Math.min(100, t - lastT); lastT = t;
     fx.update(dt); drawFx();
     for (const p of [...spritePlayers]) p.tick(dt);
     tw.update(dt / 1000);
-    topbarAcc += dt;
-    if (topbarAcc > 500) { topbarAcc = 0; renderTopbar(); if (gsm.is("debt")) renderDebt(); }
     requestAnimationFrame(loop);
   }
 
@@ -1394,7 +1621,7 @@
   // -------------------------------------------------------------------------
   // Boot
   // -------------------------------------------------------------------------
-  const STATES = ["intro", "counter", "open", "collection", "shop", "market", "debt"];
+  const STATES = ["intro", "counter", "open", "collection", "shop", "market", "debt", "settings"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -1403,6 +1630,7 @@
   });
 
   const hasSave = loadSave();
+  applySettings();
   gsm.setState(hasSave ? "counter" : "intro");
   // After boot, tabs move freely between the six main screens; intro is one-way.
   gsm.setTransitionRules({ "*": TABS.map((t) => t.toLowerCase()) });
@@ -1430,7 +1658,6 @@
     screensCtl.onStateChange(gsm.getState());
   }
 
-  weekTimer.start(WEEK_SECONDS, onRaymondCut);
   renderTopbar(); renderTabs();
   requestAnimationFrame(loop);
 })();
