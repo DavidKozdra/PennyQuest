@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raymond's Penny Quest — Koz Engine Edition</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="boot">
+
+<div class="scene" id="scene">
+  <div class="vortex"></div>
+  <div class="app">
+    <header class="topbar" id="topbar"></header>
+    <nav class="tabrow" id="tabrow"></nav>
+    <main id="screens"></main>
+    <footer>RAYMOND'S PENNY QUEST v2 • KOZ ENGINE + BALATRO JUICE • NO IMAGE ASSETS • COPPER IS LIFE</footer>
+  </div>
+  <canvas id="fx"></canvas>
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+  <div id="overlay-root"></div>
+  <div class="toasts" id="toasts"></div>
+</div>
+
+<div id="boot-error" hidden>
+  <div>
+    <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:14px;">🐻 RAYMOND CAN'T FIND HIS ENGINE</div>
+    Koz_Engine_Lib failed to load. Serve this folder over HTTP:<br><br>
+    <b style="color:#00ff9d">python3 -m http.server 8000</b><br>
+    then open <b>http://localhost:8000/index.html</b>
+  </div>
+</div>
+
+<script>
+  // Only pull the engine modules this game uses.
+  window.KOZ_MODULES = [
+    "World.seededRng",
+    "Time.countdownTimer",
+    "Core.gameStateManager",
+    "Core.uiScreenController",
+    "SaveLoad.storageDrivers",
+    "SaveLoad.saveApi",
+    "Economy.stagedAcquisition",
+    "Card.cardSchema",
+    "Card.collectionModel",
+    "Items.itemFactory",
+    "VisualFX.particleSystemCore",
+    "UI.typewriterDialogue",
+    "Audio.soundRegistry",
+  ];
+</script>
+<script src="Koz_Engine_Lib/Core/koz-engine.global.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
