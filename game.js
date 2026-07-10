@@ -69,11 +69,10 @@
   // (150¢ base, ×2.2 per level — same curve as the original demo).
   function UpgradeDef(props) { Object.assign(this, props); }
   const UPGRADE_DEFS = {
-    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +4.5% error chance/lvl", icon: "🔍" },
-    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +8% grade roll/lvl",  icon: "🧤" },
-    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -12% auth threshold/lvl",        icon: "🧾" },
-    fingers:   { name: "Faster Fingers",             desc: "Opens faster. -150ms delay/lvl (1200→300ms)",      icon: "⚡" },
-    radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +3% key chance/lvl",              icon: "📡" },
+    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +4.5% error chance/lvl", icon: "magnifier" },
+    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +8% grade roll/lvl",  icon: "gloves" },
+    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -12% auth threshold/lvl",        icon: "receipt" },
+    radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +3% key chance/lvl",              icon: "radar" },
   };
   const upgradeRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(UPGRADE_DEFS, UpgradeDef)
@@ -300,8 +299,8 @@
     return penny.mint ? `${penny.year}-${penny.mint}` : String(penny.year);
   }
 
-  function revealDelayMs(upgrades) {
-    return Math.max(300, 1200 - ((upgrades && upgrades.fingers) || 0) * 150);
+  function revealDelayMs() {
+    return 350; // snappy by default — speed is not an upgrade, it's a right
   }
   // ==== PENNY CORE END ======================================================
 
@@ -313,7 +312,7 @@
     packs: { standard: 3, lucky: 0, premium: 0, certified: 0, red: 0 },
     collection: [],
     setCounts: collectionModel.normalizeCollection({}),
-    upgrades: { magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 },
+    upgrades: { magnifier: 0, gloves: 0, grader: 0, radar: 0 },
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
     redPennies: 0, printers: 0,
@@ -368,7 +367,7 @@
       G.debt = data.debt ?? 0;
       G.collection = Array.isArray(data.collection) ? data.collection : [];
       G.setCounts = collectionModel.normalizeCollection(data.setCounts || {});
-      G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 }, data.upgrades);
+      G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, radar: 0 }, data.upgrades);
       G.bestFind = data.bestFind ?? 0;
       G.totalOpened = data.totalOpened ?? 0;
       G.lifetimeEarned = data.lifetimeEarned ?? 0;
@@ -476,6 +475,136 @@
       fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
     }
     fxCtx.globalAlpha = 1;
+  }
+
+  // -------------------------------------------------------------------------
+  // Pixel icon library: hand-mapped sprites replacing emoji in chrome UI.
+  // Draw with <canvas data-icon="key"> + paintIcons(root).
+  // -------------------------------------------------------------------------
+  const ICONS = {
+    raymond: {
+      pal: { O: "#1a0f08", F: "#8d5a2b", D: "#5a3a1a", M: "#c9a86a", E: "#1a0f08", N: "#1a0f08", W: "#f4e4bc" },
+      rows: [
+        "..OO........OO..",
+        ".ODDO......ODDO.",
+        ".ODFOOOOOOOOFDO.",
+        ".OFFFFFFFFFFFFO.",
+        "OFFFFFFFFFFFFFFO",
+        "OFWEFFFFFFFFEWFO",
+        "OFEEFFFFFFFFEEFO",
+        "OFFFFFMMMMFFFFFO",
+        "OFFFFMMMMMMFFFFO",
+        "OFFFFMNNNNMFFFFO",
+        "OFFFFMMMMMMFFFFO",
+        "OFFFFFMMMMFFFFFO",
+        ".OFFFFFFFFFFFFO.",
+        ".OFFFFFFFFFFFFO.",
+        "..OOFFFFFFFFOO..",
+        "....OOOOOOOO....",
+      ],
+    },
+    magnifier: {
+      pal: { O: "#1a0f08", G: "#a8d8ff", H: "#e8f4ff", B: "#8d5a2b" },
+      rows: [
+        "..OOOO......",
+        ".OGGGGO.....",
+        "OGHGGGGO....",
+        "OGGGGGGO....",
+        "OGGGGGGO....",
+        ".OGGGGO.....",
+        "..OOOOB.....",
+        ".....OBB....",
+        "......OBB...",
+        ".......OBB..",
+        "........OBO.",
+        ".........O..",
+      ],
+    },
+    gloves: {
+      pal: { O: "#1a0f08", B: "#a8d8ff", H: "#e8f4ff", C: "#5a8ab8" },
+      rows: [
+        "..OO....OO..",
+        ".OBBO..OBBO.",
+        ".OBHBO.OBHBO",
+        "OBBBBO.OBBBO",
+        "OBBBBOOOBBBO",
+        "OBBBBBOBBBBO",
+        ".OBBBBOBBBBO",
+        ".OBBBBOBBBO.",
+        "..OBBBOBBO..",
+        "..OCCCOCCO..",
+        "..OCCCOCCO..",
+        "...OOO.OO...",
+      ],
+    },
+    receipt: {
+      pal: { O: "#1a0f08", W: "#f4e4bc", L: "#8d5a2b", R: "#cc3322" },
+      rows: [
+        ".OOOOOOOO...",
+        ".OWWWWWWO...",
+        ".OWLLLWWO...",
+        ".OWWWWWWO...",
+        ".OWLLLLWO...",
+        ".OWWWWWWO...",
+        ".OWLLWWWO...",
+        ".OWWWWWWO...",
+        ".OWLLLWRO...",
+        ".OWWWWRRO...",
+        ".OWOWOWOO...",
+        "............",
+      ],
+    },
+    radar: {
+      pal: { O: "#1a0f08", D: "#2a1a0f", G: "#00ff9d", H: "#bfffe4" },
+      rows: [
+        ".......G....",
+        "......G.....",
+        ".OOOOG......",
+        "ODDDOO......",
+        "ODDDDHO.....",
+        "ODDDDDO.....",
+        ".ODDDO......",
+        "..ODO.......",
+        "..ODO.......",
+        ".ODDDO......",
+        "OODDDOO.....",
+        "OOOOOOO.....",
+      ],
+    },
+    redpenny: {
+      pal: { O: "#4a0808", R: "#cc3322", H: "#ff6b6b", W: "#ffc0c0" },
+      rows: [
+        "...OOOO...",
+        ".OORRRROO.",
+        ".ORRRRRRO.",
+        "ORRWRRRRRO",
+        "ORWRRRRRRO",
+        "ORRRRRRHRO",
+        "ORRRRRHHRO",
+        ".ORRRRRRO.",
+        ".OORRRROO.",
+        "...OOOO...",
+      ],
+    },
+  };
+  function pixelIcon(key, sizeRem, extra) {
+    const def = ICONS[key];
+    const cols = def.rows[0].length, rowsN = def.rows.length;
+    return `<canvas data-icon="${key}" width="${cols}" height="${rowsN}" style="width:${sizeRem}rem;height:${(sizeRem * rowsN / cols).toFixed(3)}rem;image-rendering:pixelated;${extra || ""}"></canvas>`;
+  }
+  function paintIcons(root) {
+    root.querySelectorAll("canvas[data-icon]").forEach((cv) => {
+      const def = ICONS[cv.dataset.icon];
+      if (!def || cv.dataset.painted) return;
+      cv.dataset.painted = "1";
+      const c = cv.getContext("2d");
+      def.rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          const col = def.pal[row[x]];
+          if (col) { c.fillStyle = col; c.fillRect(x, y, 1, 1); }
+        }
+      });
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -694,8 +823,9 @@
       <div class="chip">⚡ ${G.energy}
         <span class="weekbar"><div class="${G.energy < CRACK_ENERGY ? "low" : ""}" style="width:${Math.min(100, (G.energy / ENERGY_MAX) * 100)}%"></div></span>
       </div>
-      <div class="chip" style="color:#ff6b6b;">🔴 ${G.redPennies}</div>
+      <div class="chip" style="color:#ff6b6b;display:inline-flex;align-items:center;gap:0.375rem;">${pixelIcon("redpenny", 1)} ${G.redPennies}</div>
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
+    paintIcons(topbar);
   }
 
   function renderTabs() {
@@ -1154,7 +1284,7 @@
     clearTimeout(advanceTimer);
     advanceTimer = setTimeout(() => {
       if (G.openRoll === roll && roll.phase === "reveal") revealPenny(next);
-    }, revealDelayMs(G.upgrades));
+    }, revealDelayMs());
   }
 
   function collectAllAndContinue() {
@@ -1398,7 +1528,7 @@
       const maxed = lvl >= 5;
       return `
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
-          <div style="font-size:1.75rem;">${def.icon}</div>
+          ${pixelIcon(def.icon, 2.25, "flex-shrink:0;")}
           <div style="flex:1;">
             <div style="font-family:'Press Start 2P';font-size:0.625rem;">${def.name} [${lvl}/5]</div>
             <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${def.desc}</div>
@@ -1408,7 +1538,7 @@
     }).join("");
     body.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;">
-        <div style="font-size:3rem;text-align:center;">🐻‍❄️</div>
+        <div style="text-align:center;">${pixelIcon("raymond", 4.5)}</div>
         <div style="font-family:'Press Start 2P';font-size:0.75rem;text-align:center;color:#1a0f08;">RAYMOND'S DEALS</div>
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.5rem;color:#3a2510;text-align:center;font-style:italic;">"${G.quote}"</div>
         <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
@@ -1423,7 +1553,7 @@
         </div>
 
         <div style="margin-top:0.875rem;border-top:0.1875rem dashed #1a0f08;padding-top:0.625rem;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#cc3322;">🔴 RED PENNY CORNER (you have ${G.redPennies})</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#cc3322;display:flex;align-items:center;gap:0.5rem;">${pixelIcon("redpenny", 1.25)} RED PENNY CORNER (you have ${G.redPennies})</div>
           <div style="margin-top:0.5rem;display:grid;gap:0.5rem;">
             <button id="shop-red-pack" ${G.redPennies < RED_PREMIUM_COST ? "disabled" : ""} style="background:#7a1010;color:white;">RED PACK — 🔴 ${RED_PREMIUM_COST} · premium pool, 5× red odds</button>
             <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= ENERGY_MAX ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — 🔴 ${RED_RECHARGE_COST} · energy back to ${ENERGY_MAX}⚡</button>
@@ -1439,6 +1569,7 @@
     body.querySelector("#shop-red-recharge").addEventListener("click", buyRecharge);
     const bo = body.querySelector("#shop-red-bailout"); if (bo) bo.addEventListener("click", bailOut);
     body.querySelectorAll("[data-upg]").forEach((b) => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
+    paintIcons(body);
   }
 
   // ---- MARKET screen ----
@@ -1595,7 +1726,7 @@
         <div class="modal-wrap">
           <div class="paper-bg pixel-border" style="max-width:35rem;width:100%;padding:1.25rem;">
             <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap;">
-              <div style="font-size:4rem;line-height:1;filter:contrast(1.2);">🐻</div>
+              ${pixelIcon("raymond", 5)}
               <div style="flex:1;min-width:13.75rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">RAYMOND THE BEAR</div>
                 <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
@@ -1605,6 +1736,7 @@
             </div>
           </div>
         </div>`;
+      paintIcons(s.el);
       return s;
     },
     show() { renderIntro(); },
@@ -1716,7 +1848,7 @@
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:30rem;width:100%;text-align:center;">
-        <div style="font-size:3rem;">🐻</div>
+        <div style="display:flex;justify-content:center;">${pixelIcon("raymond", 4)}</div>
         <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;">WEEK ${finishedWeek} — RAYMOND INVITES YOU IN</div>
         <div style="font-family:'VT323';font-size:1.25rem;text-align:left;max-width:21.25rem;margin:0 auto;line-height:1.35;">
           Pennies opened: <b>${s.opened}</b> (${s.rolls} rolls)<br>
@@ -1733,6 +1865,7 @@
         <div style="margin-top:0.875rem;"><button id="week-continue" style="background:var(--accent);color:white;">START WEEK ${G.week}</button></div>
       </div>`;
     overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
     wrap.querySelector("#week-continue").addEventListener("click", () => { wrap.remove(); play("pop"); refreshAll(); });
     scheduleSave();
     renderTopbar();
@@ -1800,7 +1933,7 @@
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
-    G.upgrades = { magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 };
+    G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.energy = ENERGY_MAX; G.printers = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
