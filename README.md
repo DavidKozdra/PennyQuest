@@ -31,17 +31,31 @@ port will restore your run.
   crack costs energy; when you run out, **End Day**.
 - **Collection** — every penny you've kept, filterable by key date / error / mint. Grades run
   from *Mint* down to *GOD DAMN IT GOD DAMN IT*.
+
+  ![Collection grid](docs/screenshots/collection.png)
+
 - **Shop** — upgrades (magnifier, gloves, grader contact, copper radar), energy drinks,
   printers, and the higher-tier empire buildings as they unlock.
+
+  ![Raymond's deals](docs/screenshots/shop.png)
+
 - **Market** — the copper speculation index. Hype multiplies every find and drifts on a timer;
   you can spend on marketing (press releases, endorsements) to push it — with escalating cost
   and eventual blowback.
+
+  ![Copper speculation market](docs/screenshots/market.png)
+
 - **Crew** — hired workers (unlocks after week 5) who crack packs for you using pipe currency.
 - **Debt** — Raymond's ledger. He collects weekly rent that doubles monthly. **Reset Run**
   walks away with only your red pennies (a prestige currency worth +2% penny value each,
   kept across resets).
+
+  ![Raymond's ledger](docs/screenshots/debt.png)
+
 - **Settings** — cash out red pennies, volume, UI scale, and accessibility toggles (reduced
   flashing / motion).
+
+  ![Settings](docs/screenshots/settings.png)
 
 Energy caps at 60 and rises with bedding upgrades. Weekly goals scale with the week number and
 your starting cash. Much of the tuning (cost ratios, drop odds, unlock weeks) lives as named

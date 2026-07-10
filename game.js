@@ -943,7 +943,7 @@
   function pixelIcon(key, sizeRem, extra) {
     const def = ICONS[key];
     const cols = def.rows[0].length, rowsN = def.rows.length;
-    return `<canvas data-icon="${key}" width="${cols}" height="${rowsN}" style="width:${sizeRem}rem;height:${(sizeRem * rowsN / cols).toFixed(3)}rem;image-rendering:pixelated;${extra || ""}"></canvas>`;
+    return `<canvas data-icon="${key}" width="${cols}" height="${rowsN}" aria-hidden="true" style="width:${sizeRem}rem;height:${(sizeRem * rowsN / cols).toFixed(3)}rem;image-rendering:pixelated;${extra || ""}"></canvas>`;
   }
   function paintIcons(root) {
     root.querySelectorAll("canvas[data-icon]").forEach((cv) => {
@@ -969,7 +969,7 @@
   }
 
   function packMiniIcon(key, extra) {
-    return `<canvas data-pack-icon="${key}" width="26" height="18" style="width:2.5rem;height:1.73rem;image-rendering:pixelated;${extra || ""}"></canvas>`;
+    return `<canvas data-pack-icon="${key}" width="26" height="18" aria-hidden="true" style="width:2.5rem;height:1.73rem;image-rendering:pixelated;${extra || ""}"></canvas>`;
   }
   function paintPackIcons(root) {
     root.querySelectorAll("canvas[data-pack-icon]").forEach((cv) => {
@@ -1528,8 +1528,21 @@
   function makeScreen(parent) {
     const el = document.createElement("div");
     el.className = "screen";
+    el.setAttribute("role", "region");
+    el.setAttribute("tabindex", "-1");
+    el.setAttribute("aria-hidden", "true");
     parent.appendChild(el);
-    return { el, show() { el.classList.add("on"); }, hide() { el.classList.remove("on"); } };
+    return {
+      el,
+      show() {
+        el.classList.add("on");
+        el.setAttribute("aria-hidden", "false");
+      },
+      hide() {
+        el.classList.remove("on");
+        el.setAttribute("aria-hidden", "true");
+      },
+    };
   }
 
   // ---- Topbar / tabs ----
@@ -1541,17 +1554,26 @@
     const brandWave = [...brandText].map((ch, i) => (
       `<span style="animation-delay:${(i * 0.045).toFixed(3)}s;">${ch === " " ? "&nbsp;" : escapeHtml(ch)}</span>`
     )).join("");
+    const goal = weeklyRent();
+    const goalPct = goal > 0 ? Math.min(100, (G.cash / goal) * 100) : 100;
+    const goalMet = G.cash >= goal;
     topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip">${icon("cash")} ${fmt$(G.cash)}</div>
+      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly goal">
+        <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
+        <span class="goalbar${goalMet ? " met" : ""}">
+          <span class="goalbar-fill" style="width:${goalPct}%"></span>
+          <span class="goalbar-label">${icon("goal")} ${fmt$(goal)}</span>
+        </span>
+        <span class="chip-sep"></span>
+        <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
+      </div>
       <div class="chip">${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}</div>
-      <div class="chip">${icon("trophy")} Best: ${fmt$(G.bestFind)}</div>
-      <div class="chip">${icon("calendar")} Week ${G.week} • Day ${G.day}/${DAYS_PER_WEEK}</div>
-      <div class="chip">${icon("goal")} Goal: ${fmt$(weeklyRent())}</div>
-      <div class="chip">${icon("energy")} ${G.energy}/${currentEnergyMax()}
+      <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
+        <span class="chip-sep"></span>
+        ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < CRACK_ENERGY ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
-      <div class="chip" style="color:#ff6b6b;display:inline-flex;align-items:center;gap:0.375rem;">${pixelIcon("redpenny", 1)} ${G.redPennies}</div>
       ${G.crewUnlocked ? `<div class="chip">${icon("pipe")} Pipes: ${G.pipes}</div>` : ""}
       ${G.crewUnlocked ? `<div class="chip">Crew: ${G.pennyWorkers.length}</div>` : ""}
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
@@ -1560,13 +1582,19 @@
 
   function renderTabs() {
     tabrow.innerHTML = "";
+    tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost")) return;
     for (const t of TABS) {
       if (t === "CREW" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
+      const state = t.toLowerCase();
       b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
-      if (gsm.is(t.toLowerCase())) b.classList.add("active");
-      b.addEventListener("click", () => { play("pop"); gsm.setState(t.toLowerCase()); });
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", gsm.is(state) ? "true" : "false");
+      b.setAttribute("aria-controls", "screens");
+      if (gsm.is(state)) b.classList.add("active");
+      b.addEventListener("click", () => { play("pop"); gsm.setState(state); });
       tabrow.appendChild(b);
     }
   }
@@ -1586,15 +1614,15 @@
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
-                <canvas id="counter-sprite" width="256" height="176" style="width:16rem;height:11rem;"></canvas>
+                <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" style="width:16rem;height:11rem;"></canvas>
                 <div style="display:flex;align-items:stretch;gap:0.5rem;">
-                  <button id="pack-prev" style="min-width:2.75rem;">◀</button>
+                  <button id="pack-prev" aria-label="Previous penny roll pack" style="min-width:2.75rem;">◀</button>
                   <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
                     <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
-                  <button id="pack-next" style="min-width:2.75rem;">▶</button>
+                  <button id="pack-next" aria-label="Next penny roll pack" style="min-width:2.75rem;">▶</button>
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-pack"></button>
@@ -1762,7 +1790,7 @@
 
           <div id="open-crack" style="display:none;text-align:center;padding:2.5rem 0;">
             <div id="crack-title" class="crack-wave"></div>
-            <canvas id="crack-sprite" width="384" height="264" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
+            <canvas id="crack-sprite" width="384" height="264" role="img" aria-label="Animated penny roll opening" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
           </div>
 
           <div id="open-active" style="max-width:56.25rem;margin:0 auto;position:relative;display:none;">
@@ -3892,6 +3920,7 @@
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
+    screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
   });
