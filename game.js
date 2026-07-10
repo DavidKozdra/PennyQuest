@@ -106,8 +106,8 @@
   const DAYS_PER_WEEK = 7;
   const ENERGY_MAX = 60;
   const BEDDING_UPGRADES = [
-    { level: 1, name: "RAYMOND'S PILLOW", cost: 10000, unlockWeek: 3, energyMax: 95, desc: "Raymond sells you his pillow. Max energy becomes 95⚡." },
-    { level: 2, name: "BETTER BED", cost: 50000, unlockWeek: 4, energyMax: 120, desc: "A real bed for long penny nights. Max energy becomes 120⚡." },
+    { level: 1, name: "RAYMOND'S PILLOW", cost: 10000, unlockWeek: 3, energyMax: 95, desc: `Raymond sells you his pillow. Max energy becomes 95${icon("energy")}.` },
+    { level: 2, name: "BETTER BED", cost: 50000, unlockWeek: 4, energyMax: 120, desc: `A real bed for long penny nights. Max energy becomes 120${icon("energy")}.` },
   ];
   const CRACK_ENERGY = 20;
   const HALF_DRINK = { cost: 25, energy: 20 };
@@ -252,7 +252,7 @@
     standard: {
       name: "COPPER GOLD", cost: ROLL_COST, currency: "cash", size: 50, energy: CRACK_ENERGY, unlockWeek: 1,
       colors: ["#8d5a2b", "#e8c07a"],
-      desc: "50 street pennies. Raymond's bread and butter.",
+      desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
     },
     lucky: {
       name: "LUCKY STARS", cost: LUCKY_COST, currency: "cash", size: 5, energy: 5, unlockWeek: 1,
@@ -277,7 +277,7 @@
     bankbox: {
       name: "BANK BOX", cost: 7500, currency: "cash", size: 100, energy: 35, unlockWeek: 5, unlockContractTier: 4,
       colors: ["#1f4c5c", "#8bd3e6"],
-      desc: "A brick of banked pennies. Big energy, steady volume.",
+      desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
       name: "BASEMENT MOLD", cost: 1200, currency: "cash", size: 40, energy: 16, unlockWeek: 4,
@@ -1330,6 +1330,12 @@
   function crewPackKeys() {
     return Object.keys(PACKS).filter((key) => PACKS[key].currency === "cash" && packUnlocked(key));
   }
+  function grantDebtReliefPack() {
+    const choices = crewPackKeys();
+    const key = choices.length ? choices[Math.floor(marketRng.random() * choices.length)] : "standard";
+    G.packs[key] = (G.packs[key] || 0) + 1;
+    return key;
+  }
   function normalizePennyWorkers(workers) {
     if (!Array.isArray(workers)) return [];
     return workers.map((raw, index) => {
@@ -1614,11 +1620,12 @@
   });
 
   const TUTORIAL_STEPS = [
-    [`${icon("bear")} WELCOME TO THE TABLE`, "Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a roll costs <b>${CRACK_ENERGY}⚡</b> — when you're out of energy, END DAY and start fresh."],
+    [`${icon("bear")} RAYMOND'S COPPER PLAY`, "The government stopped printing pennies, so Raymond is obsessed with copper cents. Banks still hand them out at face value. Old copper can sell for more than one cent."],
+    [`${icon("pack")} BANK ROLLS`, `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a roll costs <b>${CRACK_ENERGY}${icon("energy")}</b>. When you're out of energy, END DAY and start fresh.`],
     [`${icon("penny")} READING PENNIES`, "Every penny has a Year, Grade, Error, Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
-    [`${icon("cash")} WHAT'S IT WORTH`, "Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+. Watch the market — copper hype multiplies every find."],
-    [`${icon("house")} RAYMOND'S GOAL`, "Raymond sets a weekly copper goal, then collects it at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}."],
-    [`${icon("redpenny2")} RED PENNIES`, "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond can't take these."],
+    [`${icon("cash")} COPPER SPREAD`, "You pay the bank one cent per penny. Raymond sells the copper, key dates, errors, and hype for more. Bad rolls can flop; hot copper turns trash into margin."],
+    [`${icon("house")} RAYMOND'S GOAL`, `Raymond sets a weekly copper haul goal, then takes his cut at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}.`],
+    [`${icon("redpenny2")} RED PENNIES`, "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond says he can't take these. Mostly."],
   ];
 
   function showTiredModal(packKey) {
@@ -1634,12 +1641,12 @@
         <div>${icon("sleep", "spr-lg")}</div>
         <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;color:#1a0f08;">TOO TIRED</div>
         <div style="font-family:'VT323';font-size:1.25rem;line-height:1.3;color:#3a2510;">
-          <b>${pk.name}</b> needs <b>${pk.energy}⚡</b> — you have <b>${G.energy}⚡</b>.<br>Sleep it off, or chug something.
+          <b>${pk.name}</b> needs <b>${pk.energy}${icon("energy")}</b> — you have <b>${G.energy}${icon("energy")}</b>.<br>Sleep it off, or chug something.
         </div>
         <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
           <button id="tired-sleep" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
-          ${canHalf ? `<button id="tired-half" style="background:var(--mint);color:#1a0f08;">HALF DRINK — 25¢ · ${G.energy}⚡ → ${Math.min(currentEnergyMax(), G.energy + HALF_DRINK.energy)}⚡</button>` : ``}
-          ${canFull ? `<button id="tired-full" style="background:#00c97d;color:#1a0f08;">FULL DRINK — $2 · ${G.energy}⚡ → ${Math.min(currentEnergyMax(), G.energy + FULL_DRINK.energy)}⚡</button>` : ``}
+          ${canHalf ? `<button id="tired-half" style="background:var(--mint);color:#1a0f08;">HALF DRINK — 25¢ · ${G.energy}${icon("energy")} → ${Math.min(currentEnergyMax(), G.energy + HALF_DRINK.energy)}${icon("energy")}</button>` : ``}
+          ${canFull ? `<button id="tired-full" style="background:#00c97d;color:#1a0f08;">FULL DRINK — $2 · ${G.energy}${icon("energy")} → ${Math.min(currentEnergyMax(), G.energy + FULL_DRINK.energy)}${icon("energy")}</button>` : ``}
           <button id="tired-cancel">KEEP BROWSING</button>
         </div>
       </div>`;
@@ -1704,14 +1711,14 @@
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
     el.querySelector("#pack-name").textContent = pk.name;
-    el.querySelector("#pack-count").textContent = `you have ${owned} • ${pk.size} pennies • ${pk.energy}⚡ to crack`;
+    el.querySelector("#pack-count").innerHTML = `you have ${owned} • ${pk.size} pennies • ${pk.energy}${icon("energy")} to crack`;
     el.querySelector("#pack-desc").textContent = pk.desc;
     const buy = el.querySelector("#btn-buy-pack");
     const cost = packCost(selPack);
-    const priceLabel = pk.currency === "red" ? `🔴 ${cost}` : fmt$(cost);
+    const priceLabel = pk.currency === "red" ? `${icon("redpenny2")} ${cost}` : fmt$(cost);
     const affordable = pk.currency === "red" ? G.redPennies >= cost : G.cash >= cost;
     const packAvailable = selPack !== "red" || redPackAvailable();
-    buy.textContent = selPack === "red" && !packAvailable ? `BUY — ${redPackCooldownLabel()}` : `BUY — ${priceLabel}`;
+    buy.innerHTML = selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}` : `BUY — ${priceLabel}`;
     buy.disabled = !affordable || !packAvailable;
     buy.style.background = affordable && packAvailable ? "var(--copper)" : "";
     buy.style.color = affordable && packAvailable ? "white" : "";
@@ -1720,7 +1727,7 @@
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
     // modal that offers END DAY / drinks), but say so plainly so it doesn't read
     // as a dead button.
-    crack.textContent = tooTired ? `😴 TOO TIRED — needs ${pk.energy}⚡` : `CRACK 🔨 (${owned})`;
+    crack.innerHTML = tooTired ? `${icon("sleep")} TOO TIRED — needs ${pk.energy}${icon("energy")}` : `CRACK ${icon("hammer")} (${owned})`;
     crack.disabled = owned <= 0;
     crack.title = tooTired ? "Out of energy — END DAY to refill, or grab a drink." : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
@@ -1731,7 +1738,7 @@
     const endDayBtn = el.querySelector("#btn-end-day");
     const nudgeEndDay = tooTired || G.energy < cheapest;
     endDayBtn.style.animation = nudgeEndDay ? "rollShake 0.8s infinite" : "";
-    endDayBtn.textContent = nudgeEndDay ? "END DAY 🌙 (refill ⚡)" : "END DAY 🌙";
+    endDayBtn.innerHTML = nudgeEndDay ? `END DAY ${icon("moon")} (refill ${icon("energy")})` : `END DAY ${icon("moon")}`;
 
     if (counterIdleSprite && counterIdleSprite.pack !== selPack) { counterIdleSprite.stop(); counterIdleSprite = null; }
     if (!counterIdleSprite) {
@@ -2026,7 +2033,7 @@
     G.cash += v;
     if (v > G.bestFind) G.bestFind = v;
     G.totalOpened += 1;
-    if (p.isRed) { G.redPennies += 1; toast(`🔴 RED PENNY! Worth $1 — and Raymond can't take these.`); }
+    if (p.isRed) { G.redPennies += 1; toast(`${icon("redpenny2")} RED PENNY! Worth $1 — and Raymond can't take these.`, { html: true }); }
     G.lifetimeEarned += v;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
@@ -2035,7 +2042,7 @@
     if (v > G.weekStats.best) G.weekStats.best = v;
     if (G.crewUnlocked && pipeRng.random() < PIPE_FIND_CHANCE * (p.isCopper ? 1.35 : 1) * (p.isKey ? 2 : 1)) {
       G.pipes += 1;
-      toast("🔧 Copper pipe found.");
+      toast(`${icon("pipe")} Copper pipe found.`, { html: true });
     }
     G.collection.unshift(kept);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
@@ -2130,7 +2137,7 @@
     const again = wrap.querySelector("#sum-again");
     const tooTired = nextOwned > 0 && G.energy < nextPk.energy;
     again.disabled = nextOwned <= 0;
-    again.textContent = tooTired ? `CRACK ANOTHER — NEEDS ${nextPk.energy}⚡` : "CRACK ANOTHER 📦";
+    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextPk.energy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
     again.style.opacity = tooTired ? "0.85" : "1";
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.
@@ -2163,7 +2170,7 @@
     }
     const cost = packCost(key);
     if (key === "red" && !redPackAvailable()) {
-      toast(`🔴 Red Pack is ${redPackLimitLabel()}; ${redPackCooldownLabel()}.`);
+      toast(`${icon("redpenny2")} Red Pack is ${escapeHtml(redPackLimitLabel())}; ${escapeHtml(redPackCooldownLabel())}.`, { html: true });
       return;
     }
     if (pk.currency === "red") {
@@ -2184,7 +2191,7 @@
     const pk = PACKS[key];
     G.energy = normalizeEnergy();
     if (G.openRoll && G.openRoll.phase !== "done") {
-      toast("📦 Finish your open pack first.");
+      toast(`${icon("pack")} Finish your open pack first.`, { html: true });
       gsm.setState("open");
       return;
     }
@@ -2432,8 +2439,8 @@
   function rewardLabel(reward) {
     const parts = [];
     if (reward.cash) parts.push(fmt$(reward.cash));
-    if (reward.red) parts.push(`🔴 ${reward.red}`);
-    if (reward.pipes) parts.push(`🔧 ${reward.pipes}`);
+    if (reward.red) parts.push(`${icon("redpenny2")} ${reward.red}`);
+    if (reward.pipes) parts.push(`${icon("pipe")} ${reward.pipes}`);
     if (reward.hype) parts.push(`+${Math.round(reward.hype * 100)}% hype`);
     return parts.join(" · ") || "Raymond nods";
   }
@@ -2520,7 +2527,7 @@
     const perPrinterNext = printerPenniesPerPrinter(printerTune + 1);
     const printerRow = `
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
-        <div style="font-size:2rem;line-height:1;min-width:2.25rem;text-align:center;">🖨️</div>
+        <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon("printer", "spr-lg")}</div>
         <div style="flex:1;">
           <div style="font-family:'Press Start 2P';font-size:0.625rem;">Penny Printers ×${printerCount}</div>
           <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${printerCount > 0 ? `${printerPenniesPerDay()} pennies/day` : "Buy your first printer."} · Raymond pays ${PRINTER_PENNY_VALUE}¢ each.</div>
@@ -2528,7 +2535,7 @@
         <button id="shop-printer" ${buyDisabled ? "disabled" : ""} style="min-width:7rem;background:#8d5a2b;color:white;">${printerLocked ? "WEEK 2" : `BUY ${fmt$(nextPrinterCost)}`}</button>
       </div>
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
-        <div style="font-size:2rem;line-height:1;min-width:2.25rem;text-align:center;">🔧</div>
+        <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon("pipe", "spr-lg")}</div>
         <div style="flex:1;">
           <div style="font-family:'Press Start 2P';font-size:0.625rem;">Printer Tuning [lvl ${printerTune}]</div>
           <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${perPrinter} pennies per printer per night. Next level: ${perPrinterNext}.${printerCount <= 0 ? " Buy a printer first." : ""}</div>
@@ -2542,7 +2549,7 @@
       const label = owned ? "OWNED" : locked ? `WEEK ${item.unlockWeek}` : fmt$(item.cost);
       return `
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
-          <div style="font-size:2rem;line-height:1;min-width:2.25rem;text-align:center;">${item.level === 1 ? "🛏️" : "🏠"}</div>
+          <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon(item.level === 1 ? "bed" : "house", "spr-lg")}</div>
           <div style="flex:1;">
             <div style="font-family:'Press Start 2P';font-size:0.625rem;">${item.name}</div>
             <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${item.desc}</div>
@@ -2555,26 +2562,26 @@
     `).join("");
     const suppliesPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">📦 Penny packs live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
-        <button id="shop-half-drink" ${G.cash < HALF_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ · +${HALF_DRINK.energy}⚡ today</button>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("pack")} Bank rolls live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
+        <button id="shop-half-drink" ${G.cash < HALF_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ · +${HALF_DRINK.energy}${icon("energy")} today</button>
         ${fullDrinkAvailable()
-          ? `<button id="shop-full-drink" ${G.cash < FULL_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — $2 · +${FULL_DRINK.energy}⚡ (30% more than the half)</button>`
-          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🥤 Full energy drink unlocks <b>Day 3</b></div>`}
+          ? `<button id="shop-full-drink" ${G.cash < FULL_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — $2 · +${FULL_DRINK.energy}${icon("energy")} (30% more than the half)</button>`
+          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Full energy drink unlocks <b>Day 3</b></div>`}
       </div>`;
     const redPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-red-pack" ${G.redPennies < RED_PREMIUM_COST || !redPackAvailable() ? "disabled" : ""} style="background:#7a1010;color:white;">RED PACK — 🔴 ${RED_PREMIUM_COST} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}</button>
+        <button id="shop-red-pack" ${G.redPennies < RED_PREMIUM_COST || !redPackAvailable() ? "disabled" : ""} style="background:#7a1010;color:white;">RED PACK — ${icon("redpenny2")} ${RED_PREMIUM_COST} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}</button>
         ${G.redPackDaily
-          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🔴 Daily Red Pack access owned.</div>`
+          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} Daily Red Pack access owned.</div>`
           : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">DAILY RED PACK ACCESS — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
-             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">DAILY RED PACK ACCESS — 🔴 ${RED_PACK_DAILY_RED_COST}</button>`}
-        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — 🔴 ${RED_RECHARGE_COST} · energy back to ${currentEnergyMax()}⚡</button>
+             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">DAILY RED PACK ACCESS — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`}
+        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — ${icon("redpenny2")} ${RED_RECHARGE_COST} · energy back to ${currentEnergyMax()}${icon("energy")}</button>
         ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
-        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — 🔴 ${bailOutCost()} · Raymond forgives half</button>` : ``}
+        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — ${icon("redpenny2")} ${bailOutCost()} · Raymond forgives half</button>` : ``}
       </div>`;
     const comfortPanel = `
       <div style="display:grid;gap:0.625rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">⚡ Max energy: <b>${currentEnergyMax()}⚡</b></div>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} Max energy: <b>${currentEnergyMax()}${icon("energy")}</b></div>
         ${beddingRows}
       </div>`;
     const marketPanel = `
@@ -2654,7 +2661,7 @@
         ${irUnlocked ? `
           <button id="${ns}-ir-firm" ${G.cash < irCost ? "disabled" : ""} style="background:#3a2b5f;color:#f4e4bc;">HIGHER INVESTOR RELATIONS FIRM ${fmt$(irCost)}</button>
           <div style="font-family:'VT323';font-size:1rem;opacity:.78;">Slick suits, big promises. Can add up to <b>+20%</b> hype — or take <b>-200%</b> of it and leave copper in the gutter. Averages out around +15%. ${G.irFirmsThisWeek} hired this week.</div>
-        ` : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">💼 Higher investor relations firm unlocks <b>week ${IR_FIRM_UNLOCK_WEEK}</b></div>`}
+        ` : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("briefcase")} Higher investor relations firm unlocks <b>week ${IR_FIRM_UNLOCK_WEEK}</b></div>`}
 
         ${trumpUnlocked ? `
           <button id="${ns}-trump" ${G.cash < trCost ? "disabled" : ""} style="background:#7a1010;color:#f4e4bc;">HAVE TRUMP LIE ABOUT COPPER ${fmt$(trCost)}</button>
@@ -2688,7 +2695,7 @@
         <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
           ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / hypeChartMax) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
         </div>
-        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Current copper hype multiplies all finds. It drifts every 8 seconds toward ${HYPE_BASELINE.toFixed(2)}x, so a spike you pay for bleeds off slowly. There is no ceiling. Raymond says: <i>"${G.quote}"</i></div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Pennies still come from banks at face value, but copper hype decides what Raymond can flip them for. Hype drifts every 8 seconds toward ${HYPE_BASELINE.toFixed(2)}x, so a paid spike bleeds off slowly. There is no ceiling. Raymond says: <i>"${G.quote}"</i></div>
         <div style="margin-top:0.75rem;">${marketingActionsHtml("market")}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
@@ -2738,7 +2745,7 @@
             ${packMiniIcon(key)}
             <span class="crew-pack-copy">
               <b>${pack.name}</b>
-              <small>${fmt$(packCost(key))} · ${pack.energy}⚡</small>
+              <small>${fmt$(packCost(key))} · ${pack.energy}${icon("energy")}</small>
             </span>
           </button>`;
       }).join("");
@@ -2773,7 +2780,7 @@
                   ${packMiniIcon(worker.packKey)}
                   <span class="crew-pack-copy">
                     <b>${selectedPack.name}</b>
-                    <small>${fmt$(cost)} · ${selectedPack.energy}⚡</small>
+                    <small>${fmt$(cost)} · ${selectedPack.energy}${icon("energy")}</small>
                   </span>
                   <span class="crew-pack-arrow">${openWorkerPackMenu === worker.id ? "▲" : "▼"}</span>
                 </button>
@@ -2789,10 +2796,10 @@
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">ENERGY</span>
-                <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${WORKER_MAX_ENERGY}⚡</span>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${WORKER_MAX_ENERGY}${icon("energy")}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < pk.energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Needs ${pk.energy}⚡</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Needs ${pk.energy}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -2838,11 +2845,11 @@
         <div class="crew-scale-stats">
           <div class="crew-panel-block"><b>OPEN</b><span>${G.mines}</span></div>
           <div class="crew-panel-block"><b>UPGRADE</b><span>Lvl ${G.mineLevel}</span></div>
-          <div class="crew-panel-block"><b>DAILY</b><span>🔧 ${mineDailyPipes()}</span></div>
+          <div class="crew-panel-block"><b>DAILY</b><span>${icon("pipe")} ${mineDailyPipes()}</span></div>
         </div>
         <div class="crew-scale-actions">
-          <button class="crew-action-btn big" data-buy-mine ${!mineUnlocked() || G.pipes < mineCost() ? "disabled" : ""}>OPEN MINE 🔧 ${mineCost()}</button>
-          <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>UPGRADE 🔧 ${mineUpgradeCost()}</button>
+          <button class="crew-action-btn big" data-buy-mine ${!mineUnlocked() || G.pipes < mineCost() ? "disabled" : ""}>OPEN MINE ${icon("pipe")} ${mineCost()}</button>
+          <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>UPGRADE ${icon("pipe")} ${mineUpgradeCost()}</button>
         </div>
       </div>`;
     const activePanel = crewTab === "factories" ? factoriesPanel : crewTab === "mines" ? minesPanel : `
@@ -2858,11 +2865,11 @@
             <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">They open assigned packs at day end. Fund budgets now; tired workers recover overnight.</div>
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-            <div class="chip">🔧 ${G.pipes}</div>
+            <div class="chip">${icon("pipe")} ${G.pipes}</div>
             <div class="chip">READY ${readyCount}/${G.pennyWorkers.length}</div>
             <div class="chip">BUDGET ${fmt$(totalBudget)}</div>
             <button class="crew-action-btn" id="crew-explain">RAYMOND EXPLAINS</button>
-            <button class="crew-action-btn big" id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""}>HIRE · 🔧 ${WORKER_HIRE_PIPE_COST}</button>
+            <button class="crew-action-btn big" id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""}>HIRE · ${icon("pipe")} ${WORKER_HIRE_PIPE_COST}</button>
           </div>
         </div>
       </div>
@@ -3005,18 +3012,18 @@
         <div style="height:100%;width:${(G.day / DAYS_PER_WEEK) * 100}%;background:${G.day >= DAYS_PER_WEEK ? "#ff4444" : "var(--mint)"};transition:width 300ms;"></div>
       </div>
       <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;">
-        Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}/${currentEnergyMax()}⚡</b><br>
+        Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}/${currentEnergyMax()}${icon("energy")}</b><br>
         Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
         Raymond's goal is <b>${fmt$(weeklyRent())}</b> when the week ends.<br>
         Current cash: <b>${fmt$(G.cash)}</b><br>
         ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — debt streak ${G.debtWeeks}/2.</span><br>` : ""}
-        Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — current value boost <b>${redPennyValueMult().toFixed(2)}x</b>, kept through resets.
+        Red Pennies: <b style="color:#ff6b6b;">${icon("redpenny2")} ${G.redPennies}</b> — current value boost <b>${redPennyValueMult().toFixed(2)}x</b>, kept through resets.
       </div>
       <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY ${icon("moon")}</button>
         ${G.debt > 0 ? `<button id="btn-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
-        ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">TRADE 🔴 ${bailOutCost()} TO CLEAR DEBT</button>` : ``}
-        <button id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
+        ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">TRADE ${icon("redpenny2")} ${bailOutCost()} TO CLEAR DEBT</button>` : ``}
+        <button id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
         <button id="btn-debt-back">BACK TO TABLE</button>
       </div>
       <div style="margin-top:0.875rem;font-family:'VT323';font-size:1rem;opacity:.7;">“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond</div>`;
@@ -3065,19 +3072,34 @@
     show() { renderSettings(); },
   });
 
+  const VISUAL_FILTERS = [
+    ["film", "Film grain + pixel dither", "Default arcade texture with light grain and copper tint."],
+    ["crt", "CRT scanlines", "Classic scanlines with heavier edge darkening."],
+    ["pixel", "Pixel grid", "Visible pixel-grid overlay for a chunkier screen."],
+    ["dither", "Dither only", "Patterned dither without scanline bands."],
+    ["loupe", "Jeweler's Loupe", "Sharp detail, subtle edge darkening, metallic highlights, shallow depth of field."],
+    ["museum", "Museum Display", "Neutral lighting with soft bloom on reflective surfaces."],
+    ["auction", "Auction House", "Rich contrast, warm copper color grading, crisp details."],
+    ["macro", "Macro Photography", "Tiny depth of field, specular highlights, high realism."],
+    ["collector", "Coin Collector", "Slight paper texture, warm tones, very high sharpness, minimal post-processing."],
+    ["off", "Off", "No overlay filter."],
+  ];
+
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
+    const visualFilter = G.settings.visualFilter || "film";
+    const currentFilter = VISUAL_FILTERS.find(([value]) => value === visualFilter) || VISUAL_FILTERS[0];
     body.innerHTML = `
       <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.75rem;">SETTINGS</div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0.625rem 0 0.375rem;">GAME</div>
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
-        Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (${redPennyValueMult().toFixed(2)}x penny value, kept through resets)<br>
-        Reset bonus: <b style="color:#cc3322;">🔴 ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
+        Red Pennies: <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> (${redPennyValueMult().toFixed(2)}x penny value, kept through resets)<br>
+        Reset bonus: <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
       </div>
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
+        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
         <button id="set-tutorial">PLAY TUTORIAL ${icon("book")}</button>
       </div>
 
@@ -3093,7 +3115,7 @@
                 <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${perk.name} [${lvl}/${perk.max}]</div>
                 <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${perk.desc}</div>
               </div>
-              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? "MAX" : `🔴 ${cost}`}</button>
+              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? "MAX" : `${icon("redpenny2")} ${cost}`}</button>
             </div>
           </div>`;
         }).join("")}
@@ -3113,14 +3135,9 @@
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VISUAL FILTER</div>
       <select id="set-filter" style="width:100%;font-family:'VT323';font-size:1.25rem;padding:0.375rem;background:#fff;color:#1a0f08;border:0.1875rem solid #000;">
-        ${[
-          ["film", "Film grain + pixel dither"],
-          ["crt", "CRT scanlines"],
-          ["pixel", "Pixel grid"],
-          ["dither", "Dither only"],
-          ["off", "Off"],
-        ].map(([value, label]) => `<option value="${value}" ${(G.settings.visualFilter || "film") === value ? "selected" : ""}>${label}</option>`).join("")}
+        ${VISUAL_FILTERS.map(([value, label]) => `<option value="${value}" ${visualFilter === value ? "selected" : ""}>${label}</option>`).join("")}
       </select>
+      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(currentFilter[2])}</div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">ACCESSIBILITY</div>
       <label style="display:flex;gap:0.5rem;align-items:center;font-family:'VT323';font-size:1.1875rem;cursor:pointer;">
@@ -3145,7 +3162,12 @@
       applySettings(); scheduleSave();
     });
     body.querySelector("#set-tutorial").addEventListener("click", showTutorial);
-    body.querySelector("#set-filter").addEventListener("change", (e) => { G.settings.visualFilter = e.target.value; applySettings(); scheduleSave(); play("pop"); });
+    body.querySelector("#set-filter").addEventListener("change", (e) => {
+      G.settings.visualFilter = e.target.value;
+      const nextFilter = VISUAL_FILTERS.find(([value]) => value === e.target.value) || VISUAL_FILTERS[0];
+      body.querySelector("#set-filter-desc").textContent = nextFilter[2];
+      applySettings(); scheduleSave(); play("pop");
+    });
     body.querySelector("#set-flash").addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
     body.querySelector("#set-motion").addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
   }
@@ -3183,10 +3205,11 @@
   });
 
   const INTRO_LINES = [
-    { id: "l1", text: "Look kid, I am here to teach you the copper game.", nextId: "l2" },
-    { id: "l2", text: "Every week I set a copper goal. Hit it or the shortfall goes in the ledger.", nextId: "l3" },
-    { id: "l3", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l4" }] },
-    { id: "l4", text: "Good. Find me the copper. I need it as bad as my coke habit." },
+    { id: "l1", text: "Listen, kid. The government stopped printing pennies, and Raymond sees the whole table now.", nextId: "l2" },
+    { id: "l2", text: "Banks still give rolls out at face value. Inside those rolls are old copper cents worth more than one cent to the right buyer.", nextId: "l3" },
+    { id: "l3", text: "You crack the rolls. I watch the copper market. Every week I set a haul goal. Miss it and the shortfall goes in the ledger.", nextId: "l4" },
+    { id: "l4", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l5" }] },
+    { id: "l5", text: "Good. Bring me copper, key dates, and anything weird. The penny is dead. The penny market is awake." },
   ];
 
   function startIntro() {
@@ -3237,10 +3260,10 @@
 
   const CREW_UNLOCK_CUTSCENE = [
     "Good work, kid. Usually people don't last in my employ this long.",
-    "But you are not a typical Gen Z. You got copper in your hands and fear in your heart. Useful combination.",
-    "The table is too small now. We need other sources of our precious metal: pipes, old fittings, whatever the walls are hiding.",
-    "Bring me copper pipes. Pipes hire penny monkeys. Not literal monkeys. Payroll paperwork says assistants.",
-    "Each one gets a name, a pack assignment, a budget, and an energy bar. You fund them, they buy packs, they open them at day end.",
+    "You understand the spread now: bank pennies at face value, copper sold into a market that forgot how to calm down.",
+    "The table is too small. Bank rolls stay our bread and butter, but a real copper operation needs pipes, old fittings, whatever the walls are hiding.",
+    "Bring me copper pipes. Pipes hire assistants. Assistants mean more rolls opened before the market cools off.",
+    "Each assistant gets a name, a bank-roll assignment, a budget, and an energy bar. You fund them, they buy packs, they open them at day end.",
     "If they run out of budget, they stop. If they run out of energy, they stop. Buy them drinks or let them sleep it off.",
     `I am giving you ${CREW_UNLOCK_PIPE_GRANT} pipes to start. Open the CREW tab and build me a copper operation.`,
   ];
@@ -3301,22 +3324,22 @@
       const income = minted * PRINTER_PENNY_VALUE;
       G.cash += income;
       G.lifetimeEarned += income;
-      toast(`🖨️ Printers made ${minted} pennies → Raymond paid ${fmt$(income)}`);
+      toast(`${icon("printer")} Printers made ${minted} pennies → Raymond paid ${fmt$(income)}`, { html: true });
     }
     if (G.factories > 0) {
       const income = factoryDailyIncome();
       G.cash += income;
       G.lifetimeEarned += income;
-      toast(`🏭 Factories processed copper contracts for ${fmt$(income)}.`);
+      toast(`${icon("factory")} Factories processed copper contracts for ${fmt$(income)}.`, { html: true });
     }
     if (G.mines > 0) {
       const pipes = mineDailyPipes();
       G.pipes += pipes;
-      toast(`⛏ Mines pulled up 🔧 ${pipes} copper pipe${pipes === 1 ? "" : "s"}.`);
+      toast(`${icon("pick")} Mines pulled up ${icon("pipe")} ${pipes} copper pipe${pipes === 1 ? "" : "s"}.`, { html: true });
     }
     const crewReport = processPennyCrew();
     if (crewReport) {
-      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found 🔴 ${crewReport.red}` : ""}.`);
+      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}.`, { html: true });
     }
     play("thud");
     if (G.day >= DAYS_PER_WEEK) { endWeek(); return; }
@@ -3324,8 +3347,8 @@
     refillEnergy();
     recoverPennyWorkers();
     ensureContracts(true);
-    if (G.day === 3 && G.week === 1) toast("🥤 FULL ENERGY DRINKS now in the shop!");
-    toast(`🌙 Day ${G.day} begins. Energy back to ${G.energy}⚡.`);
+    if (G.day === 3 && G.week === 1) toast(`${icon("drink")} FULL ENERGY DRINKS now in the shop!`, { html: true });
+    toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}.`, { html: true });
     scheduleSave();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
     // TOO TIRED modal or the Ledger while gsm is still on the open/debt screen;
@@ -3351,6 +3374,7 @@
     const shortfall = owed - cut;
     G.cash -= cut;
     if (shortfall > 0) G.debt += shortfall;
+    const debtReliefPack = shortfall > 0 && previousDebt <= 0 ? grantDebtReliefPack() : "";
     if (G.debt > 0) G.debtWeeks += 1;
     else G.debtWeeks = 0;
     if (G.debtWeeks >= 2) {
@@ -3386,29 +3410,83 @@
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     play("win"); shake(); flash();
 
+    const goalPct = Math.min(100, Math.max(0, owed > 0 ? (cut / owed) * 100 : 100));
+    const resultState = shortfall > 0 ? "IN DEBT" : "GOAL HIT";
+    const resultClass = shortfall > 0 ? "debt" : "success";
+    const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
+    const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
+    const unlockRows = [
+      G.week === 2 ? ["printer", "NEW TOOL", "Penny Printer"] : null,
+      G.week === 3 ? ["card", "NEW PACK", "ChippedCoins Certified"] : null,
+      crewUnlockedNow ? ["briefcase", "NEW OPERATION", "Raymond has a crew pitch"] : null,
+    ].filter(Boolean).map(([iconKey, label, text]) => `
+      <div class="week-unlock pixel-border">
+        ${icon(iconKey, "spr-lg")}
+        <div>
+          <div>${label}</div>
+          <span>${text}</span>
+        </div>
+      </div>
+    `).join("");
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:30rem;width:100%;text-align:center;">
-        <div style="display:flex;justify-content:center;">${pixelIcon("raymond", 4)}</div>
-        <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;">WEEK ${finishedWeek} — RAYMOND INVITES YOU IN</div>
-        <div style="font-family:'VT323';font-size:1.25rem;text-align:left;max-width:21.25rem;margin:0 auto;line-height:1.35;">
-          Pennies opened: <b>${s.opened}</b> (${s.rolls} rolls)<br>
-          Earned: <b>${fmt$(s.earned)}</b><br>
-          Key dates: <b>${s.keys}</b> • Errors: <b>${s.errors}</b><br>
-          Best find: <b>${fmt$(s.best)}</b><br>
-          ${previousDebt > 0 ? `Previous debt auto-paid: <b style="color:#ff4444;">-${fmt$(debtPayment)}</b>${remainingPreviousDebt > 0 ? ` (${fmt$(remainingPreviousDebt)} still owed before goal)` : ""}<br>` : ``}
-          Raymond's goal (${fmt$(owed)}): <b style="color:#ff4444;">-${fmt$(cut)}</b><br>
-          ${shortfall > 0 ? `<span style="color:#ff4444;">Short ${fmt$(shortfall)} — added to your debt. Trade Red Pennies at the ledger to save the run.</span><br>` : ``}
-          Red Pennies earned: <b style="color:#ff6b6b;">🔴 ${red}</b><br>
-          Next goal: <b>${fmt$(G.weeklyGoal)}</b><br>
-          New market: <b>${currentSeason().name}</b>
+      <div class="paper-bg pixel-border week-summary">
+        <div class="week-summary-hero">
+          <div class="week-raymond">${pixelIcon("raymond", 4)}</div>
+          <div class="week-summary-title">
+            <div class="week-kicker">WEEK ${finishedWeek} COMPLETE</div>
+            <div class="week-status ${resultClass}">${resultState}</div>
+          </div>
         </div>
-        ${G.week === 2 ? `<div style="margin-top:0.625rem;font-family:'Press Start 2P';font-size:0.5625rem;background:#1a0f08;color:#f4e4bc;padding:0.5rem;">NEW IN TOOLS: PENNY PRINTER 🖨️</div>` : ""}
-        ${G.week === 3 ? `<div style="margin-top:0.625rem;font-family:'Press Start 2P';font-size:0.5625rem;background:#005f46;color:#f4e4bc;padding:0.5rem;">NEW ON THE COUNTER: CHIPPEDCOINS CERTIFIED PACKS 💳</div>` : ""}
-        ${crewUnlockedNow ? `<div style="margin-top:0.625rem;font-family:'Press Start 2P';font-size:0.5625rem;background:#1a0f08;color:#f4e4bc;padding:0.5rem;">RAYMOND HAS A NEW OPERATION TO EXPLAIN</div>` : ""}
-        <div style="font-family:'VT323';font-size:1.0625rem;margin-top:0.625rem;opacity:.8;">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : "Copper was cold this week. Do better."}"</div>
-        <div style="margin-top:0.875rem;"><button id="week-continue" style="background:var(--accent);color:white;">${crewUnlockedNow ? "HEAR RAYMOND OUT" : `START WEEK ${G.week}`}</button></div>
+
+        <div class="week-stat-grid">
+          <div class="week-stat pixel-border">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b>${s.opened}</b><small>${s.rolls} rolls</small></div></div>
+          <div class="week-stat pixel-border">${icon("cash", "spr-lg")}<div><span>EARNED</span><b>${fmt$(s.earned)}</b><small>this week</small></div></div>
+          <div class="week-stat pixel-border">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b>${s.keys}</b><small>${s.errors} errors</small></div></div>
+          <div class="week-stat pixel-border">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b>${fmt$(s.best)}</b><small>single penny</small></div></div>
+        </div>
+
+        <div class="week-goal pixel-border">
+          <div class="week-goal-head">
+            <div>${icon("goal")} RAYMOND'S GOAL</div>
+            <b>${fmt$(cut)} / ${fmt$(owed)}</b>
+          </div>
+          <div class="week-goal-bar"><div style="width:${goalPct}%;"></div></div>
+          <div class="week-goal-foot">
+            <span>${shortfall > 0 ? `${fmt$(shortfall)} short` : "Paid in full"}</span>
+            ${previousDebt > 0 ? `<span>Previous debt paid: ${fmt$(debtPayment)}${remainingPreviousDebt > 0 ? ` / ${fmt$(remainingPreviousDebt)} remained` : ""}</span>` : `<span>${Math.round(goalPct)}%</span>`}
+          </div>
+        </div>
+
+        <div class="week-card-row">
+          ${shortfall > 0 ? `
+            <div class="week-debt-card pixel-border">
+              <span>DEBT ADDED</span>
+              <b>${fmt$(shortfall)}</b>
+              <small>Debt streak ${G.debtWeeks}/2. Ledger can clear it with cash or Red Pennies.</small>
+            </div>` : ""}
+          ${packGift ? `
+            <div class="week-pack-gift pixel-border" style="${packGiftStyle}">
+              <span>RAYMOND GAVE YOU</span>
+              <b>${escapeHtml(packGift.name)}</b>
+              <small>+1 free pack</small>
+            </div>` : ""}
+          <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
+            ${icon("redpenny2", "spr-lg")}
+            <div><span>RED PENNIES</span><b>${red}</b><small>${red > 0 ? "banked" : "none found"}</small></div>
+          </div>
+        </div>
+
+        ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
+
+        <div class="week-next pixel-border">
+          <div><span>NEXT GOAL</span><b>${fmt$(G.weeklyGoal)}</b></div>
+          <div><span>MARKET</span><b>${currentSeason().name}</b></div>
+        </div>
+
+        <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
+        <button id="week-continue" class="week-continue">${crewUnlockedNow ? "HEAR RAYMOND OUT" : `START WEEK ${G.week}`}</button>
       </div>`;
     overlayRoot.appendChild(wrap);
     paintIcons(wrap);
@@ -3433,7 +3511,7 @@
     G.cash -= d.cost;
     G.energy = normalizeEnergy(G.energy + d.energy);
     play("buy");
-    toast(`🥤 ${full ? "FULL" : "HALF"} ENERGY DRINK: +${G.energy - before}⚡`);
+    toast(`${icon("drink")} ${full ? "FULL" : "HALF"} ENERGY DRINK: +${G.energy - before}${icon("energy")}`, { html: true });
     scheduleSave();
     refreshAll();
     return true;
@@ -3458,7 +3536,7 @@
     G.beddingLevel = item.level;
     refillEnergy();
     play("buy"); moneyBurst();
-    toast(`${item.name}: max energy is now ${item.energyMax}⚡.`);
+    toast(`${escapeHtml(item.name)}: max energy is now ${item.energyMax}${icon("energy")}.`, { html: true });
     scheduleSave();
     refreshAll();
   }
@@ -3474,7 +3552,7 @@
     }
     G.redPackDaily = true;
     play("buy"); moneyBurst();
-    toast("🔴 Red Packs are now available once per day.");
+    toast(`${icon("redpenny2")} Red Packs are now available once per day.`, { html: true });
     scheduleSave();
     refreshAll();
   }
@@ -3501,7 +3579,7 @@
       G.quote = pump
         ? "Another press release. Against all reason, copper went up again."
         : "The market has read four of these this week. It is no longer impressed.";
-      toast(`📣 PRESS RELEASE ${pump ? "HIT" : "BACKFIRED"} (${pump ? "+" : ""}${Math.round(pct * 100)}%): hype ${G.hype.toFixed(2)}x`);
+      toast(`${icon("megaphone")} PRESS RELEASE ${pump ? "HIT" : "BACKFIRED"} (${pump ? "+" : ""}${Math.round(pct * 100)}%): hype ${G.hype.toFixed(2)}x`, { html: true });
       play(pump ? "cash" : "thud");
       if (pump) moneyBurst();
     } else {
@@ -3511,12 +3589,12 @@
         G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
         pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
         G.quote = "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
-        toast(`📣 PRESS RELEASE HIT: copper hype ${G.hype.toFixed(2)}x`);
+        toast(`${icon("megaphone")} PRESS RELEASE HIT: copper hype ${G.hype.toFixed(2)}x`, { html: true });
         play("cash"); moneyBurst();
       } else {
         pushHype(G.hype + marketRng.random() * 0.08);
         G.quote = "Bull Stuff Marketing LLC used too many exclamation marks. The market barely moved.";
-        toast("📣 Press release fizzled. Copper twitched, then stared back.");
+        toast(`${icon("megaphone")} Press release fizzled. Copper twitched, then stared back.`, { html: true });
         play("thud");
       }
     }
@@ -3544,11 +3622,11 @@
     if (good) {
       G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 3));
       G.quote = "The investor relations firm said nothing of substance, beautifully. Copper is up.";
-      toast(`💼 IR FIRM: +20% hype → ${G.hype.toFixed(2)}x`);
+      toast(`${icon("briefcase")} IR FIRM: +20% hype → ${G.hype.toFixed(2)}x`, { html: true });
       play("cash"); moneyBurst();
     } else {
       G.quote = "The investor relations firm went on television and told the truth. Copper has not recovered.";
-      toast(`💼 IR FIRM IMPLODED: hype collapsed to ${G.hype.toFixed(2)}x`);
+      toast(`${icon("briefcase")} IR FIRM IMPLODED: hype collapsed to ${G.hype.toFixed(2)}x`, { html: true });
       play("thud"); shake(); flash();
     }
     scheduleSave();
@@ -3587,13 +3665,13 @@
   function bailOut() {
     if (G.debt <= 0) return;
     const cost = bailOutCost();
-    if (G.redPennies < cost) { toast(`Need 🔴 ${cost} to bail out.`); return; }
+    if (G.redPennies < cost) { toast(`Need ${icon("redpenny2")} ${cost} to bail out.`, { html: true }); return; }
     if (!confirm(`Trade 🔴 ${cost} Red Pennies to clear your ${fmt$(G.debt)} debt? Raymond forgives the other half. He likes the red ones.`)) return;
     G.redPennies -= cost;
     G.debt = 0;
     G.debtWeeks = 0;
     play("cash"); moneyBurst();
-    toast(`🔴 DEBT CLEARED. Raymond pockets the reds and says nothing.`);
+    toast(`${icon("redpenny2")} DEBT CLEARED. Raymond pockets the reds and says nothing.`, { html: true });
     scheduleSave(); refreshAll();
   }
 
@@ -3603,7 +3681,7 @@
     G.redPennies -= RED_RECHARGE_COST;
     refillEnergy();
     play("buy");
-    toast(`⚡ FULL RECHARGE for 🔴 ${RED_RECHARGE_COST}.`);
+    toast(`${icon("energy")} FULL RECHARGE for ${icon("redpenny2")} ${RED_RECHARGE_COST}.`, { html: true });
     renderTopbar(); renderShop(); scheduleSave();
   }
 
@@ -3614,7 +3692,7 @@
     G.cash -= cost;
     G.printers = count + 1;
     play("buy"); moneyBurst();
-    toast(`🖨️ ${G.printers} penny printer${G.printers === 1 ? "" : "s"}. ${printerPenniesPerDay()} pennies a night, ${PRINTER_PENNY_VALUE}¢ each.`);
+    toast(`${icon("printer")} ${G.printers} penny printer${G.printers === 1 ? "" : "s"}. ${printerPenniesPerDay()} pennies a night, ${PRINTER_PENNY_VALUE}¢ each.`, { html: true });
     renderTopbar(); renderShop(); scheduleSave();
   }
 
@@ -3625,7 +3703,7 @@
     G.cash -= cost;
     G.printerTune = tune + 1;
     play("buy"); moneyBurst();
-    toast(`🖨️ Printers tuned to level ${G.printerTune}. ${printerPenniesPerDay()} pennies a night.`);
+    toast(`${icon("printer")} Printers tuned to level ${G.printerTune}. ${printerPenniesPerDay()} pennies a night.`, { html: true });
     renderTopbar(); renderShop(); scheduleSave();
   }
 
@@ -3658,7 +3736,7 @@
     G.pipes -= cost;
     G.mines += 1;
     play("buy"); moneyBurst();
-    toast(`Mine opened. Daily pipes: 🔧 ${mineDailyPipes()}.`);
+    toast(`Mine opened. Daily pipes: ${icon("pipe")} ${mineDailyPipes()}.`, { html: true });
     scheduleSave(); refreshAll();
   }
 
@@ -3669,7 +3747,7 @@
     G.pipes -= cost;
     G.mineLevel += 1;
     play("buy"); moneyBurst();
-    toast(`Mine upgrade ${G.mineLevel}. Daily pipes: 🔧 ${mineDailyPipes()}.`);
+    toast(`Mine upgrade ${G.mineLevel}. Daily pipes: ${icon("pipe")} ${mineDailyPipes()}.`, { html: true });
     scheduleSave(); refreshAll();
   }
 
@@ -3719,7 +3797,7 @@
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
     play("thud"); flash(); shake();
-    toast(`🔴 FRESH START. Red Pennies: ${G.redPennies} (${redPennyValueMult().toFixed(2)}x penny value)`);
+    toast(`${icon("redpenny2")} FRESH START. Red Pennies: ${G.redPennies} (${redPennyValueMult().toFixed(2)}x penny value)`, { html: true });
     scheduleSave();
     gsm.setState("counter");
     refreshAll();
@@ -3754,11 +3832,13 @@
   }
 
   const QUOTES = [
-    "Copper is the future, kid. Buy the dip.",
+    "The Mint quit. Raymond did not.",
+    "Copper is the future, kid. Banks are still selling it for a cent.",
     "Zinc is a government scam. Trust copper.",
     "I saw a 1909-S in a parking lot once. Never forgot.",
     "Raymond's gut says hype is up. Raymond's gut is 90% coffee.",
-    "Hoard the brown metal. The man can't print it.",
+    "Hoard the brown metal. They are not making more cents.",
+    "Face value at the bank. More than face value in my paws.",
     "That penny smells like 1955. Or tuna.",
     "My cousin knows a guy who knows copper.",
   ];

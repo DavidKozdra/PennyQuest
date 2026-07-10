@@ -276,6 +276,178 @@ body[data-filter="dither"] .vignette {
     rgba(0, 0, 0, 0.38) 100%
   );
 }
+body[data-filter="loupe"] .scene {
+  filter: contrast(1.08) saturate(1.14);
+}
+body[data-filter="loupe"] .scanlines {
+  opacity: 0.28;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(
+      circle at 47% 38%,
+      rgba(255, 244, 208, 0.16),
+      transparent 22%
+    ),
+    radial-gradient(
+      circle at 60% 46%,
+      rgba(255, 172, 74, 0.14),
+      transparent 18%
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.055) 0 0.0625rem,
+      transparent 0.0625rem 0.375rem
+    );
+  background-size: 100% 100%;
+  animation: none;
+}
+body[data-filter="loupe"] .vignette {
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      transparent 0 50%,
+      rgba(0, 0, 0, 0.28) 76%,
+      rgba(0, 0, 0, 0.62) 100%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(255, 224, 166, 0.08),
+      transparent 40%,
+      rgba(255, 255, 255, 0.05)
+    );
+}
+body[data-filter="museum"] .scene {
+  filter: saturate(0.96) contrast(1.02) brightness(1.04);
+}
+body[data-filter="museum"] .scanlines {
+  opacity: 0.24;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(
+      circle at 38% 26%,
+      rgba(255, 255, 255, 0.18),
+      transparent 20%
+    ),
+    radial-gradient(
+      circle at 64% 34%,
+      rgba(224, 241, 255, 0.12),
+      transparent 24%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.06),
+      transparent 38%,
+      rgba(255, 255, 255, 0.04)
+    );
+  background-size: 100% 100%;
+  animation: none;
+}
+body[data-filter="museum"] .vignette {
+  background: radial-gradient(
+    circle at 50% 44%,
+    transparent 0 66%,
+    rgba(42, 35, 26, 0.24) 100%
+  );
+}
+body[data-filter="auction"] .scene {
+  filter: contrast(1.18) saturate(1.28) sepia(0.18);
+}
+body[data-filter="auction"] .scanlines {
+  opacity: 0.28;
+  mix-blend-mode: overlay;
+  background:
+    linear-gradient(135deg, rgba(255, 148, 54, 0.18), transparent 42%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 232, 184, 0.045) 0 0.0625rem,
+      transparent 0.0625rem 0.3125rem
+    );
+  background-size: 100% 100%;
+  animation: none;
+}
+body[data-filter="auction"] .vignette {
+  background:
+    radial-gradient(
+      circle at 52% 42%,
+      transparent 0 58%,
+      rgba(38, 12, 2, 0.36) 82%,
+      rgba(0, 0, 0, 0.64) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(184, 115, 51, 0.14),
+      transparent 50%,
+      rgba(255, 190, 88, 0.08)
+    );
+}
+body[data-filter="macro"] .scene {
+  filter: contrast(1.12) saturate(1.18) brightness(1.03);
+}
+body[data-filter="macro"] .scanlines {
+  opacity: 0.34;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(
+      circle at 49% 44%,
+      transparent 0 36%,
+      rgba(255, 255, 255, 0.1) 42%,
+      transparent 48%
+    ),
+    radial-gradient(
+      circle at 68% 30%,
+      rgba(255, 255, 255, 0.22),
+      transparent 8%
+    ),
+    radial-gradient(
+      circle at 36% 62%,
+      rgba(255, 194, 92, 0.16),
+      transparent 10%
+    );
+  background-size: 100% 100%;
+  animation: none;
+}
+body[data-filter="macro"] .vignette {
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      transparent 0 46%,
+      rgba(0, 0, 0, 0.2) 62%,
+      rgba(0, 0, 0, 0.72) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.06),
+      transparent 22%,
+      rgba(0, 0, 0, 0.12)
+    );
+}
+body[data-filter="collector"] .scene {
+  filter: contrast(1.1) saturate(1.08) sepia(0.08);
+}
+body[data-filter="collector"] .scanlines {
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background:
+    conic-gradient(
+      from 45deg,
+      rgba(90, 42, 15, 0.08) 25%,
+      transparent 0 50%,
+      rgba(255, 255, 255, 0.08) 0 75%,
+      transparent 0
+    ),
+    linear-gradient(135deg, rgba(255, 236, 190, 0.1), transparent 46%);
+  background-size:
+    0.375rem 0.375rem,
+    100% 100%;
+  animation: none;
+}
+body[data-filter="collector"] .vignette {
+  background: radial-gradient(
+    circle at 50% 45%,
+    transparent 0 68%,
+    rgba(76, 40, 16, 0.22) 100%
+  );
+}
 body[data-filter="off"] .scanlines,
 body[data-filter="off"] .vignette {
   display: none;
@@ -730,6 +902,213 @@ body.flash::before {
   align-items: center;
   justify-content: center;
   padding: 1rem;
+}
+.week-summary {
+  width: min(100%, 42rem);
+  max-height: min(92vh, 46rem);
+  overflow: auto;
+  padding: 1rem;
+  text-align: left;
+}
+.week-summary-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  align-items: center;
+}
+.week-raymond {
+  width: 4.25rem;
+  height: 4.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a0f08;
+  border: 0.1875rem solid #000;
+  box-shadow: 0.1875rem 0.1875rem 0 #000;
+}
+.week-summary-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.week-kicker {
+  font-family: "Press Start 2P";
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.week-status {
+  font-family: "Press Start 2P";
+  font-size: 0.5625rem;
+  padding: 0.5rem 0.625rem;
+  border: 0.125rem solid #000;
+  box-shadow: 0.125rem 0.125rem 0 #000;
+  color: #1a0f08;
+}
+.week-status.success {
+  background: var(--mint);
+}
+.week-status.debt {
+  background: #ff4444;
+  color: #fff;
+}
+.week-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+.week-stat {
+  min-height: 5.75rem;
+  background: #fff7d7;
+  padding: 0.625rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+.week-stat span,
+.week-debt-card span,
+.week-pack-gift span,
+.week-red-card span,
+.week-next span,
+.week-unlock div > div {
+  display: block;
+  font-family: "Press Start 2P";
+  font-size: 0.5rem;
+  line-height: 1.35;
+}
+.week-stat b,
+.week-debt-card b,
+.week-pack-gift b,
+.week-red-card b,
+.week-next b {
+  display: block;
+  font-family: "VT323";
+  font-size: 1.55rem;
+  line-height: 1;
+  margin-top: 0.25rem;
+}
+.week-stat small,
+.week-debt-card small,
+.week-pack-gift small,
+.week-red-card small,
+.week-unlock span {
+  display: block;
+  font-family: "VT323";
+  font-size: 1rem;
+  line-height: 1.1;
+  margin-top: 0.25rem;
+}
+.week-goal {
+  background: #1a0f08;
+  color: #f4e4bc;
+  padding: 0.75rem;
+  margin-top: 0.75rem;
+}
+.week-goal-head,
+.week-goal-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.week-goal-head {
+  font-family: "Press Start 2P";
+  font-size: 0.5625rem;
+}
+.week-goal-head b {
+  color: var(--mint);
+}
+.week-goal-bar {
+  height: 1rem;
+  background: #5a1f18;
+  border: 0.125rem solid #000;
+  margin-top: 0.625rem;
+}
+.week-goal-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #00ff9d, #e8c07a);
+}
+.week-goal-foot {
+  font-family: "VT323";
+  font-size: 1.05rem;
+  margin-top: 0.375rem;
+}
+.week-card-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.week-debt-card,
+.week-pack-gift,
+.week-red-card,
+.week-unlock,
+.week-next {
+  padding: 0.625rem;
+}
+.week-debt-card {
+  background: #3a0c0c;
+  color: #ffe6d0;
+}
+.week-debt-card b {
+  color: #ff6b6b;
+}
+.week-pack-gift {
+  color: #f4e4bc;
+  text-shadow: 0.125rem 0.125rem 0 #000;
+  min-height: 5.75rem;
+}
+.week-red-card {
+  background: #fff7d7;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+.week-red-card.hot {
+  background: #7a1010;
+  color: #fff;
+}
+.week-unlocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.week-unlock {
+  background: #1a0f08;
+  color: #f4e4bc;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+.week-next {
+  margin-top: 0.75rem;
+  background: #e8c07a;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.week-quote {
+  font-family: "VT323";
+  font-size: 1.125rem;
+  line-height: 1.2;
+  text-align: center;
+  margin-top: 0.75rem;
+  color: #5a2a0f;
+}
+.week-continue {
+  display: block;
+  width: min(100%, 16rem);
+  margin: 0.75rem auto 0;
+  background: var(--accent);
+  color: white;
 }
 .tally {
   display: flex;
@@ -1315,6 +1694,24 @@ footer {
   }
   .brand {
     display: none;
+  }
+  .week-summary {
+    padding: 0.75rem;
+    max-height: 94vh;
+  }
+  .week-summary-hero,
+  .week-summary-title {
+    align-items: start;
+  }
+  .week-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .week-stat {
+    grid-template-columns: 1fr;
+    min-height: 6.5rem;
+  }
+  .week-next {
+    grid-template-columns: 1fr;
   }
 }
 

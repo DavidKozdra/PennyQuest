@@ -1,1 +1,89 @@
-# PennyQuest
+# Raymond's Penny Quest
+
+A browser incremental game about cracking rolls of pennies, grading the copper, and
+building an increasingly unhinged coin empire under the watchful eye of Raymond the bear.
+Buy $0.50 bank rolls, crack them for grades, errors, key dates, and the occasional red
+penny; sell into a drifting "copper hype" market; pay Raymond his weekly rent; and reinvest
+into printers, factories, mines, and a hired crew.
+
+Built on **Koz Engine Lib**, a small game-agnostic engine layer that lives in this repo.
+No image assets for gameplay — coins, icons, and effects are all drawn or sprite-sheeted at build time.
+
+![Cracking rolls at Raymond's folding table](docs/screenshots/counter.png)
+
+## Running the game
+
+The game is a static site, but it loads engine modules and `data/game-content.json` over
+`fetch`, so it must be **served over HTTP** — opening `index.html` from `file://` will show
+Raymond's "can't find his engine" error.
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000/index.html
+```
+
+Any static file server works. Progress is saved to `localStorage`, so the same origin and
+port will restore your run.
+
+## How it plays
+
+- **Counter** — Raymond's folding table. Flip through pack types and **crack** them. Each
+  crack costs energy; when you run out, **End Day**.
+- **Collection** — every penny you've kept, filterable by key date / error / mint. Grades run
+  from *Mint* down to *GOD DAMN IT GOD DAMN IT*.
+- **Shop** — upgrades (magnifier, gloves, grader contact, copper radar), energy drinks,
+  printers, and the higher-tier empire buildings as they unlock.
+- **Market** — the copper speculation index. Hype multiplies every find and drifts on a timer;
+  you can spend on marketing (press releases, endorsements) to push it — with escalating cost
+  and eventual blowback.
+- **Crew** — hired workers (unlocks after week 5) who crack packs for you using pipe currency.
+- **Debt** — Raymond's ledger. He collects weekly rent that doubles monthly. **Reset Run**
+  walks away with only your red pennies (a prestige currency worth +2% penny value each,
+  kept across resets).
+- **Settings** — cash out red pennies, volume, UI scale, and accessibility toggles (reduced
+  flashing / motion).
+
+Energy caps at 60 and rises with bedding upgrades. Weekly goals scale with the week number and
+your starting cash. Much of the tuning (cost ratios, drop odds, unlock weeks) lives as named
+constants at the top of the `PENNY CORE` block in [game.js](game.js).
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| [index.html](index.html) | Entry point; declares which `KOZ_MODULES` to load, then boots `game.js`. |
+| [game.js](game.js) | The whole game. `PENNY CORE` (headless logic) + DOM screens/rendering. |
+| [style.css](style.css) | All styling — the Balatro-ish CRT / paper look. |
+| [Koz_Engine_Lib/](Koz_Engine_Lib/) | Reusable, game-agnostic engine (state, save/load, cards, economy, FX, audio). See its [README](Koz_Engine_Lib/README.md). |
+| [data/](data/) | `game-content.json` (single content source), item and icon sprite definitions, world maps. |
+| [tools/](tools/) | `build-icon-atlas.js` (rasterizes icon sprites into the atlas) and `editor-server.js`. |
+| [editor/](editor/) | Content/world editor UI served by the editor server. |
+| [assets/images/](assets/images/) | Generated UI icon atlas (`ui-icons.png` / `.json` / `.css`). |
+
+The game only pulls the specific engine modules it needs — the list is in
+[index.html](index.html#L52-L67).
+
+## Tooling
+
+Both tools are plain Node scripts (Node builtins only — there is no `package.json`).
+
+**Icon atlas.** After editing [data/iconSprites.js](data/iconSprites.js), regenerate the sheet:
+
+```sh
+node tools/build-icon-atlas.js
+```
+
+It emits `ui-icons.png`, `ui-icons.json`, and `ui-icons.css` into `assets/images/`.
+Output is deterministic (same input bytes → same output bytes).
+
+**Content editor.** Start the editor server, then open the editor in a browser:
+
+```sh
+node tools/editor-server.js
+# defaults to http://127.0.0.1:4173
+```
+
+It serves the repo root and autosaves edits straight into `data/game-content.json` with
+revision-checked, backup-retaining writes. See [editor/README.md](editor/README.md) for the
+full feature list and workflow. `HOST`, `PORT`, and `KOZ_GAME_CONTENT_PATH` are configurable
+via environment variables.
