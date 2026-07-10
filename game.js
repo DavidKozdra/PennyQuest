@@ -100,6 +100,9 @@
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
   const CASH_OUT_RATE = 200; // cents per red penny when cashing out
+  const BASE_RENT = 1000; // Raymond's flat weekly rent: $10, doubles every 4 weeks
+  const RED_PREMIUM_COST = 2; // premium pack for red pennies
+  const RED_RECHARGE_COST = 1; // full energy recharge for red pennies
 
   function pennyStream(rollSeed, index) {
     return new SeededStream(((rollSeed >>> 0) + index * 99991) ^ fnv1a("penny"));
@@ -116,10 +119,11 @@
     const rng = pennyStream(rollSeed, index);
     const r = () => rng.random();
 
-    // Basic packs are stingy; premium packs pull from a much richer pool.
-    const keyChance = Math.min(0.25, (premium ? 0.08 : 0.015) + (up.radar || 0) * 0.03);
-    const oldBand = premium ? 0.12 : 0.04;
-    const midBand = premium ? 0.35 : 0.15;
+    // Basic packs are stingy (sim-tuned: avg roll ~$0.60-0.80, <0.2% of rolls
+    // beat $5); premium packs pull from a much richer pool.
+    const keyChance = Math.min(0.25, (premium ? 0.08 : 0.001) + (up.radar || 0) * (premium ? 0.03 : 0.005));
+    const oldBand = premium ? 0.12 : 0.008;
+    const midBand = premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
     let label = "", baseYear = 0, base = 1, rarityMod = 1;
 
@@ -140,13 +144,17 @@
       isKey = true; isCopper = true;
     } else if (tier < keyChance + oldBand) {
       baseYear = 1930 + Math.floor(r() * 30); label = String(baseYear);
-      base = 12 + Math.floor(r() * 24); rarityMod = 1.6 + r() * 0.9; isCopper = true;
+      if (premium) { base = 12 + Math.floor(r() * 24); rarityMod = 1.6 + r() * 0.9; }
+      else { base = 4 + Math.floor(r() * 5); rarityMod = 1.1 + r() * 0.3; }
+      isCopper = true;
     } else if (tier < keyChance + midBand) {
       baseYear = 1960 + Math.floor(r() * 23); label = String(baseYear);
-      base = 4 + Math.floor(r() * 6); rarityMod = 1.1 + r() * 0.5; isCopper = true;
+      if (premium) { base = 4 + Math.floor(r() * 6); rarityMod = 1.1 + r() * 0.5; }
+      else { base = 2 + Math.floor(r() * 2); rarityMod = 1 + r() * 0.2; }
+      isCopper = true;
     } else {
       baseYear = 1983 + Math.floor(r() * 42); label = String(baseYear);
-      base = 1 + Math.floor(r() * 3); rarityMod = 1;
+      base = premium ? 1 + Math.floor(r() * 3) : 1; rarityMod = 1;
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
@@ -183,7 +191,7 @@
     let mint = MINTS[Math.floor(r() * MINTS.length)];
     if (isKey && label.includes("-")) mint = label.includes("S") ? "S" : label.includes("D") ? "D" : mint;
 
-    const value = itemFactory.calculateItemValue(
+    let value = itemFactory.calculateItemValue(
       { baseValue: base, rarity: rarityMod },
       {
         demandFactor: marketDemand * auth.mult * (forceKey ? 1.5 : 1),
@@ -191,6 +199,8 @@
         holidayDemandBoost: error.bonus,
       }
     );
+    // Basic packs are street copper: dampened and capped at $2.50 a penny.
+    if (!premium && !forceKey) value = Math.min(250, Math.max(1, Math.round(value * 0.6)));
 
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const isRed = !forceKey && r() < (premium ? 0.008 : 0.003);
@@ -618,7 +628,7 @@
                   2. Each penny = Year / Grade / Error / Auth / Demand<br>
                   3. Read each penny <b>or COLLECT ALL</b> to skip ahead<br>
                   4. Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+<br>
-                  <span style="background:#1a0f08;color:#f4e4bc;padding:2px 6px;">Rolls cost ${CRACK_ENERGY}⚡. End the day when you're spent. Raymond takes 50% at week's end.</span>
+                  <span style="background:#1a0f08;color:#f4e4bc;padding:2px 6px;">Rolls cost ${CRACK_ENERGY}⚡. End the day when you're spent. Raymond collects flat rent weekly — it doubles every month.</span>
                 </div>
               </div>
             </div>
@@ -652,7 +662,7 @@
     buy.style.color = G.cash >= ROLL_COST ? "white" : "";
     el.querySelector("#btn-crack").disabled = G.rolls <= 0;
     const prem = el.querySelector("#btn-crack-prem");
-    prem.disabled = G.premiumRolls <= 0;
+    prem.style.display = G.premiumRolls > 0 ? "" : "none";
     prem.textContent = `CRACK PREMIUM 💎 (${G.premiumRolls})`;
     el.querySelector("#counter-statgrid").innerHTML = [
       ["Cash", fmt$(G.cash)], ["Rolls", String(G.rolls)],
@@ -1223,6 +1233,14 @@
             : `<div class="chip">🖨️ Penny printer unlocks Week 2</div>`}
         </div>
         <div style="margin-top:12px;font-family:'VT323';font-size:16px;opacity:.7;color:#3a2510;">Lucky Stars usually $0.02–$0.03. 5% chance Raymond missed copper gold. Raymond is... not thorough.</div>
+        <div style="margin-top:14px;border-top:3px dashed #1a0f08;padding-top:10px;">
+          <div style="font-family:'Press Start 2P';font-size:10px;color:#cc3322;">🔴 RED PENNY CORNER (you have ${G.redPennies})</div>
+          <div style="margin-top:8px;display:grid;gap:8px;">
+            <button id="shop-red-premium" ${G.redPennies < RED_PREMIUM_COST ? "disabled" : ""} style="background:#7a00ff;color:white;">PREMIUM PACK — 🔴 ${RED_PREMIUM_COST}</button>
+            <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= ENERGY_MAX ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — 🔴 ${RED_RECHARGE_COST} · energy back to ${ENERGY_MAX}⚡</button>
+            ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — 🔴 ${bailOutCost()} · Raymond forgives half</button>` : ``}
+          </div>
+        </div>
       </div>
       <div style="display:grid;gap:10px;">${upgradeRows}</div>`;
     body.querySelector("#shop-buy-roll").addEventListener("click", () => { buyRoll(); renderShop(); });
@@ -1231,6 +1249,9 @@
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
+    body.querySelector("#shop-red-premium").addEventListener("click", buyPremiumWithRed);
+    body.querySelector("#shop-red-recharge").addEventListener("click", buyRecharge);
+    const bo = body.querySelector("#shop-red-bailout"); if (bo) bo.addEventListener("click", bailOut);
     body.querySelectorAll("[data-upg]").forEach((b) => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
   }
 
@@ -1260,7 +1281,7 @@
         <div style="font-family:'VT323';font-size:18px;margin-top:10px;">Current copper hype multiplies all finds. It drifts every 8 seconds. Raymond says: <i>"${G.quote}"</i></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px;">
           <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:20px;">0.85x — 1.55x + key bonus</div></div>
-          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">RAYMOND'S CUT</div><div style="font-family:'VT323';font-size:20px;">50% weekly. No negotiations.</div></div>
+          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">RAYMOND'S RENT</div><div style="font-family:'VT323';font-size:20px;">${fmt$(weeklyRent())} weekly. Doubles monthly.</div></div>
           <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">BEST FIND</div><div style="font-family:'VT323';font-size:20px;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
         </div>
       </div>`;
@@ -1287,13 +1308,15 @@
       <div style="font-family:'VT323';font-size:20px;line-height:1.35;">
         Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}⚡</b><br>
         Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
-        Raymond takes <b>50%</b> of your cash when the week ends.<br>
+        Raymond collects <b>${fmt$(weeklyRent())}</b> rent when the week ends (doubles monthly).<br>
         Current cash: <b>${fmt$(G.cash)}</b><br>
+        Rent due at week's end: <b>${fmt$(weeklyRent())}</b> (doubles monthly)<br>
         ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — Raymond is watching.</span><br>` : ""}
         Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — each gives <b>+2%</b> penny value, kept through resets.
       </div>
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
         <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY 🌙</button>
+        ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">TRADE 🔴 ${bailOutCost()} TO CLEAR DEBT</button>` : ``}
         <button id="btn-reset-run" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
         <button id="btn-debt-back">BACK TO TABLE</button>
       </div>
@@ -1301,6 +1324,7 @@
     scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
     scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
     scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
+    const bo = scr.container.el.querySelector("#btn-bailout"); if (bo) bo.addEventListener("click", bailOut);
   }
 
   // ---- SETTINGS screen ----
@@ -1389,9 +1413,9 @@
 
   const INTRO_LINES = [
     { id: "l1", text: "Look kid, I am here to teach you the copper game.", nextId: "l2" },
-    { id: "l2", text: "All I ask is a 50% cut weekly.", nextId: "l3" },
+    { id: "l2", text: "Rent's a flat $10 a week. Doubles every month. Landlord rules.", nextId: "l3" },
     { id: "l3", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l4" }] },
-    { id: "l4", text: "Good. Find me the copper. I need it bad." },
+    { id: "l4", text: "Good. Find me the copper. I need it as bad as my coke habit." },
   ];
 
   function startIntro() {
@@ -1473,10 +1497,15 @@
     refreshAll();
   }
 
+  function weeklyRent() { return BASE_RENT * Math.pow(2, Math.floor((G.week - 1) / 4)); }
+
   function endWeek() {
     const s = G.weekStats;
-    const cut = G.cash === 0 ? 0 : Math.floor(G.cash * 0.5);
-    if (G.cash === 0) G.debt += 50; else G.cash -= cut;
+    const owed = weeklyRent();
+    const cut = Math.min(G.cash, owed);
+    const shortfall = owed - cut;
+    G.cash -= cut;
+    if (shortfall > 0) G.debt += shortfall;
     const red = Math.floor(s.earned / 200);
     G.redPennies += red;
     const finishedWeek = G.week;
@@ -1495,9 +1524,8 @@
           Earned: <b>${fmt$(s.earned)}</b><br>
           Key dates: <b>${s.keys}</b> • Errors: <b>${s.errors}</b><br>
           Best find: <b>${fmt$(s.best)}</b><br>
-          ${cut > 0
-            ? `Raymond's 50% cut: <b style="color:#ff4444;">-${fmt$(cut)}</b>`
-            : `<span style="color:#ff4444;">No cash. Raymond adds $0.50 to your debt.</span>`}<br>
+          Raymond's rent (${fmt$(owed)}): <b style="color:#ff4444;">-${fmt$(cut)}</b><br>
+          ${shortfall > 0 ? `<span style="color:#ff4444;">Short ${fmt$(shortfall)} — added to your debt. Trade Red Pennies at the ledger to save the run.</span><br>` : ``}
           Red Pennies earned: <b style="color:#ff6b6b;">🔴 ${red}</b>
         </div>
         ${G.week === 2 ? `<div style="margin-top:10px;font-family:'Press Start 2P';font-size:9px;background:#1a0f08;color:#f4e4bc;padding:8px;">NEW IN SHOP: PENNY PRINTER 🖨️</div>` : ""}
@@ -1540,6 +1568,38 @@
     toast(`🔴 CASHED OUT: +${red} Red Pennies`);
     scheduleSave();
     refreshAll();
+  }
+
+  function bailOutCost() { return Math.max(1, Math.ceil((G.debt / 2) / CASH_OUT_RATE)); }
+
+  function bailOut() {
+    if (G.debt <= 0) return;
+    const cost = bailOutCost();
+    if (G.redPennies < cost) { toast(`Need 🔴 ${cost} to bail out.`); return; }
+    if (!confirm(`Trade 🔴 ${cost} Red Pennies to clear your ${fmt$(G.debt)} debt? Raymond forgives the other half. He likes the red ones.`)) return;
+    G.redPennies -= cost;
+    G.debt = 0;
+    play("cash"); flash();
+    toast(`🔴 DEBT CLEARED. Raymond pockets the reds and says nothing.`);
+    scheduleSave(); refreshAll();
+  }
+
+  function buyPremiumWithRed() {
+    if (G.redPennies < RED_PREMIUM_COST) return;
+    G.redPennies -= RED_PREMIUM_COST;
+    G.premiumRolls += 1;
+    play("buy"); flash();
+    toast(`💎 Premium pack for 🔴 ${RED_PREMIUM_COST}. Raymond respects the red.`);
+    renderTopbar(); renderShop(); scheduleSave();
+  }
+
+  function buyRecharge() {
+    if (G.redPennies < RED_RECHARGE_COST || G.energy >= ENERGY_MAX) return;
+    G.redPennies -= RED_RECHARGE_COST;
+    G.energy = ENERGY_MAX;
+    play("buy");
+    toast(`⚡ FULL RECHARGE for 🔴 ${RED_RECHARGE_COST}.`);
+    renderTopbar(); renderShop(); scheduleSave();
   }
 
   function buyPrinter() {
