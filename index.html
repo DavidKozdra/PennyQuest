@@ -2,10 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="description" content="Play Raymond's Penny Quest, a pixel-art penny roll cracking game about copper cents, collections, upgrades, debt, and Raymond's folding table empire.">
 <meta name="theme-color" content="#2a1a0f">
 <meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Penny Quest">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pennyquest.davidkozdra.workers.dev/">
@@ -24,7 +29,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.png" type="image/png" sizes="512x512">
 <link rel="shortcut icon" href="favicon.ico">
-<link rel="apple-touch-icon" href="favicon.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="canonical" href="./">
 <link rel="preload" as="image" href="assets/images/ui-icons.png">
 <link rel="stylesheet" href="style.css">
@@ -89,5 +94,17 @@
 </script>
 <script src="Koz_Engine_Lib/Core/koz-engine.global.js"></script>
 <script src="game.js"></script>
+
+<script>
+  // Register the service worker for offline play + installability.
+  // Only on http(s); file:// has no SW support.
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch((err) => {
+        console.warn("[pwa] service worker registration failed:", err);
+      });
+    });
+  }
+</script>
 </body>
 </html>

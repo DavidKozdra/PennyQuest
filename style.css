@@ -8,6 +8,36 @@ html {
   );
 }
 
+/* ---- mobile / installed-PWA hardening ---- */
+html,
+body {
+  /* Stop iOS/Android rubber-band scroll and pull-to-refresh from fighting the game. */
+  overscroll-behavior: none;
+  /* Kill the grey tap flash on touch so buttons feel native. */
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  /* The pixel-art UI is not meant to be text-selected on long-press. */
+  -webkit-user-select: none;
+  user-select: none;
+  /* Prevent double-tap-to-zoom; individual scrollers re-enable pan below. */
+  touch-action: manipulation;
+}
+/* Let inputs and long text still be selectable/copyable where it matters. */
+input,
+textarea,
+[contenteditable="true"],
+.selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* Use dynamic viewport height where supported so mobile URL bars don't clip. */
+@supports (min-height: 100dvh) {
+  .scene {
+    min-height: 100dvh;
+  }
+}
+
 /* ---- collection meta: albums and Pennypedia ---- */
 .album-page {
   color: #1a0f08;
@@ -708,6 +738,10 @@ body.flash::before {
 .app {
   position: relative;
   z-index: 2;
+  /* Respect notches / rounded corners on installed & fullscreen mobile. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .topbar {
   position: sticky;
@@ -717,6 +751,7 @@ body.flash::before {
   flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.625rem;
+  padding-top: max(env(safe-area-inset-top), 0.625rem);
   background: #1a0f08;
   border-bottom: 0.25rem solid #000;
   align-items: center;

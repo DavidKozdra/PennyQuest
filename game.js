@@ -2847,7 +2847,7 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div style="padding:0.875rem;background:#1e130a;min-height:70vh;">
+        <div class="table-bg" style="padding:0.875rem;min-height:70vh;">
           <div style="max-width:61.25rem;margin:0 auto;">
             <div id="collection-tabs" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div>
             <div id="collection-panel"></div>
@@ -3255,7 +3255,7 @@
     validStates: ["market"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:0.875rem;background:#0f1a14;min-height:70vh;"><div id="market-body" style="max-width:56.25rem;margin:0 auto;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:0.875rem;min-height:70vh;"><div id="market-body" style="max-width:56.25rem;margin:0 auto;"></div></div>`;
       return s;
     },
     show() { renderMarket(); },
@@ -3337,7 +3337,7 @@
     validStates: ["crew"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#17120d;min-height:70vh;color:#f4e4bc;"><div id="crew-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="crew-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
       return s;
     },
     show() { renderCrew(); },
@@ -3624,7 +3624,7 @@
     validStates: ["debt"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#1a0f08;min-height:70vh;color:#f4e4bc;"><div id="debt-body" class="pixel-border" style="max-width:35rem;margin:0 auto;background:#2a1a0f;padding:1rem;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;color:#f4e4bc;"><div id="debt-body" class="pixel-border" style="max-width:35rem;margin:0 auto;background:#2a1a0f;padding:1rem;"></div></div>`;
       return s;
     },
     show() { renderDebt(); },
@@ -3665,7 +3665,7 @@
     validStates: ["lost"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#120908;min-height:70vh;color:#f4e4bc;display:flex;align-items:center;justify-content:center;"><div id="lost-body" class="pixel-border" style="max-width:35rem;width:100%;background:#2a1a0f;padding:1rem;text-align:center;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;color:#f4e4bc;display:flex;align-items:center;justify-content:center;"><div id="lost-body" class="pixel-border" style="max-width:35rem;width:100%;background:#2a1a0f;padding:1rem;text-align:center;"></div></div>`;
       return s;
     },
     show() { renderLost(); },
@@ -3699,7 +3699,7 @@
     validStates: ["settings"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#14202a;min-height:70vh;"><div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
       return s;
     },
     show() { renderSettings(); },
