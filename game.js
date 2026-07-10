@@ -136,7 +136,7 @@
   const RED_CHANCE_MAX = 0.015;
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
-  const STARTING_CASH = 250;
+  const STARTING_CASH = 500;
   // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
   const WEEKLY_GOAL_BASE = 10000;      // $100 in cents
   const WEEKLY_GOAL_PER_WEEK = 1000;   // +$10 per week, in cents
@@ -2511,13 +2511,13 @@
 
   // ---- SHOP screen ----
   const SHOP_TABS = [
+    ["upgrades", "TOOLS"],
     ["supplies", "SUPPLIES"],
     ["red", "RED CORNER"],
-    ["upgrades", "TOOLS"],
     ["comfort", "COMFORT"],
     ["market", "MARKET"],
   ];
-  let shopTab = "supplies";
+  let shopTab = "upgrades";
   screensCtl.registerScreen("shop", {
     validStates: ["shop"],
     create() {
