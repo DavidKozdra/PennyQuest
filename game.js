@@ -65,24 +65,39 @@
     itemFactory.createLibrary(KEY_DATE_DEFS, PennyKeyDate)
   );
 
-  // Shop upgrades: engine registry for the defs, stagedAcquisition for costs
-  // (150¢ base, ×2.2 per level — same curve as the original demo).
+  // Shop upgrades: engine registry for the defs, stagedAcquisition for the
+  // first five costs. Levels are endless; past the staged table the cost keeps
+  // compounding at UPGRADE_COST_RATIO so late levels stay a real decision.
+  const UPGRADE_LEVEL_SOFTCAP = 5;   // first tier that stagedAcquisition covers
+  const UPGRADE_COST_RATIO = 2.6;    // steeper than the old 2.2
+  const UPGRADE_EFFECTS = {
+    magnifier: 0.030,  // was 0.045 error chance/lvl
+    gloves:    0.055,  // was 0.08 grade roll/lvl
+    grader:    0.080,  // was 0.12 auth threshold/lvl
+    radar:     0.020,  // was 0.03 key chance/lvl (premium band)
+  };
   function UpgradeDef(props) { Object.assign(this, props); }
   const UPGRADE_DEFS = {
-    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +4.5% error chance/lvl", icon: "magnifier" },
-    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +8% grade roll/lvl",  icon: "gloves" },
-    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -12% auth threshold/lvl",        icon: "receipt" },
-    radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +3% key chance/lvl",              icon: "radar" },
+    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +3% error chance/lvl",  icon: "magnifier" },
+    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +5.5% grade roll/lvl", icon: "gloves" },
+    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -8% auth threshold/lvl",        icon: "receipt" },
+    radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +2% key chance/lvl",             icon: "radar" },
   };
   const upgradeRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(UPGRADE_DEFS, UpgradeDef)
   );
   const UPGRADE_COSTS = computeStageCosts({
-    baseValue: 150,
-    stages: [1, 4.4, 19.36, 85.184, 374.8096].map((ratio, i) => ({ key: String(i), ratio })),
+    baseValue: 200,
+    stages: Array.from({ length: UPGRADE_LEVEL_SOFTCAP }, (_, i) => ({
+      key: String(i),
+      ratio: Math.pow(UPGRADE_COST_RATIO, i),
+    })),
   });
   function upgradeCost(level) {
-    return UPGRADE_COSTS[String(level)] != null ? UPGRADE_COSTS[String(level)] : Infinity;
+    const lvl = Math.max(0, Math.floor(level));
+    if (UPGRADE_COSTS[String(lvl)] != null) return UPGRADE_COSTS[String(lvl)];
+    const last = UPGRADE_COSTS[String(UPGRADE_LEVEL_SOFTCAP - 1)];
+    return Math.round(last * Math.pow(UPGRADE_COST_RATIO, lvl - (UPGRADE_LEVEL_SOFTCAP - 1)));
   }
 
   const ROLL_SIZE = 50;
@@ -97,9 +112,17 @@
   const CRACK_ENERGY = 20;
   const HALF_DRINK = { cost: 25, energy: 20 };
   const FULL_DRINK = { cost: 200, energy: 26 }; // 30% more time than the half
+  // Printers scale on two endless axes: how many you own (count) and how hard
+  // each one runs (tune). Tuning MULTIPLIES output rather than adding to it —
+  // against a compounding cost curve a linear payout makes deep investment
+  // strictly worse forever. Tune cost (×3.1) still outruns tune output (×2.2),
+  // so maxing is never automatic, but payback stays in a sane band throughout.
   const PRINTER_COST = 500;
-  const PRINTER_MAX_LEVEL = 5;
-  const PRINTER_PENNIES_PER_DAY = 2;
+  const PRINTER_COST_RATIO = 2.35;    // cost of the next printer
+  const PRINTER_TUNE_COST = 1500;     // cost of the first effectiveness upgrade
+  const PRINTER_TUNE_RATIO = 3.1;     // cost growth per tune level
+  const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
+  const PRINTER_PENNIES_PER_DAY = 2;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const PREMIUM_ROLL_MIN = 200;
@@ -107,14 +130,41 @@
   const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 250;
-  const WEEKLY_GOAL_BASE = 100;
-  const WEEKLY_GOAL_RATE = 0.05;
+  // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
+  const WEEKLY_GOAL_BASE = 10000;      // $100 in cents
+  const WEEKLY_GOAL_PER_WEEK = 1000;   // +$10 per week, in cents
+  const WEEKLY_GOAL_RATE = 0.15;       // 15% of cash at the start of the week
   const RED_PREMIUM_COST = 2; // premium pack for red pennies
   const RED_RECHARGE_COST = 1; // full energy recharge for red pennies
   const RED_PACK_DAILY_CASH_COST = 100000;
   const RED_PACK_DAILY_RED_COST = 50;
+
+  // Press releases get more expensive the more you buy inside one week, and the
+  // counter resets every Monday. Base is $1000.
   const PRESS_RELEASE_COST = 100000;
+  const PRESS_RELEASE_RATIO = 2.4;
+  // After the second press release of the week the market starts to notice.
+  const PRESS_RELEASE_RISK_AFTER = 2;
+
+  // Trump endorsement: week 4+, $5000 base, same per-week escalating scale.
+  const TRUMP_COST = 500000;
+  const TRUMP_RATIO = 2.4;
+  const TRUMP_UNLOCK_WEEK = 4; // "after week 3"
+
+  // Higher investor relations firm: big upside, catastrophic downside.
+  const IR_FIRM_COST = 250000;
+  const IR_FIRM_RATIO = 2.4;
+  const IR_FIRM_UNLOCK_WEEK = 4;
+
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 3+
+  const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
+
+  // Hype has no ceiling, so the drift is mean-reverting instead of an absolute
+  // reroll: it decays toward HYPE_BASELINE, which lets a bought spike ride for
+  // a while and bleed off, rather than being erased on the next tick.
+  const HYPE_BASELINE = 1.2;
+  const HYPE_REVERSION = 0.22; // fraction of the gap closed each tick
+  const HYPE_NOISE = 0.16;
   const CREW_UNLOCK_AFTER_WEEK = 5;
   const CREW_UNLOCK_PIPE_GRANT = 8;
   const WORKER_HIRE_PIPE_COST = 8;
@@ -124,9 +174,32 @@
   const WORKER_DRINK_ENERGY = 20;
   const PIPE_FIND_CHANCE = 0.018;
 
-  function printerCost(level) {
-    if (level >= PRINTER_MAX_LEVEL) return Infinity;
-    return PRINTER_COST * Math.pow(2, Math.max(0, level));
+  // Endless printer scaling. `count` is how many printers you own, `tune` is
+  // how well each one runs.
+  function printerCost(count) {
+    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)));
+  }
+  function printerTuneCost(tune) {
+    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)));
+  }
+  function printerPenniesPerPrinter(tune = G.printerTune) {
+    const t = Math.max(0, Math.floor(tune || 0));
+    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t));
+  }
+  function printerPenniesPerDay(count = G.printers, tune = G.printerTune) {
+    const c = Math.max(0, Math.floor(count || 0));
+    return c * printerPenniesPerPrinter(tune);
+  }
+
+  // Marketing costs escalate with how many you have already bought THIS week.
+  function pressReleaseCost(bought = G.pressReleasesThisWeek) {
+    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)));
+  }
+  function trumpCost(bought = G.trumpsThisWeek) {
+    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)));
+  }
+  function irFirmCost(bought = G.irFirmsThisWeek) {
+    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)));
   }
 
   // Pack registry. Every pack cracks through the same reveal flow.
@@ -147,7 +220,7 @@
       desc: "Hand-picked mints. Good, not great.",
     },
     certified: {
-      name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: 10, unlockWeek: 3,
+      name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 3,
       colors: ["#005f46", "#00ff9d"],
       desc: "10 slabbed key dates. $125–$170, guaranteed. Certified means certified.",
     },
@@ -195,7 +268,7 @@
     // Basic packs are stingy (sim-tuned: avg roll ~$0.60-0.80, <0.2% of rolls
     // beat $5); premium pulls richer but is damped+capped (avg ~$7.60/pack,
     // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
-    const keyChance = Math.min(0.25, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + (up.radar || 0) * (premium ? 0.03 : 0.005));
+    const keyChance = Math.min(0.25, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
     const oldBand = premium ? 0.12 : 0.008;
     const midBand = premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
@@ -232,7 +305,7 @@
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
-    let gradeRoll = r() + (up.gloves || 0) * 0.08 + (premium ? 0.3 : 0);
+    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + (premium ? 0.3 : 0);
     if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
     if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
     let grade;
@@ -243,7 +316,7 @@
     else grade = GRADES[0];
 
     let error = ERRORS[6];
-    if (r() < 0.09 + (up.magnifier || 0) * 0.045) {
+    if (r() < 0.09 + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
       const e = r();
       if (e < 0.12) error = ERRORS[0];
       else if (e < 0.27) error = ERRORS[1];
@@ -254,7 +327,7 @@
     }
 
     let auth = AUTHS[3];
-    if (r() > 0.75 - (up.grader || 0) * 0.12) {
+    if (r() > 0.75 - Math.min(0.55, (up.grader || 0) * UPGRADE_EFFECTS.grader)) {
       const a = r();
       if (a < 0.15) auth = AUTHS[0];
       else if (a < 0.5) auth = AUTHS[1];
@@ -368,7 +441,8 @@
     upgrades: { magnifier: 0, gloves: 0, grader: 0, radar: 0 },
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
-    redPennies: 0, printers: 0,
+    redPennies: 0, printers: 0, printerTune: 0,
+    pressReleasesThisWeek: 0, trumpsThisWeek: 0, irFirmsThisWeek: 0,
     beddingLevel: 0,
     redPackDaily: false,
     redPackLastBought: { week: 0, day: 0 },
@@ -408,9 +482,13 @@
           upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
           lifetimeEarned: G.lifetimeEarned,
           week: G.week, day: G.day, energy: G.energy,
-          redPennies: G.redPennies, printers: G.printers, beddingLevel: G.beddingLevel, weekStats: G.weekStats,
+          redPennies: G.redPennies, printers: G.printers, printerTune: G.printerTune,
+          beddingLevel: G.beddingLevel, weekStats: G.weekStats,
           redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
           marketPulse: G.marketPulse,
+          pressReleasesThisWeek: G.pressReleasesThisWeek,
+          trumpsThisWeek: G.trumpsThisWeek,
+          irFirmsThisWeek: G.irFirmsThisWeek,
           settings: G.settings,
         });
       } catch (_e) {}
@@ -446,11 +524,17 @@
       }
       G.day = data.day ?? 1;
       G.redPennies = data.redPennies ?? 0;
-      G.printers = Math.min(PRINTER_MAX_LEVEL, Math.max(0, Math.floor(Number(data.printers) || 0)));
+      // Old saves stored one capped "printer level" that drove both count and
+      // output. Carrying it over as the count keeps their pennies/day identical.
+      G.printers = Math.max(0, Math.floor(Number(data.printers) || 0));
+      G.printerTune = Math.max(0, Math.floor(Number(data.printerTune) || 0));
       G.beddingLevel = Math.min(2, Math.max(0, Number(data.beddingLevel) || 0));
       G.redPackDaily = !!data.redPackDaily;
       G.redPackLastBought = Object.assign({ week: 0, day: 0 }, data.redPackLastBought || {});
       G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
+      G.pressReleasesThisWeek = Math.max(0, Math.floor(Number(data.pressReleasesThisWeek) || 0));
+      G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
+      G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
       G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2 }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
@@ -885,8 +969,12 @@
   function finalPennyValue(penny) {
     return Math.max(1, Math.round(penny.value * G.hype * (1 + G.redPennies * 0.02)));
   }
+  // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
   function calculateWeeklyGoal(week, currentCash) {
-    return Math.max(1, Math.round((Math.max(0, currentCash) * WEEKLY_GOAL_RATE * Math.max(1, week)) + WEEKLY_GOAL_BASE));
+    const w = Math.max(1, Math.floor(week));
+    const flat = WEEKLY_GOAL_BASE + WEEKLY_GOAL_PER_WEEK * w;
+    const share = Math.max(0, currentCash) * WEEKLY_GOAL_RATE;
+    return Math.max(1, Math.round(flat + share));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -936,8 +1024,10 @@
   function redPackCooldownLabel() {
     return G.redPackDaily ? "available tomorrow" : "available next week";
   }
+  // No ceiling — hype can run as hot as the market lets it. Floor stays so a
+  // bad streak can't zero out your finds.
   function pushHype(next) {
-    G.hype = Math.max(0.75, Math.min(1.95, next));
+    G.hype = Math.max(0.75, Number.isFinite(next) ? next : 1);
     G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
   }
   let bootSplashStop = null;
@@ -1682,9 +1772,8 @@
 
   function buyUpgrade(key) {
     const lvl = G.upgrades[key];
-    if (lvl >= 5) return;
     const cost = upgradeCost(lvl);
-    if (G.cash < cost) return;
+    if (!Number.isFinite(cost) || G.cash < cost) return;
     G.cash -= cost;
     G.upgrades[key] += 1;
     play("buy"); moneyBurst();
@@ -1811,31 +1900,41 @@
     const upgradeRows = upgradeRegistry.entries().map(([key, def]) => {
       const lvl = G.upgrades[key];
       const cost = upgradeCost(lvl);
-      const maxed = lvl >= 5;
       return `
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
           ${pixelIcon(def.icon, 2.25, "flex-shrink:0;")}
           <div style="flex:1;">
-            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${def.name} [${lvl}/5]</div>
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${def.name} [lvl ${lvl}]</div>
             <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${def.desc}</div>
           </div>
-          <button data-upg="${key}" ${maxed || G.cash < cost ? "disabled" : ""} style="min-width:6rem;background:${maxed ? "#555" : "var(--mint)"};color:#1a0f08;">${maxed ? "MAXED" : fmt$(cost)}</button>
+          <button data-upg="${key}" ${G.cash < cost ? "disabled" : ""} style="min-width:6rem;background:var(--mint);color:#1a0f08;">${fmt$(cost)}</button>
         </div>`;
     }).join("");
-    const printerLevel = Math.min(PRINTER_MAX_LEVEL, Math.max(0, G.printers || 0));
-    const printerUpgradeCost = printerCost(printerLevel);
+    const printerCount = Math.max(0, G.printers || 0);
+    const printerTune = Math.max(0, G.printerTune || 0);
     const printerLocked = G.week < 2;
-    const printerMaxed = printerLevel >= PRINTER_MAX_LEVEL;
-    const printerDisabled = printerLocked || printerMaxed || G.cash < printerUpgradeCost;
-    const printerLabel = printerLocked ? "WEEK 2" : printerMaxed ? "MAXED" : printerLevel === 0 ? fmt$(printerUpgradeCost) : `UPGRADE ${fmt$(printerUpgradeCost)}`;
+    const nextPrinterCost = printerCost(printerCount);
+    const nextTuneCost = printerTuneCost(printerTune);
+    const buyDisabled = printerLocked || G.cash < nextPrinterCost;
+    const tuneDisabled = printerLocked || printerCount <= 0 || G.cash < nextTuneCost;
+    const perPrinter = printerPenniesPerPrinter(printerTune);
+    const perPrinterNext = printerPenniesPerPrinter(printerTune + 1);
     const printerRow = `
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
         <div style="font-size:2rem;line-height:1;min-width:2.25rem;text-align:center;">🖨️</div>
         <div style="flex:1;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Penny Printer [${printerLevel}/${PRINTER_MAX_LEVEL}]</div>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${printerLevel > 0 ? `${printerLevel * PRINTER_PENNIES_PER_DAY} pennies/day` : "Buy one printer, then upgrade its output."} · Raymond pays ${PRINTER_PENNY_VALUE}¢ each.</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Penny Printers ×${printerCount}</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${printerCount > 0 ? `${printerPenniesPerDay()} pennies/day` : "Buy your first printer."} · Raymond pays ${PRINTER_PENNY_VALUE}¢ each.</div>
         </div>
-        <button id="shop-printer" ${printerDisabled ? "disabled" : ""} style="min-width:7rem;background:${printerMaxed ? "#555" : "#8d5a2b"};color:white;">${printerLabel}</button>
+        <button id="shop-printer" ${buyDisabled ? "disabled" : ""} style="min-width:7rem;background:#8d5a2b;color:white;">${printerLocked ? "WEEK 2" : `BUY ${fmt$(nextPrinterCost)}`}</button>
+      </div>
+      <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
+        <div style="font-size:2rem;line-height:1;min-width:2.25rem;text-align:center;">🔧</div>
+        <div style="flex:1;">
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Printer Tuning [lvl ${printerTune}]</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${perPrinter} pennies per printer per night. Next level: ${perPrinterNext}.${printerCount <= 0 ? " Buy a printer first." : ""}</div>
+        </div>
+        <button id="shop-printer-tune" ${tuneDisabled ? "disabled" : ""} style="min-width:7rem;background:#5a3a7a;color:white;">${printerLocked ? "WEEK 2" : `TUNE ${fmt$(nextTuneCost)}`}</button>
       </div>`;
     const beddingRows = BEDDING_UPGRADES.map((item) => {
       const owned = G.beddingLevel >= item.level;
@@ -1881,8 +1980,8 @@
       </div>`;
     const marketPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-press-release" ${G.cash < PRESS_RELEASE_COST ? "disabled" : ""} style="background:#005f46;color:#f4e4bc;">BULL STUFF MARKETING LLC — PRESS RELEASE ${fmt$(PRESS_RELEASE_COST)}</button>
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">Copper hype: <b>${G.hype.toFixed(2)}x</b>${G.marketPulse > 0 ? ` · bullish pulse ${G.marketPulse}` : ""}</div>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">Copper hype: <b>${G.hype.toFixed(2)}x</b> · no ceiling${G.marketPulse > 0 ? ` · bullish pulse ${G.marketPulse}` : ""}</div>
+        ${marketingActionsHtml("shop")}
       </div>`;
     const panelByTab = {
       supplies: suppliesPanel,
@@ -1911,11 +2010,12 @@
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
+    const pt = body.querySelector("#shop-printer-tune"); if (pt) pt.addEventListener("click", buyPrinterTune);
     const rp = body.querySelector("#shop-red-pack"); if (rp) rp.addEventListener("click", () => { buyPack("red"); renderShop(); });
     const rdc = body.querySelector("#shop-red-daily-cash"); if (rdc) rdc.addEventListener("click", () => buyRedPackDailyAccess("cash"));
     const rdr = body.querySelector("#shop-red-daily-red"); if (rdr) rdr.addEventListener("click", () => buyRedPackDailyAccess("red"));
     const rr = body.querySelector("#shop-red-recharge"); if (rr) rr.addEventListener("click", buyRecharge);
-    const spr = body.querySelector("#shop-press-release"); if (spr) spr.addEventListener("click", publishPressRelease);
+    wireMarketingActions(body, "shop");
     const pd = body.querySelector("#shop-pay-debt"); if (pd) pd.addEventListener("click", payDebtWithCash);
     const bo = body.querySelector("#shop-red-bailout"); if (bo) bo.addEventListener("click", bailOut);
     body.querySelectorAll("[data-bedding]").forEach((b) => b.addEventListener("click", () => buyBedding(Number(b.dataset.bedding))));
@@ -1934,9 +2034,47 @@
     show() { renderMarket(); },
   });
 
+  // Shared marketing controls: rendered on both the MARKET screen and the
+  // shop's MARKET tab. `ns` namespaces the ids so both can be mounted at once.
+  function marketingActionsHtml(ns) {
+    const prCost = pressReleaseCost();
+    const trCost = trumpCost();
+    const irCost = irFirmCost();
+    const trumpUnlocked = G.week >= TRUMP_UNLOCK_WEEK;
+    const irUnlocked = G.week >= IR_FIRM_UNLOCK_WEEK;
+    const risky = G.pressReleasesThisWeek >= PRESS_RELEASE_RISK_AFTER;
+    return `
+      <div style="display:grid;gap:0.5rem;">
+        <button id="${ns}-press-release" ${G.cash < prCost ? "disabled" : ""} style="background:#005f46;color:#f4e4bc;">BULL STUFF MARKETING LLC — PRESS RELEASE ${fmt$(prCost)}</button>
+        <div style="font-family:'VT323';font-size:1rem;opacity:.78;">
+          ${G.pressReleasesThisWeek} bought this week — price resets to ${fmt$(PRESS_RELEASE_COST)} on Monday.
+          ${risky ? `<b style="color:#a33;">The market is suspicious now: this one could dip copper 5% instead of pumping it.</b>` : `Usually bullish; sometimes the market shrugs.`}
+          ${G.marketPulse > 0 ? ` <b>${G.marketPulse}</b> boosted market ticks queued.` : ""}
+        </div>
+
+        ${irUnlocked ? `
+          <button id="${ns}-ir-firm" ${G.cash < irCost ? "disabled" : ""} style="background:#3a2b5f;color:#f4e4bc;">HIGHER INVESTOR RELATIONS FIRM ${fmt$(irCost)}</button>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">Slick suits, big promises. Can add up to <b>+20%</b> hype — or take <b>-200%</b> of it and leave copper in the gutter. Averages out around +15%. ${G.irFirmsThisWeek} hired this week.</div>
+        ` : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">💼 Higher investor relations firm unlocks <b>week ${IR_FIRM_UNLOCK_WEEK}</b></div>`}
+
+        ${trumpUnlocked ? `
+          <button id="${ns}-trump" ${G.cash < trCost ? "disabled" : ""} style="background:#7a1010;color:#f4e4bc;">HAVE TRUMP LIE ABOUT COPPER ${fmt$(trCost)}</button>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">He has never seen a penny. He will say it is the greatest penny. ${G.trumpsThisWeek} bought this week — price resets Monday.</div>
+        ` : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🇺🇸 Trump unlocks <b>week ${TRUMP_UNLOCK_WEEK}</b></div>`}
+      </div>`;
+  }
+
+  function wireMarketingActions(root, ns) {
+    if (!root) return;
+    const pr = root.querySelector(`#${ns}-press-release`); if (pr) pr.addEventListener("click", publishPressRelease);
+    const ir = root.querySelector(`#${ns}-ir-firm`); if (ir) ir.addEventListener("click", hireIrFirm);
+    const tr = root.querySelector(`#${ns}-trump`); if (tr) tr.addEventListener("click", buyTrumpLie);
+  }
+
   function renderMarket() {
     const scr = screensCtl.screens.market; if (!scr || !scr.container) return;
     const best = G.collection.find((p) => p.value === G.bestFind);
+    const hypeChartMax = Math.max(1.95, ...G.hypeHistory, G.hype);
     scr.container.el.querySelector("#market-body").innerHTML = `
       <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:0.875rem;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.625rem;align-items:center;">
@@ -1944,20 +2082,17 @@
           <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
         </div>
         <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
-          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / 1.95) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
+          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / hypeChartMax) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
         </div>
-        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Current copper hype multiplies all finds. It drifts every 8 seconds. Raymond says: <i>"${G.quote}"</i></div>
-        <div style="margin-top:0.75rem;display:grid;gap:0.5rem;">
-          <button id="market-press-release" ${G.cash < PRESS_RELEASE_COST ? "disabled" : ""} style="background:#005f46;color:#f4e4bc;">BULL STUFF MARKETING LLC — PRESS RELEASE ${fmt$(PRESS_RELEASE_COST)}</button>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">Pitch copper as the best buy. Usually bullish; sometimes the market shrugs. ${G.marketPulse > 0 ? `<b>${G.marketPulse}</b> boosted market ticks queued.` : ""}</div>
-        </div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Current copper hype multiplies all finds. It drifts every 8 seconds toward ${HYPE_BASELINE.toFixed(2)}x, so a spike you pay for bleeds off slowly. There is no ceiling. Raymond says: <i>"${G.quote}"</i></div>
+        <div style="margin-top:0.75rem;">${marketingActionsHtml("market")}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S GOAL</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} due this week.</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
         </div>
       </div>`;
-    const pr = scr.container.el.querySelector("#market-press-release"); if (pr) pr.addEventListener("click", publishPressRelease);
+    wireMarketingActions(scr.container.el, "market");
   }
 
   // ---- CREW screen ----
@@ -2405,10 +2540,11 @@
   function endDay() {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
     if (G.printers > 0) {
-      const income = G.printers * PRINTER_PENNIES_PER_DAY * PRINTER_PENNY_VALUE;
+      const minted = printerPenniesPerDay();
+      const income = minted * PRINTER_PENNY_VALUE;
       G.cash += income;
       G.lifetimeEarned += income;
-      toast(`🖨️ Printers made ${G.printers * PRINTER_PENNIES_PER_DAY} pennies → Raymond paid ${fmt$(income)}`);
+      toast(`🖨️ Printers made ${minted} pennies → Raymond paid ${fmt$(income)}`);
     }
     const crewReport = processPennyCrew();
     if (crewReport) {
@@ -2461,7 +2597,13 @@
       G.pipes += CREW_UNLOCK_PIPE_GRANT;
     }
     G.week += 1; G.day = 1;
+    // Goal is 15% of the cash you START the week with, so this must run after
+    // debt and Raymond's cut have already come out of G.cash.
     G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+    // Marketing prices reset every Monday.
+    G.pressReleasesThisWeek = 0;
+    G.trumpsThisWeek = 0;
+    G.irFirmsThisWeek = 0;
     refillEnergy();
     recoverPennyWorkers();
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
@@ -2559,21 +2701,103 @@
     refreshAll();
   }
 
+  // Press release. Cost escalates within the week. Once you have already run
+  // PRESS_RELEASE_RISK_AFTER of them, the market gets suspicious: each further
+  // release either dips copper 5% or pumps it 20%, averaging about +10%.
+  // (0.6 × +20% + 0.4 × -5% = +10%.)
+  const PRESS_RISK_PUMP_CHANCE = 0.6;
+  const PRESS_RISK_PUMP = 0.20;
+  const PRESS_RISK_DIP = -0.05;
+
   function publishPressRelease() {
-    if (G.cash < PRESS_RELEASE_COST) return;
-    G.cash -= PRESS_RELEASE_COST;
-    const success = marketRng.random() < 0.7;
-    if (success) {
-      const bump = 0.25 + marketRng.random() * 0.4;
-      G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
-      pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
-      G.quote = "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
-      toast(`📣 PRESS RELEASE HIT: copper hype ${G.hype.toFixed(2)}x`);
+    const cost = pressReleaseCost();
+    if (G.cash < cost) return;
+    G.cash -= cost;
+    G.pressReleasesThisWeek += 1;
+
+    if (G.pressReleasesThisWeek > PRESS_RELEASE_RISK_AFTER) {
+      const pump = marketRng.random() < PRESS_RISK_PUMP_CHANCE;
+      const pct = pump ? PRESS_RISK_PUMP : PRESS_RISK_DIP;
+      if (pump) G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 2));
+      pushHype(G.hype * (1 + pct));
+      G.quote = pump
+        ? "Another press release. Against all reason, copper went up again."
+        : "The market has read four of these this week. It is no longer impressed.";
+      toast(`📣 PRESS RELEASE ${pump ? "HIT" : "BACKFIRED"} (${pump ? "+" : ""}${Math.round(pct * 100)}%): hype ${G.hype.toFixed(2)}x`);
+      play(pump ? "cash" : "thud");
+      if (pump) moneyBurst();
+    } else {
+      const success = marketRng.random() < 0.7;
+      if (success) {
+        const bump = 0.25 + marketRng.random() * 0.4;
+        G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
+        pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
+        G.quote = "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
+        toast(`📣 PRESS RELEASE HIT: copper hype ${G.hype.toFixed(2)}x`);
+        play("cash"); moneyBurst();
+      } else {
+        pushHype(G.hype + marketRng.random() * 0.08);
+        G.quote = "Bull Stuff Marketing LLC used too many exclamation marks. The market barely moved.";
+        toast("📣 Press release fizzled. Copper twitched, then stared back.");
+        play("thud");
+      }
+    }
+    scheduleSave();
+    refreshAll();
+  }
+
+  // Higher investor relations firm. Almost always a modest pump; rarely it
+  // detonates and takes copper to the floor. (0.977 × +20% + 0.023 × -200%
+  // ≈ +15% expected.) The hype floor absorbs the negative multiplier.
+  const IR_FIRM_GOOD_CHANCE = 0.977;
+  const IR_FIRM_GOOD = 0.20;
+  const IR_FIRM_BAD = -2.00;
+
+  function hireIrFirm() {
+    if (G.week < IR_FIRM_UNLOCK_WEEK) return;
+    const cost = irFirmCost();
+    if (G.cash < cost) return;
+    G.cash -= cost;
+    G.irFirmsThisWeek += 1;
+
+    const good = marketRng.random() < IR_FIRM_GOOD_CHANCE;
+    const pct = good ? IR_FIRM_GOOD : IR_FIRM_BAD;
+    pushHype(G.hype * (1 + pct));
+    if (good) {
+      G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 3));
+      G.quote = "The investor relations firm said nothing of substance, beautifully. Copper is up.";
+      toast(`💼 IR FIRM: +20% hype → ${G.hype.toFixed(2)}x`);
       play("cash"); moneyBurst();
     } else {
-      pushHype(G.hype + marketRng.random() * 0.08);
-      G.quote = "Bull Stuff Marketing LLC used too many exclamation marks. The market barely moved.";
-      toast("📣 Press release fizzled. Copper twitched, then stared back.");
+      G.quote = "The investor relations firm went on television and told the truth. Copper has not recovered.";
+      toast(`💼 IR FIRM IMPLODED: hype collapsed to ${G.hype.toFixed(2)}x`);
+      play("thud"); shake(); flash();
+    }
+    scheduleSave();
+    refreshAll();
+  }
+
+  // Trump lies about copper. Unlocks after week 3. Same escalating weekly cost.
+  const TRUMP_PUMP_CHANCE = 0.75;
+
+  function buyTrumpLie() {
+    if (G.week < TRUMP_UNLOCK_WEEK) return;
+    const cost = trumpCost();
+    if (G.cash < cost) return;
+    G.cash -= cost;
+    G.trumpsThisWeek += 1;
+
+    if (marketRng.random() < TRUMP_PUMP_CHANCE) {
+      const bump = 0.45 + marketRng.random() * 0.55;
+      G.marketPulse = Math.max(G.marketPulse, 4 + marketRng.int(0, 3));
+      pushHype(G.hype + bump);
+      G.quote = "He held up a penny. He called it the greatest penny. Copper exploded.";
+      toast(`🇺🇸 TRUMP LIED ABOUT COPPER: hype ${G.hype.toFixed(2)}x`);
+      play("cash"); moneyBurst();
+    } else {
+      pushHype(G.hype * 0.92);
+      G.quote = "He got distracted halfway through and talked about a boat. Copper drifted down.";
+      toast("🇺🇸 The copper line never came. Hype slipped.");
       play("thud");
     }
     scheduleSave();
@@ -2606,13 +2830,24 @@
   }
 
   function buyPrinter() {
-    const level = Math.min(PRINTER_MAX_LEVEL, Math.max(0, G.printers || 0));
-    const cost = printerCost(level);
-    if (G.week < 2 || level >= PRINTER_MAX_LEVEL || G.cash < cost) return;
+    const count = Math.max(0, G.printers || 0);
+    const cost = printerCost(count);
+    if (G.week < 2 || G.cash < cost) return;
     G.cash -= cost;
-    G.printers = level + 1;
+    G.printers = count + 1;
     play("buy"); moneyBurst();
-    toast(`🖨️ Penny printer level ${G.printers}. ${G.printers * PRINTER_PENNIES_PER_DAY} pennies a night, ${PRINTER_PENNY_VALUE}¢ each.`);
+    toast(`🖨️ ${G.printers} penny printer${G.printers === 1 ? "" : "s"}. ${printerPenniesPerDay()} pennies a night, ${PRINTER_PENNY_VALUE}¢ each.`);
+    renderTopbar(); renderShop(); scheduleSave();
+  }
+
+  function buyPrinterTune() {
+    const tune = Math.max(0, G.printerTune || 0);
+    const cost = printerTuneCost(tune);
+    if (G.week < 2 || G.printers <= 0 || G.cash < cost) return;
+    G.cash -= cost;
+    G.printerTune = tune + 1;
+    play("buy"); moneyBurst();
+    toast(`🖨️ Printers tuned to level ${G.printerTune}. ${printerPenniesPerDay()} pennies a night.`);
     renderTopbar(); renderShop(); scheduleSave();
   }
 
@@ -2631,9 +2866,10 @@
     G.setCounts = collectionModel.normalizeCollection({});
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.printers = 0; G.beddingLevel = 0; refillEnergy();
+    G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.marketPulse = 0;
+    G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
     play("thud"); flash(); shake();
@@ -2652,9 +2888,10 @@
     G.setCounts = collectionModel.normalizeCollection({});
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.beddingLevel = 0; refillEnergy();
+    G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.marketPulse = 0;
+    G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
     G.settings = settings;
@@ -2676,7 +2913,9 @@
   setInterval(() => {
     const pulse = G.marketPulse > 0 ? 0.18 + marketRng.random() * 0.22 : 0;
     if (G.marketPulse > 0) G.marketPulse -= 1;
-    pushHype(0.8 + marketRng.random() * 0.8 + pulse);
+    const noise = (marketRng.random() - 0.5) * 2 * HYPE_NOISE;
+    const reverted = G.hype + (HYPE_BASELINE - G.hype) * HYPE_REVERSION;
+    pushHype(reverted + noise + pulse);
     G.quote = QUOTES[Math.floor(marketRng.random() * QUOTES.length)];
     if (gsm.is("market") || gsm.is("shop") || gsm.is("crew")) refreshAll();
   }, 8000);
