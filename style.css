@@ -380,21 +380,42 @@ body.flash::before {
   font-size: 0.5rem;
   color: #1a0f08;
 }
+/* The pack gradient always has a light stop, so text sitting directly on it is
+   unreadable. The chip is now just a gradient frame; the label lives on a dark
+   inset plate (.chip-plate) where white text has guaranteed contrast. */
 .open-roll-chip {
   animation: rollIdle 1.4s ease-in-out infinite;
   transform-origin: center;
-  /* Larger, bold, white so the "PACK — PENNY n / N" label is easy to read on
-     any pack gradient. Auto-size to the text and shadow it for contrast. */
   width: auto;
   min-width: 7.5rem;
   height: auto;
+  padding: 0.3125rem;
+}
+.open-roll-chip .chip-plate {
+  display: block;
+  width: 100%;
   padding: 0.5rem 0.875rem;
-  font-size: 0.6875rem;
+  background: #14100a;
+  border: 0.125rem solid #000;
+  font-family: "Press Start 2P";
+  font-size: 0.75rem;
   font-weight: bold;
+  line-height: 1.2;
   color: #fff;
-  text-shadow:
-    0.09375rem 0.09375rem 0 #000,
-    -0.0625rem -0.0625rem 0 #000;
+  text-align: center;
+  letter-spacing: 0.03125rem;
+  text-shadow: 0.0625rem 0.0625rem 0 #000;
+}
+/* Long pack names ("CHIPPEDCOINS CERTIFIED — PENNY 1 / 50") must not blow out
+   the layout on narrow screens. */
+.open-roll-chip {
+  max-width: 92vw;
+}
+@media (max-width: 30rem) {
+  .open-roll-chip .chip-plate {
+    font-size: 0.5625rem;
+    padding: 0.4375rem 0.5rem;
+  }
 }
 
 /* ---- balatro card treatment (from demo.html) ---- */

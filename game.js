@@ -180,6 +180,20 @@
   const WORKER_DRINK_COST = 25;
   const WORKER_DRINK_ENERGY = 20;
   const PIPE_FIND_CHANCE = 0.018;
+  const FACTORY_UNLOCK_EARNED = 100000000; // $1,000,000 lifetime earned
+  const FACTORY_COST = 25000000;           // $250,000
+  const FACTORY_COST_RATIO = 2.45;
+  const FACTORY_UPGRADE_COST = 50000000;   // $500,000
+  const FACTORY_UPGRADE_RATIO = 3.2;
+  const FACTORY_BASE_OUTPUT = 180000;      // $1,800/day per factory before upgrades
+  const FACTORY_UPGRADE_OUTPUT = 2.15;
+  const MINE_UNLOCK_FACTORIES = 1;
+  const MINE_PIPE_COST = 80;
+  const MINE_PIPE_RATIO = 2.2;
+  const MINE_UPGRADE_PIPE_COST = 140;
+  const MINE_UPGRADE_RATIO = 2.7;
+  const MINE_BASE_PIPES = 2;
+  const MINE_UPGRADE_OUTPUT = 1.9;
 
   // Endless printer scaling. `count` is how many printers you own, `tune` is
   // how well each one runs.
@@ -196,6 +210,30 @@
   function printerPenniesPerDay(count = G.printers, tune = G.printerTune) {
     const c = Math.max(0, Math.floor(count || 0));
     return c * printerPenniesPerPrinter(tune);
+  }
+  function factoryUnlocked() {
+    return G.lifetimeEarned >= FACTORY_UNLOCK_EARNED || G.factories > 0;
+  }
+  function mineUnlocked() {
+    return G.factories >= MINE_UNLOCK_FACTORIES || G.mines > 0;
+  }
+  function factoryCost(count = G.factories) {
+    return Math.round(FACTORY_COST * Math.pow(FACTORY_COST_RATIO, Math.max(0, count || 0)));
+  }
+  function factoryUpgradeCost(level = G.factoryLevel) {
+    return Math.round(FACTORY_UPGRADE_COST * Math.pow(FACTORY_UPGRADE_RATIO, Math.max(0, level || 0)));
+  }
+  function factoryDailyIncome(count = G.factories, level = G.factoryLevel) {
+    return Math.round(Math.max(0, count || 0) * FACTORY_BASE_OUTPUT * Math.pow(FACTORY_UPGRADE_OUTPUT, Math.max(0, level || 0)));
+  }
+  function mineCost(count = G.mines) {
+    return Math.round(MINE_PIPE_COST * Math.pow(MINE_PIPE_RATIO, Math.max(0, count || 0)));
+  }
+  function mineUpgradeCost(level = G.mineLevel) {
+    return Math.round(MINE_UPGRADE_PIPE_COST * Math.pow(MINE_UPGRADE_RATIO, Math.max(0, level || 0)));
+  }
+  function mineDailyPipes(count = G.mines, level = G.mineLevel) {
+    return Math.round(Math.max(0, count || 0) * MINE_BASE_PIPES * Math.pow(MINE_UPGRADE_OUTPUT, Math.max(0, level || 0)));
   }
 
   // Marketing costs escalate with how many you have already bought THIS week.
@@ -562,6 +600,7 @@
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
     redPennies: 0, printers: 0, printerTune: 0,
+    factories: 0, factoryLevel: 0, mines: 0, mineLevel: 0,
     pressReleasesThisWeek: 0, trumpsThisWeek: 0, irFirmsThisWeek: 0,
     beddingLevel: 0,
     redPackDaily: false,
@@ -608,6 +647,7 @@
           lifetimeEarned: G.lifetimeEarned,
           week: G.week, day: G.day, energy: G.energy,
           redPennies: G.redPennies, printers: G.printers, printerTune: G.printerTune,
+          factories: G.factories, factoryLevel: G.factoryLevel, mines: G.mines, mineLevel: G.mineLevel,
           beddingLevel: G.beddingLevel, weekStats: G.weekStats,
           redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
           marketPulse: G.marketPulse,
@@ -658,6 +698,10 @@
       // output. Carrying it over as the count keeps their pennies/day identical.
       G.printers = Math.max(0, Math.floor(Number(data.printers) || 0));
       G.printerTune = Math.max(0, Math.floor(Number(data.printerTune) || 0));
+      G.factories = Math.max(0, Math.floor(Number(data.factories) || 0));
+      G.factoryLevel = Math.max(0, Math.floor(Number(data.factoryLevel) || 0));
+      G.mines = Math.max(0, Math.floor(Number(data.mines) || 0));
+      G.mineLevel = Math.max(0, Math.floor(Number(data.mineLevel) || 0));
       G.beddingLevel = Math.min(2, Math.max(0, Number(data.beddingLevel) || 0));
       G.redPackDaily = !!data.redPackDaily;
       G.redPackLastBought = Object.assign({ week: 0, day: 0 }, data.redPackLastBought || {});
@@ -1311,7 +1355,7 @@
   }
   function ensureContracts(force) {
     G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, G.contractStats || {});
-    if (!force && G.contracts.length && G.contractStats.generatedWeek === G.week && G.contractStats.generatedDay === G.day) return;
+    if (!force && G.contractStats.generatedWeek === G.week && G.contractStats.generatedDay === G.day) return;
     const seed = (G.week * 1009 + G.day * 9176 + (G.contractStats.completed || 0) * 37) >>> 0;
     G.contracts = [0, 1, 2].map((i) => makeContract(seed, i));
     G.contractStats.generatedWeek = G.week;
@@ -1417,7 +1461,7 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "OPEN", "COLLECTION", "ALBUMS", "CONTRACTS", "SHOP", "MARKET", "CREW", "DEBT", "SETTINGS"];
+  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "MARKET", "CREW", "DEBT", "SETTINGS"];
 
   function makeScreen(parent) {
     const el = document.createElement("div");
@@ -1454,7 +1498,7 @@
     for (const t of TABS) {
       if (t === "CREW" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
-      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t === "CONTRACTS" ? `CONTRACTS (${G.contracts.length})` : t;
+      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
       if (gsm.is(t.toLowerCase())) b.classList.add("active");
       b.addEventListener("click", () => { play("pop"); gsm.setState(t.toLowerCase()); });
       tabrow.appendChild(b);
@@ -1650,7 +1694,7 @@
           </div>
 
           <div id="open-crack" style="display:none;text-align:center;padding:2.5rem 0;">
-            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:1rem;">CRACKING…</div>
+            <div id="crack-title" class="crack-wave"></div>
             <canvas id="crack-sprite" width="384" height="264" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
           </div>
 
@@ -1762,10 +1806,23 @@
     else if (roll && roll.phase === "reveal") renderCurrentPenny();
   }
 
+  // "CRACKING…" as individual letters so each can bounce on its own delay,
+  // producing a wave that travels across the word.
+  function paintCrackTitle() {
+    const title = openEls().el.querySelector("#crack-title");
+    if (!title || title.dataset.built === "1") return;
+    const word = "CRACKING\u2026";
+    title.innerHTML = [...word]
+      .map((ch, i) => `<span style="animation-delay:${(i * 0.07).toFixed(2)}s;">${ch}</span>`)
+      .join("");
+    title.dataset.built = "1";
+  }
+
   let crackPlaying = false;
   function startCrackAnimation() {
     if (crackPlaying) return;
     crackPlaying = true;
+    paintCrackTitle();
     const canvas = openEls().el.querySelector("#crack-sprite");
     const packKey = G.openRoll ? G.openRoll.pack : "standard";
     const spr = PACK_SPRITES[packKey] || PACK_SPRITES.standard;
@@ -1810,7 +1867,12 @@
 
     const chip = el.querySelector("#open-roll-chip");
     const chipPack = PACKS[roll.pack] || PACKS.standard;
-    chip.textContent = `${chipPack.name} — PENNY ${roll.index + 1} / ${roll.pennies.length}`;
+    // The pack gradient is the chip's identity, but every pack has a light stop,
+    // so white text directly on it is unreadable. Put the label on a dark inset
+    // plate instead: the gradient becomes a frame, contrast is guaranteed.
+    chip.innerHTML = `<span class="chip-plate"></span>`;
+    chip.querySelector(".chip-plate").textContent =
+      `${chipPack.name} — PENNY ${roll.index + 1} / ${roll.pennies.length}`;
     chip.style.background = `linear-gradient(135deg, ${chipPack.colors[0]}, ${chipPack.colors[1]})`;
     const face = el.querySelector("#penny-face");
     face.innerHTML = `<div style="transform:rotate(-8deg);">
@@ -2159,17 +2221,40 @@
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
         <div style="padding:0.875rem;background:#1e130a;min-height:70vh;">
-          <div id="col-filters" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div>
-          <div id="col-grid" class="cards-3d"></div>
+          <div style="max-width:61.25rem;margin:0 auto;">
+            <div id="collection-tabs" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div>
+            <div id="collection-panel"></div>
+          </div>
         </div>`;
       return s;
     },
     show() { renderCollection(); },
   });
 
+  let collectionTab = "pennies";
+
   function renderCollection() {
     const scr = screensCtl.screens.collection; if (!scr || !scr.container) return;
     const el = scr.container.el;
+    const tabs = [
+      ["pennies", `PENNIES (${G.collection.length})`],
+      ["albums", "ALBUMS"],
+      ["contracts", `CONTRACTS (${G.contracts.length})`],
+    ];
+    const tabRoot = el.querySelector("#collection-tabs");
+    tabRoot.innerHTML = "";
+    for (const [key, label] of tabs) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.style.background = collectionTab === key ? "var(--accent)" : "var(--paper)";
+      b.style.color = collectionTab === key ? "white" : "#1a0f08";
+      b.addEventListener("click", () => { collectionTab = key; play("pop"); renderCollection(); });
+      tabRoot.appendChild(b);
+    }
+    const panel = el.querySelector("#collection-panel");
+    if (collectionTab === "albums") { renderAlbumsInto(panel); return; }
+    if (collectionTab === "contracts") { ensureContracts(false); renderContractsInto(panel); return; }
+    panel.innerHTML = `<div id="col-filters" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div><div id="col-grid" class="cards-3d"></div>`;
     const filtered = G.collection.filter((p) => {
       if (G.filter === "KEY") return p.isKey;
       if (G.filter === "ERROR") return p.error.name !== "None";
@@ -2177,7 +2262,7 @@
       return true;
     });
     const uniqueSets = Object.keys(G.setCounts.cards).length;
-    el.querySelector("#col-filters").innerHTML = "";
+    panel.querySelector("#col-filters").innerHTML = "";
     const filterLabels = { ERROR: "COIN ERROR" };
     for (const f of ["ALL", "KEY", "ERROR", "MINT"]) {
       const b = document.createElement("button");
@@ -2185,14 +2270,14 @@
       b.style.background = G.filter === f ? "var(--copper)" : "var(--paper)";
       b.style.color = G.filter === f ? "white" : "#1a0f08";
       b.addEventListener("click", () => { G.filter = f; play("pop"); renderCollection(); });
-      el.querySelector("#col-filters").appendChild(b);
+      panel.querySelector("#col-filters").appendChild(b);
     }
     const chip = document.createElement("div");
     chip.className = "chip";
     chip.textContent = `${filtered.length} pennies • ${uniqueSets} unique year-mints`;
-    el.querySelector("#col-filters").appendChild(chip);
+    panel.querySelector("#col-filters").appendChild(chip);
 
-    const grid = el.querySelector("#col-grid");
+    const grid = panel.querySelector("#col-grid");
     if (!filtered.length) {
       grid.innerHTML = `<div style="text-align:center;padding:2.5rem;font-family:'Press Start 2P';font-size:0.75rem;opacity:.7;">No pennies match. Go crack some rolls, kid.</div>`;
       return;
@@ -2248,19 +2333,8 @@
     overlayRoot.appendChild(wrap);
   }
 
-  // ---- ALBUMS screen ----
-  screensCtl.registerScreen("albums", {
-    validStates: ["albums"],
-    create() {
-      const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#20140b;min-height:70vh;"><div id="albums-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
-      return s;
-    },
-    show() { renderAlbums(); },
-  });
-
-  function renderAlbums() {
-    const scr = screensCtl.screens.albums; if (!scr || !scr.container) return;
+  function renderAlbumsInto(root) {
+    if (!root) return;
     refreshAlbumCompletion(false);
     const rows = Object.entries(ALBUM_DEFS).map(([key, def]) => {
       const progress = albumProgress(key);
@@ -2287,24 +2361,13 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.5rem;margin-top:0.75rem;">${slots}</div>
         </div>`;
     }).join("");
-    scr.container.el.querySelector("#albums-body").innerHTML = `
+    root.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
         <div style="font-family:'Press Start 2P';font-size:0.75rem;">COLLECTION ALBUMS</div>
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Albums turn finds into permanent run power. Duplicate pennies count, and completed albums stay complete for this run.</div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows}</div>`;
   }
-
-  // ---- CONTRACTS screen ----
-  screensCtl.registerScreen("contracts", {
-    validStates: ["contracts"],
-    create() {
-      const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:1rem;background:#121b18;min-height:70vh;"><div id="contracts-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
-      return s;
-    },
-    show() { ensureContracts(false); renderContracts(); },
-  });
 
   function rewardLabel(reward) {
     const parts = [];
@@ -2315,8 +2378,8 @@
     return parts.join(" · ") || "Raymond nods";
   }
 
-  function renderContracts() {
-    const scr = screensCtl.screens.contracts; if (!scr || !scr.container) return;
+  function renderContractsInto(root) {
+    if (!root) return;
     ensureContracts(false);
     const rows = G.contracts.map((contract) => {
       const have = contractProgress(contract);
@@ -2337,19 +2400,18 @@
           <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${ready ? "var(--mint)" : "var(--accent)"};"></div></div>
         </div>`;
     }).join("");
-    scr.container.el.querySelector("#contracts-body").innerHTML = `
+    root.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">BUYER CONTRACTS</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies and refresh each day. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. You get today's offers once; new buyers arrive tomorrow. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
           </div>
-          <button id="contracts-refresh">NEW BUYERS</button>
+          <div class="chip" style="background:#1a0f08;color:#f4e4bc;">Day ${G.day}/${DAYS_PER_WEEK}</div>
         </div>
       </div>
-      <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. Refresh or end the day.</div>`}</div>`;
-    scr.container.el.querySelector("#contracts-refresh").addEventListener("click", () => { ensureContracts(true); play("pop"); scheduleSave(); renderContracts(); renderTabs(); });
-    scr.container.el.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
+      <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
+    root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
   }
 
   // ---- SHOP screen ----
@@ -2592,33 +2654,47 @@
     const scr = screensCtl.screens.crew; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#crew-body");
     const packOptions = crewPackKeys();
+    const readyCount = G.pennyWorkers.filter((worker) => {
+      const pk = PACKS[worker.packKey] || PACKS.standard;
+      return worker.enabled && worker.budget >= packCost(worker.packKey) && worker.energy >= pk.energy;
+    }).length;
+    const totalBudget = G.pennyWorkers.reduce((sum, worker) => sum + worker.budget, 0);
     const rows = G.pennyWorkers.map((worker) => {
       if (!packOptions.includes(worker.packKey)) worker.packKey = packOptions[0] || "standard";
       const pk = PACKS[worker.packKey] || PACKS.standard;
-      const canWork = worker.enabled && worker.budget >= packCost(worker.packKey) && worker.energy >= pk.energy;
+      const cost = packCost(worker.packKey);
+      const canWork = worker.enabled && worker.budget >= cost && worker.energy >= pk.energy;
       const energyPct = Math.min(100, (worker.energy / WORKER_MAX_ENERGY) * 100);
+      const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
       const options = packOptions.map((key) => `<option value="${key}" ${worker.packKey === key ? "selected" : ""}>${PACKS[key].name} · ${fmt$(packCost(key))} · ${PACKS[key].energy}⚡</option>`).join("");
       const specOptions = [`<option value="">Pick at 50 XP</option>`].concat(Object.entries(WORKER_SPECS).map(([key, spec]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${spec.name} · ${spec.desc}</option>`)).join("");
+      const status = !worker.enabled ? "PAUSED" : canWork ? "READY" : worker.budget < cost ? "NEEDS BUDGET" : "NEEDS ENERGY";
+      const statusBg = !worker.enabled ? "#5a2a0f" : canWork ? "var(--mint)" : "#ffb000";
       return `
-        <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.75rem;display:grid;gap:0.625rem;">
+        <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.875rem;display:grid;gap:0.75rem;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
-              <div style="font-family:'Press Start 2P';font-size:0.6875rem;">${escapeHtml(worker.name)}</div>
-              <div style="font-family:'VT323';font-size:1rem;opacity:.78;margin-top:0.25rem;">Opened ${worker.opened} pennies · earned ${fmt$(worker.earned)} · packs ${worker.packsOpened} · XP ${worker.xp || 0}${worker.specialization ? ` · ${WORKER_SPECS[worker.specialization].name}` : ""}</div>
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <div style="font-family:'Press Start 2P';font-size:0.6875rem;">${escapeHtml(worker.name)}</div>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;background:${statusBg};color:#1a0f08;padding:0.25rem 0.375rem;border:0.125rem solid #000;">${status}</span>
+              </div>
+              <div style="font-family:'VT323';font-size:1rem;opacity:.82;margin-top:0.25rem;">${worker.specialization ? WORKER_SPECS[worker.specialization].name : "No specialty"} · ${worker.packsOpened} packs · ${worker.opened} pennies · ${fmt$(worker.earned)} earned</div>
             </div>
             <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
               <button data-worker-toggle="${worker.id}" style="background:${worker.enabled ? "var(--mint)" : "#5a2a0f"};color:${worker.enabled ? "#1a0f08" : "#f4e4bc"};">${worker.enabled ? "ON" : "OFF"}</button>
               <button data-worker-rename="${worker.id}">NAME</button>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0.5rem;">
+          <div style="display:grid;grid-template-columns:minmax(13rem,1.4fr) repeat(3,minmax(9rem,1fr));gap:0.5rem;">
             <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">PACK</div>
+              <div style="font-family:'Press Start 2P';font-size:0.5rem;">ASSIGNMENT</div>
               <select data-worker-pack="${worker.id}" style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${options}</select>
+              <select data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"} style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${specOptions}</select>
             </div>
             <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">BUDGET</div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${fmt$(worker.budget)}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Next pack: ${fmt$(cost)}</div>
             </div>
             <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -2626,17 +2702,19 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${WORKER_MAX_ENERGY}⚡</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < pk.energy ? "#ff4444" : "var(--mint)"};"></div></div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Needs ${pk.energy}⚡</div>
             </div>
             <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">NEXT SHIFT</div>
-              <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;color:${canWork ? "#005f46" : "#a05a00"};">${canWork ? `Ready: ${pk.name}` : worker.enabled ? "Needs budget or energy" : "Paused"}</div>
-            </div>
-            <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">SPECIALTY</div>
-              <select data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"} style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${specOptions}</select>
+              <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;">XP</span>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.xp || 0}</span>
+              </div>
+              <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${xpPct}%;background:${worker.xp >= 50 ? "var(--mint)" : "var(--accent)"};"></div></div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${worker.specialization ? "Specialized" : worker.xp >= 50 ? "Ready to specialize" : `${50 - (worker.xp || 0)} XP to specialty`}</div>
             </div>
           </div>
-          <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.375rem;flex-wrap:wrap;align-items:center;">
+            <span style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.75;margin-right:0.25rem;">BUDGET</span>
             <button data-worker-fund="${worker.id}" data-amount="50" ${G.cash < 50 ? "disabled" : ""}>+50¢</button>
             <button data-worker-fund="${worker.id}" data-amount="500" ${G.cash < 500 ? "disabled" : ""}>+$5</button>
             <button data-worker-reclaim="${worker.id}" ${worker.budget <= 0 ? "disabled" : ""}>RECLAIM</button>
@@ -2649,10 +2727,12 @@
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">PENNY CREW</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Pipes hire workers. Budgets buy their packs. Energy limits how much they can open at day end.</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">They open assigned packs at day end. Fund budgets now; tired workers recover overnight.</div>
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <div class="chip">🔧 ${G.pipes}</div>
+            <div class="chip">READY ${readyCount}/${G.pennyWorkers.length}</div>
+            <div class="chip">BUDGET ${fmt$(totalBudget)}</div>
             <button id="crew-explain">RAYMOND EXPLAINS</button>
             <button id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""} style="background:var(--accent);color:white;">HIRE · 🔧 ${WORKER_HIRE_PIPE_COST}</button>
           </div>
@@ -3050,8 +3130,6 @@
     renderTopbar(); renderTabs();
     if (gsm.is("counter")) renderCounter();
     if (gsm.is("open")) renderOpen();
-    if (gsm.is("albums")) renderAlbums();
-    if (gsm.is("contracts")) renderContracts();
     if (gsm.is("shop")) renderShop();
     if (gsm.is("crew")) renderCrew();
     if (gsm.is("debt")) renderDebt();
@@ -3518,7 +3596,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["intro", "counter", "open", "collection", "albums", "contracts", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["intro", "counter", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
