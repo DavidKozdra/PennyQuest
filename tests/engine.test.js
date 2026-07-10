@@ -1,0 +1,81 @@
+const { SeededRNG, SeededStream, fnv1a } = require("../Koz_Engine_Lib/World/seededRng");
+const { computeStageCosts, resolveCurrentStage } = require("../Koz_Engine_Lib/Economy/stagedAcquisition");
+const collectionModel = require("../Koz_Engine_Lib/Card/collectionModel");
+const { SchemaRegistry } = require("../Koz_Engine_Lib/SaveLoad/schemaRegistry");
+
+describe("engine primitives", () => {
+  test("SeededStream produces deterministic random, integer, pick, and shuffle results", () => {
+    const a = new SeededStream(12345);
+    const b = new SeededStream(12345);
+
+    expect(Array.from({ length: 5 }, () => a.random())).toEqual(Array.from({ length: 5 }, () => b.random()));
+    expect(new SeededStream(9).int(1, 3)).toBeGreaterThanOrEqual(1);
+    expect(new SeededStream(9).int(1, 3)).toBeLessThanOrEqual(3);
+    expect(new SeededStream(42).pick(["a", "b", "c"])).toBe(new SeededStream(42).pick(["a", "b", "c"]));
+    expect(new SeededStream(77).shuffle([1, 2, 3, 4])).toEqual(new SeededStream(77).shuffle([1, 2, 3, 4]));
+  });
+
+  test("SeededRNG isolates named streams and can restore state", () => {
+    SeededRNG.startRun(8675309, { installGlobalMathRandom: false });
+    const first = SeededRNG.stream("rolls").random();
+    const saved = SeededRNG.getState();
+    const second = SeededRNG.stream("rolls").random();
+
+    SeededRNG.setState(saved);
+
+    expect(SeededRNG.stream("rolls").random()).toBe(second);
+    expect(SeededRNG.stream("market").random()).not.toBe(first);
+    expect(fnv1a("raymond")).toBe(fnv1a("raymond"));
+  });
+
+  test("staged acquisition computes bounded costs and current stage", () => {
+    expect(computeStageCosts({
+      baseValue: 100,
+      stages: [
+        { key: "one", ratio: 1 },
+        { key: "two", ratio: 3, max: 250 },
+        { key: "floor", ratio: 0.1, min: 25 },
+      ],
+    })).toEqual({ one: 100, two: 250, floor: 25 });
+
+    expect(resolveCurrentStage({ stages: ["a", "b", "c"], completedKeys: ["a"] })).toEqual({
+      key: "b",
+      index: 1,
+      completedCount: 1,
+      total: 3,
+    });
+    expect(resolveCurrentStage({ stages: ["a"], completedKeys: ["a"] }).key).toBe("complete");
+  });
+
+  test("collection model normalizes, counts, checks, and applies deltas", () => {
+    const collection = collectionModel.normalizeCollection({
+      ownerId: " player ",
+      entries: [
+        { cardId: "1909-S", count: 2 },
+        { id: "1914-D", quantity: 1 },
+      ],
+    });
+
+    expect(collectionModel.count(collection, "1909-S")).toBe(2);
+    expect(collectionModel.hasCards(collection, [{ id: "1914-D" }])).toBe(true);
+
+    const next = collectionModel.applyDelta(collection, [
+      { cardId: "1909-S", count: -1 },
+      { cardId: "1922", count: 4 },
+    ]);
+
+    expect(next.cards).toMatchObject({ "1909-s": 1, "1922": 4 });
+  });
+
+  test("schema registry rejects invalid registrations and lists valid schemas", () => {
+    const registry = new SchemaRegistry();
+    expect(() => registry.register("", {})).toThrow("Schema name is required");
+    expect(() => registry.register("save", null)).toThrow("Schema definition is required");
+
+    registry.register("save", { version: 1 });
+
+    expect(registry.has("save")).toBe(true);
+    expect(registry.get("save")).toEqual({ version: 1 });
+    expect(registry.list()).toEqual(["save"]);
+  });
+});

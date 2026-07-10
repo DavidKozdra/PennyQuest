@@ -22,6 +22,8 @@
       this.drag = 0.98;
       this.gravity = 0;
       this.tag = null;
+      this._pi = -1; // slot in the particle pool
+      this._ai = -1; // slot in the dense active-index list
     }
   }
 
@@ -32,10 +34,14 @@
       this.maxPoolSize = Math.max(this.poolSize, Number(opts.maxPoolSize) || 16384);
       this.random = typeof opts.random === "function" ? opts.random : Math.random;
       this.particles = new Array(this.poolSize);
-      for (let i = 0; i < this.poolSize; i++) this.particles[i] = new Particle();
+      for (let i = 0; i < this.poolSize; i++) { this.particles[i] = new Particle(); this.particles[i]._pi = i; }
       // Free list for O(1) allocation without overwriting alive particles
       this._freeList = [];
       for (let i = this.poolSize - 1; i >= 0; i--) this._freeList.push(i);
+      // Dense list of live particle indices. update()/draw iterate this, not the
+      // whole pool, so cost scales with live particles rather than pool size.
+      // Each particle stores its slot in _active via `_ai` for O(1) swap-removal.
+      this._active = [];
       this._activeCount = 0;
       // Burst config reuse buffer to avoid Object.assign allocations
       this._burstCfg = {};
@@ -57,15 +63,29 @@
         }
         return this.particles[oldSize];
       }
-      // Hard cap reached: overwrite oldest alive particle (fallback)
-      for (let i = 0; i < this.poolSize; i++) {
-        if (this.particles[i].alive) {
-          this.particles[i].alive = false;
-          this._activeCount--;
-          return this.particles[i];
-        }
+      // Hard cap reached: overwrite oldest live particle (fallback)
+      if (this._active.length > 0) {
+        const idx = this._active[0];
+        this._retire(0);
+        return this.particles[idx];
       }
       return this.particles[0];
+    }
+
+    // Swap-remove the live particle at _active[slot], marking it dead.
+    _retire(slot) {
+      const idx = this._active[slot];
+      const p = this.particles[idx];
+      p.alive = false;
+      const last = this._active.length - 1;
+      if (slot !== last) {
+        const moved = this._active[last];
+        this._active[slot] = moved;
+        this.particles[moved]._ai = slot;
+      }
+      this._active.pop();
+      this._activeCount = this._active.length;
+      this._freeList.push(idx);
     }
 
     spawn(x, y, opts) {

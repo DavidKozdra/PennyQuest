@@ -141,6 +141,9 @@
   const WEEKLY_GOAL_BASE = 10000;      // $100 in cents
   const WEEKLY_GOAL_PER_WEEK = 1000;   // +$10 per week, in cents
   const WEEKLY_GOAL_RATE = 0.15;       // 15% of cash at the start of the week
+  const RAYMOND_DUEL_INTERVAL = 5;
+  const RAYMOND_DUEL_PICK_COUNT = 3;
+  const RAYMOND_DUEL_TABLE_PACKS = 9;
   const RED_PREMIUM_COST = 2; // premium pack for red pennies
   const RED_RECHARGE_COST = 1; // full energy recharge for red pennies
   const RED_PACK_DAILY_CASH_COST = 100000;
@@ -605,6 +608,9 @@
     beddingLevel: 0,
     redPackDaily: false,
     redPackLastBought: { week: 0, day: 0 },
+    raymondDuelLastWeek: 0,
+    raymondDuelGoalMultiplier: 1,
+    raymondDuelLastResult: null,
     settings: { volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2, visualFilter: "film" },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
@@ -650,6 +656,9 @@
           factories: G.factories, factoryLevel: G.factoryLevel, mines: G.mines, mineLevel: G.mineLevel,
           beddingLevel: G.beddingLevel, weekStats: G.weekStats,
           redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
+          raymondDuelLastWeek: G.raymondDuelLastWeek,
+          raymondDuelGoalMultiplier: G.raymondDuelGoalMultiplier,
+          raymondDuelLastResult: G.raymondDuelLastResult,
           marketPulse: G.marketPulse,
           pressReleasesThisWeek: G.pressReleasesThisWeek,
           trumpsThisWeek: G.trumpsThisWeek,
@@ -705,6 +714,9 @@
       G.beddingLevel = Math.min(2, Math.max(0, Number(data.beddingLevel) || 0));
       G.redPackDaily = !!data.redPackDaily;
       G.redPackLastBought = Object.assign({ week: 0, day: 0 }, data.redPackLastBought || {});
+      G.raymondDuelLastWeek = Math.max(0, Math.floor(Number(data.raymondDuelLastWeek) || 0));
+      G.raymondDuelGoalMultiplier = Math.max(1, Number(data.raymondDuelGoalMultiplier) || 1);
+      G.raymondDuelLastResult = data.raymondDuelLastResult && typeof data.raymondDuelLastResult === "object" ? data.raymondDuelLastResult : null;
       G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
       G.pressReleasesThisWeek = Math.max(0, Math.floor(Number(data.pressReleasesThisWeek) || 0));
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
@@ -3345,6 +3357,138 @@
     if (gsm.is("settings")) renderSettings();
   }
 
+  function shouldRunRaymondDuel() {
+    return G.week > 0
+      && G.week % RAYMOND_DUEL_INTERVAL === 0
+      && G.day >= DAYS_PER_WEEK
+      && G.raymondDuelLastWeek !== G.week;
+  }
+
+  function raymondDuelPackKeys() {
+    const keys = Object.keys(PACKS).filter((key) => {
+      const pk = PACKS[key];
+      return pk && pk.currency === "cash" && G.week >= pk.unlockWeek;
+    });
+    return keys.length ? keys : ["standard", "lucky", "premium"];
+  }
+
+  function makeRaymondDuelTable() {
+    const keys = raymondDuelPackKeys();
+    return Array.from({ length: RAYMOND_DUEL_TABLE_PACKS }, (_, index) => {
+      const packKey = keys[Math.floor(marketRng.random() * keys.length)] || "standard";
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      const value = generateRoll(seed, G.upgrades, packKey).reduce((sum, penny) => sum + finalPennyValue(penny), 0);
+      return { index, packKey, value, owner: "" };
+    });
+  }
+
+  function showRaymondDuel(onDone) {
+    G.raymondDuelLastResult = null;
+
+    const table = makeRaymondDuelTable();
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    let playerPicks = 0;
+    let revealed = false;
+
+    const render = () => {
+      const playerTotal = table.filter((slot) => slot.owner === "player").reduce((sum, slot) => sum + slot.value, 0);
+      const raymondTotal = table.filter((slot) => slot.owner === "raymond").reduce((sum, slot) => sum + slot.value, 0);
+      const pot = playerTotal + raymondTotal;
+      const result = revealed
+        ? playerTotal > raymondTotal ? "YOU WIN THE POT" : "RAYMOND WINS"
+        : `PICK ${RAYMOND_DUEL_PICK_COUNT - playerPicks} MORE`;
+      const resultCopy = revealed
+        ? playerTotal > raymondTotal
+          ? `${fmt$(pot)} added to your cash.`
+          : `Next week's goal doubles. Raymond keeps the ${fmt$(pot)} pot.`
+        : "All packs have the same back. The money is inside.";
+      wrap.innerHTML = `
+        <div class="paper-bg pixel-border" style="width:min(38rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">RAYMOND'S FIVE-WEEK TABLE</div>
+              <div style="font-family:'VT323';font-size:1.15rem;margin-top:0.25rem;color:#5a2a0f;">You pick three packs. Raymond picks three. Bigger total wins the pot.</div>
+            </div>
+            <div class="chip" style="background:#1a0f08;color:#f4e4bc;">WEEK ${G.week}</div>
+          </div>
+          <div style="margin:0.875rem 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;">
+            ${table.map((slot) => {
+              const pk = PACKS[slot.packKey] || PACKS.standard;
+              const picked = !!slot.owner;
+              const faceStyle = revealed && picked ? `background:linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]});color:#f4e4bc;` : "background:#2a1a0f;color:#f4e4bc;";
+              const label = revealed && picked
+                ? `${slot.owner === "player" ? "YOU" : "RAYMOND"}<br><b>${fmt$(slot.value)}</b><small>${escapeHtml(pk.name)}</small>`
+                : picked
+                  ? `${slot.owner === "player" ? "YOUR PICK" : "RAYMOND"}<br><b>SEALED</b>`
+                  : `${icon("pack", "spr-lg")}<br><b>SEALED</b>`;
+              return `<button data-duel-pack="${slot.index}" ${revealed || picked || playerPicks >= RAYMOND_DUEL_PICK_COUNT ? "disabled" : ""} class="pixel-border" style="${faceStyle}min-height:6.75rem;padding:0.5rem;font-family:'Press Start 2P';font-size:0.55rem;line-height:1.45;text-align:center;">
+                ${label}
+              </button>`;
+            }).join("")}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;margin-bottom:0.875rem;">
+            <div class="pixel-border" style="background:#fff;padding:0.5rem;text-align:center;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">YOU</div><b style="font-family:'VT323';font-size:1.5rem;">${revealed ? fmt$(playerTotal) : `${playerPicks}/${RAYMOND_DUEL_PICK_COUNT}`}</b></div>
+            <div class="pixel-border" style="background:#fff;padding:0.5rem;text-align:center;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">POT</div><b style="font-family:'VT323';font-size:1.5rem;">${revealed ? fmt$(pot) : "HIDDEN"}</b></div>
+            <div class="pixel-border" style="background:#fff;padding:0.5rem;text-align:center;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND</div><b style="font-family:'VT323';font-size:1.5rem;">${revealed ? fmt$(raymondTotal) : "WAITING"}</b></div>
+          </div>
+          <div style="font-family:'Press Start 2P';font-size:0.7rem;text-align:center;color:${revealed && playerTotal <= raymondTotal ? "#cc3322" : "#1a0f08"};">${result}</div>
+          <div style="font-family:'VT323';font-size:1.15rem;text-align:center;margin-top:0.375rem;color:#5a2a0f;">${resultCopy}</div>
+          <div style="display:flex;justify-content:center;margin-top:0.875rem;">
+            <button id="duel-continue" ${revealed ? "" : "disabled"} style="background:var(--accent);color:white;">CONTINUE TO WEEK SUMMARY</button>
+          </div>
+        </div>`;
+      paintIcons(wrap);
+      wrap.querySelectorAll("[data-duel-pack]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const slot = table[Number(button.dataset.duelPack)];
+          if (!slot || slot.owner || revealed || playerPicks >= RAYMOND_DUEL_PICK_COUNT) return;
+          slot.owner = "player";
+          playerPicks += 1;
+          play("pop");
+          if (playerPicks >= RAYMOND_DUEL_PICK_COUNT) {
+            const remaining = table.filter((entry) => !entry.owner);
+            for (let i = 0; i < RAYMOND_DUEL_PICK_COUNT && remaining.length; i++) {
+              const pickIndex = Math.floor(marketRng.random() * remaining.length);
+              remaining.splice(pickIndex, 1)[0].owner = "raymond";
+            }
+            revealed = true;
+            const finalPlayerTotal = table.filter((entry) => entry.owner === "player").reduce((sum, entry) => sum + entry.value, 0);
+            const finalRaymondTotal = table.filter((entry) => entry.owner === "raymond").reduce((sum, entry) => sum + entry.value, 0);
+            const finalPot = finalPlayerTotal + finalRaymondTotal;
+            const playerWon = finalPlayerTotal > finalRaymondTotal;
+            if (playerWon) {
+              G.cash += finalPot;
+              G.lifetimeEarned += finalPot;
+              G.raymondDuelGoalMultiplier = 1;
+              play("win"); moneyBurst();
+            } else {
+              G.raymondDuelGoalMultiplier = 2;
+              play("thud"); shake();
+            }
+            G.raymondDuelLastWeek = G.week;
+            G.raymondDuelLastResult = {
+              week: G.week,
+              playerTotal: finalPlayerTotal,
+              raymondTotal: finalRaymondTotal,
+              pot: finalPot,
+              won: playerWon,
+            };
+            scheduleSave();
+          }
+          render();
+        });
+      });
+      wrap.querySelector("#duel-continue").addEventListener("click", () => {
+        if (!revealed) return;
+        wrap.remove();
+        if (onDone) onDone();
+      });
+    };
+    render();
+    overlayRoot.appendChild(wrap);
+  }
+
   function endDay() {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
     if (G.printers > 0) {
@@ -3370,7 +3514,11 @@
       toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}.`, { html: true });
     }
     play("thud");
-    if (G.day >= DAYS_PER_WEEK) { endWeek(); return; }
+    if (G.day >= DAYS_PER_WEEK) {
+      if (shouldRunRaymondDuel()) showRaymondDuel(endWeek);
+      else endWeek();
+      return;
+    }
     G.day += 1;
     refillEnergy();
     recoverPennyWorkers();
@@ -3426,7 +3574,9 @@
     G.week += 1; G.day = 1;
     // Goal is 15% of the cash you START the week with, so this must run after
     // debt and Raymond's cut have already come out of G.cash.
-    G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+    const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
+    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week, G.cash) * duelGoalMultiplier));
+    G.raymondDuelGoalMultiplier = 1;
     // Marketing prices reset every Monday.
     G.pressReleasesThisWeek = 0;
     G.trumpsThisWeek = 0;
@@ -3443,6 +3593,7 @@
     const resultClass = shortfall > 0 ? "debt" : "success";
     const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
     const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
+    const duelResult = G.raymondDuelLastResult && G.raymondDuelLastResult.week === finishedWeek ? G.raymondDuelLastResult : null;
     const unlockRows = [
       G.week === 2 ? ["printer", "NEW TOOL", "Penny Printer"] : null,
       G.week === 3 ? ["card", "NEW PACK", "ChippedCoins Certified"] : null,
@@ -3499,6 +3650,11 @@
               <span>RAYMOND GAVE YOU</span>
               <b>${escapeHtml(packGift.name)}</b>
               <small>+1 free pack</small>
+            </div>` : ""}
+          ${duelResult ? `
+            <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
+              ${icon("pack", "spr-lg")}
+              <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "GOAL x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
             </div>` : ""}
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
@@ -3818,6 +3974,7 @@
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
+    G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
     ensureContracts(true);
@@ -3844,6 +4001,7 @@
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
+    G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
     G.contracts = [];
