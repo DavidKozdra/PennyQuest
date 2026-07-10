@@ -31,6 +31,10 @@ port will restore your run.
   crack costs energy; when you run out, **End Day**.
 - **Collection** — every penny you've kept, filterable by key date / error / mint. Grades run
   from *Mint* down to *GOD DAMN IT GOD DAMN IT*.
+  - **Albums** fill as visual coin books across Bronze, Silver, Gold, Complete, and Insane
+    tiers. Their permanent odds/value rewards survive run resets.
+  - **Pennypedia** is a permanent museum of missing silhouettes and exact variants, retaining
+    first-found date, best grade/value, source pack, count, and Raymond lore.
 
   ![Collection grid](docs/screenshots/collection.png)
 
@@ -47,8 +51,10 @@ port will restore your run.
 
 - **Crew** — hired workers (unlocks after week 5) who crack packs for you using pipe currency.
 - **Debt** — Raymond's ledger. He collects weekly rent that doubles monthly. **Reset Run**
-  walks away with only your red pennies (a prestige currency worth +2% penny value each,
-  kept across resets).
+  keeps red pennies, Pennypedia discoveries, and album tiers while resetting the active
+  collection and industry.
+- **Raymond's Terms** — every run receives three clauses that can change pack prices and
+  availability, weekly goals, drop odds, valuations, or copper-hype volatility.
 
   ![Raymond's ledger](docs/screenshots/debt.png)
 

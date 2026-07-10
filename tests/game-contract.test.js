@@ -85,4 +85,36 @@ describe("game contract", () => {
 
     expect(hook).toContain("npm test");
   });
+
+  test("Pennypedia discoveries are recorded, saved, loaded, and retained on reset", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const PEDIA_CATALOG = [");
+    expect(source).toContain("function recordPennypedia(penny)");
+    expect(source).toContain("recordPennypedia(kept);");
+    expect(source).toContain("pennypedia: G.pennypedia");
+    expect(source).toContain("G.pennypedia = normalizePennypedia(data.pennypedia);");
+    expect(source).toContain("Pennypedia and album tiers retained");
+  });
+
+  test("albums expose five permanent tiers and keep album state across run reset", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    for (const tier of ["Bronze", "Silver", "Gold", "Complete", "Insane"]) {
+      expect(source).toContain(`name: "${tier}"`);
+    }
+    expect(source).toContain("G.albums = normalizeAlbums(G.albums);");
+    expect(source).toContain("const tierMult = ALBUM_TIERS[tier - 1].reward;");
+  });
+
+  test("each run has three Raymond terms wired into strategic game effects", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const RUN_TERM_DEFS = {");
+    expect(source).toContain("while (picked.length < 3 && pool.length)");
+    expect(source).toContain('runTermTotal("packCost", 1)');
+    expect(source).toContain('runTermTotal("goal", 1)');
+    expect(source).toContain('runTermTotal("volatility", 1)');
+    expect(source).toContain("G.runTerms = rollRunTerms();");
+  });
 });
