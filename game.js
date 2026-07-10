@@ -128,6 +128,13 @@
   const PREMIUM_ROLL_MIN = 200;
   const PREMIUM_ROLL_MAX = 4000;
   const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
+  // Per-penny red odds. Halved from the originals (0.003 / 0.008 / 0.04) —
+  // reds were far too common once the additive bonuses below stacked on top.
+  const RED_CHANCE_STANDARD = 0.0015;
+  const RED_CHANCE_PREMIUM = 0.004;
+  const RED_CHANCE_REDPACK = 0.02;
+  // Hard ceiling: Red Hunter stacks are endless, so the sum must be clamped.
+  const RED_CHANCE_MAX = 0.05;
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 250;
   // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
@@ -224,10 +231,108 @@
       colors: ["#005f46", "#00ff9d"],
       desc: "10 slabbed key dates. $125–$170, guaranteed. Certified means certified.",
     },
+    estate: {
+      name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 18, unlockWeek: 4, unlockAlbum: "wheat_years",
+      colors: ["#3d2f1f", "#d6b26a"],
+      desc: "Grandma copper. Fewer pennies, older odds, weird smell.",
+    },
+    bankbox: {
+      name: "BANK BOX", cost: 7500, currency: "cash", size: 100, energy: 35, unlockWeek: 5, unlockContractTier: 4,
+      colors: ["#1f4c5c", "#8bd3e6"],
+      desc: "A brick of banked pennies. Big energy, steady volume.",
+    },
+    mold: {
+      name: "BASEMENT MOLD", cost: 1200, currency: "cash", size: 40, energy: 16, unlockWeek: 4,
+      colors: ["#273f21", "#9bc46b"],
+      desc: "Cheap old rolls. High error stink, worse condition.",
+    },
+    auction: {
+      name: "AUCTION LOT", cost: 30000, currency: "cash", size: 30, energy: 28, unlockWeek: 7, unlockAlbum: "error_freaks",
+      colors: ["#512c63", "#ffd166"],
+      desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
+    },
     red: {
       name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: CRACK_ENERGY, unlockWeek: 1,
       colors: ["#7a1010", "#ff6b6b"],
       desc: "Premium pool, 5× red penny odds. Paid in red.",
+    },
+  };
+
+  const PACK_UNLOCK_LABELS = {
+    estate: "Complete Wheat Years album",
+    bankbox: "Finish 4 contracts",
+    auction: "Complete Error Freaks album",
+  };
+
+  const WORKER_SPECS = {
+    sorter: { name: "Sorter", desc: "+grade odds", apply(up, worker) { up.gloves += 1 + Math.floor((worker.xp || 0) / 500); } },
+    historian: { name: "Historian", desc: "+old/key odds", apply(up, worker) { up.radar += 1 + Math.floor((worker.xp || 0) / 600); } },
+    scrapper: { name: "Scrapper", desc: "+pipe finds", apply(up) { up.pipeBonus = (up.pipeBonus || 0) + 0.02; } },
+    hype: { name: "Hype Rat", desc: "+worker sale value", apply(up) { up.workerValue = (up.workerValue || 0) + 0.08; } },
+    red: { name: "Red Hunter", desc: "+red penny odds", apply(up) { up.redBonus = (up.redBonus || 0) + 0.002; } },
+  };
+
+  const MARKET_SEASONS = {
+    steady: { name: "Steady Table", desc: "No special pressure.", value: 1, hypeDrift: 0, contract: 1 },
+    boom: { name: "Copper Boom", desc: "+15% penny values, packs cost 10% more.", value: 1.15, packCost: 1.1, hypeDrift: 0.08, contract: 1 },
+    zinc: { name: "Zinc Panic", desc: "Zinc trash is suddenly collectible.", value: 1, zincValue: 1.8, hypeDrift: -0.03, contract: 1 },
+    convention: { name: "Collector Convention", desc: "Contracts pay 35% more.", value: 1, hypeDrift: 0.02, contract: 1.35 },
+    crackdown: { name: "Fraud Crackdown", desc: "Raw pennies sell worse; authenticated ones shine.", value: 1, rawPenalty: 0.85, authBonus: 1.12, hypeDrift: -0.04, contract: 1.1 },
+    redweek: { name: "Red Week", desc: "Red penny odds and red rewards rise.", value: 1.05, redBonus: 0.004, hypeDrift: 0.04, contract: 1.15 },
+  };
+
+  const PRESTIGE_PERKS = {
+    copperBlood: { name: "Copper Blood", desc: "+5% penny value per level.", max: 20, cost: (n) => 4 + n * 3 },
+    raymondCredit: { name: "Raymond Credit", desc: "-3% weekly goals per level.", max: 10, cost: (n) => 6 + n * 4 },
+    packMemory: { name: "Pack Memory", desc: "Start with better packs and unlock pack tiers earlier.", max: 5, cost: (n) => 10 + n * 8 },
+    crewUnion: { name: "Crew Union", desc: "Crew unlocks earlier and workers level faster.", max: 5, cost: (n) => 12 + n * 8 },
+    marketLies: { name: "Market Lies", desc: "Marketing actions hit harder.", max: 10, cost: (n) => 8 + n * 5 },
+    albumMemory: { name: "Album Memory", desc: "Album bonuses count stronger.", max: 10, cost: (n) => 8 + n * 5 },
+  };
+
+  const ALBUM_DEFS = {
+    wheat_years: {
+      name: "Wheat Years", rewardText: "+8% key-date odds",
+      bonus: { keyChance: 0.08 },
+      slots: [
+        { id: "early", label: "1909-1919 copper", count: 3, match: { yearMax: 1919, copper: true } },
+        { id: "middle", label: "1920-1939 copper", count: 5, match: { yearMin: 1920, yearMax: 1939, copper: true } },
+        { id: "late", label: "1940-1958 copper", count: 8, match: { yearMin: 1940, yearMax: 1958, copper: true } },
+      ],
+    },
+    error_freaks: {
+      name: "Error Freaks", rewardText: "+10% error value",
+      bonus: { errorValue: 0.1 },
+      slots: [
+        { id: "any", label: "Any errors", count: 10, match: { error: true } },
+        { id: "good", label: "Non-bad errors", count: 4, match: { goodError: true } },
+        { id: "wild", label: "Rare errors", count: 1, match: { rareError: true } },
+      ],
+    },
+    mint_condition: {
+      name: "Mint Condition", rewardText: "+6% all penny value",
+      bonus: { value: 0.06 },
+      slots: [
+        { id: "mint", label: "Mint grade", count: 12, match: { grade: "Mint" } },
+        { id: "mid", label: "Mid or better", count: 35, match: { minGradeIndex: 1 } },
+      ],
+    },
+    red_shrine: {
+      name: "Red Penny Shrine", rewardText: "+15% red penny odds",
+      bonus: { redChance: 0.15 },
+      slots: [
+        { id: "red", label: "Red pennies", count: 8, match: { red: true } },
+        { id: "redkey", label: "Red or key-date trophies", count: 12, match: { redOrKey: true } },
+      ],
+    },
+    raymond_favorites: {
+      name: "Raymond's Favorites", rewardText: "-5% weekly goals",
+      bonus: { goalDiscount: 0.05 },
+      slots: [
+        { id: "keys", label: "Key dates", count: 6, match: { key: true } },
+        { id: "auth", label: "Authenticated pennies", count: 20, match: { authenticated: true } },
+        { id: "value", label: "$1+ pennies", count: 10, match: { minValue: 100 } },
+      ],
     },
   };
 
@@ -263,14 +368,17 @@
       };
     }
 
-    const premium = pk === "premium" || pk === "red";
+    const premium = pk === "premium" || pk === "red" || pk === "auction";
+    const albumBonus = albumBonuses();
+    const season = currentSeason();
 
     // Basic packs are stingy (sim-tuned: avg roll ~$0.60-0.80, <0.2% of rolls
     // beat $5); premium pulls richer but is damped+capped (avg ~$7.60/pack,
     // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
-    const keyChance = Math.min(0.25, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
-    const oldBand = premium ? 0.12 : 0.008;
-    const midBand = premium ? 0.35 : 0.05;
+    const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
+    const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
+    const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
     let label = "", baseYear = 0, base = 1, rarityMod = 1;
 
@@ -305,7 +413,7 @@
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
-    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + (premium ? 0.3 : 0);
+    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
     if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
     if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
     let grade;
@@ -316,7 +424,8 @@
     else grade = GRADES[0];
 
     let error = ERRORS[6];
-    if (r() < 0.09 + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
+    const errorBoost = pk === "mold" ? 0.17 : pk === "auction" ? 0.06 : 0;
+    if (r() < 0.09 + errorBoost + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
       const e = r();
       if (e < 0.12) error = ERRORS[0];
       else if (e < 0.27) error = ERRORS[1];
@@ -349,12 +458,18 @@
     // Basic packs are street copper: dampened and capped at $2.50 a penny.
     // Premium starts rich, then the whole roll is balanced in generateRoll.
     if (!forceKey) {
-      if (premium) value = Math.min(120, Math.max(1, Math.round(value * 0.3)));
+      if (pk === "estate") value = Math.min(650, Math.max(1, Math.round(value * 0.72)));
+      else if (pk === "mold") value = Math.min(420, Math.max(1, Math.round(value * 0.52)));
+      else if (pk === "bankbox") value = Math.min(180, Math.max(1, Math.round(value * 0.5)));
+      else if (pk === "auction") value = Math.min(1800, Math.max(1, Math.round(value * 0.55)));
+      else if (premium) value = Math.min(120, Math.max(1, Math.round(value * 0.3)));
       else value = Math.min(250, Math.max(1, Math.round(value * 0.6)));
     }
 
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
-    const isRed = !forceKey && r() < (pk === "red" ? 0.04 : premium ? 0.008 : 0.003);
+    const redBase = pk === "red" ? RED_CHANCE_REDPACK : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
+    const redStacked = redBase + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0);
+    const isRed = !forceKey && r() < Math.min(RED_CHANCE_MAX, redStacked);
 
     return {
       id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
@@ -435,9 +550,14 @@
   const G = {
     cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: calculateWeeklyGoal(1, STARTING_CASH),
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
-    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, red: 0 },
+    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
     collection: [],
     setCounts: collectionModel.normalizeCollection({}),
+    albums: {},
+    contracts: [],
+    contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
+    marketSeason: "steady",
+    prestige: {},
     upgrades: { magnifier: 0, gloves: 0, grader: 0, radar: 0 },
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
@@ -479,6 +599,11 @@
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
           collection: G.collection.slice(0, 400),
           setCounts: G.setCounts,
+          albums: G.albums,
+          contracts: G.contracts,
+          contractStats: G.contractStats,
+          marketSeason: G.marketSeason,
+          prestige: G.prestige,
           upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
           lifetimeEarned: G.lifetimeEarned,
           week: G.week, day: G.day, energy: G.energy,
@@ -500,7 +625,7 @@
       const data = saveApi.load();
       if (!data) return false;
       G.cash = data.cash ?? STARTING_CASH;
-      G.packs = Object.assign({ standard: 0, lucky: 0, premium: 0, certified: 0, red: 0 }, data.packs);
+      G.packs = Object.assign({ standard: 0, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 }, data.packs);
       if (data.rolls) G.packs.standard += data.rolls;
       if (data.premiumRolls) G.packs.premium += data.premiumRolls;
       G.debt = data.debt ?? 0;
@@ -512,6 +637,11 @@
       G.nextWorkerId = Math.max(1, Number(data.nextWorkerId) || 1, nextWorkerIdFrom(G.pennyWorkers));
       G.collection = Array.isArray(data.collection) ? data.collection : [];
       G.setCounts = collectionModel.normalizeCollection(data.setCounts || {});
+      G.albums = normalizeAlbums(data.albums);
+      G.contracts = Array.isArray(data.contracts) ? data.contracts : [];
+      G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, data.contractStats || {});
+      G.marketSeason = MARKET_SEASONS[data.marketSeason] ? data.marketSeason : "steady";
+      G.prestige = normalizePrestige(data.prestige);
       G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, radar: 0 }, data.upgrades);
       G.bestFind = data.bestFind ?? 0;
       G.totalOpened = data.totalOpened ?? 0;
@@ -779,6 +909,10 @@
     lucky:     { paper: "#c9a86a", shade: "#8d5a2b", hi: "#e8c07a", band: "#1a0f08", ink: "#1a0f08", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#ffd9a0", spark: "#ffd700", deco: "star" },
     premium:   { paper: "#4b0082", shade: "#2e004f", hi: "#c77dff", band: "#ffd700", ink: "#12001f", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#fff2a8", spark: "#c77dff", deco: "gem" },
     certified: { paper: "#005f46", shade: "#003d2c", hi: "#00ff9d", band: "#f4e4bc", ink: "#001a12", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#bfffe4", spark: "#00ff9d", deco: "slab" },
+    estate:    { paper: "#3d2f1f", shade: "#21170d", hi: "#d6b26a", band: "#8d5a2b", ink: "#050302", coin: "#d59b54", coinD: "#75491f", coinHi: "#ffe0a3", spark: "#d6b26a", deco: "star" },
+    bankbox:   { paper: "#1f4c5c", shade: "#12303a", hi: "#8bd3e6", band: "#f4e4bc", ink: "#041217", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#dff8ff", spark: "#8bd3e6", deco: "slab" },
+    mold:      { paper: "#273f21", shade: "#172713", hi: "#9bc46b", band: "#2a1a0f", ink: "#050805", coin: "#b87945", coinD: "#5a3a1a", coinHi: "#d7e99a", spark: "#9bc46b", deco: "foil" },
+    auction:   { paper: "#512c63", shade: "#2b1738", hi: "#ffd166", band: "#00ff9d", ink: "#13051b", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#fff2a8", spark: "#ffd166", deco: "gem" },
     red:       { paper: "#7a1010", shade: "#4a0808", hi: "#ff6b6b", band: "#1a0f08", ink: "#1a0505", coin: "#ff6b6b", coinD: "#7a1010", coinHi: "#ffc0c0", spark: "#ff6b6b", deco: "foil" },
   };
 
@@ -966,21 +1100,135 @@
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   }
+  function normalizePrestige(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(PRESTIGE_PERKS).map((key) => [key, Math.max(0, Math.min(PRESTIGE_PERKS[key].max, Math.floor(Number(source[key]) || 0)))]));
+  }
+  function normalizeAlbums(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(ALBUM_DEFS).map((key) => [key, Object.assign({ completed: false }, source[key] || {})]));
+  }
+  function prestigeLevel(key) {
+    try {
+      return Math.max(0, Math.floor(Number(G.prestige && G.prestige[key]) || 0));
+    } catch (_e) {
+      return 0;
+    }
+  }
+  function albumMemoryMult() {
+    return 1 + prestigeLevel("albumMemory") * 0.08;
+  }
+  function pennyMatches(p, match) {
+    if (!p || !match) return false;
+    const year = Number(p.baseYear || p.year);
+    if (match.yearMin != null && (!(year >= match.yearMin))) return false;
+    if (match.yearMax != null && (!(year <= match.yearMax))) return false;
+    if (match.copper && !p.isCopper) return false;
+    if (match.red && !p.isRed) return false;
+    if (match.key && !p.isKey) return false;
+    if (match.redOrKey && !p.isRed && !p.isKey) return false;
+    if (match.error && (!p.error || p.error.name === "None")) return false;
+    if (match.goodError && (!p.error || p.error.name === "None" || p.error.bad)) return false;
+    if (match.rareError && (!p.error || !p.error.rare)) return false;
+    if (match.grade && (!p.grade || p.grade.name !== match.grade)) return false;
+    if (match.minGradeIndex != null) {
+      const idx = GRADES.findIndex((g) => g.name === (p.grade && p.grade.name));
+      if (idx < 0 || idx > match.minGradeIndex) return false;
+    }
+    if (match.authenticated && (!p.authenticator || p.authenticator.name === "Raw / Unverified")) return false;
+    if (match.minValue != null && Math.max(p.collectedValue || 0, p.value || 0) < match.minValue) return false;
+    return true;
+  }
+  function albumProgress(albumKey) {
+    const def = ALBUM_DEFS[albumKey];
+    if (!def) return { complete: false, slots: [] };
+    const slots = def.slots.map((slot) => {
+      const have = G.collection.reduce((sum, p) => sum + (pennyMatches(p, slot.match) ? 1 : 0), 0);
+      return Object.assign({}, slot, { have, done: have >= slot.count });
+    });
+    return { complete: slots.every((slot) => slot.done), slots };
+  }
+  function refreshAlbumCompletion(showToasts) {
+    G.albums = normalizeAlbums(G.albums);
+    for (const key of Object.keys(ALBUM_DEFS)) {
+      const progress = albumProgress(key);
+      if (progress.complete && !G.albums[key].completed) {
+        G.albums[key].completed = true;
+        if (showToasts) toast(`Album complete: ${ALBUM_DEFS[key].name}. ${ALBUM_DEFS[key].rewardText}`);
+      }
+    }
+  }
+  function albumBonuses() {
+    refreshAlbumCompletion(false);
+    const out = { value: 0, keyChance: 0, redChance: 0, errorValue: 0, goalDiscount: 0 };
+    for (const key of Object.keys(ALBUM_DEFS)) {
+      if (!G.albums[key] || !G.albums[key].completed) continue;
+      const bonus = ALBUM_DEFS[key].bonus || {};
+      for (const [bonusKey, amount] of Object.entries(bonus)) out[bonusKey] = (out[bonusKey] || 0) + amount * albumMemoryMult();
+    }
+    return out;
+  }
+  function currentSeason() {
+    return MARKET_SEASONS[G.marketSeason] || MARKET_SEASONS.steady;
+  }
+  function rollMarketSeason() {
+    const weights = [
+      ["steady", 28],
+      ["boom", 18 + Math.min(12, G.pressReleasesThisWeek * 2 + prestigeLevel("marketLies"))],
+      ["zinc", 13],
+      ["convention", 16 + Math.min(8, G.contractStats.tier || 1)],
+      ["crackdown", 13 + Math.max(0, G.trumpsThisWeek + G.irFirmsThisWeek - 1) * 3],
+      ["redweek", 12 + Math.min(10, G.redPennies)],
+    ];
+    const total = weights.reduce((sum, entry) => sum + entry[1], 0);
+    let pick = marketRng.random() * total;
+    for (const [key, weight] of weights) {
+      pick -= weight;
+      if (pick <= 0) return key;
+    }
+    return "steady";
+  }
+  function packUnlocked(key) {
+    const pk = PACKS[key];
+    const weekNeed = Math.max(1, pk ? pk.unlockWeek - prestigeLevel("packMemory") : 1);
+    if (!pk || G.week < weekNeed) return false;
+    if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
+    if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
+    return true;
+  }
+  function packCost(key) {
+    const pk = PACKS[key] || PACKS.standard;
+    if (pk.currency !== "cash") return pk.cost;
+    const seasonMult = currentSeason().packCost || 1;
+    const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
+    return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount));
+  }
   function finalPennyValue(penny) {
-    return Math.max(1, Math.round(penny.value * G.hype * (1 + G.redPennies * 0.02)));
+    const season = currentSeason();
+    const albums = albumBonuses();
+    let mult = G.hype * (1 + G.redPennies * 0.02) * season.value;
+    mult *= 1 + prestigeLevel("copperBlood") * 0.05 + (albums.value || 0);
+    if (!penny.isCopper && season.zincValue) mult *= season.zincValue;
+    if (season.rawPenalty && penny.authenticator && penny.authenticator.name === "Raw / Unverified") mult *= season.rawPenalty;
+    if (season.authBonus && penny.authenticator && penny.authenticator.name !== "Raw / Unverified") mult *= season.authBonus;
+    if (penny.error && penny.error.name !== "None") mult *= 1 + (albums.errorValue || 0);
+    return Math.max(1, Math.round(penny.value * mult));
   }
   // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
   function calculateWeeklyGoal(week, currentCash) {
     const w = Math.max(1, Math.floor(week));
     const flat = WEEKLY_GOAL_BASE + WEEKLY_GOAL_PER_WEEK * w;
     const share = Math.max(0, currentCash) * WEEKLY_GOAL_RATE;
-    return Math.max(1, Math.round(flat + share));
+    let albumDiscount = 0;
+    try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
+    const discount = Math.min(0.5, prestigeLevel("raymondCredit") * 0.03 + albumDiscount);
+    return Math.max(1, Math.round((flat + share) * (1 - discount)));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
   }
   function crewPackKeys() {
-    return Object.keys(PACKS).filter((key) => PACKS[key].currency === "cash" && G.week >= PACKS[key].unlockWeek);
+    return Object.keys(PACKS).filter((key) => PACKS[key].currency === "cash" && packUnlocked(key));
   }
   function normalizePennyWorkers(workers) {
     if (!Array.isArray(workers)) return [];
@@ -998,8 +1246,16 @@
         earned: Math.max(0, Math.floor(Number(raw && raw.earned) || 0)),
         opened: Math.max(0, Math.floor(Number(raw && raw.opened) || 0)),
         packsOpened: Math.max(0, Math.floor(Number(raw && raw.packsOpened) || 0)),
+        xp: Math.max(0, Math.floor(Number(raw && raw.xp) || 0)),
+        specialization: WORKER_SPECS[raw && raw.specialization] ? raw.specialization : "",
       };
     });
+  }
+  function effectiveWorkerUpgrades(worker) {
+    const up = Object.assign({ pipeBonus: 0, workerValue: 0, redBonus: 0 }, G.upgrades);
+    const spec = WORKER_SPECS[worker && worker.specialization];
+    if (spec && spec.apply) spec.apply(up, worker);
+    return up;
   }
   function currentEnergyMax() {
     const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
@@ -1023,6 +1279,83 @@
   }
   function redPackCooldownLabel() {
     return G.redPackDaily ? "available tomorrow" : "available next week";
+  }
+  function contractRewardMult() {
+    return currentSeason().contract * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04));
+  }
+  function contractPool() {
+    const tier = Math.max(1, G.contractStats.tier || 1);
+    return [
+      { title: "Old Copper Buyer", req: { copper: true, yearMax: 1982 }, count: 8 + tier * 2, reward: { cash: 250 + tier * 120 } },
+      { title: "Error Dealer", req: { error: true }, count: 2 + Math.floor(tier / 2), reward: { cash: 500 + tier * 180, hype: 0.04 } },
+      { title: "Mint Snob", req: { minGradeIndex: 1 }, count: 5 + tier, reward: { cash: 420 + tier * 160 } },
+      { title: "Raymond's Zinc Scheme", req: { copper: false }, count: 20 + tier * 5, reward: { cash: 300 + tier * 130, pipes: tier >= 3 ? 1 : 0 } },
+      { title: "Museum Clerk", req: { key: true }, count: 1, reward: { cash: 1500 + tier * 450, red: tier >= 3 ? 1 : 0 } },
+      { title: "Slab Collector", req: { authenticated: true }, count: 6 + tier, reward: { cash: 700 + tier * 220 } },
+      { title: "Red Penny Whisperer", req: { red: true }, count: Math.max(1, Math.floor(tier / 3)), reward: { cash: 1000 + tier * 300, red: 1 } },
+    ].filter((c) => c.req.key ? G.week >= 2 : c.req.red ? G.redPennies > 0 || G.week >= 3 : true);
+  }
+  function makeContract(seed, index) {
+    const rng = new SeededStream(((seed >>> 0) + index * 7919) ^ fnv1a("contracts"));
+    const pool = contractPool();
+    const base = pool[Math.floor(rng.random() * pool.length)] || pool[0];
+    const reward = Object.assign({}, base.reward);
+    if (reward.cash) reward.cash = Math.round(reward.cash * (0.85 + rng.random() * 0.35) * contractRewardMult());
+    return {
+      id: `${G.week}-${G.day}-${index}-${Math.floor(rng.random() * 1e6)}`,
+      title: base.title,
+      req: base.req,
+      count: base.count,
+      reward,
+    };
+  }
+  function ensureContracts(force) {
+    G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, G.contractStats || {});
+    if (!force && G.contracts.length && G.contractStats.generatedWeek === G.week && G.contractStats.generatedDay === G.day) return;
+    const seed = (G.week * 1009 + G.day * 9176 + (G.contractStats.completed || 0) * 37) >>> 0;
+    G.contracts = [0, 1, 2].map((i) => makeContract(seed, i));
+    G.contractStats.generatedWeek = G.week;
+    G.contractStats.generatedDay = G.day;
+  }
+  function contractMatches(p, req) {
+    if (req.copper === false && p.isCopper) return false;
+    return pennyMatches(p, req);
+  }
+  function contractProgress(contract) {
+    return G.collection.reduce((sum, p) => sum + (contractMatches(p, contract.req) ? 1 : 0), 0);
+  }
+  function completeContract(id) {
+    ensureContracts(false);
+    const contract = G.contracts.find((c) => c.id === id);
+    if (!contract || contractProgress(contract) < contract.count) return;
+    let remaining = contract.count;
+    const kept = [];
+    for (const p of G.collection) {
+      if (remaining > 0 && contractMatches(p, contract.req)) {
+        remaining -= 1;
+        continue;
+      }
+      kept.push(p);
+    }
+    G.collection = kept;
+    rebuildSetCounts();
+    const reward = contract.reward || {};
+    if (reward.cash) G.cash += reward.cash;
+    if (reward.red) G.redPennies += reward.red;
+    if (reward.pipes) G.pipes += reward.pipes;
+    if (reward.hype) pushHype(G.hype + reward.hype);
+    G.contractStats.completed += 1;
+    G.contractStats.tier = 1 + Math.floor(G.contractStats.completed / 3);
+    G.contracts = G.contracts.filter((c) => c.id !== id);
+    toast(`Contract complete: ${contract.title}.`);
+    play("cash"); moneyBurst();
+    scheduleSave(); refreshAll();
+  }
+  function rebuildSetCounts() {
+    let next = collectionModel.normalizeCollection({});
+    for (const p of G.collection) next = collectionModel.applyDelta(next, [{ cardId: setCardIdFor(p), count: 1 }]);
+    G.setCounts = next;
+    refreshAlbumCompletion(false);
   }
   // No ceiling — hype can run as hot as the market lets it. Floor stays so a
   // bad streak can't zero out your finds.
@@ -1084,7 +1417,7 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "MARKET", "CREW", "DEBT", "SETTINGS"];
+  const TABS = ["COUNTER", "OPEN", "COLLECTION", "ALBUMS", "CONTRACTS", "SHOP", "MARKET", "CREW", "DEBT", "SETTINGS"];
 
   function makeScreen(parent) {
     const el = document.createElement("div");
@@ -1121,7 +1454,7 @@
     for (const t of TABS) {
       if (t === "CREW" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
-      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
+      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t === "CONTRACTS" ? `CONTRACTS (${G.contracts.length})` : t;
       if (gsm.is(t.toLowerCase())) b.classList.add("active");
       b.addEventListener("click", () => { play("pop"); gsm.setState(t.toLowerCase()); });
       tabrow.appendChild(b);
@@ -1270,8 +1603,9 @@
     el.querySelector("#pack-count").textContent = `you have ${owned} • ${pk.size} pennies • ${pk.energy}⚡ to crack`;
     el.querySelector("#pack-desc").textContent = pk.desc;
     const buy = el.querySelector("#btn-buy-pack");
-    const priceLabel = pk.currency === "red" ? `🔴 ${pk.cost}` : fmt$(pk.cost);
-    const affordable = pk.currency === "red" ? G.redPennies >= pk.cost : G.cash >= pk.cost;
+    const cost = packCost(selPack);
+    const priceLabel = pk.currency === "red" ? `🔴 ${cost}` : fmt$(cost);
+    const affordable = pk.currency === "red" ? G.redPennies >= cost : G.cash >= cost;
     const packAvailable = selPack !== "red" || redPackAvailable();
     buy.textContent = selPack === "red" && !packAvailable ? `BUY — ${redPackCooldownLabel()}` : `BUY — ${priceLabel}`;
     buy.disabled = !affordable || !packAvailable;
@@ -1383,6 +1717,7 @@
                     <div style="display:flex;gap:0.5rem;">
                       <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">Next ▶</button>
                       <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
+                      <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY 🌙</button>
                     </div>
                   </div>
                 </div>
@@ -1394,6 +1729,11 @@
       s.el.querySelector("#btn-go-counter").addEventListener("click", () => gsm.setState("counter"));
       s.el.querySelector("#btn-keep").addEventListener("click", keepCurrent);
       s.el.querySelector("#btn-collect-all").addEventListener("click", collectAllAndContinue);
+      // Collect the rest of the roll, skip the summary modal entirely, end the day.
+      s.el.querySelector("#btn-open-endday").addEventListener("click", () => {
+        if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false);
+        endDay();
+      });
       attachTilt(s.el.querySelector("#pcard"));
       return s;
     },
@@ -1529,6 +1869,17 @@
     })(t0);
 
     el.querySelector("#btn-keep").disabled = false;
+    // When the player is out of energy to crack any owned pack, surface an END DAY
+    // button on the card itself (to the right of collect) instead of routing them
+    // through the TOO TIRED modal afterward. Collecting the current roll stays
+    // free, so Next / Collect All remain active to finish it.
+    const cheapestOwned = Math.min(
+      Infinity,
+      ...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy)
+    );
+    const outOfEnergy = !Number.isFinite(cheapestOwned) || G.energy < cheapestOwned;
+    const endBtn = el.querySelector("#btn-open-endday");
+    if (endBtn) endBtn.style.display = outOfEnergy ? "inline-block" : "none";
     renderLiveTally();
   }
 
@@ -1566,6 +1917,7 @@
     }
     G.collection.unshift(kept);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+    refreshAlbumCompletion(true);
     return kept;
   }
 
@@ -1590,7 +1942,7 @@
     }, revealDelayMs());
   }
 
-  function collectAllAndContinue() {
+  function collectAllAndContinue(showSummary = true) {
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal") return;
     clearTimeout(advanceTimer);
@@ -1603,16 +1955,16 @@
     play("win"); shake(); flash();
     copperExplosion(openEls().el.querySelector("#pcard"));
     renderTopbar(); renderTabs(); scheduleSave();
-    finishRoll();
+    finishRoll(showSummary);
   }
 
-  function finishRoll() {
+  function finishRoll(showSummary = true) {
     const roll = G.openRoll; if (!roll) return;
     roll.phase = "done";
     const packKey = roll.pack;
     const breakdown = computeBreakdown(roll.collected);
     G.openRoll = null; G.current = null;
-    showRollSummary(breakdown, packKey);
+    if (showSummary) showRollSummary(breakdown, packKey);
     scheduleSave();
   }
 
@@ -1671,7 +2023,7 @@
   // ---- actions from counter/shop ----
   let selPack = "standard";
   function availablePacks() {
-    return Object.keys(PACKS).filter((k) => G.week >= PACKS[k].unlockWeek);
+    return Object.keys(PACKS).filter((k) => packUnlocked(k));
   }
   function cyclePack(dir) {
     const avail = availablePacks();
@@ -1683,17 +2035,21 @@
 
   function buyPack(key) {
     const pk = PACKS[key];
-    if (!pk || G.week < pk.unlockWeek) return;
+    if (!pk || !packUnlocked(key)) {
+      toast(PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk ? pk.unlockWeek : "?"}.`);
+      return;
+    }
+    const cost = packCost(key);
     if (key === "red" && !redPackAvailable()) {
       toast(`🔴 Red Pack is ${redPackLimitLabel()}; ${redPackCooldownLabel()}.`);
       return;
     }
     if (pk.currency === "red") {
-      if (G.redPennies < pk.cost) return;
-      G.redPennies -= pk.cost;
+      if (G.redPennies < cost) return;
+      G.redPennies -= cost;
     } else {
-      if (G.cash < pk.cost) return;
-      G.cash -= pk.cost;
+      if (G.cash < cost) return;
+      G.cash -= cost;
     }
     G.packs[key] = (G.packs[key] || 0) + 1;
     if (key === "red") G.redPackLastBought = { week: G.week, day: G.day };
@@ -1729,7 +2085,8 @@
   }
 
   function collectWorkerPenny(p, worker) {
-    const v = finalPennyValue(p);
+    const up = effectiveWorkerUpgrades(worker);
+    const v = Math.max(1, Math.round(finalPennyValue(p) * (1 + (up.workerValue || 0))));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     G.cash += v;
     worker.earned += v;
@@ -1737,14 +2094,17 @@
     if (v > G.bestFind) G.bestFind = v;
     G.totalOpened += 1;
     if (p.isRed) G.redPennies += 1;
+    worker.xp = (worker.xp || 0) + 1 + (prestigeLevel("crewUnion") ? 1 : 0);
     G.lifetimeEarned += v;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
     if (p.isKey) G.weekStats.keys += 1;
     if (p.error.name !== "None") G.weekStats.errors += 1;
     if (v > G.weekStats.best) G.weekStats.best = v;
+    if (pipeRng.random() < (up.pipeBonus || 0) * (p.isCopper ? 1.35 : 1)) G.pipes += 1;
     G.collection.unshift(kept);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+    refreshAlbumCompletion(true);
     return { value: v, red: p.isRed ? 1 : 0 };
   }
 
@@ -1757,14 +2117,15 @@
         worker.packKey = "standard";
       }
       const pk = PACKS[worker.packKey];
-      if (worker.budget < pk.cost || worker.energy < pk.energy) continue;
-      worker.budget -= pk.cost;
+      const cost = packCost(worker.packKey);
+      if (worker.budget < cost || worker.energy < pk.energy) continue;
+      worker.budget -= cost;
       worker.energy -= pk.energy;
       worker.packsOpened += 1;
       G.weekStats.rolls += 1;
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
-      for (const penny of generateRoll(seed, G.upgrades, worker.packKey)) {
+      for (const penny of generateRoll(seed, effectiveWorkerUpgrades(worker), worker.packKey)) {
         const kept = collectWorkerPenny(penny, worker);
         report.opened += 1;
         report.earned += kept.value;
@@ -1885,6 +2246,110 @@
     wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
     wrap.querySelector("#pd-x").addEventListener("click", () => wrap.remove());
     overlayRoot.appendChild(wrap);
+  }
+
+  // ---- ALBUMS screen ----
+  screensCtl.registerScreen("albums", {
+    validStates: ["albums"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div style="padding:1rem;background:#20140b;min-height:70vh;"><div id="albums-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      return s;
+    },
+    show() { renderAlbums(); },
+  });
+
+  function renderAlbums() {
+    const scr = screensCtl.screens.albums; if (!scr || !scr.container) return;
+    refreshAlbumCompletion(false);
+    const rows = Object.entries(ALBUM_DEFS).map(([key, def]) => {
+      const progress = albumProgress(key);
+      const done = G.albums[key] && G.albums[key].completed;
+      const slots = progress.slots.map((slot) => {
+        const pct = Math.min(100, (slot.have / slot.count) * 100);
+        return `
+          <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;font-family:'Press Start 2P';font-size:0.5rem;">
+              <span>${slot.label}</span><span>${Math.min(slot.have, slot.count)}/${slot.count}</span>
+            </div>
+            <div style="height:0.625rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${slot.done ? "var(--mint)" : "var(--accent)"};"></div></div>
+          </div>`;
+      }).join("");
+      return `
+        <div class="paper-bg pixel-border" style="padding:0.875rem;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${def.name}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">${def.rewardText}</div>
+            </div>
+            <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : "IN PROGRESS"}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.5rem;margin-top:0.75rem;">${slots}</div>
+        </div>`;
+    }).join("");
+    scr.container.el.querySelector("#albums-body").innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;">COLLECTION ALBUMS</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Albums turn finds into permanent run power. Duplicate pennies count, and completed albums stay complete for this run.</div>
+      </div>
+      <div style="display:grid;gap:0.75rem;">${rows}</div>`;
+  }
+
+  // ---- CONTRACTS screen ----
+  screensCtl.registerScreen("contracts", {
+    validStates: ["contracts"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div style="padding:1rem;background:#121b18;min-height:70vh;"><div id="contracts-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      return s;
+    },
+    show() { ensureContracts(false); renderContracts(); },
+  });
+
+  function rewardLabel(reward) {
+    const parts = [];
+    if (reward.cash) parts.push(fmt$(reward.cash));
+    if (reward.red) parts.push(`🔴 ${reward.red}`);
+    if (reward.pipes) parts.push(`🔧 ${reward.pipes}`);
+    if (reward.hype) parts.push(`+${Math.round(reward.hype * 100)}% hype`);
+    return parts.join(" · ") || "Raymond nods";
+  }
+
+  function renderContracts() {
+    const scr = screensCtl.screens.contracts; if (!scr || !scr.container) return;
+    ensureContracts(false);
+    const rows = G.contracts.map((contract) => {
+      const have = contractProgress(contract);
+      const ready = have >= contract.count;
+      const pct = Math.min(100, (have / contract.count) * 100);
+      return `
+        <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${contract.title}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Trade matching pennies for ${rewardLabel(contract.reward)}.</div>
+            </div>
+            <button data-contract="${contract.id}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
+            <span>PROGRESS</span><span>${Math.min(have, contract.count)}/${contract.count}</span>
+          </div>
+          <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${ready ? "var(--mint)" : "var(--accent)"};"></div></div>
+        </div>`;
+    }).join("");
+    scr.container.el.querySelector("#contracts-body").innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
+        <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+          <div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;">BUYER CONTRACTS</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies and refresh each day. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
+          </div>
+          <button id="contracts-refresh">NEW BUYERS</button>
+        </div>
+      </div>
+      <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. Refresh or end the day.</div>`}</div>`;
+    scr.container.el.querySelector("#contracts-refresh").addEventListener("click", () => { ensureContracts(true); play("pop"); scheduleSave(); renderContracts(); renderTabs(); });
+    scr.container.el.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
   }
 
   // ---- SHOP screen ----
@@ -2087,11 +2552,16 @@
     const scr = screensCtl.screens.market; if (!scr || !scr.container) return;
     const best = G.collection.find((p) => p.value === G.bestFind);
     const hypeChartMax = Math.max(1.95, ...G.hypeHistory, G.hype);
+    const season = currentSeason();
     scr.container.el.querySelector("#market-body").innerHTML = `
       <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:0.875rem;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.625rem;align-items:center;">
           <div style="font-family:'Press Start 2P';font-size:0.75rem;">COPPER SPECULATION MARKET</div>
           <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
+        </div>
+        <div class="pixel-border" style="background:#fff;padding:0.625rem;margin-top:0.75rem;">
+          <div style="font-family:'Press Start 2P';font-size:0.5625rem;">THIS WEEK: ${season.name}</div>
+          <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${season.desc}</div>
         </div>
         <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
           ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / hypeChartMax) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
@@ -2125,15 +2595,16 @@
     const rows = G.pennyWorkers.map((worker) => {
       if (!packOptions.includes(worker.packKey)) worker.packKey = packOptions[0] || "standard";
       const pk = PACKS[worker.packKey] || PACKS.standard;
-      const canWork = worker.enabled && worker.budget >= pk.cost && worker.energy >= pk.energy;
+      const canWork = worker.enabled && worker.budget >= packCost(worker.packKey) && worker.energy >= pk.energy;
       const energyPct = Math.min(100, (worker.energy / WORKER_MAX_ENERGY) * 100);
-      const options = packOptions.map((key) => `<option value="${key}" ${worker.packKey === key ? "selected" : ""}>${PACKS[key].name} · ${fmt$(PACKS[key].cost)} · ${PACKS[key].energy}⚡</option>`).join("");
+      const options = packOptions.map((key) => `<option value="${key}" ${worker.packKey === key ? "selected" : ""}>${PACKS[key].name} · ${fmt$(packCost(key))} · ${PACKS[key].energy}⚡</option>`).join("");
+      const specOptions = [`<option value="">Pick at 50 XP</option>`].concat(Object.entries(WORKER_SPECS).map(([key, spec]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${spec.name} · ${spec.desc}</option>`)).join("");
       return `
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.75rem;display:grid;gap:0.625rem;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
               <div style="font-family:'Press Start 2P';font-size:0.6875rem;">${escapeHtml(worker.name)}</div>
-              <div style="font-family:'VT323';font-size:1rem;opacity:.78;margin-top:0.25rem;">Opened ${worker.opened} pennies · earned ${fmt$(worker.earned)} · packs ${worker.packsOpened}</div>
+              <div style="font-family:'VT323';font-size:1rem;opacity:.78;margin-top:0.25rem;">Opened ${worker.opened} pennies · earned ${fmt$(worker.earned)} · packs ${worker.packsOpened} · XP ${worker.xp || 0}${worker.specialization ? ` · ${WORKER_SPECS[worker.specialization].name}` : ""}</div>
             </div>
             <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
               <button data-worker-toggle="${worker.id}" style="background:${worker.enabled ? "var(--mint)" : "#5a2a0f"};color:${worker.enabled ? "#1a0f08" : "#f4e4bc"};">${worker.enabled ? "ON" : "OFF"}</button>
@@ -2159,6 +2630,10 @@
             <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">NEXT SHIFT</div>
               <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;color:${canWork ? "#005f46" : "#a05a00"};">${canWork ? `Ready: ${pk.name}` : worker.enabled ? "Needs budget or energy" : "Paused"}</div>
+            </div>
+            <div class="pixel-border" style="background:#fff;color:#1a0f08;padding:0.5rem;">
+              <div style="font-family:'Press Start 2P';font-size:0.5rem;">SPECIALTY</div>
+              <select data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"} style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${specOptions}</select>
             </div>
           </div>
           <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
@@ -2191,6 +2666,7 @@
     body.querySelectorAll("[data-worker-toggle]").forEach((b) => b.addEventListener("click", () => togglePennyWorker(Number(b.dataset.workerToggle))));
     body.querySelectorAll("[data-worker-rename]").forEach((b) => b.addEventListener("click", () => renamePennyWorker(Number(b.dataset.workerRename))));
     body.querySelectorAll("[data-worker-pack]").forEach((sel) => sel.addEventListener("change", () => setWorkerPack(Number(sel.dataset.workerPack), sel.value)));
+    body.querySelectorAll("[data-worker-spec]").forEach((sel) => sel.addEventListener("change", () => setWorkerSpec(Number(sel.dataset.workerSpec), sel.value)));
     body.querySelectorAll("[data-worker-fund]").forEach((b) => b.addEventListener("click", () => fundPennyWorker(Number(b.dataset.workerFund), Number(b.dataset.amount))));
     body.querySelectorAll("[data-worker-reclaim]").forEach((b) => b.addEventListener("click", () => reclaimWorkerBudget(Number(b.dataset.workerReclaim))));
     body.querySelectorAll("[data-worker-drink]").forEach((b) => b.addEventListener("click", () => buyWorkerDrink(Number(b.dataset.workerDrink))));
@@ -2214,6 +2690,8 @@
       earned: 0,
       opened: 0,
       packsOpened: 0,
+      xp: 0,
+      specialization: "",
     });
     play("buy"); moneyBurst();
     toast("Crew hired. Give them a budget before day end.");
@@ -2243,6 +2721,16 @@
     if (!PACKS[packKey] || PACKS[packKey].currency !== "cash") return;
     worker.packKey = packKey;
     play("pop");
+    scheduleSave(); renderCrew();
+  }
+
+  function setWorkerSpec(id, specKey) {
+    const worker = findPennyWorker(id); if (!worker) return;
+    if (specKey && !WORKER_SPECS[specKey]) return;
+    if (!worker.specialization && (worker.xp || 0) < 50) return;
+    worker.specialization = specKey;
+    play("pop");
+    toast(worker.specialization ? `${worker.name} is now a ${WORKER_SPECS[worker.specialization].name}.` : `${worker.name} forgot their specialty.`);
     scheduleSave(); renderCrew();
   }
 
@@ -2368,6 +2856,24 @@
         <button id="set-tutorial">PLAY TUTORIAL 📖</button>
       </div>
 
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">RED PERKS</div>
+      <div style="display:grid;gap:0.5rem;">
+        ${Object.entries(PRESTIGE_PERKS).map(([key, perk]) => {
+          const lvl = prestigeLevel(key);
+          const maxed = lvl >= perk.max;
+          const cost = perk.cost(lvl);
+          return `<div class="pixel-border" style="background:#fff;padding:0.5rem;">
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+              <div style="flex:1;min-width:12rem;">
+                <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${perk.name} [${lvl}/${perk.max}]</div>
+                <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${perk.desc}</div>
+              </div>
+              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? "MAX" : `🔴 ${cost}`}</button>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>
+
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VOLUME</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
         <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
@@ -2388,6 +2894,7 @@
         <input id="set-motion" type="checkbox" ${G.settings.reduceMotion ? "checked" : ""}> Reduce motion (calm background, no holo shimmer)
       </label>`;
     body.querySelector("#set-reset").addEventListener("click", resetRun);
+    body.querySelectorAll("[data-prestige]").forEach((b) => b.addEventListener("click", () => buyPrestige(b.dataset.prestige)));
     const vol = body.querySelector("#set-volume");
     vol.addEventListener("input", () => {
       G.settings.volume = vol.value / 100;
@@ -2543,6 +3050,8 @@
     renderTopbar(); renderTabs();
     if (gsm.is("counter")) renderCounter();
     if (gsm.is("open")) renderOpen();
+    if (gsm.is("albums")) renderAlbums();
+    if (gsm.is("contracts")) renderContracts();
     if (gsm.is("shop")) renderShop();
     if (gsm.is("crew")) renderCrew();
     if (gsm.is("debt")) renderDebt();
@@ -2568,6 +3077,7 @@
     G.day += 1;
     refillEnergy();
     recoverPennyWorkers();
+    ensureContracts(true);
     if (G.day === 3 && G.week === 1) toast("🥤 FULL ENERGY DRINKS now in the shop!");
     toast(`🌙 Day ${G.day} begins. Energy back to ${G.energy}⚡.`);
     scheduleSave();
@@ -2609,7 +3119,8 @@
     const red = Math.floor(s.earned / 200);
     G.redPennies += red;
     const finishedWeek = G.week;
-    const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= CREW_UNLOCK_AFTER_WEEK;
+    const crewUnlockWeek = Math.max(2, CREW_UNLOCK_AFTER_WEEK - prestigeLevel("crewUnion"));
+    const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= crewUnlockWeek;
     if (crewUnlockedNow) {
       G.crewUnlocked = true;
       G.pipes += CREW_UNLOCK_PIPE_GRANT;
@@ -2622,6 +3133,8 @@
     G.pressReleasesThisWeek = 0;
     G.trumpsThisWeek = 0;
     G.irFirmsThisWeek = 0;
+    G.marketSeason = rollMarketSeason();
+    ensureContracts(true);
     refillEnergy();
     recoverPennyWorkers();
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
@@ -2642,7 +3155,8 @@
           Raymond's goal (${fmt$(owed)}): <b style="color:#ff4444;">-${fmt$(cut)}</b><br>
           ${shortfall > 0 ? `<span style="color:#ff4444;">Short ${fmt$(shortfall)} — added to your debt. Trade Red Pennies at the ledger to save the run.</span><br>` : ``}
           Red Pennies earned: <b style="color:#ff6b6b;">🔴 ${red}</b><br>
-          Next goal: <b>${fmt$(G.weeklyGoal)}</b>
+          Next goal: <b>${fmt$(G.weeklyGoal)}</b><br>
+          New market: <b>${currentSeason().name}</b>
         </div>
         ${G.week === 2 ? `<div style="margin-top:0.625rem;font-family:'Press Start 2P';font-size:0.5625rem;background:#1a0f08;color:#f4e4bc;padding:0.5rem;">NEW IN TOOLS: PENNY PRINTER 🖨️</div>` : ""}
         ${G.week === 3 ? `<div style="margin-top:0.625rem;font-family:'Press Start 2P';font-size:0.5625rem;background:#005f46;color:#f4e4bc;padding:0.5rem;">NEW ON THE COUNTER: CHIPPEDCOINS CERTIFIED PACKS 💳</div>` : ""}
@@ -2747,7 +3261,7 @@
     } else {
       const success = marketRng.random() < 0.7;
       if (success) {
-        const bump = 0.25 + marketRng.random() * 0.4;
+        const bump = (0.25 + marketRng.random() * 0.4) * (1 + prestigeLevel("marketLies") * 0.06);
         G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
         pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
         G.quote = "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
@@ -2806,7 +3320,7 @@
     G.trumpsThisWeek += 1;
 
     if (marketRng.random() < TRUMP_PUMP_CHANCE) {
-      const bump = 0.45 + marketRng.random() * 0.55;
+      const bump = (0.45 + marketRng.random() * 0.55) * (1 + prestigeLevel("marketLies") * 0.06);
       G.marketPulse = Math.max(G.marketPulse, 4 + marketRng.int(0, 3));
       pushHype(G.hype + bump);
       G.quote = "He held up a penny. He called it the greatest penny. Copper exploded.";
@@ -2869,6 +3383,23 @@
     renderTopbar(); renderShop(); scheduleSave();
   }
 
+  function buyPrestige(key) {
+    const perk = PRESTIGE_PERKS[key];
+    if (!perk) return;
+    G.prestige = normalizePrestige(G.prestige);
+    const lvl = prestigeLevel(key);
+    if (lvl >= perk.max) return;
+    const cost = perk.cost(lvl);
+    if (G.redPennies < cost) return;
+    G.redPennies -= cost;
+    G.prestige[key] = lvl + 1;
+    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+    play("buy"); moneyBurst();
+    toast(`${perk.name} level ${G.prestige[key]}.`);
+    scheduleSave();
+    refreshAll();
+  }
+
   function resetRun() {
     if (G.debt > 0) {
       toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
@@ -2879,14 +3410,21 @@
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
-    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, red: 0 };
+    const packMemory = prestigeLevel("packMemory");
+    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
+    G.albums = normalizeAlbums({});
+    G.contracts = [];
+    G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.marketPulse = 0;
+    G.marketSeason = "steady";
+    ensureContracts(true);
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
@@ -2901,14 +3439,20 @@
     const settings = Object.assign({}, G.settings);
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
-    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, red: 0 };
+    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
+    G.albums = normalizeAlbums({});
+    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.beddingLevel = 0; refillEnergy();
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.marketPulse = 0;
+    G.marketSeason = "steady";
+    G.contracts = [];
+    G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.prestige = {};
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
@@ -2933,7 +3477,7 @@
     if (G.marketPulse > 0) G.marketPulse -= 1;
     const noise = (marketRng.random() - 0.5) * 2 * HYPE_NOISE;
     const reverted = G.hype + (HYPE_BASELINE - G.hype) * HYPE_REVERSION;
-    pushHype(reverted + noise + pulse);
+    pushHype(reverted + noise + pulse + (currentSeason().hypeDrift || 0));
     G.quote = QUOTES[Math.floor(marketRng.random() * QUOTES.length)];
     if (gsm.is("market") || gsm.is("shop") || gsm.is("crew")) refreshAll();
   }, 8000);
@@ -2974,7 +3518,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["intro", "counter", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["intro", "counter", "open", "collection", "albums", "contracts", "shop", "market", "crew", "debt", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -2983,6 +3527,10 @@
   });
 
   const hasSave = loadSave();
+  G.prestige = normalizePrestige(G.prestige);
+  G.albums = normalizeAlbums(G.albums);
+  refreshAlbumCompletion(false);
+  ensureContracts(false);
   applySettings();
   gsm.setState(hasSave ? (G.lost ? "lost" : "counter") : "intro");
   // After boot, tabs move freely between the main screens; intro is one-way.
