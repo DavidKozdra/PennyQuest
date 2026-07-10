@@ -1279,13 +1279,21 @@
     buy.style.color = affordable && packAvailable ? "white" : "";
     const crack = el.querySelector("#btn-crack");
     const tooTired = owned > 0 && G.energy < pk.energy;
-    crack.textContent = tooTired ? `CRACK 🔨 needs ${pk.energy}⚡` : `CRACK 🔨 (${owned})`;
+    // When too tired the CRACK button stays clickable (it opens the TOO TIRED
+    // modal that offers END DAY / drinks), but say so plainly so it doesn't read
+    // as a dead button.
+    crack.textContent = tooTired ? `😴 TOO TIRED — needs ${pk.energy}⚡` : `CRACK 🔨 (${owned})`;
     crack.disabled = owned <= 0;
+    crack.title = tooTired ? "Out of energy — END DAY to refill, or grab a drink." : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
-    // wiggle END DAY only when nothing the player owns is crackable
+    // Nudge the player toward END DAY whenever nothing they own is crackable OR
+    // the selected pack is too pricey in energy to crack right now.
     const cheapest = Math.min(...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy), CRACK_ENERGY);
-    el.querySelector("#btn-end-day").style.animation = G.energy < cheapest ? "rollShake 0.8s infinite" : "";
+    const endDayBtn = el.querySelector("#btn-end-day");
+    const nudgeEndDay = tooTired || G.energy < cheapest;
+    endDayBtn.style.animation = nudgeEndDay ? "rollShake 0.8s infinite" : "";
+    endDayBtn.textContent = nudgeEndDay ? "END DAY 🌙 (refill ⚡)" : "END DAY 🌙";
 
     if (counterIdleSprite && counterIdleSprite.pack !== selPack) { counterIdleSprite.stop(); counterIdleSprite = null; }
     if (!counterIdleSprite) {
@@ -1351,7 +1359,7 @@
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">ERROR</div>
+                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">COIN ERROR</div>
                       <div id="p-error" style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;"></div>
                     </div>
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
@@ -1367,9 +1375,10 @@
                     <div class="demand-bar" style="margin-top:0.375rem;"><div id="p-demandfill" class="demand-fill"></div></div>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-top:0.25rem;">
-                    <div style="font-family:'Press Start 2P';font-size:0.75rem;">
-                      FINAL: <span id="p-final" style="font-size:1.25rem;"></span>
-                      <span id="p-jackpot" style="display:none;margin-left:0.5rem;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
+                    <div style="font-family:'Press Start 2P';font-size:0.625rem;display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap;">
+                      <span style="opacity:.7;">THIS PENNY</span>
+                      <span id="p-final" style="font-size:1.75rem;"></span>
+                      <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
                     </div>
                     <div style="display:flex;gap:0.5rem;">
                       <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">Next ▶</button>
@@ -1378,10 +1387,6 @@
                   </div>
                 </div>
               </div>
-            </div>
-            <div style="margin-top:0.75rem;display:flex;justify-content:center;gap:0.5rem;flex-wrap:wrap;">
-              <div class="chip" id="chip-idx"></div>
-              <div class="chip" id="chip-sofar"></div>
             </div>
             <div class="tally" id="live-tally"></div>
           </div>
@@ -1486,7 +1491,7 @@
 
     el.querySelector("#p-year").textContent = p.year;
     el.querySelector("#p-mintline").textContent = `Mint: ${p.mint || "P (Philly)"} • ${p.isCopper ? "Copper" : "Zinc"}`;
-    el.querySelector("#p-sofar").textContent = `ROLL VALUE: ${fmt$(roll.collectedCents)}`;
+    el.querySelector("#p-sofar").textContent = `ROLL TOTAL: ${fmt$(roll.collectedCents)}`;
     el.querySelector("#p-grademult").textContent = `${p.grade.mult}x`;
     el.querySelector("#p-gradename").textContent = p.grade.name;
     el.querySelector("#p-gradeflavor").textContent = p.grade.flavor;
@@ -1524,8 +1529,6 @@
     })(t0);
 
     el.querySelector("#btn-keep").disabled = false;
-    el.querySelector("#chip-idx").textContent = `Penny ${roll.index + 1}/${roll.pennies.length}`;
-    el.querySelector("#chip-sofar").textContent = `So Far ${fmt$(roll.collectedCents)}`;
     renderLiveTally();
   }
 
@@ -1538,7 +1541,7 @@
     for (const g of GRADES) {
       if (b.byGrade[g.name]) parts.push(`<span class="t" style="border-color:${g.color}">${g.name === "GOD DAMN IT GOD DAMN IT" ? "CURSED" : g.name.toUpperCase()} ×${b.byGrade[g.name]}</span>`);
     }
-    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">ERRORS ×${b.errors}</span>`);
+    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">COIN ERRORS ×${b.errors}</span>`);
     if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">KEYS ×${b.keys.length}</span>`);
     box.innerHTML = parts.join("");
   }
@@ -1580,7 +1583,6 @@
 
     const next = roll.index + 1;
     if (next >= roll.pennies.length) { finishRoll(); return; }
-    el.querySelector("#chip-sofar").textContent = `So Far ${fmt$(roll.collectedCents)}`;
     renderLiveTally();
     clearTimeout(advanceTimer);
     advanceTimer = setTimeout(() => {
@@ -1644,6 +1646,7 @@
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
           <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER 📦</button>
+          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY 🌙 (refill ⚡)</button>
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
@@ -1651,10 +1654,18 @@
     const nextPk = PACKS[nextPack] || PACKS.standard;
     const nextOwned = G.packs[nextPack] || 0;
     const again = wrap.querySelector("#sum-again");
+    const tooTired = nextOwned > 0 && G.energy < nextPk.energy;
     again.disabled = nextOwned <= 0;
-    again.textContent = nextOwned > 0 && G.energy < nextPk.energy ? `CRACK ANOTHER — NEEDS ${nextPk.energy}⚡` : "CRACK ANOTHER 📦";
+    again.textContent = tooTired ? `CRACK ANOTHER — NEEDS ${nextPk.energy}⚡` : "CRACK ANOTHER 📦";
+    again.style.opacity = tooTired ? "0.85" : "1";
+    // When they can't afford another crack, surface END DAY right here so the
+    // obvious next action isn't a dimmed button that pops yet another modal.
+    const endday = wrap.querySelector("#sum-endday");
+    const stuck = tooTired || G.energy < nextPk.energy;
+    endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
+    endday.addEventListener("click", () => { wrap.remove(); endDay(); });
   }
 
   // ---- actions from counter/shop ----
@@ -1806,9 +1817,10 @@
     });
     const uniqueSets = Object.keys(G.setCounts.cards).length;
     el.querySelector("#col-filters").innerHTML = "";
+    const filterLabels = { ERROR: "COIN ERROR" };
     for (const f of ["ALL", "KEY", "ERROR", "MINT"]) {
       const b = document.createElement("button");
-      b.textContent = f;
+      b.textContent = filterLabels[f] || f;
       b.style.background = G.filter === f ? "var(--copper)" : "var(--paper)";
       b.style.color = G.filter === f ? "white" : "#1a0f08";
       b.addEventListener("click", () => { G.filter = f; play("pop"); renderCollection(); });
@@ -2530,6 +2542,7 @@
   function refreshAll() {
     renderTopbar(); renderTabs();
     if (gsm.is("counter")) renderCounter();
+    if (gsm.is("open")) renderOpen();
     if (gsm.is("shop")) renderShop();
     if (gsm.is("crew")) renderCrew();
     if (gsm.is("debt")) renderDebt();
@@ -2556,9 +2569,14 @@
     refillEnergy();
     recoverPennyWorkers();
     if (G.day === 3 && G.week === 1) toast("🥤 FULL ENERGY DRINKS now in the shop!");
-    toast(`🌙 Day ${G.day} begins.`);
+    toast(`🌙 Day ${G.day} begins. Energy back to ${G.energy}⚡.`);
     scheduleSave();
-    refreshAll();
+    // Always land on a freshly rendered counter. END DAY can be pressed from the
+    // TOO TIRED modal or the Ledger while gsm is still on the open/debt screen;
+    // switching state here guarantees the player sees the refilled energy on the
+    // table instead of a stale screen. setState triggers the counter's show().
+    if (gsm.is("counter")) refreshAll();
+    else gsm.setState("counter");
   }
 
   function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week, G.cash); }
