@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raymond's Penny Quest — Koz Engine Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+  :root{
+    --bg:#2a1a0f; --table:#8d5a2b; --paper:#f4e4bc; --copper:#b87333; --dark:#1a0f08;
+    --accent:#ff6b35; --mint:#00ff9d; --holo1:hsla(190,100%,60%,.8); --holo2:hsla(290,100%,65%,.8); --holo3:hsla(55,100%,65%,.8);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--paper);font-family:"VT323",monospace;min-height:100%;}
+  canvas,img,.pixel{image-rendering:pixelated;image-rendering:crisp-edges;}
+  button{font-family:"Press Start 2P",monospace;cursor:pointer;border:4px solid var(--dark);background:var(--paper);color:var(--dark);box-shadow:4px 4px 0 #000;padding:10px 12px;font-size:10px;transition:transform 90ms,filter 90ms;}
+  button:hover{transform:scale(1.05);filter:brightness(1.08);}
+  button:active{transform:scale(0.98);}
+  button:disabled{opacity:0.45;cursor:not-allowed;transform:none;filter:grayscale(0.6);}
+  .pixel-border{border:4px solid var(--dark);box-shadow:4px 4px 0 #000, inset 0 0 0 2px rgba(255,255,255,0.15);}
+
+  /* ---- scene / balatro backdrop (from demo.html, copper-tinted) ---- */
+  .scene{position:relative;min-height:100vh;overflow:hidden;background:#1c0f06;}
+  .vortex{position:fixed;inset:-30%;z-index:0;pointer-events:none;
+    background:repeating-radial-gradient(circle at center, hsl(24 65% 16%) 0 18px, hsl(14 75% 10%) 18px 38px);
+    animation:vortexSpin 14s linear infinite, huePulse 5s ease-in-out infinite alternate;
+    filter:blur(2px) saturate(1.3);opacity:.35;transition:opacity 600ms;}
+  .vortex::after{content:"";position:absolute;inset:0;
+    background:conic-gradient(from 0deg, transparent, rgba(255,214,150,.10), transparent, rgba(255,107,53,.08), transparent);
+    animation:vortexSpin 9s linear infinite reverse;mix-blend-mode:screen;}
+  body[data-state="open"] .vortex{opacity:.9;}
+  .scanlines{position:fixed;inset:0;z-index:60;pointer-events:none;
+    background:repeating-linear-gradient(to bottom, rgba(0,0,0,.14) 0 1px, transparent 1px 3px);}
+  .vignette{position:fixed;inset:0;z-index:59;pointer-events:none;box-shadow:inset 0 0 140px 55px rgba(0,0,0,.72);}
+  #fx{position:fixed;inset:0;z-index:58;pointer-events:none;}
+  .scene.shake{animation:screenShake 220ms linear;}
+  body.flash::before{content:"";position:fixed;inset:0;background:white;opacity:.85;z-index:9999;pointer-events:none;animation:flashOut 140ms forwards;}
+
+  .app{position:relative;z-index:2;}
+  .topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:#1a0f08;border-bottom:4px solid #000;align-items:center;}
+  .brand{font-family:"Press Start 2P";font-size:11px;color:var(--paper);text-shadow:0 0 10px rgba(255,107,53,.8);margin-right:6px;}
+  .chip{font-family:"Press Start 2P";font-size:9px;padding:8px 10px;background:#2a1a0f;border:2px solid #000;box-shadow:2px 2px 0 #000;display:flex;align-items:center;gap:6px;}
+  .chip.debt{background:#ff4444;color:#fff;}
+  .weekbar{width:60px;height:6px;background:#000;border:1px solid #000;margin-left:6px;}
+  .weekbar>div{height:100%;background:var(--mint);}
+  .weekbar>div.low{background:#ff4444;}
+  .tabrow{display:flex;flex-wrap:wrap;gap:6px;padding:10px;background:#231205;border-bottom:4px solid #000;position:relative;z-index:19;}
+  .tabrow button{font-size:9px;padding:8px 10px;}
+  .tabrow button.active{background:var(--accent);color:white;}
+
+  .screen{display:none;}
+  .screen.on{display:block;}
+  .table-bg{background:var(--table);background-image:radial-gradient(rgba(0,0,0,0.15) 1px, transparent 1px);background-size:12px 12px;}
+  .paper-bg{background:var(--paper);color:var(--dark);}
+  .grid-paper{background:var(--paper);background-image:linear-gradient(rgba(0,0,0,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,0.04) 1px,transparent 1px);background-size:18px 18px;}
+
+  /* ---- penny + roll ---- */
+  .penny-circle{width:132px;height:132px;border-radius:50%;border:4px solid #1a0f08;
+    box-shadow:4px 6px 0 #000, inset -8px -10px 0 rgba(0,0,0,0.25), inset 8px 8px 0 rgba(255,255,255,0.25);
+    background:radial-gradient(circle at 30% 30%, #e8a75d 0%, #b87333 35%, #8d4a1f 70%, #5a2a0f 100%);
+    position:relative;display:flex;align-items:center;justify-content:center;
+    font-family:"Press Start 2P";font-size:10px;color:#2a1a0f;text-align:center;line-height:1.2;}
+  .penny-circle::after{content:"";position:absolute;inset:10px;border:2px dashed rgba(0,0,0,0.25);border-radius:50%;}
+  .roll-rect{width:120px;height:36px;background:linear-gradient(180deg,#f4e4bc 0%,#c9a86a 55%,#8d5a2b 100%);border:4px solid #1a0f08;box-shadow:3px 3px 0 #000;display:flex;align-items:center;justify-content:center;font-family:"Press Start 2P";font-size:8px;color:#1a0f08;}
+
+  /* ---- balatro card treatment (from demo.html) ---- */
+  .pcard{--rx:0deg;--ry:0deg;position:relative;transform-style:preserve-3d;
+    transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform 160ms ease,filter 160ms ease;
+    padding:18px;background:rgba(255,247,214,.06);border-radius:14px;}
+  .pcard:hover{filter:saturate(1.3);}
+  .pcard .holo{content:"";position:absolute;inset:4px;border-radius:10px;pointer-events:none;
+    background:repeating-linear-gradient(135deg, var(--holo1) 0 8px, var(--holo2) 8px 16px, var(--holo3) 16px 24px);
+    background-size:220% 220%;animation:holoSlide 1.2s linear infinite;opacity:.16;mix-blend-mode:screen;}
+  .pcard .shine{position:absolute;inset:4px;border-radius:10px;pointer-events:none;mix-blend-mode:screen;
+    background:radial-gradient(circle at var(--mx,50%) var(--my,40%), rgba(255,255,255,.7), rgba(255,255,255,.18) 18%, transparent 42%);}
+  .pcard.rare .holo{opacity:.45;}
+
+  .ccard{--rx:0deg;--ry:0deg;position:relative;background:#f4e4bc;color:#1a0f08;padding:8px;cursor:pointer;
+    transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform 140ms ease,box-shadow 140ms ease;transform-style:preserve-3d;overflow:hidden;}
+  .ccard:hover{transform:rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px) scale(1.06);box-shadow:0 14px 30px rgba(0,255,157,.25),4px 4px 0 #000;z-index:3;}
+  .ccard .shine{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+    background:radial-gradient(circle at var(--mx,50%) var(--my,40%), rgba(255,255,255,.55), transparent 40%);opacity:0;transition:opacity 120ms;}
+  .ccard:hover .shine{opacity:1;}
+  .cards-3d{perspective:900px;}
+
+  .demand-bar{height:10px;background:#1a0f08;border:2px solid #000;overflow:hidden;}
+  .demand-fill{height:100%;background:linear-gradient(90deg,var(--mint),var(--accent));transition:width 300ms;}
+  .typewriter{font-family:"VT323";font-size:20px;line-height:1.3;}
+  .cursor{display:inline-block;width:10px;background:var(--dark);animation:blink 700ms steps(1) infinite;}
+
+  .modal-wrap{position:fixed;inset:0;background:rgba(20,10,4,0.9);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;}
+  .tally{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px;}
+  .tally .t{font-family:"Press Start 2P";font-size:8px;padding:6px 8px;border:2px solid #000;box-shadow:2px 2px 0 #000;background:#2a1a0f;color:var(--paper);}
+  .toasts{position:fixed;top:70px;right:12px;z-index:200;display:flex;flex-direction:column;gap:8px;}
+  .toast{font-family:"Press Start 2P";font-size:9px;background:#1a0f08;color:var(--paper);border:3px solid var(--accent);box-shadow:4px 4px 0 #000;padding:10px 12px;animation:toastIn 200ms ease-out;}
+
+  @keyframes vortexSpin{to{transform:rotate(360deg) scale(1.05);}}
+  @keyframes huePulse{to{filter:blur(2px) saturate(1.7) hue-rotate(18deg);}}
+  @keyframes holoSlide{to{background-position:220% 220%;}}
+  @keyframes blink{50%{opacity:0;}}
+  @keyframes screenShake{0%{transform:translate(0,0)}20%{transform:translate(-12px,8px)}40%{transform:translate(10px,-7px)}60%{transform:translate(-8px,-5px)}80%{transform:translate(7px,4px)}100%{transform:translate(0,0)}}
+  @keyframes flashOut{0%{opacity:.9}100%{opacity:0}}
+  @keyframes rollShake{0%,100%{transform:translateX(0) rotate(0)}20%{transform:translateX(-6px) rotate(-2deg)}40%{transform:translateX(6px) rotate(2deg)}60%{transform:translateX(-4px) rotate(-1deg)}80%{transform:translateX(4px) rotate(1deg)}}
+  @keyframes popIn{0%{transform:scale(0) rotate(-8deg)}60%{transform:scale(1.4) rotate(3deg)}100%{transform:scale(1) rotate(0)}}
+  @keyframes thud{0%{transform:scale(1) translateY(0)}50%{transform:scale(1.05,0.85) translateY(6px)}100%{transform:scale(1)}}
+  @keyframes stampSlam{0%{transform:scale(3) rotate(-12deg);opacity:0}60%{transform:scale(1.15) rotate(-12deg);opacity:1}100%{transform:scale(1) rotate(-12deg);opacity:1}}
+  @keyframes casinoPop{0%{transform:scale(0.2) translateY(20px);opacity:0}50%{transform:scale(1.3);opacity:1}100%{transform:scale(1) translateY(-6px)}}
+  @keyframes glitch{0%{text-shadow:2px 0 #ff00ff,-2px 0 #00ffff}20%{text-shadow:-2px 0 #ff00ff,2px 0 #00ffff}40%{text-shadow:2px 0 #ff4444,-1px 0 #00ff9d}100%{text-shadow:1px 0 #ff00ff,-1px 0 #00ffff}}
+  @keyframes toastIn{0%{transform:translateX(40px);opacity:0}100%{transform:translateX(0);opacity:1}}
+
+  footer{position:relative;z-index:2;text-align:center;padding:14px;font-family:"Press Start 2P";font-size:7px;opacity:.5;}
+  #boot-error{position:fixed;inset:0;z-index:999;background:#1a0f08;color:var(--paper);display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;font-size:20px;line-height:1.5;}
+  #boot-error[hidden]{display:none;}
+  @media (max-width:640px){
+    .penny-circle{width:104px;height:104px;}
+    button{font-size:9px;}
+    .chip{font-size:8px;}
+    .brand{display:none;}
+  }
+</style>
+</head>
+<body data-state="boot">
+
+<div class="scene" id="scene">
+  <div class="vortex"></div>
+  <div class="app">
+    <header class="topbar" id="topbar"></header>
+    <nav class="tabrow" id="tabrow"></nav>
+    <main id="screens"></main>
+    <footer>RAYMOND'S PENNY QUEST v2 • KOZ ENGINE + BALATRO JUICE • NO IMAGE ASSETS • COPPER IS LIFE</footer>
+  </div>
+  <canvas id="fx"></canvas>
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+  <div id="overlay-root"></div>
+  <div class="toasts" id="toasts"></div>
+</div>
+
+<div id="boot-error" hidden>
+  <div>
+    <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:14px;">🐻 RAYMOND CAN'T FIND HIS ENGINE</div>
+    Koz_Engine_Lib failed to load. Serve this folder over HTTP:<br><br>
+    <b style="color:#00ff9d">python3 -m http.server 8000</b><br>
+    then open <b>http://localhost:8000/game.html</b>
+  </div>
+</div>
+
+<script>
+  // Only pull the engine modules this game uses.
+  window.KOZ_MODULES = [
+    "World.seededRng",
+    "Time.countdownTimer",
+    "Core.gameStateManager",
+    "Core.uiScreenController",
+    "SaveLoad.storageDrivers",
+    "SaveLoad.saveApi",
+    "Economy.stagedAcquisition",
+    "Card.cardSchema",
+    "Card.collectionModel",
+    "Items.itemFactory",
+    "VisualFX.particleSystemCore",
+    "UI.typewriterDialogue",
+    "Audio.soundRegistry",
+  ];
+</script>
+<script src="Koz_Engine_Lib/Core/koz-engine.global.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // -------------------------------------------------------------------------
+  // Engine handles
+  // -------------------------------------------------------------------------
+  const KE = window.KozEngine;
+  if (!KE || !KE.Core || !KE.Core.gameStateManager) {
+    document.getElementById("boot-error").hidden = false;
+    return;
+  }
+  const { GameStateManager }      = KE.Core.gameStateManager;
+  const { UIScreenController }    = KE.Core.uiScreenController;
+  const { SeededRNG, SeededStream, fnv1a } = KE.World.seededRng;
+  const { CountdownTimer }        = KE.Time.countdownTimer;
+  const { SaveAPI }               = KE.SaveLoad.saveApi;
+  const { createLocalStorageDriver } = KE.SaveLoad.storageDrivers;
+  const { computeStageCosts }     = KE.Economy.stagedAcquisition;
+  const itemFactory               = KE.Items.itemFactory;
+  const collectionModel           = KE.Card.collectionModel;
+  const { ParticleSystemCore }    = KE.VisualFX.particleSystemCore;
+  const { TypewriterDialogueManager } = KE.UI.typewriterDialogue;
+  const { createSoundRegistry }   = KE.Audio.soundRegistry;
+
+  // ==== PENNY CORE BEGIN ====================================================
+  // Pure game logic — no DOM. Testable headless with the same engine modules.
+
+  const GRADES = [
+    { name: "Mint",      mult: 3,   color: "#00ff9d", flavor: "Perfect little copper angel." },
+    { name: "Mid",       mult: 1.4, color: "#7dd3a0", flavor: "Respectable pocket survivor." },
+    { name: "Meh",       mult: 1,   color: "#f4e4bc", flavor: "It is technically money." },
+    { name: "Mediocre",  mult: 0.7, color: "#c9a86a", flavor: "Seen things." },
+    { name: "GOD DAMN IT GOD DAMN IT", mult: 0.2, color: "#ff4444", flavor: "Might be worth less than a penny emotionally." },
+  ];
+  const AUTHS = [
+    { name: "Strayer Coins", mult: 1.4 },
+    { name: "RedCoins Inc.", mult: 1.2 },
+    { name: "BinThereDoneThat Cards & Coins", mult: 1.05 },
+    { name: "Raw / Unverified", mult: 1 },
+  ];
+  const ERRORS = [
+    { name: "Double Die Obverse", bonus: 2.8, rare: true },
+    { name: "Off-Center 25%",     bonus: 2.2 },
+    { name: "Repunched Mint Mark", bonus: 1.6 },
+    { name: "BIE Error",          bonus: 1.4 },
+    { name: "Zinc Bubbles",       bonus: 0.85, bad: true },
+    { name: "Mystery Goo",        bonus: 0.7,  bad: true },
+    { name: "None",               bonus: 1 },
+  ];
+  const MINTS = ["D", "S", "P", ""];
+
+  // Key dates live in the engine item registry so byTag / lookup helpers work.
+  function PennyKeyDate(props) { Object.assign(this, props); }
+  const KEY_DATE_DEFS = {
+    "1909-S VDB":  { label: "1909-S VDB", year: 1909, baseValue: 120, rarity: 35, tags: ["key"] },
+    "1914-D":      { label: "1914-D",     year: 1914, baseValue: 90,  rarity: 18, tags: ["key"] },
+    "1922 No D":   { label: "1922 No D",  year: 1922, baseValue: 70,  rarity: 12, tags: ["key"] },
+    "1931-S":      { label: "1931-S",     year: 1931, baseValue: 40,  rarity: 8,  tags: ["key"] },
+    "1943 Copper": { label: "1943 Copper", year: 1943, baseValue: 200, rarity: 50, tags: ["key", "ultra"], ultra: true },
+    "1943 Steel":  { label: "1943 Steel", year: 1943, baseValue: 8,   rarity: 3,  tags: ["key"] },
+    "1955 DDO":    { label: "1955 DDO",   year: 1955, baseValue: 85,  rarity: 15, tags: ["key"] },
+    "1969-S DDO":  { label: "1969-S DDO", year: 1969, baseValue: 110, rarity: 20, tags: ["key"] },
+    "1972 DDO":    { label: "1972 DDO",   year: 1972, baseValue: 25,  rarity: 5,  tags: ["key"] },
+  };
+  const keyDateRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(KEY_DATE_DEFS, PennyKeyDate)
+  );
+
+  // Shop upgrades: engine registry for the defs, stagedAcquisition for costs
+  // (150¢ base, ×2.2 per level — same curve as the original demo).
+  function UpgradeDef(props) { Object.assign(this, props); }
+  const UPGRADE_DEFS = {
+    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +4.5% error chance/lvl", icon: "🔍" },
+    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +8% grade roll/lvl",  icon: "🧤" },
+    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -12% auth threshold/lvl",        icon: "🧾" },
+    fingers:   { name: "Faster Fingers",             desc: "Opens faster. -150ms delay/lvl (1200→300ms)",      icon: "⚡" },
+    radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +3% key chance/lvl",              icon: "📡" },
+  };
+  const upgradeRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(UPGRADE_DEFS, UpgradeDef)
+  );
+  const UPGRADE_COSTS = computeStageCosts({
+    baseValue: 150,
+    stages: [1, 2.2, 4.84, 10.648, 23.4256].map((ratio, i) => ({ key: String(i), ratio })),
+  });
+  function upgradeCost(level) {
+    return UPGRADE_COSTS[String(level)] != null ? UPGRADE_COSTS[String(level)] : Infinity;
+  }
+
+  const ROLL_SIZE = 50;
+  const ROLL_COST = 50;
+  const LUCKY_COST = 25;
+  const WEEK_SECONDS = 90;
+
+  function pennyStream(rollSeed, index) {
+    return new SeededStream(((rollSeed >>> 0) + index * 99991) ^ fnv1a("penny"));
+  }
+
+  /**
+   * Generate one penny deterministically from (rollSeed, index).
+   * Final value goes through the engine's itemFactory.calculateItemValue:
+   *   value = base × rarity × demandFactor × distanceFactor × holidayDemandBoost
+   * mapped as demand×auth → demandFactor, grade → distanceFactor, error → holidayDemandBoost.
+   */
+  function generatePenny(rollSeed, index, upgrades, forceKey) {
+    const up = upgrades || {};
+    const rng = pennyStream(rollSeed, index);
+    const r = () => rng.random();
+
+    const keyChance = Math.min(0.25, 0.04 + (up.radar || 0) * 0.03);
+    let isKey = false, isCopper = false;
+    let label = "", baseYear = 0, base = 1, rarityMod = 1;
+
+    const tier = r();
+    if (tier < keyChance || forceKey) {
+      const keys = keyDateRegistry.values();
+      let pickDef = null;
+      if (r() < 0.06 && !forceKey && r() < 0.05) {
+        pickDef = keys.find((k) => k.ultra) || null;
+      }
+      if (!pickDef) {
+        const common = keys.filter((k) => !k.ultra);
+        pickDef = common[Math.floor(r() * common.length)];
+        if (!forceKey && r() < 0.004) pickDef = keys.find((k) => k.ultra) || pickDef;
+      }
+      label = pickDef.label; baseYear = pickDef.year;
+      base = pickDef.baseValue; rarityMod = pickDef.rarity;
+      isKey = true; isCopper = true;
+    } else if (tier < keyChance + 0.08) {
+      baseYear = 1930 + Math.floor(r() * 30); label = String(baseYear);
+      base = 12 + Math.floor(r() * 24); rarityMod = 1.6 + r() * 0.9; isCopper = true;
+    } else if (tier < keyChance + 0.26) {
+      baseYear = 1960 + Math.floor(r() * 23); label = String(baseYear);
+      base = 4 + Math.floor(r() * 6); rarityMod = 1.1 + r() * 0.5; isCopper = true;
+    } else {
+      baseYear = 1983 + Math.floor(r() * 42); label = String(baseYear);
+      base = 1 + Math.floor(r() * 3); rarityMod = 1;
+      isCopper = baseYear < 1982 ? true : r() < 0.12;
+    }
+
+    let gradeRoll = r() + (up.gloves || 0) * 0.08;
+    if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
+    let grade;
+    if (gradeRoll < 0.1) grade = GRADES[4];
+    else if (gradeRoll < 0.4) grade = GRADES[3];
+    else if (gradeRoll < 0.85) grade = GRADES[2];
+    else if (gradeRoll < 0.97) grade = GRADES[1];
+    else grade = GRADES[0];
+
+    let error = ERRORS[6];
+    if (r() < 0.09 + (up.magnifier || 0) * 0.045) {
+      const e = r();
+      if (e < 0.12) error = ERRORS[0];
+      else if (e < 0.27) error = ERRORS[1];
+      else if (e < 0.52) error = ERRORS[2];
+      else if (e < 0.72) error = ERRORS[3];
+      else if (e < 0.87) error = ERRORS[4];
+      else error = ERRORS[5];
+    }
+
+    let auth = AUTHS[3];
+    if (r() > 0.75 - (up.grader || 0) * 0.12) {
+      const a = r();
+      if (a < 0.15) auth = AUTHS[0];
+      else if (a < 0.5) auth = AUTHS[1];
+      else auth = AUTHS[2];
+    }
+
+    const marketDemand = 0.85 + r() * 0.7 + (isKey ? 0.3 : 0);
+    let mint = MINTS[Math.floor(r() * MINTS.length)];
+    if (isKey && label.includes("-")) mint = label.includes("S") ? "S" : label.includes("D") ? "D" : mint;
+
+    const value = itemFactory.calculateItemValue(
+      { baseValue: base, rarity: rarityMod },
+      {
+        demandFactor: marketDemand * auth.mult * (forceKey ? 1.5 : 1),
+        distanceFactor: grade.mult,
+        holidayDemandBoost: error.bonus,
+      }
+    );
+
+    return {
+      id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
+      year: label, baseYear, mint,
+      grade, error, authenticator: auth,
+      marketDemand, rarityMod, base, value,
+      isKey, isCopper,
+    };
+  }
+
+  function generateRoll(rollSeed, upgrades) {
+    return Array.from({ length: ROLL_SIZE }, (_, i) => generatePenny(rollSeed, i, upgrades));
+  }
+
+  function computeBreakdown(pennies) {
+    const byGrade = {};
+    for (const g of GRADES) byGrade[g.name] = 0;
+    let errors = 0, total = 0, best = null;
+    const keys = [];
+    for (const p of pennies) {
+      byGrade[p.grade.name] = (byGrade[p.grade.name] || 0) + 1;
+      if (p.error.name !== "None") errors++;
+      if (p.isKey) keys.push(p.year);
+      total += p.collectedValue != null ? p.collectedValue : p.value;
+      if (!best || (p.collectedValue ?? p.value) > (best.collectedValue ?? best.value)) best = p;
+    }
+    return { total, byGrade, errors, keys, best, count: pennies.length };
+  }
+
+  function rollTypeFor(totalCents) {
+    if (totalCents <= 49) return "Bad roll";
+    if (totalCents <= 65) return "Normal roll";
+    if (totalCents <= 125) return "Good roll";
+    return "Rare roll";
+  }
+
+  function setCardIdFor(penny) {
+    return penny.mint ? `${penny.year}-${penny.mint}` : String(penny.year);
+  }
+
+  function revealDelayMs(upgrades) {
+    return Math.max(300, 1200 - ((upgrades && upgrades.fingers) || 0) * 150);
+  }
+  // ==== PENNY CORE END ======================================================
+
+  // -------------------------------------------------------------------------
+  // Game state
+  // -------------------------------------------------------------------------
+  const G = {
+    cash: 500, rolls: 0, debt: 0,
+    collection: [],
+    setCounts: collectionModel.normalizeCollection({}),
+    upgrades: { magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 },
+    bestFind: 0, totalOpened: 0,
+    hype: 1,
+    hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
+    quote: "Copper is the future, kid. Buy the dip.",
+    filter: "ALL",
+    openRoll: null,   // { seed, pennies, index, collected: [], phase: "crack"|"reveal"|"done" }
+    current: null,    // penny being read
+  };
+
+  SeededRNG.startRun(Date.now(), { installGlobalMathRandom: false });
+  const rollRng = SeededRNG.stream("rolls");
+  const marketRng = SeededRNG.stream("market");
+
+  const saveApi = new SaveAPI({
+    driver: createLocalStorageDriver(),
+    key: "raymond-quest-koz-v1",
+  });
+
+  let saveTimer = null;
+  let saveDisabled = false;
+  function scheduleSave() {
+    if (saveDisabled) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        saveApi.save({
+          v: 1, cash: G.cash, rolls: G.rolls, debt: G.debt,
+          collection: G.collection.slice(0, 400),
+          setCounts: G.setCounts,
+          upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
+        });
+      } catch (_e) {}
+    }, 250);
+  }
+
+  function loadSave() {
+    try {
+      const data = saveApi.load();
+      if (!data) return false;
+      G.cash = data.cash ?? 500;
+      G.rolls = data.rolls ?? 0;
+      G.debt = data.debt ?? 0;
+      G.collection = Array.isArray(data.collection) ? data.collection : [];
+      G.setCounts = collectionModel.normalizeCollection(data.setCounts || {});
+      G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, fingers: 0, radar: 0 }, data.upgrades);
+      G.bestFind = data.bestFind ?? 0;
+      G.totalOpened = data.totalOpened ?? 0;
+      return true;
+    } catch (_e) { return false; }
+  }
+
+  // -------------------------------------------------------------------------
+  // Audio: engine sound registry holds the synth patches, WebAudio plays them
+  // -------------------------------------------------------------------------
+  const sounds = createSoundRegistry();
+  sounds.register("pop",     { path: "synth:pop",     volume: 0.22, meta: { seq: [[820, 0.12, "square", 0]] } });
+  sounds.register("stamp",   { path: "synth:stamp",   volume: 0.30, meta: { seq: [[180, 0.18, "sawtooth", 0]] } });
+  sounds.register("thud",    { path: "synth:thud",    volume: 0.35, meta: { seq: [[90, 0.35, "triangle", 0]] } });
+  sounds.register("buy",     { path: "synth:buy",     volume: 0.20, meta: { seq: [[300, 0.12, "sine", 0]] } });
+  sounds.register("cash",    { path: "synth:cash",    volume: 0.18, meta: { seq: [[1200, 0.18, "triangle", 0]] } });
+  sounds.register("tick",    { path: "synth:tick",    volume: 0.05, meta: { seq: [[1400, 0.03, "square", 0]] } });
+  sounds.register("crack",   { path: "synth:crack",   volume: 0.30, meta: { seq: [[240, 0.08, "square", 0], [130, 0.16, "sawtooth", 60]] } });
+  sounds.register("win",     { path: "synth:win",     volume: 0.25, meta: { seq: [[440, 0.2, "square", 0], [660, 0.2, "square", 90], [880, 0.35, "square", 180]] } });
+  sounds.register("jackpot", { path: "synth:jackpot", volume: 0.26, meta: { seq: [[523, 0.15, "square", 0], [659, 0.15, "square", 80], [784, 0.15, "square", 160], [1047, 0.4, "square", 240]] } });
+
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function play(id) {
+    const def = sounds.get(id);
+    if (!def) return;
+    try {
+      const ctx = ensureAudio();
+      for (const [freq, dur, wave, delayMs] of def.meta.seq) {
+        setTimeout(() => {
+          try {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = wave; osc.frequency.value = freq;
+            gain.gain.setValueAtTime(def.volume, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(); osc.stop(ctx.currentTime + dur);
+          } catch (_e) {}
+        }, delayMs);
+      }
+    } catch (_e) {}
+  }
+
+  // -------------------------------------------------------------------------
+  // FX canvas: engine particle pool rendered as chunky pixels
+  // -------------------------------------------------------------------------
+  const fxCanvas = document.getElementById("fx");
+  const fxCtx = fxCanvas.getContext("2d");
+  const fx = new ParticleSystemCore({ poolSize: 512 });
+  function sizeFx() { fxCanvas.width = innerWidth; fxCanvas.height = innerHeight; }
+  sizeFx();
+  addEventListener("resize", sizeFx);
+
+  function burstAt(x, y, opts) {
+    const o = opts || {};
+    fx.spawnBurst(x, y, {
+      count: o.count || 20,
+      speed: o.speed || 140,
+      life: o.life || 700,
+      size: o.size || 5,
+      color: o.color || "#00ff9d",
+      gravity: o.gravity != null ? o.gravity : 260,
+      drag: 0.97,
+    });
+  }
+  function burstAtEl(el, opts) {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    burstAt(r.left + r.width / 2, r.top + r.height / 2, opts);
+  }
+  function copperExplosion(el) {
+    const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    burstAt(cx, cy, { count: 26, color: "#e8a75d", speed: 180 });
+    burstAt(cx, cy, { count: 14, color: "#ff6b35", speed: 120, size: 7 });
+    burstAt(cx, cy, { count: 10, color: "#00ff9d", speed: 220, size: 4 });
+  }
+
+  function drawFx() {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    if (!fx.activeCount()) return;
+    for (const p of fx.activeParticles()) {
+      fxCtx.globalAlpha = p.alpha;
+      fxCtx.fillStyle = p.color;
+      const s = Math.max(2, Math.round(p.size));
+      fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+    }
+    fxCtx.globalAlpha = 1;
+  }
+
+  // -------------------------------------------------------------------------
+  // 2D sprite: procedurally drawn penny-roll-cracking sprite sheet
+  // -------------------------------------------------------------------------
+  const SPR = { fw: 64, fh: 44, frames: 12 };
+  const PAL = { paper: "#f4e4bc", shade: "#c9a86a", band: "#b87333", ink: "#1a0f08", copper: "#e8a75d", copperD: "#8d4a1f", spark: "#fff2a8" };
+
+  function buildRollSheet() {
+    const sheet = document.createElement("canvas");
+    sheet.width = SPR.fw * SPR.frames; sheet.height = SPR.fh;
+    const c = sheet.getContext("2d");
+    const px = (f, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(f * SPR.fw + Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+
+    function drawHalf(f, x, y, w, flip) {
+      // one wrapper half: paper tube with crimped end + band stripe
+      px(f, x, y, w, 14, PAL.paper);
+      px(f, x, y + 10, w, 4, PAL.shade);
+      px(f, x, y - 1, w, 2, "#fffbe8");
+      px(f, x + (flip ? w - 3 : 0), y - 2, 3, 18, PAL.shade);      // crimp
+      px(f, x + (flip ? w - 5 : 2), y - 1, 2, 16, PAL.ink);        // crimp line
+      px(f, x + (flip ? 4 : w - 9), y + 2, 5, 10, PAL.band);       // band
+      px(f, x, y - 2, w, 1, PAL.ink); px(f, x, y + 14, w, 1, PAL.ink); // outline
+      px(f, x - 1, y - 2, 1, 17, PAL.ink); px(f, x + w, y - 2, 1, 17, PAL.ink);
+    }
+    function drawPenny(f, x, y, r) {
+      px(f, x - r, y - r + 1, r * 2, r * 2 - 2, PAL.copperD);
+      px(f, x - r + 1, y - r, r * 2 - 2, r * 2, PAL.copperD);
+      px(f, x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2, PAL.copper);
+      px(f, x - r + 2, y - r + 2, 2, 2, "#ffd9a0");
+    }
+
+    const cy = 18;
+    for (let f = 0; f < SPR.frames; f++) {
+      // ground shadow
+      px(f, 10, cy + 16, 44, 3, "rgba(0,0,0,0.35)");
+      if (f <= 3) {
+        // wobble: whole roll
+        const dy = [0, -1, 0, 1][f];
+        drawHalf(f, 9, cy + dy, 23, false);
+        drawHalf(f, 32, cy + dy, 23, true);
+        px(f, 31, cy - 2 + dy, 2, 17, PAL.paper); // seam still closed
+      } else if (f <= 6) {
+        // crack grows down the middle
+        const k = f - 3; // 1..3
+        const shake = (f % 2 === 0) ? 1 : -1;
+        drawHalf(f, 9 + shake, cy, 23, false);
+        drawHalf(f, 32 + shake, cy, 23, true);
+        for (let yy = 0; yy < 16; yy++) {
+          const zig = (yy % 4 < 2 ? 0 : 1);
+          px(f, 31 + zig + shake, cy - 2 + yy, k, 1, PAL.ink);
+        }
+        if (k >= 2) px(f, 30 + shake, cy + 4, 4, 2, PAL.spark);
+      } else {
+        // halves fly apart, pennies spill
+        const k = f - 7; // 0..4
+        const gap = 4 + k * 5;
+        drawHalf(f, 9 - gap, cy - k, 22, false);
+        drawHalf(f, 33 + gap, cy - k, 22, true);
+        drawPenny(f, 32, cy + 4 + k * 3, 4);
+        drawPenny(f, 26 - k * 2, cy + 6 + k * 2, 3);
+        drawPenny(f, 38 + k * 2, cy + 7 + k * 2, 3);
+        if (k >= 1) drawPenny(f, 32 - k * 3, cy + 2 + k * 4, 2);
+        if (k >= 2) drawPenny(f, 34 + k * 3, cy + k * 4, 2);
+        // sparks
+        px(f, 20 - k * 2, cy - 4 - k, 2, 2, PAL.spark);
+        px(f, 44 + k * 2, cy - 6 - k, 2, 2, PAL.spark);
+        px(f, 32, cy - 8 - k * 2, 2, 2, PAL.spark);
+      }
+    }
+    return sheet;
+  }
+  const rollSheet = buildRollSheet();
+
+  // Sprite players ticked from the master rAF loop
+  const spritePlayers = new Set();
+  function playSprite(canvas, opts) {
+    const o = Object.assign({ from: 0, to: SPR.frames - 1, fps: 12, loop: false, onFrame: null, onDone: null }, opts);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    const player = {
+      frame: o.from, acc: 0, done: false,
+      stop() { spritePlayers.delete(player); },
+      tick(dt) {
+        this.acc += dt;
+        const frameMs = 1000 / o.fps;
+        while (this.acc >= frameMs && !this.done) {
+          this.acc -= frameMs;
+          this.frame++;
+          if (this.frame > o.to) {
+            if (o.loop) this.frame = o.from;
+            else { this.frame = o.to; this.done = true; }
+          }
+          if (o.onFrame) o.onFrame(this.frame);
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(rollSheet, this.frame * SPR.fw, 0, SPR.fw, SPR.fh, 0, 0, canvas.width, canvas.height);
+        if (this.done) { this.stop(); if (o.onDone) { const cb = o.onDone; o.onDone = null; cb(); } }
+      },
+    };
+    spritePlayers.add(player);
+    return player;
+  }
+
+  // -------------------------------------------------------------------------
+  // Juice helpers (from demo.html)
+  // -------------------------------------------------------------------------
+  const scene = document.getElementById("scene");
+  function shake() { scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
+  function flash() { document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
+
+  const FINE_POINTER = matchMedia("(pointer:fine)").matches;
+  function attachTilt(card, maxY = 22, maxX = 18) {
+    if (!FINE_POINTER) return;
+    card.addEventListener("mousemove", (e) => {
+      const r = card.getBoundingClientRect();
+      const pxr = (e.clientX - r.left) / r.width, pyr = (e.clientY - r.top) / r.height;
+      card.style.setProperty("--mx", `${pxr * 100}%`);
+      card.style.setProperty("--my", `${pyr * 100}%`);
+      card.style.setProperty("--ry", `${(pxr - 0.5) * maxY}deg`);
+      card.style.setProperty("--rx", `${-(pyr - 0.5) * maxX}deg`);
+    });
+    card.addEventListener("mouseleave", () => {
+      card.style.setProperty("--rx", "0deg");
+      card.style.setProperty("--ry", "0deg");
+    });
+  }
+
+  function toast(msg) {
+    const box = document.getElementById("toasts");
+    const el = document.createElement("div");
+    el.className = "toast"; el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  const fmt$ = (cents) => `$${(cents / 100).toFixed(2)}`;
+
+  // -------------------------------------------------------------------------
+  // State machine + screens
+  // -------------------------------------------------------------------------
+  const gsm = new GameStateManager();
+  const screensCtl = new UIScreenController(console);
+  const screensRoot = document.getElementById("screens");
+  const overlayRoot = document.getElementById("overlay-root");
+
+  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "MARKET", "DEBT"];
+
+  function makeScreen(parent) {
+    const el = document.createElement("div");
+    el.className = "screen";
+    parent.appendChild(el);
+    return { el, show() { el.classList.add("on"); }, hide() { el.classList.remove("on"); } };
+  }
+
+  // ---- Topbar / tabs ----
+  const topbar = document.getElementById("topbar");
+  const tabrow = document.getElementById("tabrow");
+
+  function renderTopbar() {
+    const secs = weekTimer.remainingSeconds();
+    topbar.innerHTML = `
+      <span class="brand">🐻 RAYMOND'S PENNY QUEST</span>
+      <div class="chip">💰 ${fmt$(G.cash)}</div>
+      <div class="chip">📦 Rolls: ${G.rolls}</div>
+      <div class="chip">🏆 Best: ${fmt$(G.bestFind)}</div>
+      <div class="chip">⏳ Week: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}
+        <span class="weekbar"><div class="${secs < 15 ? "low" : ""}" style="width:${(secs / WEEK_SECONDS) * 100}%"></div></span>
+      </div>
+      ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
+  }
+
+  function renderTabs() {
+    tabrow.innerHTML = "";
+    for (const t of TABS) {
+      const b = document.createElement("button");
+      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
+      if (gsm.is(t.toLowerCase())) b.classList.add("active");
+      b.addEventListener("click", () => { play("pop"); gsm.setState(t.toLowerCase()); });
+      tabrow.appendChild(b);
+    }
+  }
+
+  // ---- COUNTER screen ----
+  let counterIdleSprite = null;
+  screensCtl.registerScreen("counter", {
+    validStates: ["counter"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div class="table-bg" style="min-height:70vh;padding:18px;">
+          <div class="grid-paper pixel-border" style="max-width:980px;margin:0 auto;padding:18px;position:relative;overflow:hidden;">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center;">
+              <div style="font-family:'Press Start 2P';font-size:14px;color:#1a0f08;">RAYMOND'S FOLDING TABLE</div>
+              <div id="counter-stats-line" style="font-family:'VT323';font-size:18px;color:#5a2a0f;"></div>
+            </div>
+            <div style="margin-top:18px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+              <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
+                <canvas id="counter-sprite" width="256" height="176" style="width:256px;height:176px;"></canvas>
+                <div id="counter-roll-label" class="roll-rect" style="width:180px;height:44px;"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                  <button id="btn-buy-roll"></button>
+                  <button id="btn-crack" style="background:var(--accent);color:white;">CRACK OPEN 🔨</button>
+                </div>
+              </div>
+              <div style="flex:1;min-width:260px;background:#fff7d6;border:4px solid #1a0f08;padding:12px;box-shadow:4px 4px 0 #000;color:#3a2510;">
+                <div style="font-family:'Press Start 2P';font-size:10px;margin-bottom:8px;color:#1a0f08;">THE GOAL</div>
+                <div style="font-size:18px;line-height:1.25;">
+                  1. Buy rolls for <b>$0.50</b> — crack them open<br>
+                  2. Each penny = Year / Grade / Error / Auth / Demand<br>
+                  3. Read each penny <b>or COLLECT ALL</b> to skip ahead<br>
+                  4. Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+<br>
+                  <span style="background:#1a0f08;color:#f4e4bc;padding:2px 6px;">Raymond takes 50% every 90s. Find the copper gold.</span>
+                </div>
+              </div>
+            </div>
+            <div id="counter-statgrid" style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;"></div>
+          </div>
+        </div>`;
+      s.el.querySelector("#btn-buy-roll").addEventListener("click", buyRoll);
+      s.el.querySelector("#btn-crack").addEventListener("click", crackRoll);
+      return s;
+    },
+    show() { renderCounter(); },
+    hide() { if (counterIdleSprite) { counterIdleSprite.stop(); counterIdleSprite = null; } },
+  });
+
+  function renderCounter() {
+    const scr = screensCtl.screens.counter; if (!scr || !scr.container) return;
+    const el = scr.container.el;
+    const avg = G.totalOpened > 0
+      ? Math.round(G.collection.reduce((a, p) => a + p.value, 0) / Math.max(1, Math.floor(G.totalOpened / ROLL_SIZE) || 1))
+      : 0;
+    el.querySelector("#counter-stats-line").textContent = `Total Opened: ${G.totalOpened} • Avg Roll: ${fmt$(avg)}`;
+    const label = el.querySelector("#counter-roll-label");
+    label.textContent = G.rolls > 0 ? `${G.rolls} x COPPER GOLD` : "TABLE EMPTY";
+    label.style.animation = G.rolls > 0 ? "rollShake 0.8s infinite" : "";
+    const buy = el.querySelector("#btn-buy-roll");
+    buy.textContent = "BUY ROLL 50¢";
+    buy.disabled = G.cash < ROLL_COST;
+    buy.style.background = G.cash >= ROLL_COST ? "var(--copper)" : "";
+    buy.style.color = G.cash >= ROLL_COST ? "white" : "";
+    el.querySelector("#btn-crack").disabled = G.rolls <= 0;
+    el.querySelector("#counter-statgrid").innerHTML = [
+      ["Cash", fmt$(G.cash)], ["Rolls", String(G.rolls)],
+      ["Collection", String(G.collection.length)], ["Best Find", fmt$(G.bestFind)],
+    ].map(([k, v]) => `
+      <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:10px;">
+        <div style="font-family:'Press Start 2P';font-size:8px;opacity:.7;">${k}</div>
+        <div style="font-family:'Press Start 2P';font-size:12px;margin-top:6px;">${v}</div>
+      </div>`).join("");
+    if (!counterIdleSprite) {
+      counterIdleSprite = playSprite(el.querySelector("#counter-sprite"), { from: 0, to: 3, fps: 6, loop: true });
+    }
+  }
+
+  // ---- OPEN screen ----
+  let stampTimer = null, valueAnimToken = 0, advanceTimer = null;
+  screensCtl.registerScreen("open", {
+    validStates: ["open"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div class="table-bg" style="min-height:72vh;padding:14px;position:relative;overflow:hidden;">
+          <div id="open-empty" style="max-width:560px;margin:60px auto;text-align:center;display:none;">
+            <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:14px;color:#1a0f08;">NO ROLL CRACKED</div>
+            <button id="btn-go-counter" style="background:var(--accent);color:white;">GO TO COUNTER</button>
+          </div>
+
+          <div id="open-crack" style="display:none;text-align:center;padding:40px 0;">
+            <div style="font-family:'Press Start 2P';font-size:12px;color:#1a0f08;margin-bottom:16px;">CRACKING…</div>
+            <canvas id="crack-sprite" width="384" height="264" style="width:384px;height:264px;max-width:92vw;"></canvas>
+          </div>
+
+          <div id="open-active" style="max-width:900px;margin:0 auto;position:relative;display:none;">
+            <div style="display:flex;justify-content:center;margin-bottom:10px;">
+              <div id="open-roll-chip" class="roll-rect" style="animation:rollShake 140ms infinite;"></div>
+            </div>
+            <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:18px;padding:16px;flex-wrap:wrap;position:relative;min-height:320px;">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:10px;min-width:200px;flex:0 0 auto;">
+                <div class="pcard" id="pcard">
+                  <div class="holo"></div>
+                  <div class="penny-circle" id="penny-face"></div>
+                  <div class="shine"></div>
+                  <div id="key-badge" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:7px;padding:4px 6px;border:2px solid #000;">KEY!</div>
+                </div>
+                <div id="base-line" style="font-family:'Press Start 2P';font-size:8px;background:#1a0f08;color:white;padding:6px 8px;"></div>
+                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:11px;color:var(--accent);animation:casinoPop 400ms ease-out;">COPPER GOLD!!!</div>
+                <div id="sad-line" style="display:none;font-family:'VT323';font-size:20px;color:#8d5a2b;">*sad thunk*</div>
+              </div>
+
+              <div style="flex:1;min-width:260px;color:#1a0f08;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                  <div>
+                    <div id="p-year" style="font-family:'Press Start 2P';font-size:22px;line-height:1.1;"></div>
+                    <div id="p-mintline" style="font-family:'VT323';font-size:18px;color:#5a2a0f;"></div>
+                  </div>
+                  <div id="p-sofar" style="font-family:'Press Start 2P';font-size:10px;background:#1a0f08;color:white;padding:6px 8px;"></div>
+                </div>
+                <div style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:8px;">
+                  <div class="pixel-border" style="background:#fff;padding:8px;position:relative;overflow:hidden;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="font-family:'Press Start 2P';font-size:9px;">GRADE</span>
+                      <span id="p-grademult" style="font-family:'Press Start 2P';font-size:9px;color:#fff;background:#1a0f08;padding:2px 6px;"></span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;margin-top:6px;position:relative;height:28px;">
+                      <span id="p-gradename" style="font-family:'VT323';font-size:22px;"></span>
+                      <span id="p-stamp" style="display:none;font-family:'Press Start 2P';font-size:11px;color:white;background:#1a0f08;padding:4px 8px;transform:rotate(-12deg);animation:stampSlam 220ms ease-out;position:absolute;left:130px;top:-2px;"></span>
+                    </div>
+                    <div id="p-gradeflavor" style="font-family:'VT323';font-size:16px;opacity:.8;margin-top:4px;"></div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div class="pixel-border" style="background:#fff;padding:8px;">
+                      <div style="font-family:'Press Start 2P';font-size:8px;">ERROR</div>
+                      <div id="p-error" style="font-family:'VT323';font-size:18px;margin-top:4px;"></div>
+                    </div>
+                    <div class="pixel-border" style="background:#fff;padding:8px;">
+                      <div style="font-family:'Press Start 2P';font-size:8px;">AUTH</div>
+                      <div id="p-auth" style="font-family:'VT323';font-size:16px;margin-top:4px;line-height:1.1;"></div>
+                    </div>
+                  </div>
+                  <div class="pixel-border" style="background:#fff;padding:8px;">
+                    <div style="display:flex;justify-content:space-between;">
+                      <span style="font-family:'Press Start 2P';font-size:8px;">MARKET DEMAND</span>
+                      <span id="p-demandnum" style="font-family:'Press Start 2P';font-size:8px;"></span>
+                    </div>
+                    <div class="demand-bar" style="margin-top:6px;"><div id="p-demandfill" class="demand-fill"></div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                    <div style="font-family:'Press Start 2P';font-size:12px;">
+                      FINAL: <span id="p-final" style="font-size:20px;"></span>
+                      <span id="p-jackpot" style="display:none;margin-left:8px;font-size:10px;background:var(--accent);color:white;padding:2px 6px;">JACKPOT</span>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                      <button id="btn-keep" style="background:var(--mint);min-width:90px;">KEEP ▶</button>
+                      <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+              <div class="chip" id="chip-idx"></div>
+              <div class="chip" id="chip-sofar"></div>
+            </div>
+            <div class="tally" id="live-tally"></div>
+          </div>
+        </div>`;
+      s.el.querySelector("#btn-go-counter").addEventListener("click", () => gsm.setState("counter"));
+      s.el.querySelector("#btn-keep").addEventListener("click", keepCurrent);
+      s.el.querySelector("#btn-collect-all").addEventListener("click", collectAllAndContinue);
+      attachTilt(s.el.querySelector("#pcard"));
+      return s;
+    },
+    show() { renderOpen(); },
+    hide() { clearTimeout(advanceTimer); clearTimeout(stampTimer); },
+  });
+
+  function openEls() {
+    const el = screensCtl.screens.open.container.el;
+    return {
+      el,
+      empty: el.querySelector("#open-empty"),
+      crack: el.querySelector("#open-crack"),
+      active: el.querySelector("#open-active"),
+    };
+  }
+
+  function renderOpen() {
+    const scr = screensCtl.screens.open; if (!scr || !scr.container) return;
+    const { empty, crack, active } = openEls();
+    const roll = G.openRoll;
+    empty.style.display = !roll ? "block" : "none";
+    crack.style.display = roll && roll.phase === "crack" ? "block" : "none";
+    active.style.display = roll && roll.phase === "reveal" ? "block" : "none";
+    if (roll && roll.phase === "crack") startCrackAnimation();
+    else if (roll && roll.phase === "reveal") renderCurrentPenny();
+  }
+
+  let crackPlaying = false;
+  function startCrackAnimation() {
+    if (crackPlaying) return;
+    crackPlaying = true;
+    const canvas = openEls().el.querySelector("#crack-sprite");
+    play("pop");
+    playSprite(canvas, {
+      from: 0, to: SPR.frames - 1, fps: 13,
+      onFrame(f) {
+        if (f === 4) play("crack");
+        if (f === 7) { play("crack"); shake(); burstAtEl(canvas, { count: 30, color: "#e8a75d", speed: 200 }); }
+      },
+      onDone() {
+        crackPlaying = false;
+        if (!G.openRoll) return;
+        G.openRoll.phase = "reveal";
+        revealPenny(0);
+        renderOpen();
+      },
+    });
+  }
+
+  function revealPenny(index) {
+    const roll = G.openRoll; if (!roll) return;
+    roll.index = index;
+    G.current = roll.pennies[index];
+    const hypedValue = Math.max(1, Math.round(G.current.value * G.hype));
+    if (hypedValue > 60) {
+      play("jackpot"); shake();
+      copperExplosion(openEls().el.querySelector("#pcard"));
+    } else if (G.current.value <= 1) {
+      play("thud");
+    } else {
+      play("pop");
+    }
+    renderCurrentPenny();
+  }
+
+  function renderCurrentPenny() {
+    const p = G.current, roll = G.openRoll;
+    if (!p || !roll) return;
+    const el = openEls().el;
+    const hyped = Math.max(1, Math.round(p.value * G.hype));
+
+    el.querySelector("#open-roll-chip").textContent = `PENNY ${roll.index + 1} / ${ROLL_SIZE}`;
+    const face = el.querySelector("#penny-face");
+    face.innerHTML = `<div style="transform:rotate(-8deg);">
+        <div>${p.year}</div>
+        <div style="font-size:16px;margin-top:4px;">${p.mint || "•"}</div>
+        <div style="font-size:7px;margin-top:6px;opacity:.8;">ONE CENT</div>
+      </div>`;
+    face.style.animation = "none"; void face.offsetWidth;
+    face.style.animation = p.value <= 1 ? "thud 260ms ease-out" : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
+    el.querySelector("#pcard").classList.toggle("rare", p.isKey || hyped > 60);
+    el.querySelector("#key-badge").style.display = p.isKey ? "block" : "none";
+    el.querySelector("#base-line").textContent = `BASE ${p.base}¢ × ${p.rarityMod.toFixed(1)} RARE`;
+    el.querySelector("#gold-line").style.display = hyped > 60 ? "block" : "none";
+    el.querySelector("#sad-line").style.display = p.value <= 1 ? "block" : "none";
+
+    el.querySelector("#p-year").textContent = p.year;
+    el.querySelector("#p-mintline").textContent = `Mint: ${p.mint || "P (Philly)"} • ${p.isCopper ? "Copper" : "Zinc"}`;
+    el.querySelector("#p-sofar").textContent = `ROLL VALUE: ${fmt$(roll.collectedCents)}`;
+    el.querySelector("#p-grademult").textContent = `${p.grade.mult}x`;
+    el.querySelector("#p-gradename").textContent = p.grade.name;
+    el.querySelector("#p-gradeflavor").textContent = p.grade.flavor;
+    const err = el.querySelector("#p-error");
+    err.textContent = `${p.error.name} ${p.error.bonus !== 1 ? `(${p.error.bonus}x)` : ""}`;
+    err.style.color = p.error.bad ? "#a05a00" : p.error.rare ? "#7a00ff" : "#1a0f08";
+    err.style.animation = (p.error.name !== "None" && !p.error.bad) ? "glitch 0.4s steps(2) infinite" : "";
+    el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:8px;">×${p.authenticator.mult}</span>`;
+    el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x`;
+    el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
+
+    // stamp slam (delayed, with sound)
+    const stamp = el.querySelector("#p-stamp");
+    stamp.style.display = "none";
+    clearTimeout(stampTimer);
+    stampTimer = setTimeout(() => {
+      stamp.textContent = p.grade.name.toUpperCase();
+      stamp.style.border = `3px solid ${p.grade.color}`;
+      stamp.style.background = p.grade.color === "#ff4444" ? "#ff4444" : "#1a0f08";
+      stamp.style.display = "inline-block";
+      play("stamp");
+    }, 300);
+
+    // count-up value animation
+    const finalEl = el.querySelector("#p-final");
+    finalEl.style.color = hyped > 60 ? "var(--accent)" : "#1a0f08";
+    el.querySelector("#p-jackpot").style.display = hyped > 100 ? "inline-block" : "none";
+    const token = ++valueAnimToken;
+    const t0 = performance.now(), dur = 620;
+    (function step(t) {
+      if (token !== valueAnimToken) return;
+      const k = Math.min(1, (t - t0) / dur);
+      finalEl.textContent = fmt$(Math.floor((1 - Math.pow(1 - k, 3)) * hyped));
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+
+    el.querySelector("#btn-keep").disabled = false;
+    el.querySelector("#chip-idx").textContent = `Penny ${roll.index + 1}/${ROLL_SIZE}`;
+    el.querySelector("#chip-sofar").textContent = `So Far ${fmt$(roll.collectedCents)}`;
+    renderLiveTally();
+  }
+
+  function renderLiveTally() {
+    const roll = G.openRoll; if (!roll) return;
+    const box = openEls().el.querySelector("#live-tally");
+    if (!roll.collected.length) { box.innerHTML = ""; return; }
+    const b = computeBreakdown(roll.collected);
+    const parts = [];
+    for (const g of GRADES) {
+      if (b.byGrade[g.name]) parts.push(`<span class="t" style="border-color:${g.color}">${g.name === "GOD DAMN IT GOD DAMN IT" ? "CURSED" : g.name.toUpperCase()} ×${b.byGrade[g.name]}</span>`);
+    }
+    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">ERRORS ×${b.errors}</span>`);
+    if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">KEYS ×${b.keys.length}</span>`);
+    box.innerHTML = parts.join("");
+  }
+
+  // ---- collect / advance ----
+  function collectPenny(p) {
+    const v = Math.max(1, Math.round(p.value * G.hype));
+    const kept = Object.assign({}, p, { value: v, collectedValue: v });
+    G.cash += v;
+    if (v > G.bestFind) G.bestFind = v;
+    G.totalOpened += 1;
+    G.collection.unshift(kept);
+    G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+    return kept;
+  }
+
+  function keepCurrent() {
+    const roll = G.openRoll;
+    if (!roll || !G.current || roll.phase !== "reveal") return;
+    const el = openEls().el;
+    el.querySelector("#btn-keep").disabled = true;
+    const kept = collectPenny(G.current);
+    roll.collected.push(kept);
+    roll.collectedCents += kept.value;
+    play("cash");
+    burstAtEl(el.querySelector("#pcard"), { count: 14, color: "#00ff9d", speed: 150 });
+    renderTopbar(); renderTabs(); scheduleSave();
+
+    const next = roll.index + 1;
+    if (next >= roll.pennies.length) { finishRoll(); return; }
+    el.querySelector("#chip-sofar").textContent = `So Far ${fmt$(roll.collectedCents)}`;
+    renderLiveTally();
+    clearTimeout(advanceTimer);
+    advanceTimer = setTimeout(() => {
+      if (G.openRoll === roll && roll.phase === "reveal") revealPenny(next);
+    }, revealDelayMs(G.upgrades));
+  }
+
+  function collectAllAndContinue() {
+    const roll = G.openRoll;
+    if (!roll || roll.phase !== "reveal") return;
+    clearTimeout(advanceTimer);
+    // Collect current penny + everything still wrapped, in one sweep.
+    for (let i = roll.index; i < roll.pennies.length; i++) {
+      const kept = collectPenny(roll.pennies[i]);
+      roll.collected.push(kept);
+      roll.collectedCents += kept.value;
+    }
+    play("win"); shake(); flash();
+    copperExplosion(openEls().el.querySelector("#pcard"));
+    renderTopbar(); renderTabs(); scheduleSave();
+    finishRoll();
+  }
+
+  function finishRoll() {
+    const roll = G.openRoll; if (!roll) return;
+    roll.phase = "done";
+    const breakdown = computeBreakdown(roll.collected);
+    G.openRoll = null; G.current = null;
+    showRollSummary(breakdown);
+    scheduleSave();
+  }
+
+  function showRollSummary(b) {
+    const type = rollTypeFor(b.total);
+    const badgeBg = type.includes("Rare") ? "var(--accent)" : type.includes("Good") ? "var(--mint)" : type.includes("Bad") ? "#ff4444" : "#1a0f08";
+    const badgeCol = type.includes("Good") ? "#1a0f08" : "white";
+    const quip = b.total <= 49 ? "Raymond sighs. Copper is cold today."
+      : b.total <= 65 ? "It is technically money."
+      : b.total <= 125 ? "Nice haul, kid. Raymond nods approvingly."
+      : "RAYMOND SCREAMS. THAT'S COPPER GOLD!";
+    const gradeRows = GRADES.filter((g) => b.byGrade[g.name]).map((g) => `
+      <div style="display:flex;justify-content:space-between;gap:12px;font-family:'VT323';font-size:19px;">
+        <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
+        <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
+      </div>`).join("");
+
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:18px;max-width:460px;width:100%;text-align:center;">
+        <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:10px;">ROLL BREAKDOWN</div>
+        <div style="font-family:'VT323';font-size:24px;margin-bottom:6px;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:16px;opacity:.7;">(${b.count} pennies)</span></div>
+        <div style="display:inline-block;font-family:'Press Start 2P';font-size:11px;padding:6px 10px;background:${badgeBg};color:${badgeCol};border:3px solid #000;">${type.toUpperCase()}</div>
+        <div style="margin:14px auto 0;max-width:300px;text-align:left;">${gradeRows}</div>
+        <div style="font-family:'VT323';font-size:19px;margin-top:8px;">
+          Errors found: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+        </div>
+        ${b.best ? `<div style="font-family:'VT323';font-size:19px;margin-top:4px;">Best penny: <b>${b.best.year}${b.best.mint ? " " + b.best.mint : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        <div style="font-family:'VT323';font-size:16px;margin-top:10px;opacity:.8;">${quip}</div>
+        <div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
+          <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER 📦</button>
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.querySelector("#sum-again").disabled = G.rolls <= 0;
+    wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
+    wrap.querySelector("#sum-again").addEventListener("click", () => { wrap.remove(); crackRoll(); });
+  }
+
+  // ---- actions from counter/shop ----
+  function buyRoll() {
+    if (G.cash < ROLL_COST) return;
+    G.cash -= ROLL_COST; G.rolls += 1;
+    play("buy"); flash();
+    renderTopbar(); renderCounter(); scheduleSave();
+  }
+
+  function crackRoll() {
+    if (G.rolls <= 0 || (G.openRoll && G.openRoll.phase !== "done")) {
+      if (G.openRoll) gsm.setState("open");
+      return;
+    }
+    G.rolls -= 1;
+    const seed = rollRng.int(1, 2 ** 31 - 1);
+    G.openRoll = {
+      seed,
+      pennies: generateRoll(seed, G.upgrades),
+      index: 0, collected: [], collectedCents: 0,
+      phase: "crack",
+    };
+    play("buy");
+    renderTopbar(); scheduleSave();
+    if (gsm.is("open")) renderOpen();
+    else gsm.setState("open");
+  }
+
+  function buyLuckyStar() {
+    if (G.cash < LUCKY_COST) return;
+    G.cash -= LUCKY_COST;
+    const seed = rollRng.int(1, 2 ** 31 - 1);
+    const missedGold = marketRng.random() < 0.05;
+    let p;
+    if (missedGold) {
+      p = generatePenny(seed, 1, G.upgrades, true);
+    } else {
+      const v = 1 + Math.floor(marketRng.random() * 5);
+      p = {
+        id: `lucky-${seed}`, year: String(1995 + Math.floor(marketRng.random() * 29)), baseYear: 1995,
+        mint: "", grade: marketRng.random() < 0.5 ? GRADES[3] : GRADES[4],
+        error: ERRORS[6], authenticator: AUTHS[3],
+        marketDemand: 0.9, rarityMod: 1, base: v, value: v, isKey: false, isCopper: false,
+      };
+    }
+    const kept = collectPenny(p);
+    play("cash");
+    if (missedGold && kept.value > 30) { play("win"); shake(); flash(); toast(`⭐ RAYMOND MISSED ONE! ${p.year} — ${fmt$(kept.value)}`); }
+    else toast(`⭐ Lucky Star: ${p.year} — ${fmt$(kept.value)}`);
+    renderTopbar(); renderTabs(); renderShop(); scheduleSave();
+  }
+
+  function buyUpgrade(key) {
+    const lvl = G.upgrades[key];
+    if (lvl >= 5) return;
+    const cost = upgradeCost(lvl);
+    if (G.cash < cost) return;
+    G.cash -= cost;
+    G.upgrades[key] += 1;
+    play("buy"); flash();
+    renderTopbar(); renderShop(); scheduleSave();
+  }
+
+  // ---- COLLECTION screen ----
+  screensCtl.registerScreen("collection", {
+    validStates: ["collection"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div style="padding:14px;background:#1e130a;min-height:70vh;">
+          <div id="col-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
+          <div id="col-grid" class="cards-3d"></div>
+        </div>`;
+      return s;
+    },
+    show() { renderCollection(); },
+  });
+
+  function renderCollection() {
+    const scr = screensCtl.screens.collection; if (!scr || !scr.container) return;
+    const el = scr.container.el;
+    const filtered = G.collection.filter((p) => {
+      if (G.filter === "KEY") return p.isKey;
+      if (G.filter === "ERROR") return p.error.name !== "None";
+      if (G.filter === "MINT") return p.grade.name === "Mint";
+      return true;
+    });
+    const uniqueSets = Object.keys(G.setCounts.cards).length;
+    el.querySelector("#col-filters").innerHTML = "";
+    for (const f of ["ALL", "KEY", "ERROR", "MINT"]) {
+      const b = document.createElement("button");
+      b.textContent = f;
+      b.style.background = G.filter === f ? "var(--copper)" : "var(--paper)";
+      b.style.color = G.filter === f ? "white" : "#1a0f08";
+      b.addEventListener("click", () => { G.filter = f; play("pop"); renderCollection(); });
+      el.querySelector("#col-filters").appendChild(b);
+    }
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.textContent = `${filtered.length} pennies • ${uniqueSets} unique year-mints`;
+    el.querySelector("#col-filters").appendChild(chip);
+
+    const grid = el.querySelector("#col-grid");
+    if (!filtered.length) {
+      grid.innerHTML = `<div style="text-align:center;padding:40px;font-family:'Press Start 2P';font-size:12px;opacity:.7;">No pennies match. Go crack some rolls, kid.</div>`;
+      return;
+    }
+    grid.style.display = "grid";
+    grid.style.gridTemplateColumns = "repeat(auto-fill,minmax(150px,1fr))";
+    grid.style.gap = "10px";
+    grid.innerHTML = "";
+    for (const p of filtered.slice(0, 120)) {
+      const dupes = collectionModel.count(G.setCounts, setCardIdFor(p));
+      const card = document.createElement("div");
+      card.className = "ccard pixel-border";
+      card.innerHTML = `
+        <div class="shine"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-family:'Press Start 2P';font-size:9px;">${p.year}</span>
+          <span style="width:10px;height:10px;border-radius:50%;background:${p.grade.color};border:2px solid #000;display:inline-block;"></span>
+        </div>
+        <div style="display:flex;justify-content:center;margin:8px 0;position:relative;">
+          <div class="penny-circle" style="width:56px;height:56px;font-size:6px;">${p.mint || "P"}</div>
+          ${dupes > 1 ? `<span style="position:absolute;right:4px;bottom:0;font-family:'Press Start 2P';font-size:8px;background:#1a0f08;color:#f4e4bc;padding:2px 4px;">×${dupes}</span>` : ""}
+        </div>
+        <div style="font-family:'Press Start 2P';font-size:9px;text-align:center;">${fmt$(p.value)}</div>
+        <div style="font-family:'VT323';font-size:14px;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.error.name !== "None" ? p.error.name : p.grade.name}</div>`;
+      attachTilt(card, 16, 12);
+      card.addEventListener("click", () => showPennyDetail(p));
+      grid.appendChild(card);
+    }
+  }
+
+  function showPennyDetail(p) {
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="max-width:520px;width:100%;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-family:'Press Start 2P';font-size:12px;">${p.year} ${p.mint || ""}</div>
+          <button id="pd-x">X</button>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;">
+          <div class="penny-circle" style="width:110px;height:110px;">${p.year}</div>
+          <div style="flex:1;min-width:200px;font-family:'VT323';font-size:18px;color:#1a0f08;">
+            <div>Grade: <b>${p.grade.name}</b> (${p.grade.mult}x) — ${p.grade.flavor}</div>
+            <div>Error: <b>${p.error.name}</b> (${p.error.bonus}x)</div>
+            <div>Auth: ${p.authenticator.name} (${p.authenticator.mult}x)</div>
+            <div>Market: ${p.marketDemand.toFixed(2)}x • Rarity ${p.rarityMod.toFixed(1)}x</div>
+            <div style="margin-top:8px;font-family:'Press Start 2P';font-size:14px;">Value ${fmt$(p.value)}</div>
+          </div>
+        </div>
+      </div>`;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector("#pd-x").addEventListener("click", () => wrap.remove());
+    overlayRoot.appendChild(wrap);
+  }
+
+  // ---- SHOP screen ----
+  screensCtl.registerScreen("shop", {
+    validStates: ["shop"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div class="table-bg" style="padding:16px;min-height:70vh;"><div id="shop-body" style="max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;"></div></div>`;
+      return s;
+    },
+    show() { renderShop(); },
+  });
+
+  function renderShop() {
+    const scr = screensCtl.screens.shop; if (!scr || !scr.container) return;
+    const body = scr.container.el.querySelector("#shop-body");
+    const upgradeRows = upgradeRegistry.entries().map(([key, def]) => {
+      const lvl = G.upgrades[key];
+      const cost = upgradeCost(lvl);
+      const maxed = lvl >= 5;
+      return `
+        <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:10px;display:flex;gap:10px;align-items:center;">
+          <div style="font-size:28px;">${def.icon}</div>
+          <div style="flex:1;">
+            <div style="font-family:'Press Start 2P';font-size:10px;">${def.name} [${lvl}/5]</div>
+            <div style="font-family:'VT323';font-size:16px;opacity:.85;margin-top:4px;">${def.desc}</div>
+          </div>
+          <button data-upg="${key}" ${maxed || G.cash < cost ? "disabled" : ""} style="min-width:96px;background:${maxed ? "#555" : "var(--mint)"};color:#1a0f08;">${maxed ? "MAXED" : fmt$(cost)}</button>
+        </div>`;
+    }).join("");
+    body.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:14px;">
+        <div style="font-size:48px;text-align:center;">🐻‍❄️</div>
+        <div style="font-family:'Press Start 2P';font-size:12px;text-align:center;color:#1a0f08;">RAYMOND'S DEALS</div>
+        <div style="font-family:'VT323';font-size:18px;margin-top:8px;color:#3a2510;text-align:center;font-style:italic;">"${G.quote}"</div>
+        <div style="margin-top:14px;display:grid;gap:8px;">
+          <button id="shop-buy-roll" ${G.cash < ROLL_COST ? "disabled" : ""} style="background:var(--copper);color:white;">BUY ROLL - 50¢ (You have ${G.rolls})</button>
+          <button id="shop-lucky" ${G.cash < LUCKY_COST ? "disabled" : ""} style="background:#2a1a0f;color:#f4e4bc;">LUCKY STARS 25¢ — pre-opened, Raymond might've missed one</button>
+        </div>
+        <div style="margin-top:12px;font-family:'VT323';font-size:16px;opacity:.7;color:#3a2510;">Lucky Stars usually $0.01–$0.05. 5% chance Raymond missed copper gold. Raymond is... not thorough.</div>
+      </div>
+      <div style="display:grid;gap:10px;">${upgradeRows}</div>`;
+    body.querySelector("#shop-buy-roll").addEventListener("click", () => { buyRoll(); renderShop(); });
+    body.querySelector("#shop-lucky").addEventListener("click", buyLuckyStar);
+    body.querySelectorAll("[data-upg]").forEach((b) => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
+  }
+
+  // ---- MARKET screen ----
+  screensCtl.registerScreen("market", {
+    validStates: ["market"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div style="padding:14px;background:#0f1a14;min-height:70vh;"><div id="market-body" style="max-width:900px;margin:0 auto;"></div></div>`;
+      return s;
+    },
+    show() { renderMarket(); },
+  });
+
+  function renderMarket() {
+    const scr = screensCtl.screens.market; if (!scr || !scr.container) return;
+    const best = G.collection.find((p) => p.value === G.bestFind);
+    scr.container.el.querySelector("#market-body").innerHTML = `
+      <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:14px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;">
+          <div style="font-family:'Press Start 2P';font-size:12px;">COPPER SPECULATION MARKET</div>
+          <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
+        </div>
+        <div style="margin-top:12px;height:120px;background:#1a0f08;border:4px solid #000;display:flex;align-items:flex-end;gap:2px;padding:6px;overflow:hidden;">
+          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${(h / 1.6) * 100}%;min-height:4px;border-top:2px solid rgba(255,255,255,.25);"></div>`).join("")}
+        </div>
+        <div style="font-family:'VT323';font-size:18px;margin-top:10px;">Current copper hype multiplies all finds. It drifts every 8 seconds. Raymond says: <i>"${G.quote}"</i></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px;">
+          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:20px;">0.85x — 1.55x + key bonus</div></div>
+          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">RAYMOND'S CUT</div><div style="font-family:'VT323';font-size:20px;">50% weekly. No negotiations.</div></div>
+          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">BEST FIND</div><div style="font-family:'VT323';font-size:20px;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
+        </div>
+      </div>`;
+  }
+
+  // ---- DEBT screen ----
+  screensCtl.registerScreen("debt", {
+    validStates: ["debt"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div style="padding:16px;background:#1a0f08;min-height:70vh;color:#f4e4bc;"><div id="debt-body" class="pixel-border" style="max-width:560px;margin:0 auto;background:#2a1a0f;padding:16px;"></div></div>`;
+      return s;
+    },
+    show() { renderDebt(); },
+  });
+
+  function renderDebt() {
+    const scr = screensCtl.screens.debt; if (!scr || !scr.container) return;
+    const secs = weekTimer.remainingSeconds();
+    scr.container.el.querySelector("#debt-body").innerHTML = `
+      <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:10px;">WEEKLY CUT</div>
+      <div style="height:18px;background:#000;border:3px solid #000;margin-bottom:12px;">
+        <div style="height:100%;width:${(secs / WEEK_SECONDS) * 100}%;background:${secs < 20 ? "#ff4444" : "var(--mint)"};transition:width 1s linear;"></div>
+      </div>
+      <div style="font-family:'VT323';font-size:20px;line-height:1.25;">
+        Raymond takes <b>50%</b> of your cash every ${WEEK_SECONDS} seconds.<br>
+        Timer: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}<br>
+        Current cash: <b>${fmt$(G.cash)}</b><br>
+        ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — Raymond is watching.</span>` : ""}
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-pay-early" style="background:var(--accent);color:white;">PAY EARLY — 50%</button>
+        <button id="btn-debt-back">BACK TO TABLE</button>
+      </div>
+      <div style="margin-top:14px;font-family:'VT323';font-size:16px;opacity:.7;">“You think copper grows on trees, kid? I need my cut. The market waits for no bear.” — Raymond</div>`;
+    scr.container.el.querySelector("#btn-pay-early").addEventListener("click", () => {
+      if (G.cash === 0) { G.debt += 25; }
+      else { G.cash -= Math.floor(G.cash * 0.5); }
+      weekTimer.start(WEEK_SECONDS, onRaymondCut);
+      play("thud"); flash();
+      renderTopbar(); renderDebt(); scheduleSave();
+    });
+    scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
+  }
+
+  // ---- INTRO overlay (engine typewriter dialogue) ----
+  const tw = new TypewriterDialogueManager({
+    defaultSpeaker: "RAYMOND THE BEAR",
+    typeSpeed: 0.024,
+    autoAdvanceEnabled: () => false,
+    onWordRevealed: () => play("tick"),
+  });
+
+  screensCtl.registerScreen("intro", {
+    validStates: ["intro"],
+    create() {
+      const s = makeScreen(overlayRoot);
+      s.el.innerHTML = `
+        <div class="modal-wrap">
+          <div class="paper-bg pixel-border" style="max-width:560px;width:100%;padding:20px;">
+            <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+              <div style="font-size:64px;line-height:1;filter:contrast(1.2);">🐻</div>
+              <div style="flex:1;min-width:220px;">
+                <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:12px;color:#1a0f08;">RAYMOND THE BEAR</div>
+                <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:90px;"></div>
+                <div id="intro-buttons" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;"></div>
+                <div style="margin-top:10px;font-size:14px;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      return s;
+    },
+    show() { renderIntro(); },
+  });
+
+  const INTRO_LINES = [
+    { id: "l1", text: "Look kid, I am here to teach you the copper game.", nextId: "l2" },
+    { id: "l2", text: "All I ask is a 50% cut weekly.", nextId: "l3" },
+    { id: "l3", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l4" }] },
+    { id: "l4", text: "Good. Find me the copper. I need it bad." },
+  ];
+
+  function startIntro() {
+    tw.start(INTRO_LINES, {
+      onComplete() {
+        play("win"); flash(); shake();
+        gsm.setState("counter");
+      },
+    });
+  }
+
+  function renderIntro() {
+    const scr = screensCtl.screens.intro; if (!scr || !scr.container) return;
+    const el = scr.container.el;
+    const snap = tw.getSnapshot();
+    const textEl = el.querySelector("#intro-text");
+    const isQuestion = tw.current && tw.current.choices.length > 0;
+    textEl.innerHTML = isQuestion && snap.isFullyTyped
+      ? `<strong style="font-family:'Press Start 2P';font-size:14px;">“${snap.visibleText}”</strong>`
+      : `“${snap.visibleText}”<span class="cursor">&nbsp;</span>`;
+
+    const btns = el.querySelector("#intro-buttons");
+    btns.innerHTML = "";
+    if (!snap.isFullyTyped) {
+      const b = document.createElement("button");
+      b.textContent = "SKIP ▶";
+      b.addEventListener("click", () => { tw.advance(); play("pop"); });
+      btns.appendChild(b);
+    } else if (isQuestion) {
+      const yes = document.createElement("button");
+      yes.textContent = "YES, I'M IN";
+      yes.style.background = "var(--mint)";
+      yes.addEventListener("click", () => { tw.choose(0); play("pop"); });
+      const no = document.createElement("button");
+      no.textContent = "NO";
+      no.disabled = true;
+      no.title = "Raymond doesn't accept no";
+      no.style.background = "#ccc";
+      btns.appendChild(yes); btns.appendChild(no);
+    } else {
+      const b = document.createElement("button");
+      b.textContent = "NEXT ▶";
+      b.addEventListener("click", () => { tw.advance(); play("pop"); });
+      btns.appendChild(b);
+    }
+  }
+  tw.onChange(() => { if (gsm.is("intro")) renderIntro(); });
+
+  // -------------------------------------------------------------------------
+  // Raymond's weekly cut (engine countdown timer) + market hype drift
+  // -------------------------------------------------------------------------
+  const weekTimer = new CountdownTimer();
+  function onRaymondCut() {
+    if (gsm.is("intro")) { weekTimer.start(WEEK_SECONDS, onRaymondCut); return; }
+    if (G.cash === 0) {
+      G.debt += 50;
+      toast("🐻 NO CASH? NOW YOU OWE RAYMOND.");
+    } else {
+      const cut = Math.floor(G.cash * 0.5);
+      G.cash -= cut;
+      toast(`🐻 RAYMOND TOOK HIS CUT: ${fmt$(cut)}`);
+    }
+    play("thud"); flash(); shake();
+    renderTopbar();
+    if (gsm.is("debt")) renderDebt();
+    if (gsm.is("counter")) renderCounter();
+    scheduleSave();
+    weekTimer.start(WEEK_SECONDS, onRaymondCut);
+  }
+
+  const QUOTES = [
+    "Copper is the future, kid. Buy the dip.",
+    "Zinc is a government scam. Trust copper.",
+    "I saw a 1909-S in a parking lot once. Never forgot.",
+    "Raymond's gut says hype is up. Raymond's gut is 90% coffee.",
+    "Hoard the brown metal. The man can't print it.",
+    "That penny smells like 1955. Or tuna.",
+    "My cousin knows a guy who knows copper.",
+  ];
+  setInterval(() => {
+    G.hype = 0.8 + marketRng.random() * 0.8;
+    G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
+    G.quote = QUOTES[Math.floor(marketRng.random() * QUOTES.length)];
+    if (gsm.is("market")) renderMarket();
+  }, 8000);
+
+  // -------------------------------------------------------------------------
+  // Master loop: particles, sprites, typewriter, timer chip
+  // -------------------------------------------------------------------------
+  let lastT = performance.now(), topbarAcc = 0;
+  function loop(t) {
+    const dt = Math.min(100, t - lastT); lastT = t;
+    fx.update(dt); drawFx();
+    for (const p of [...spritePlayers]) p.tick(dt);
+    tw.update(dt / 1000);
+    topbarAcc += dt;
+    if (topbarAcc > 500) { topbarAcc = 0; renderTopbar(); if (gsm.is("debt")) renderDebt(); }
+    requestAnimationFrame(loop);
+  }
+
+  // -------------------------------------------------------------------------
+  // Keyboard: Space/Enter = keep or advance dialogue, A = collect all
+  // -------------------------------------------------------------------------
+  addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.code === "Space" || e.code === "Enter") {
+      if (gsm.is("intro")) {
+        e.preventDefault();
+        if (!tw.getSnapshot().isFullyTyped) tw.advance();
+        else if (tw.current && tw.current.choices.length) tw.choose(0);
+        else tw.advance();
+      } else if (gsm.is("open") && G.openRoll && G.openRoll.phase === "reveal") {
+        e.preventDefault();
+        keepCurrent();
+      }
+    } else if (e.code === "KeyA" && gsm.is("open")) {
+      collectAllAndContinue();
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Boot
+  // -------------------------------------------------------------------------
+  const STATES = ["intro", "counter", "open", "collection", "shop", "market", "debt"];
+  for (const st of STATES) gsm.addState(st);
+  gsm.onChange((_from, to) => {
+    document.body.dataset.state = to;
+    screensCtl.onStateChange(to);
+    renderTabs();
+  });
+
+  const hasSave = loadSave();
+  gsm.setState(hasSave ? "counter" : "intro");
+  // After boot, tabs move freely between the six main screens; intro is one-way.
+  gsm.setTransitionRules({ "*": TABS.map((t) => t.toLowerCase()) });
+  if (!hasSave) startIntro();
+
+  // Dev/demo hook: game.html?demo=counter|open|collection|shop|market|debt
+  // jumps straight to a state with sample data. Never touches your save.
+  const demoState = new URLSearchParams(location.search).get("demo");
+  if (demoState && (TABS.map((t) => t.toLowerCase()).includes(demoState) || demoState === "reveal")) {
+    saveDisabled = true;
+    tw.close();
+    G.cash = 2000; G.rolls = 3;
+    if (demoState === "collection" || demoState === "market") {
+      for (const p of generateRoll(424242, G.upgrades).slice(0, 12)) collectPenny(p);
+    }
+    if (demoState === "open") crackRoll();
+    else if (demoState === "reveal") {
+      crackRoll();
+      G.openRoll.phase = "reveal";
+      revealPenny(0);
+      renderOpen();
+    } else gsm.setState(demoState);
+    // tw.close() may have already landed on "counter" with pre-demo values;
+    // re-run the active screen's show() so it renders the demo state.
+    screensCtl.onStateChange(gsm.getState());
+  }
+
+  weekTimer.start(WEEK_SECONDS, onRaymondCut);
+  renderTopbar(); renderTabs();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
