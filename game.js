@@ -261,7 +261,7 @@
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
     redPennies: 0, printers: 0, premiumRolls: 0,
-    settings: { volume: 1, reduceFlash: false, reduceMotion: false },
+    settings: { volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2 },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
@@ -320,7 +320,7 @@
       G.redPennies = data.redPennies ?? 0;
       G.printers = data.printers ?? 0;
       G.premiumRolls = data.premiumRolls ?? 0;
-      G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false }, data.settings);
+      G.settings = Object.assign({ volume: 1, reduceFlash: false, reduceMotion: false, uiScale: 2 }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
     } catch (_e) { return false; }
@@ -522,7 +522,10 @@
   const scene = document.getElementById("scene");
   function shake() { if (G.settings.reduceFlash) return; scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
   function flash() { if (G.settings.reduceFlash) return; document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
-  function applySettings() { document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion); }
+  function applySettings() {
+    document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion);
+    document.documentElement.style.setProperty("--ui-scale", String(G.settings.uiScale ?? 2));
+  }
 
   const FINE_POINTER = matchMedia("(pointer:fine)").matches;
   function attachTilt(card, maxY = 22, maxX = 18) {
@@ -604,35 +607,35 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div class="table-bg" style="min-height:70vh;padding:18px;">
-          <div class="grid-paper pixel-border" style="max-width:980px;margin:0 auto;padding:18px;position:relative;overflow:hidden;">
-            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center;">
-              <div style="font-family:'Press Start 2P';font-size:14px;color:#1a0f08;">RAYMOND'S FOLDING TABLE</div>
-              <div id="counter-stats-line" style="font-family:'VT323';font-size:18px;color:#5a2a0f;"></div>
+        <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
+          <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+              <div style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;">RAYMOND'S FOLDING TABLE</div>
+              <div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
             </div>
-            <div style="margin-top:18px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
-              <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
-                <canvas id="counter-sprite" width="256" height="176" style="width:256px;height:176px;"></canvas>
-                <div id="counter-roll-label" class="roll-rect" style="width:180px;height:44px;"></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;">
+              <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
+                <canvas id="counter-sprite" width="256" height="176" style="width:16rem;height:11rem;"></canvas>
+                <div id="counter-roll-label" class="roll-rect" style="width:11.25rem;height:2.75rem;"></div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-roll"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;">CRACK OPEN 🔨</button>
                   <button id="btn-crack-prem" style="background:#7a00ff;color:white;">CRACK PREMIUM 💎</button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY 🌙</button>
                 </div>
               </div>
-              <div style="flex:1;min-width:260px;background:#fff7d6;border:4px solid #1a0f08;padding:12px;box-shadow:4px 4px 0 #000;color:#3a2510;">
-                <div style="font-family:'Press Start 2P';font-size:10px;margin-bottom:8px;color:#1a0f08;">THE GOAL</div>
-                <div style="font-size:18px;line-height:1.25;">
+              <div style="flex:1;min-width:16.25rem;background:#fff7d6;border:0.25rem solid #1a0f08;padding:0.75rem;box-shadow:0.25rem 0.25rem 0 #000;color:#3a2510;">
+                <div style="font-family:'Press Start 2P';font-size:0.625rem;margin-bottom:0.5rem;color:#1a0f08;">THE GOAL</div>
+                <div style="font-size:1.125rem;line-height:1.25;">
                   1. Buy rolls for <b>$0.50</b> — crack them open<br>
                   2. Each penny = Year / Grade / Error / Auth / Demand<br>
                   3. Read each penny <b>or COLLECT ALL</b> to skip ahead<br>
                   4. Bad ≤ $0.49 • Normal $0.50–0.65 • Good $0.66–1.25 • Rare $1.26+<br>
-                  <span style="background:#1a0f08;color:#f4e4bc;padding:2px 6px;">Rolls cost ${CRACK_ENERGY}⚡. End the day when you're spent. Raymond collects flat rent weekly — it doubles every month.</span>
+                  <span style="background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.375rem;">Rolls cost ${CRACK_ENERGY}⚡. End the day when you're spent. Raymond collects flat rent weekly — it doubles every month.</span>
                 </div>
               </div>
             </div>
-            <div id="counter-statgrid" style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;"></div>
+            <div id="counter-statgrid" style="margin-top:1.125rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(8.75rem,1fr));gap:0.625rem;"></div>
           </div>
         </div>`;
       s.el.querySelector("#btn-buy-roll").addEventListener("click", buyRoll);
@@ -669,9 +672,9 @@
       ["Day", `W${G.week} • D${G.day}`], ["Energy", `${G.energy}⚡`],
       ["Collection", String(G.collection.length)], ["Best Find", fmt$(G.bestFind)],
     ].map(([k, v]) => `
-      <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:10px;">
-        <div style="font-family:'Press Start 2P';font-size:8px;opacity:.7;">${k}</div>
-        <div style="font-family:'Press Start 2P';font-size:12px;margin-top:6px;">${v}</div>
+      <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;">
+        <div style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.7;">${k}</div>
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${v}</div>
       </div>`).join("");
     if (!counterIdleSprite) {
       counterIdleSprite = playSprite(el.querySelector("#counter-sprite"), { from: 0, to: 3, fps: 6, loop: true });
@@ -685,85 +688,85 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div class="table-bg" style="min-height:72vh;padding:14px;position:relative;overflow:hidden;">
-          <div id="open-empty" style="max-width:560px;margin:60px auto;text-align:center;display:none;">
-            <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:14px;color:#1a0f08;">NO ROLL CRACKED</div>
+        <div class="table-bg" style="min-height:72vh;padding:0.875rem;position:relative;overflow:hidden;">
+          <div id="open-empty" style="max-width:35rem;margin:3.75rem auto;text-align:center;display:none;">
+            <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.875rem;color:#1a0f08;">NO ROLL CRACKED</div>
             <button id="btn-go-counter" style="background:var(--accent);color:white;">GO TO COUNTER</button>
           </div>
 
-          <div id="open-crack" style="display:none;text-align:center;padding:40px 0;">
-            <div style="font-family:'Press Start 2P';font-size:12px;color:#1a0f08;margin-bottom:16px;">CRACKING…</div>
-            <canvas id="crack-sprite" width="384" height="264" style="width:384px;height:264px;max-width:92vw;"></canvas>
+          <div id="open-crack" style="display:none;text-align:center;padding:2.5rem 0;">
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:1rem;">CRACKING…</div>
+            <canvas id="crack-sprite" width="384" height="264" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
           </div>
 
-          <div id="open-active" style="max-width:900px;margin:0 auto;position:relative;display:none;">
-            <div style="display:flex;justify-content:center;margin-bottom:10px;">
+          <div id="open-active" style="max-width:56.25rem;margin:0 auto;position:relative;display:none;">
+            <div style="display:flex;justify-content:center;margin-bottom:0.625rem;">
               <div id="open-roll-chip" class="roll-rect" style="animation:rollShake 140ms infinite;"></div>
             </div>
-            <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:18px;padding:16px;flex-wrap:wrap;position:relative;min-height:320px;">
-              <div style="display:flex;flex-direction:column;align-items:center;gap:10px;min-width:200px;flex:0 0 auto;">
+            <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:1.125rem;padding:1rem;flex-wrap:wrap;position:relative;min-height:20rem;">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:0.625rem;min-width:12.5rem;flex:0 0 auto;">
                 <div class="pcard" id="pcard">
                   <div class="holo"></div>
                   <div class="penny-circle" id="penny-face"></div>
                   <div class="shine"></div>
-                  <div id="key-badge" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:7px;padding:4px 6px;border:2px solid #000;">KEY!</div>
+                  <div id="key-badge" style="display:none;position:absolute;top:-0.375rem;right:-0.375rem;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:0.4375rem;padding:0.25rem 0.375rem;border:0.125rem solid #000;">KEY!</div>
                 </div>
-                <div id="base-line" style="font-family:'Press Start 2P';font-size:8px;background:#1a0f08;color:white;padding:6px 8px;"></div>
-                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:11px;color:var(--accent);animation:casinoPop 400ms ease-out;">COPPER GOLD!!!</div>
-                <div id="sad-line" style="display:none;font-family:'VT323';font-size:20px;color:#8d5a2b;">*sad thunk*</div>
+                <div id="base-line" style="font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:white;padding:0.375rem 0.5rem;"></div>
+                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:var(--accent);animation:casinoPop 400ms ease-out;">COPPER GOLD!!!</div>
+                <div id="sad-line" style="display:none;font-family:'VT323';font-size:1.25rem;color:#8d5a2b;">*sad thunk*</div>
               </div>
 
-              <div style="flex:1;min-width:260px;color:#1a0f08;">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:16.25rem;color:#1a0f08;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.625rem;flex-wrap:wrap;">
                   <div>
-                    <div id="p-year" style="font-family:'Press Start 2P';font-size:22px;line-height:1.1;"></div>
-                    <div id="p-mintline" style="font-family:'VT323';font-size:18px;color:#5a2a0f;"></div>
+                    <div id="p-year" style="font-family:'Press Start 2P';font-size:1.375rem;line-height:1.1;"></div>
+                    <div id="p-mintline" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
                   </div>
-                  <div id="p-sofar" style="font-family:'Press Start 2P';font-size:10px;background:#1a0f08;color:white;padding:6px 8px;"></div>
+                  <div id="p-sofar" style="font-family:'Press Start 2P';font-size:0.625rem;background:#1a0f08;color:white;padding:0.375rem 0.5rem;"></div>
                 </div>
-                <div style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:8px;">
-                  <div class="pixel-border" style="background:#fff;padding:8px;position:relative;overflow:hidden;">
+                <div style="margin-top:0.75rem;display:grid;grid-template-columns:1fr;gap:0.5rem;">
+                  <div class="pixel-border" style="background:#fff;padding:0.5rem;position:relative;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-family:'Press Start 2P';font-size:9px;">GRADE</span>
-                      <span id="p-grademult" style="font-family:'Press Start 2P';font-size:9px;color:#fff;background:#1a0f08;padding:2px 6px;"></span>
+                      <span style="font-family:'Press Start 2P';font-size:0.5625rem;">GRADE</span>
+                      <span id="p-grademult" style="font-family:'Press Start 2P';font-size:0.5625rem;color:#fff;background:#1a0f08;padding:0.125rem 0.375rem;"></span>
                     </div>
-                    <div style="display:flex;align-items:center;gap:10px;margin-top:6px;position:relative;height:28px;">
-                      <span id="p-gradename" style="font-family:'VT323';font-size:22px;"></span>
-                      <span id="p-stamp" style="display:none;font-family:'Press Start 2P';font-size:11px;color:white;background:#1a0f08;padding:4px 8px;transform:rotate(-12deg);animation:stampSlam 220ms ease-out;position:absolute;left:130px;top:-2px;"></span>
+                    <div style="display:flex;align-items:center;gap:0.625rem;margin-top:0.375rem;position:relative;height:1.75rem;">
+                      <span id="p-gradename" style="font-family:'VT323';font-size:1.375rem;"></span>
+                      <span id="p-stamp" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:white;background:#1a0f08;padding:0.25rem 0.5rem;transform:rotate(-12deg);animation:stampSlam 220ms ease-out;position:absolute;left:8.125rem;top:-0.125rem;"></span>
                     </div>
-                    <div id="p-gradeflavor" style="font-family:'VT323';font-size:16px;opacity:.8;margin-top:4px;"></div>
+                    <div id="p-gradeflavor" style="font-family:'VT323';font-size:1rem;opacity:.8;margin-top:0.25rem;"></div>
                   </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                    <div class="pixel-border" style="background:#fff;padding:8px;">
-                      <div style="font-family:'Press Start 2P';font-size:8px;">ERROR</div>
-                      <div id="p-error" style="font-family:'VT323';font-size:18px;margin-top:4px;"></div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+                    <div class="pixel-border" style="background:#fff;padding:0.5rem;">
+                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">ERROR</div>
+                      <div id="p-error" style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;"></div>
                     </div>
-                    <div class="pixel-border" style="background:#fff;padding:8px;">
-                      <div style="font-family:'Press Start 2P';font-size:8px;">AUTH</div>
-                      <div id="p-auth" style="font-family:'VT323';font-size:16px;margin-top:4px;line-height:1.1;"></div>
+                    <div class="pixel-border" style="background:#fff;padding:0.5rem;">
+                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">AUTH</div>
+                      <div id="p-auth" style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;line-height:1.1;"></div>
                     </div>
                   </div>
-                  <div class="pixel-border" style="background:#fff;padding:8px;">
+                  <div class="pixel-border" style="background:#fff;padding:0.5rem;">
                     <div style="display:flex;justify-content:space-between;">
-                      <span style="font-family:'Press Start 2P';font-size:8px;">MARKET DEMAND</span>
-                      <span id="p-demandnum" style="font-family:'Press Start 2P';font-size:8px;"></span>
+                      <span style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</span>
+                      <span id="p-demandnum" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
                     </div>
-                    <div class="demand-bar" style="margin-top:6px;"><div id="p-demandfill" class="demand-fill"></div></div>
+                    <div class="demand-bar" style="margin-top:0.375rem;"><div id="p-demandfill" class="demand-fill"></div></div>
                   </div>
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:4px;">
-                    <div style="font-family:'Press Start 2P';font-size:12px;">
-                      FINAL: <span id="p-final" style="font-size:20px;"></span>
-                      <span id="p-jackpot" style="display:none;margin-left:8px;font-size:10px;background:var(--accent);color:white;padding:2px 6px;">JACKPOT</span>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-top:0.25rem;">
+                    <div style="font-family:'Press Start 2P';font-size:0.75rem;">
+                      FINAL: <span id="p-final" style="font-size:1.25rem;"></span>
+                      <span id="p-jackpot" style="display:none;margin-left:0.5rem;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
                     </div>
-                    <div style="display:flex;gap:8px;">
-                      <button id="btn-keep" style="background:var(--mint);min-width:90px;">KEEP ▶</button>
+                    <div style="display:flex;gap:0.5rem;">
+                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">KEEP ▶</button>
                       <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-            <div style="margin-top:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+            <div style="margin-top:0.75rem;display:flex;justify-content:center;gap:0.5rem;flex-wrap:wrap;">
               <div class="chip" id="chip-idx"></div>
               <div class="chip" id="chip-sofar"></div>
             </div>
@@ -849,8 +852,8 @@
     const face = el.querySelector("#penny-face");
     face.innerHTML = `<div style="transform:rotate(-8deg);">
         <div>${p.year}</div>
-        <div style="font-size:16px;margin-top:4px;">${p.mint || "•"}</div>
-        <div style="font-size:7px;margin-top:6px;opacity:.8;">ONE CENT</div>
+        <div style="font-size:1rem;margin-top:0.25rem;">${p.mint || "•"}</div>
+        <div style="font-size:0.4375rem;margin-top:0.375rem;opacity:.8;">ONE CENT</div>
       </div>`;
     face.style.animation = "none"; void face.offsetWidth;
     face.style.animation = p.value <= 1 ? "thud 260ms ease-out" : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
@@ -873,7 +876,7 @@
     err.textContent = `${p.error.name} ${p.error.bonus !== 1 ? `(${p.error.bonus}x)` : ""}`;
     err.style.color = p.error.bad ? "#a05a00" : p.error.rare ? "#7a00ff" : "#1a0f08";
     err.style.animation = (p.error.name !== "None" && !p.error.bad) ? "glitch 0.4s steps(2) infinite" : "";
-    el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:8px;">×${p.authenticator.mult}</span>`;
+    el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
     el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x`;
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
 
@@ -883,7 +886,7 @@
     clearTimeout(stampTimer);
     stampTimer = setTimeout(() => {
       stamp.textContent = p.grade.name.toUpperCase();
-      stamp.style.border = `3px solid ${p.grade.color}`;
+      stamp.style.border = `0.1875rem solid ${p.grade.color}`;
       stamp.style.background = p.grade.color === "#ff4444" ? "#ff4444" : "#1a0f08";
       stamp.style.display = "inline-block";
       play("stamp");
@@ -997,7 +1000,7 @@
       : b.total <= 125 ? "Nice haul, kid. Raymond nods approvingly."
       : "RAYMOND SCREAMS. THAT'S COPPER GOLD!";
     const gradeRows = GRADES.filter((g) => b.byGrade[g.name]).map((g) => `
-      <div style="display:flex;justify-content:space-between;gap:12px;font-family:'VT323';font-size:19px;">
+      <div style="display:flex;justify-content:space-between;gap:0.75rem;font-family:'VT323';font-size:1.1875rem;">
         <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
         <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
       </div>`).join("");
@@ -1005,17 +1008,17 @@
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:18px;max-width:460px;width:100%;text-align:center;">
-        <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:10px;">ROLL BREAKDOWN</div>
-        <div style="font-family:'VT323';font-size:24px;margin-bottom:6px;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:16px;opacity:.7;">(${b.count} pennies)</span></div>
-        <div style="display:inline-block;font-family:'Press Start 2P';font-size:11px;padding:6px 10px;background:${badgeBg};color:${badgeCol};border:3px solid #000;">${type.toUpperCase()}</div>
-        <div style="margin:14px auto 0;max-width:300px;text-align:left;">${gradeRows}</div>
-        <div style="font-family:'VT323';font-size:19px;margin-top:8px;">
+      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:28.75rem;width:100%;text-align:center;">
+        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">ROLL BREAKDOWN</div>
+        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${b.count} pennies)</span></div>
+        <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
+        <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
+        <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
           Errors found: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
-        ${b.best ? `<div style="font-family:'VT323';font-size:19px;margin-top:4px;">Best penny: <b>${b.best.year}${b.best.mint ? " " + b.best.mint : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
-        <div style="font-family:'VT323';font-size:16px;margin-top:10px;opacity:.8;">${quip}</div>
-        <div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${b.best.year}${b.best.mint ? " " + b.best.mint : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
+        <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
           <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER 📦</button>
         </div>
@@ -1098,8 +1101,8 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div style="padding:14px;background:#1e130a;min-height:70vh;">
-          <div id="col-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
+        <div style="padding:0.875rem;background:#1e130a;min-height:70vh;">
+          <div id="col-filters" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div>
           <div id="col-grid" class="cards-3d"></div>
         </div>`;
       return s;
@@ -1133,12 +1136,12 @@
 
     const grid = el.querySelector("#col-grid");
     if (!filtered.length) {
-      grid.innerHTML = `<div style="text-align:center;padding:40px;font-family:'Press Start 2P';font-size:12px;opacity:.7;">No pennies match. Go crack some rolls, kid.</div>`;
+      grid.innerHTML = `<div style="text-align:center;padding:2.5rem;font-family:'Press Start 2P';font-size:0.75rem;opacity:.7;">No pennies match. Go crack some rolls, kid.</div>`;
       return;
     }
     grid.style.display = "grid";
-    grid.style.gridTemplateColumns = "repeat(auto-fill,minmax(150px,1fr))";
-    grid.style.gap = "10px";
+    grid.style.gridTemplateColumns = "repeat(auto-fill,minmax(9.375rem,1fr))";
+    grid.style.gap = "0.625rem";
     grid.innerHTML = "";
     for (const p of filtered.slice(0, 120)) {
       const dupes = collectionModel.count(G.setCounts, setCardIdFor(p));
@@ -1147,15 +1150,15 @@
       card.innerHTML = `
         <div class="shine"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-family:'Press Start 2P';font-size:9px;">${p.year}</span>
-          <span style="width:10px;height:10px;border-radius:50%;background:${p.grade.color};border:2px solid #000;display:inline-block;"></span>
+          <span style="font-family:'Press Start 2P';font-size:0.5625rem;">${p.year}</span>
+          <span style="width:0.625rem;height:0.625rem;border-radius:50%;background:${p.grade.color};border:0.125rem solid #000;display:inline-block;"></span>
         </div>
-        <div style="display:flex;justify-content:center;margin:8px 0;position:relative;">
-          <div class="penny-circle" style="width:56px;height:56px;font-size:6px;">${p.mint || "P"}</div>
-          ${dupes > 1 ? `<span style="position:absolute;right:4px;bottom:0;font-family:'Press Start 2P';font-size:8px;background:#1a0f08;color:#f4e4bc;padding:2px 4px;">×${dupes}</span>` : ""}
+        <div style="display:flex;justify-content:center;margin:0.5rem 0;position:relative;">
+          <div class="penny-circle" style="width:3.5rem;height:3.5rem;font-size:0.375rem;">${p.mint || "P"}</div>
+          ${dupes > 1 ? `<span style="position:absolute;right:0.25rem;bottom:0;font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.25rem;">×${dupes}</span>` : ""}
         </div>
-        <div style="font-family:'Press Start 2P';font-size:9px;text-align:center;">${fmt$(p.value)}</div>
-        <div style="font-family:'VT323';font-size:14px;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.error.name !== "None" ? p.error.name : p.grade.name}</div>`;
+        <div style="font-family:'Press Start 2P';font-size:0.5625rem;text-align:center;">${fmt$(p.value)}</div>
+        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.error.name !== "None" ? p.error.name : p.grade.name}</div>`;
       attachTilt(card, 16, 12);
       card.addEventListener("click", () => showPennyDetail(p));
       grid.appendChild(card);
@@ -1166,19 +1169,19 @@
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="max-width:520px;width:100%;padding:14px;">
+      <div class="paper-bg pixel-border" style="max-width:32.5rem;width:100%;padding:0.875rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-family:'Press Start 2P';font-size:12px;">${p.year} ${p.mint || ""}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;">${p.year} ${p.mint || ""}</div>
           <button id="pd-x">X</button>
         </div>
-        <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;">
-          <div class="penny-circle" style="width:110px;height:110px;">${p.year}</div>
-          <div style="flex:1;min-width:200px;font-family:'VT323';font-size:18px;color:#1a0f08;">
+        <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <div class="penny-circle" style="width:6.875rem;height:6.875rem;">${p.year}</div>
+          <div style="flex:1;min-width:12.5rem;font-family:'VT323';font-size:1.125rem;color:#1a0f08;">
             <div>Grade: <b>${p.grade.name}</b> (${p.grade.mult}x) — ${p.grade.flavor}</div>
             <div>Error: <b>${p.error.name}</b> (${p.error.bonus}x)</div>
             <div>Auth: ${p.authenticator.name} (${p.authenticator.mult}x)</div>
             <div>Market: ${p.marketDemand.toFixed(2)}x • Rarity ${p.rarityMod.toFixed(1)}x</div>
-            <div style="margin-top:8px;font-family:'Press Start 2P';font-size:14px;">Value ${fmt$(p.value)}</div>
+            <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">Value ${fmt$(p.value)}</div>
           </div>
         </div>
       </div>`;
@@ -1192,7 +1195,7 @@
     validStates: ["shop"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div class="table-bg" style="padding:16px;min-height:70vh;"><div id="shop-body" style="max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="shop-body" style="max-width:61.25rem;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(17.5rem,1fr));gap:0.875rem;"></div></div>`;
       return s;
     },
     show() { renderShop(); },
@@ -1206,21 +1209,21 @@
       const cost = upgradeCost(lvl);
       const maxed = lvl >= 5;
       return `
-        <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:10px;display:flex;gap:10px;align-items:center;">
-          <div style="font-size:28px;">${def.icon}</div>
+        <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
+          <div style="font-size:1.75rem;">${def.icon}</div>
           <div style="flex:1;">
-            <div style="font-family:'Press Start 2P';font-size:10px;">${def.name} [${lvl}/5]</div>
-            <div style="font-family:'VT323';font-size:16px;opacity:.85;margin-top:4px;">${def.desc}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${def.name} [${lvl}/5]</div>
+            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${def.desc}</div>
           </div>
-          <button data-upg="${key}" ${maxed || G.cash < cost ? "disabled" : ""} style="min-width:96px;background:${maxed ? "#555" : "var(--mint)"};color:#1a0f08;">${maxed ? "MAXED" : fmt$(cost)}</button>
+          <button data-upg="${key}" ${maxed || G.cash < cost ? "disabled" : ""} style="min-width:6rem;background:${maxed ? "#555" : "var(--mint)"};color:#1a0f08;">${maxed ? "MAXED" : fmt$(cost)}</button>
         </div>`;
     }).join("");
     body.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:14px;">
-        <div style="font-size:48px;text-align:center;">🐻‍❄️</div>
-        <div style="font-family:'Press Start 2P';font-size:12px;text-align:center;color:#1a0f08;">RAYMOND'S DEALS</div>
-        <div style="font-family:'VT323';font-size:18px;margin-top:8px;color:#3a2510;text-align:center;font-style:italic;">"${G.quote}"</div>
-        <div style="margin-top:14px;display:grid;gap:8px;">
+      <div class="paper-bg pixel-border" style="padding:0.875rem;">
+        <div style="font-size:3rem;text-align:center;">🐻‍❄️</div>
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;text-align:center;color:#1a0f08;">RAYMOND'S DEALS</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.5rem;color:#3a2510;text-align:center;font-style:italic;">"${G.quote}"</div>
+        <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
           <button id="shop-buy-roll" ${G.cash < ROLL_COST ? "disabled" : ""} style="background:var(--copper);color:white;">PENNY PACK — 50¢ · "copper gold" (you have ${G.rolls})</button>
           <button id="shop-lucky" ${G.cash < LUCKY_COST ? "disabled" : ""} style="background:#2a1a0f;color:#f4e4bc;">RAYMOND'S LUCKY STARS — 25¢ · pre-opened, he's lazy, sometimes misses a good one</button>
           <button id="shop-premium" ${G.cash < PREMIUM_COST ? "disabled" : ""} style="background:#7a00ff;color:white;">PREMIUM PACK — $5 · guaranteed Mints, heavy high-value pool (you have ${G.premiumRolls})</button>
@@ -1232,17 +1235,17 @@
             ? `<button id="shop-printer" ${G.cash < PRINTER_COST ? "disabled" : ""} style="background:#8d5a2b;color:white;">PENNY PRINTER — $5 · turns copper into ${PRINTER_PENNIES_PER_DAY} pennies/day, Raymond pays ${PRINTER_PENNY_VALUE}¢ each (own ${G.printers})</button>`
             : `<div class="chip">🖨️ Penny printer unlocks Week 2</div>`}
         </div>
-        <div style="margin-top:12px;font-family:'VT323';font-size:16px;opacity:.7;color:#3a2510;">Lucky Stars usually $0.02–$0.03. 5% chance Raymond missed copper gold. Raymond is... not thorough.</div>
-        <div style="margin-top:14px;border-top:3px dashed #1a0f08;padding-top:10px;">
-          <div style="font-family:'Press Start 2P';font-size:10px;color:#cc3322;">🔴 RED PENNY CORNER (you have ${G.redPennies})</div>
-          <div style="margin-top:8px;display:grid;gap:8px;">
+        <div style="margin-top:0.75rem;font-family:'VT323';font-size:1rem;opacity:.7;color:#3a2510;">Lucky Stars usually $0.02–$0.03. 5% chance Raymond missed copper gold. Raymond is... not thorough.</div>
+        <div style="margin-top:0.875rem;border-top:0.1875rem dashed #1a0f08;padding-top:0.625rem;">
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#cc3322;">🔴 RED PENNY CORNER (you have ${G.redPennies})</div>
+          <div style="margin-top:0.5rem;display:grid;gap:0.5rem;">
             <button id="shop-red-premium" ${G.redPennies < RED_PREMIUM_COST ? "disabled" : ""} style="background:#7a00ff;color:white;">PREMIUM PACK — 🔴 ${RED_PREMIUM_COST}</button>
             <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= ENERGY_MAX ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — 🔴 ${RED_RECHARGE_COST} · energy back to ${ENERGY_MAX}⚡</button>
             ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — 🔴 ${bailOutCost()} · Raymond forgives half</button>` : ``}
           </div>
         </div>
       </div>
-      <div style="display:grid;gap:10px;">${upgradeRows}</div>`;
+      <div style="display:grid;gap:0.625rem;">${upgradeRows}</div>`;
     body.querySelector("#shop-buy-roll").addEventListener("click", () => { buyRoll(); renderShop(); });
     body.querySelector("#shop-premium").addEventListener("click", buyPremiumPack);
     body.querySelector("#shop-lucky").addEventListener("click", buyLuckyStar);
@@ -1260,7 +1263,7 @@
     validStates: ["market"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:14px;background:#0f1a14;min-height:70vh;"><div id="market-body" style="max-width:900px;margin:0 auto;"></div></div>`;
+      s.el.innerHTML = `<div style="padding:0.875rem;background:#0f1a14;min-height:70vh;"><div id="market-body" style="max-width:56.25rem;margin:0 auto;"></div></div>`;
       return s;
     },
     show() { renderMarket(); },
@@ -1270,19 +1273,19 @@
     const scr = screensCtl.screens.market; if (!scr || !scr.container) return;
     const best = G.collection.find((p) => p.value === G.bestFind);
     scr.container.el.querySelector("#market-body").innerHTML = `
-      <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:14px;">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;">
-          <div style="font-family:'Press Start 2P';font-size:12px;">COPPER SPECULATION MARKET</div>
+      <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:0.875rem;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.625rem;align-items:center;">
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;">COPPER SPECULATION MARKET</div>
           <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
         </div>
-        <div style="margin-top:12px;height:120px;background:#1a0f08;border:4px solid #000;display:flex;align-items:flex-end;gap:2px;padding:6px;overflow:hidden;">
-          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${(h / 1.6) * 100}%;min-height:4px;border-top:2px solid rgba(255,255,255,.25);"></div>`).join("")}
+        <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
+          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${(h / 1.6) * 100}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
         </div>
-        <div style="font-family:'VT323';font-size:18px;margin-top:10px;">Current copper hype multiplies all finds. It drifts every 8 seconds. Raymond says: <i>"${G.quote}"</i></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px;">
-          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:20px;">0.85x — 1.55x + key bonus</div></div>
-          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">RAYMOND'S RENT</div><div style="font-family:'VT323';font-size:20px;">${fmt$(weeklyRent())} weekly. Doubles monthly.</div></div>
-          <div class="pixel-border" style="background:#fff;padding:8px;"><div style="font-family:'Press Start 2P';font-size:8px;">BEST FIND</div><div style="font-family:'VT323';font-size:20px;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Current copper hype multiplies all finds. It drifts every 8 seconds. Raymond says: <i>"${G.quote}"</i></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
+          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
+          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S RENT</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} weekly. Doubles monthly.</div></div>
+          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
         </div>
       </div>`;
   }
@@ -1292,7 +1295,7 @@
     validStates: ["debt"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:16px;background:#1a0f08;min-height:70vh;color:#f4e4bc;"><div id="debt-body" class="pixel-border" style="max-width:560px;margin:0 auto;background:#2a1a0f;padding:16px;"></div></div>`;
+      s.el.innerHTML = `<div style="padding:1rem;background:#1a0f08;min-height:70vh;color:#f4e4bc;"><div id="debt-body" class="pixel-border" style="max-width:35rem;margin:0 auto;background:#2a1a0f;padding:1rem;"></div></div>`;
       return s;
     },
     show() { renderDebt(); },
@@ -1301,11 +1304,11 @@
   function renderDebt() {
     const scr = screensCtl.screens.debt; if (!scr || !scr.container) return;
     scr.container.el.querySelector("#debt-body").innerHTML = `
-      <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:10px;">RAYMOND'S LEDGER</div>
-      <div style="height:18px;background:#000;border:3px solid #000;margin-bottom:12px;">
+      <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">RAYMOND'S LEDGER</div>
+      <div style="height:1.125rem;background:#000;border:0.1875rem solid #000;margin-bottom:0.75rem;">
         <div style="height:100%;width:${(G.day / DAYS_PER_WEEK) * 100}%;background:${G.day >= DAYS_PER_WEEK ? "#ff4444" : "var(--mint)"};transition:width 300ms;"></div>
       </div>
-      <div style="font-family:'VT323';font-size:20px;line-height:1.35;">
+      <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;">
         Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}⚡</b><br>
         Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
         Raymond collects <b>${fmt$(weeklyRent())}</b> rent when the week ends (doubles monthly).<br>
@@ -1314,13 +1317,13 @@
         ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — Raymond is watching.</span><br>` : ""}
         Red Pennies: <b style="color:#ff6b6b;">🔴 ${G.redPennies}</b> — each gives <b>+2%</b> penny value, kept through resets.
       </div>
-      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY 🌙</button>
         ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">TRADE 🔴 ${bailOutCost()} TO CLEAR DEBT</button>` : ``}
         <button id="btn-reset-run" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
         <button id="btn-debt-back">BACK TO TABLE</button>
       </div>
-      <div style="margin-top:14px;font-family:'VT323';font-size:16px;opacity:.7;">“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond</div>`;
+      <div style="margin-top:0.875rem;font-family:'VT323';font-size:1rem;opacity:.7;">“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond</div>`;
     scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
     scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
     scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
@@ -1332,7 +1335,7 @@
     validStates: ["settings"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div style="padding:16px;background:#14202a;min-height:70vh;"><div id="settings-body" class="pixel-border" style="max-width:560px;margin:0 auto;background:#f4e4bc;color:#1a0f08;padding:16px;"></div></div>`;
+      s.el.innerHTML = `<div style="padding:1rem;background:#14202a;min-height:70vh;"><div id="settings-body" class="pixel-border" style="max-width:35rem;margin:0 auto;background:#f4e4bc;color:#1a0f08;padding:1rem;"></div></div>`;
       return s;
     },
     show() { renderSettings(); },
@@ -1343,28 +1346,33 @@
     const body = scr.container.el.querySelector("#settings-body");
     const cashRed = Math.floor(G.cash / CASH_OUT_RATE);
     body.innerHTML = `
-      <div style="font-family:'Press Start 2P';font-size:14px;margin-bottom:12px;">SETTINGS</div>
+      <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.75rem;">SETTINGS</div>
 
-      <div style="font-family:'Press Start 2P';font-size:10px;margin:10px 0 6px;">GAME</div>
-      <div style="font-family:'VT323';font-size:18px;line-height:1.3;">
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0.625rem 0 0.375rem;">GAME</div>
+      <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
         Red Pennies: <b style="color:#cc3322;">🔴 ${G.redPennies}</b> (+${G.redPennies * 2}% penny value, kept through resets)
       </div>
-      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="set-cashout" ${cashRed <= 0 ? "disabled" : ""} style="background:#cc3322;color:white;">CASH OUT — ${fmt$(CASH_OUT_RATE)} → 🔴 1 (get ${cashRed})</button>
         <button id="set-reset" style="background:#ff4444;color:white;">RESET RUN 🔴 (+${redPenniesOnReset()})</button>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:10px;margin:16px 0 6px;">VOLUME</div>
-      <div style="display:flex;align-items:center;gap:10px;">
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VOLUME</div>
+      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.625rem;">
+        <span style="font-family:'Press Start 2P';font-size:0.625rem;">UI SCALE</span>
+        <input id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}" style="flex:1;">
+        <span id="set-scale-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.625rem;">
         <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
-        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:10px;min-width:44px;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
+        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:10px;margin:16px 0 6px;">ACCESSIBILITY</div>
-      <label style="display:flex;gap:8px;align-items:center;font-family:'VT323';font-size:19px;cursor:pointer;">
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">ACCESSIBILITY</div>
+      <label style="display:flex;gap:0.5rem;align-items:center;font-family:'VT323';font-size:1.1875rem;cursor:pointer;">
         <input id="set-flash" type="checkbox" ${G.settings.reduceFlash ? "checked" : ""}> Reduce flashing & screen shake
       </label>
-      <label style="display:flex;gap:8px;align-items:center;font-family:'VT323';font-size:19px;cursor:pointer;margin-top:6px;">
+      <label style="display:flex;gap:0.5rem;align-items:center;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;">
         <input id="set-motion" type="checkbox" ${G.settings.reduceMotion ? "checked" : ""}> Reduce motion (calm background, no holo shimmer)
       </label>`;
     body.querySelector("#set-cashout").addEventListener("click", cashOut);
@@ -1376,6 +1384,12 @@
       scheduleSave();
     });
     vol.addEventListener("change", () => play("pop"));
+    const sc = body.querySelector("#set-scale");
+    sc.addEventListener("input", () => {
+      G.settings.uiScale = Number(sc.value) / 100;
+      body.querySelector("#set-scale-num").textContent = `${sc.value}%`;
+      applySettings(); scheduleSave();
+    });
     body.querySelector("#set-flash").addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
     body.querySelector("#set-motion").addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
   }
@@ -1394,14 +1408,14 @@
       const s = makeScreen(overlayRoot);
       s.el.innerHTML = `
         <div class="modal-wrap">
-          <div class="paper-bg pixel-border" style="max-width:560px;width:100%;padding:20px;">
-            <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
-              <div style="font-size:64px;line-height:1;filter:contrast(1.2);">🐻</div>
-              <div style="flex:1;min-width:220px;">
-                <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:12px;color:#1a0f08;">RAYMOND THE BEAR</div>
-                <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:90px;"></div>
-                <div id="intro-buttons" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;"></div>
-                <div style="margin-top:10px;font-size:14px;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
+          <div class="paper-bg pixel-border" style="max-width:35rem;width:100%;padding:1.25rem;">
+            <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap;">
+              <div style="font-size:4rem;line-height:1;filter:contrast(1.2);">🐻</div>
+              <div style="flex:1;min-width:13.75rem;">
+                <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">RAYMOND THE BEAR</div>
+                <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
+                <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;"></div>
+                <div style="margin-top:0.625rem;font-size:0.875rem;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
               </div>
             </div>
           </div>
@@ -1434,7 +1448,7 @@
     const textEl = el.querySelector("#intro-text");
     const isQuestion = tw.current && tw.current.choices.length > 0;
     textEl.innerHTML = isQuestion && snap.isFullyTyped
-      ? `<strong style="font-family:'Press Start 2P';font-size:14px;">“${snap.visibleText}”</strong>`
+      ? `<strong style="font-family:'Press Start 2P';font-size:0.875rem;">“${snap.visibleText}”</strong>`
       : `“${snap.visibleText}”<span class="cursor">&nbsp;</span>`;
 
     const btns = el.querySelector("#intro-buttons");
@@ -1516,10 +1530,10 @@
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:18px;max-width:480px;width:100%;text-align:center;">
-        <div style="font-size:48px;">🐻</div>
-        <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:10px;">WEEK ${finishedWeek} — RAYMOND INVITES YOU IN</div>
-        <div style="font-family:'VT323';font-size:20px;text-align:left;max-width:340px;margin:0 auto;line-height:1.35;">
+      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:30rem;width:100%;text-align:center;">
+        <div style="font-size:3rem;">🐻</div>
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;">WEEK ${finishedWeek} — RAYMOND INVITES YOU IN</div>
+        <div style="font-family:'VT323';font-size:1.25rem;text-align:left;max-width:21.25rem;margin:0 auto;line-height:1.35;">
           Pennies opened: <b>${s.opened}</b> (${s.rolls} rolls)<br>
           Earned: <b>${fmt$(s.earned)}</b><br>
           Key dates: <b>${s.keys}</b> • Errors: <b>${s.errors}</b><br>
@@ -1528,9 +1542,9 @@
           ${shortfall > 0 ? `<span style="color:#ff4444;">Short ${fmt$(shortfall)} — added to your debt. Trade Red Pennies at the ledger to save the run.</span><br>` : ``}
           Red Pennies earned: <b style="color:#ff6b6b;">🔴 ${red}</b>
         </div>
-        ${G.week === 2 ? `<div style="margin-top:10px;font-family:'Press Start 2P';font-size:9px;background:#1a0f08;color:#f4e4bc;padding:8px;">NEW IN SHOP: PENNY PRINTER 🖨️</div>` : ""}
-        <div style="font-family:'VT323';font-size:17px;margin-top:10px;opacity:.8;">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : "Copper was cold this week. Do better."}"</div>
-        <div style="margin-top:14px;"><button id="week-continue" style="background:var(--accent);color:white;">START WEEK ${G.week}</button></div>
+        ${G.week === 2 ? `<div style="margin-top:0.625rem;font-family:'Press Start 2P';font-size:0.5625rem;background:#1a0f08;color:#f4e4bc;padding:0.5rem;">NEW IN SHOP: PENNY PRINTER 🖨️</div>` : ""}
+        <div style="font-family:'VT323';font-size:1.0625rem;margin-top:0.625rem;opacity:.8;">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : "Copper was cold this week. Do better."}"</div>
+        <div style="margin-top:0.875rem;"><button id="week-continue" style="background:var(--accent);color:white;">START WEEK ${G.week}</button></div>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.querySelector("#week-continue").addEventListener("click", () => { wrap.remove(); play("pop"); refreshAll(); });
