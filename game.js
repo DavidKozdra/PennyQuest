@@ -1070,7 +1070,6 @@
                 </div>
               </div>
             </div>
-            <div id="counter-statgrid" style="margin-top:1.125rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(8.75rem,1fr));gap:0.625rem;"></div>
           </div>
         </div>`;
       s.el.querySelector("#pack-prev").addEventListener("click", () => cyclePack(-1));
@@ -1197,16 +1196,7 @@
     // wiggle END DAY only when nothing the player owns is crackable
     const cheapest = Math.min(...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy), CRACK_ENERGY);
     el.querySelector("#btn-end-day").style.animation = G.energy < cheapest ? "rollShake 0.8s infinite" : "";
-    el.querySelector("#counter-statgrid").innerHTML = [
-      ["Cash", fmt$(G.cash)], ["Packs", String(Object.values(G.packs).reduce((a, b) => a + b, 0))],
-      ["Day", `W${G.week} • D${G.day}`], ["Energy", `<span style="${G.energy < pk.energy ? "color:#ff4444;" : ""}">${G.energy}/${currentEnergyMax()}⚡</span>`],
-      ["Collection", String(G.collection.length)], ["Best Find", fmt$(G.bestFind)],
-      ...(G.crewUnlocked ? [["Pipes", `🔧 ${G.pipes}`], ["Crew", String(G.pennyWorkers.length)]] : []),
-    ].map(([k, v]) => `
-      <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;">
-        <div style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.7;">${k}</div>
-        <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${v}</div>
-      </div>`).join("");
+
     if (counterIdleSprite && counterIdleSprite.pack !== selPack) { counterIdleSprite.stop(); counterIdleSprite = null; }
     if (!counterIdleSprite) {
       counterIdleSprite = playSprite(el.querySelector("#counter-sprite"), { from: 0, to: 3, fps: selPack === "lucky" ? 8 : 6, loop: true, sheet: getRollSheet(selPack) });
@@ -1292,7 +1282,7 @@
                       <span id="p-jackpot" style="display:none;margin-left:0.5rem;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
                     </div>
                     <div style="display:flex;gap:0.5rem;">
-                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">KEEP ▶</button>
+                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">Next ▶</button>
                       <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
                     </div>
                   </div>
