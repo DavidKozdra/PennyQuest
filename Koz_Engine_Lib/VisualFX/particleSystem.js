@@ -43,10 +43,18 @@ if (typeof require === "function") {
   }
 
   ParticleSystem.prototype._alloc = function () {
-    if (this._core) return this._core._alloc();
+    // Core._alloc returns a pool *index* (registered as live); the standalone
+    // fallback returns a Particle. Normalize to a Particle either way.
+    if (this._core) return this._core.particles[this._core._alloc()];
     const p = this.particles[this._next];
     this._next = (this._next + 1) % this.poolSize;
     return p;
+  };
+
+  // Core grows its pool on demand; re-read size/array so wrapper-side loops
+  // (render/renderToScreen) don't iterate against a stale snapshot.
+  ParticleSystem.prototype._sync = function () {
+    if (this._core) { this.poolSize = this._core.poolSize; this.particles = this._core.particles; }
   };
 
   // Return number of active (alive) particles
@@ -116,10 +124,9 @@ if (typeof require === "function") {
     const useAtlas = (typeof AtlasManager !== 'undefined' && AtlasManager.draw);
     const ctx = gfx ? (gfx.elt && gfx.elt.getContext ? gfx.elt.getContext('2d', { willReadFrequently: true }) : null) : null;
 
-    for (let i = 0; i < this.poolSize; i++) {
-      const p = this.particles[i];
-      if (!p.alive) continue;
-      if (p.screen) continue; // skip screen-space particles in this world-space render
+    const drawOne = (p) => {
+      if (!p.alive) return;
+      if (p.screen) return; // skip screen-space particles in this world-space render
       if (gfx) {
         // draw into provided p5.Graphics (ctx if available)
         if (p.frame && useAtlas && ctx) {
@@ -160,15 +167,19 @@ if (typeof require === "function") {
         noTint();
         pop();
       }
-    }
+    };
+
+    // Core-backed: iterate only live particles (O(active), no dead-slot scan).
+    // Standalone fallback: walk the fixed pool.
+    if (this._core) { this._core.forEachActive(drawOne); return; }
+    for (let i = 0; i < this.poolSize; i++) drawOne(this.particles[i]);
   };
 
   // Render particles that are screen-space (not affected by world transforms)
   ParticleSystem.prototype.renderToScreen = function () {
     const useAtlas = (typeof AtlasManager !== 'undefined' && AtlasManager.draw);
-    for (let i = 0; i < this.poolSize; i++) {
-      const p = this.particles[i];
-      if (!p.alive || !p.screen) continue;
+    const drawOne = (p) => {
+      if (!p.alive || !p.screen) return;
       push();
       resetMatrix(); // ensure we're drawing in screen-space
       noStroke();
@@ -183,7 +194,9 @@ if (typeof require === "function") {
       }
       noTint();
       pop();
-    }
+    };
+    if (this._core) { this._core.forEachActive(drawOne); return; }
+    for (let i = 0; i < this.poolSize; i++) drawOne(this.particles[i]);
   };
 
   // Color cache to avoid parsing hex strings every frame per particle

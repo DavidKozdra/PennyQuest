@@ -35,6 +35,51 @@ describe("game contract", () => {
     expect(source).toContain("raymondDuelLastResult: G.raymondDuelLastResult");
   });
 
+  test("market is available through the shop tab instead of the main tab row", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain('const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
+    expect(source).toContain('["market", "MARKET"]');
+    expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
+  });
+
+  test("achievement system defines the requested collection achievements", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const ACHIEVEMENT_DEFS = {");
+    expect(source).toContain('title: "Two Yachts Money !"');
+    expect(source).toContain('title: "\\"Every penny your family has is mine\\""');
+    expect(source).toContain('requirement: "Be in debt every other week until you have 5 debt weeks"');
+    expect(source).toContain('title: "Monkey business"');
+    expect(source).toContain('requirement: "Earn 1,000,000 pennies from penny monkeys"');
+    expect(source).toContain('requirement: "Earn 2,000,000 pennies total"');
+    expect(source).toContain('title: "EVERY PENNY"');
+    expect(source).toContain('title: "Pack"');
+    expect(source).toContain('title: "\\"I am teaching you \\" - Moron"');
+    expect(source).toContain('title: "\\" I am cut throat I am from new york \\" - real thing an adult man told me"');
+    expect(source).toContain('title: "RedShit Losers"');
+  });
+
+  test("achievement progress is persisted and exposed through the collection tab", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("achievements: G.achievements");
+    expect(source).toContain("stats: G.stats");
+    expect(source).toContain("G.achievements = normalizeAchievements(data.achievements);");
+    expect(source).toContain("G.stats = normalizeStats(data.stats);");
+    expect(source).toContain('["achievements", `ACHIEVEMENTS');
+    expect(source).toContain("renderAchievementsInto(panel)");
+  });
+
+  test("pack achievement has pre-week-5 sample access and only counts early opens", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("function packSampleAvailable(key)");
+    expect(source).toContain("G.week < 5");
+    expect(source).toContain("G.stats.packSamplesClaimedThisRun[key] = true;");
+    expect(source).toContain("if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;");
+  });
+
   test("pre-commit hook is project-owned and runs the Jest suite", () => {
     const hook = readFileSync(join(root, ".githooks/pre-commit"), "utf8");
 

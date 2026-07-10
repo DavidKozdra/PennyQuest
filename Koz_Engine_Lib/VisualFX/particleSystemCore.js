@@ -47,29 +47,33 @@
       this._burstCfg = {};
     }
 
+    // Returns the pool index of a fresh slot, already registered as live.
     _alloc() {
+      let idx;
       if (this._freeList.length > 0) {
-        const idx = this._freeList.pop();
-        return this.particles[idx];
-      }
-      // Pool exhausted: grow if under max
-      if (this.poolSize < this.maxPoolSize) {
+        idx = this._freeList.pop();
+      } else if (this.poolSize < this.maxPoolSize) {
+        // Pool exhausted: grow if under max
         const growBy = Math.min(this.poolSize, this.maxPoolSize - this.poolSize);
         const oldSize = this.poolSize;
         this.poolSize += growBy;
         for (let i = oldSize; i < this.poolSize; i++) {
           this.particles[i] = new Particle();
+          this.particles[i]._pi = i;
           if (i > oldSize) this._freeList.push(i);
         }
-        return this.particles[oldSize];
-      }
-      // Hard cap reached: overwrite oldest live particle (fallback)
-      if (this._active.length > 0) {
-        const idx = this._active[0];
+        idx = oldSize;
+      } else if (this._active.length > 0) {
+        // Hard cap reached: recycle the oldest live particle in place.
+        idx = this._active[0];
         this._retire(0);
-        return this.particles[idx];
+      } else {
+        idx = 0;
       }
-      return this.particles[0];
+      const slot = this._active.length;
+      this._active.push(idx);
+      this.particles[idx]._ai = slot;
+      return idx;
     }
 
     // Swap-remove the live particle at _active[slot], marking it dead.
@@ -90,9 +94,9 @@
 
     spawn(x, y, opts) {
       const cfg = opts || {};
-      const p = this._alloc();
+      const p = this.particles[this._alloc()];
       p.alive = true;
-      this._activeCount++;
+      this._activeCount = this._active.length;
       p.x = x;
       p.y = y;
       p.vx = cfg.vx != null ? cfg.vx : ((this.random() - 0.5) * (cfg.spreadX || 60));
@@ -130,17 +134,16 @@
     update(dtMs) {
       const dt = Number(dtMs) || 0;
       const dtSec = dt * 0.001;
-      let active = 0;
-      for (let i = 0; i < this.poolSize; i++) {
-        const p = this.particles[i];
-        if (!p.alive) continue;
+      // Iterate the dense active list. Walk backwards so swap-removal of a dead
+      // particle never skips the entry swapped into its place.
+      const active = this._active;
+      for (let s = active.length - 1; s >= 0; s--) {
+        const p = this.particles[active[s]];
         p.life -= dt;
         if (p.life <= 0) {
-          p.alive = false;
-          this._freeList.push(i);
+          this._retire(s);
           continue;
         }
-        active++;
         p.vx *= p.drag;
         p.vy *= p.drag;
         p.vy += p.gravity * dtSec;
@@ -148,14 +151,20 @@
         p.y += p.vy * dtSec;
         p.alpha = p.life / p.maxLife;
       }
-      this._activeCount = active;
+      this._activeCount = active.length;
+    }
+
+    // Allocation-free iteration for the render loop. Preferred over
+    // activeParticles() in per-frame code — it allocates nothing.
+    forEachActive(cb) {
+      const active = this._active;
+      for (let s = 0; s < active.length; s++) cb(this.particles[active[s]]);
     }
 
     activeParticles() {
-      const result = [];
-      for (let i = 0; i < this.poolSize; i++) {
-        if (this.particles[i].alive) result.push(this.particles[i]);
-      }
+      const active = this._active;
+      const result = new Array(active.length);
+      for (let s = 0; s < active.length; s++) result[s] = this.particles[active[s]];
       return result;
     }
 
@@ -164,11 +173,11 @@
     }
 
     clear() {
+      const active = this._active;
+      for (let s = 0; s < active.length; s++) this.particles[active[s]].alive = false;
+      active.length = 0;
       this._freeList.length = 0;
-      for (let i = 0; i < this.poolSize; i++) {
-        this.particles[i].alive = false;
-        this._freeList.push(i);
-      }
+      for (let i = this.poolSize - 1; i >= 0; i--) this._freeList.push(i);
       this._activeCount = 0;
     }
   }

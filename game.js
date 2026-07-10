@@ -305,6 +305,63 @@
     auction: "Complete Error Freaks album",
   };
 
+  const ACHIEVEMENT_DEFS = {
+    two_yachts_money: {
+      title: "Two Yachts Money !",
+      requirement: "Make Raymond $100,000",
+      target: 10000000,
+      scope: "lifetime",
+    },
+    every_penny_family: {
+      title: "\"Every penny your family has is mine\"",
+      requirement: "Be in debt every other week until you have 5 debt weeks",
+      target: 5,
+      scope: "run",
+    },
+    monkey_business: {
+      title: "Monkey business",
+      requirement: "Earn 1,000,000 pennies from penny monkeys",
+      target: 1000000,
+      scope: "lifetime",
+    },
+    foley_rich: {
+      title: "Foley said we would be rich finally some thing he didnt lie about",
+      requirement: "Earn 2,000,000 pennies total",
+      target: 2000000,
+      scope: "lifetime",
+    },
+    every_penny: {
+      title: "EVERY PENNY",
+      requirement: "Find 1000 different types of penny",
+      target: 1000,
+      scope: "lifetime",
+    },
+    pack: {
+      title: "Pack",
+      requirement: "Open every pack type before week 5",
+      target: Object.keys(PACKS).length,
+      scope: "run",
+    },
+    teaching_you: {
+      title: "\"I am teaching you \" - Moron",
+      requirement: "Do the tutorial 3 times in a single run",
+      target: 3,
+      scope: "run",
+    },
+    cut_throat_new_york: {
+      title: "\" I am cut throat I am from new york \" - real thing an adult man told me",
+      requirement: "Win the five-week Raymond table while you are already in debt",
+      target: 1,
+      scope: "run",
+    },
+    redshit_losers: {
+      title: "RedShit Losers",
+      requirement: "Collect 1000 red pennies",
+      target: 1000,
+      scope: "lifetime",
+    },
+  };
+
   const WORKER_SPECS = {
     sorter: { name: "Sorter", desc: "+grade odds", apply(up, worker) { up.gloves += 1 + Math.floor((worker.xp || 0) / 500); } },
     historian: { name: "Historian", desc: "+old/key odds", apply(up, worker) { up.radar += 1 + Math.floor((worker.xp || 0) / 600); } },
@@ -597,6 +654,8 @@
     albums: {},
     contracts: [],
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
+    achievements: {},
+    stats: {},
     marketSeason: "steady",
     prestige: {},
     upgrades: { magnifier: 0, gloves: 0, grader: 0, radar: 0 },
@@ -647,6 +706,8 @@
           albums: G.albums,
           contracts: G.contracts,
           contractStats: G.contractStats,
+          achievements: G.achievements,
+          stats: G.stats,
           marketSeason: G.marketSeason,
           prestige: G.prestige,
           upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
@@ -689,6 +750,8 @@
       G.albums = normalizeAlbums(data.albums);
       G.contracts = Array.isArray(data.contracts) ? data.contracts : [];
       G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, data.contractStats || {});
+      G.achievements = normalizeAchievements(data.achievements);
+      G.stats = normalizeStats(data.stats);
       G.marketSeason = MARKET_SEASONS[data.marketSeason] ? data.marketSeason : "steady";
       G.prestige = normalizePrestige(data.prestige);
       G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, radar: 0 }, data.upgrades);
@@ -811,15 +874,24 @@
     burstAt(cx, cy, { count: 10, color: "#00ff9d", speed: 220, size: 4 });
   }
 
+  let fxHadParticles = false;
   function drawFx() {
+    if (!fx.activeCount()) {
+      // Only pay for a full-canvas clear on the frame that empties it; once the
+      // canvas is blank, skip the clear entirely so idle frames do no work.
+      if (fxHadParticles) { fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); fxHadParticles = false; }
+      return;
+    }
+    fxHadParticles = true;
     fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
-    if (!fx.activeCount()) return;
-    for (const p of fx.activeParticles()) {
+    // forEachActive iterates only live particles and allocates nothing, so the
+    // render loop stays GC-free at 60fps even after a big burst grows the pool.
+    fx.forEachActive((p) => {
       fxCtx.globalAlpha = p.alpha;
       fxCtx.fillStyle = p.color;
       const s = Math.max(2, Math.round(p.size));
       fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
-    }
+    });
     fxCtx.globalAlpha = 1;
   }
 
@@ -1216,6 +1288,97 @@
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(ALBUM_DEFS).map((key) => [key, Object.assign({ completed: false }, source[key] || {})]));
   }
+  function normalizeAchievements(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(ACHIEVEMENT_DEFS).map((key) => {
+      const raw = source[key] && typeof source[key] === "object" ? source[key] : {};
+      return { completed: raw.completed === true, completedAt: Math.max(0, Math.floor(Number(raw.completedAt) || 0)) };
+    }));
+  }
+  function normalizeMap(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? Object.assign({}, value) : {};
+  }
+  function normalizeDebtPattern(value) {
+    return Array.isArray(value) ? value.filter((entry) => entry === "debt" || entry === "clear").slice(-15) : [];
+  }
+  function normalizeStats(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      totalEarnedCents: Math.max(0, Math.floor(Number(source.totalEarnedCents) || G.lifetimeEarned || 0)),
+      raymondPaidCents: Math.max(0, Math.floor(Number(source.raymondPaidCents) || 0)),
+      crewEarnedCents: Math.max(0, Math.floor(Number(source.crewEarnedCents) || 0)),
+      redPenniesFound: Math.max(0, Math.floor(Number(source.redPenniesFound) || 0)),
+      tutorialCompletionsThisRun: Math.max(0, Math.floor(Number(source.tutorialCompletionsThisRun) || 0)),
+      packTypesOpenedThisRun: normalizeMap(source.packTypesOpenedThisRun),
+      packSamplesClaimedThisRun: normalizeMap(source.packSamplesClaimedThisRun),
+      uniquePennyTypesLifetime: normalizeMap(source.uniquePennyTypesLifetime),
+      debtAlternationPattern: normalizeDebtPattern(source.debtAlternationPattern),
+      cutThroatRaymondWin: source.cutThroatRaymondWin === true,
+    };
+  }
+  function resetRunStats(stats) {
+    const keepLifetime = normalizeStats(stats);
+    return Object.assign({}, keepLifetime, {
+      tutorialCompletionsThisRun: 0,
+      packTypesOpenedThisRun: {},
+      packSamplesClaimedThisRun: {},
+      debtAlternationPattern: [],
+      cutThroatRaymondWin: false,
+    });
+  }
+  function pennyTypeKey(p) {
+    return [
+      p.year || "",
+      p.mint || "P",
+      p.grade && p.grade.name || "",
+      p.error && p.error.name || "",
+      p.authenticator && p.authenticator.name || "",
+      p.isKey ? "key" : "common",
+      p.isRed ? "red" : "normal",
+    ].join("|");
+  }
+  function debtAlternationDebtCount(pattern = G.stats.debtAlternationPattern) {
+    let expect = "debt";
+    let debtCount = 0;
+    for (const outcome of pattern) {
+      if (outcome !== expect) {
+        debtCount = outcome === "debt" ? 1 : 0;
+        expect = outcome === "debt" ? "clear" : "debt";
+        continue;
+      }
+      if (outcome === "debt") debtCount += 1;
+      expect = outcome === "debt" ? "clear" : "debt";
+    }
+    return debtCount;
+  }
+  function achievementProgress(key) {
+    const stats = normalizeStats(G.stats);
+    const def = ACHIEVEMENT_DEFS[key];
+    if (!def) return { value: 0, target: 1, complete: false, label: "0/1" };
+    let value = 0;
+    if (key === "two_yachts_money") value = stats.raymondPaidCents;
+    else if (key === "every_penny_family") value = debtAlternationDebtCount(stats.debtAlternationPattern);
+    else if (key === "monkey_business") value = stats.crewEarnedCents;
+    else if (key === "foley_rich") value = stats.totalEarnedCents;
+    else if (key === "every_penny") value = Object.keys(stats.uniquePennyTypesLifetime).length;
+    else if (key === "pack") value = Object.keys(stats.packTypesOpenedThisRun).filter((packKey) => PACKS[packKey]).length;
+    else if (key === "teaching_you") value = stats.tutorialCompletionsThisRun;
+    else if (key === "cut_throat_new_york") value = stats.cutThroatRaymondWin ? 1 : 0;
+    else if (key === "redshit_losers") value = stats.redPenniesFound;
+    const target = Math.max(1, Number(def.target) || 1);
+    return { value, target, complete: value >= target, label: `${Math.min(value, target).toLocaleString()} / ${target.toLocaleString()}` };
+  }
+  function checkAchievements(showToasts) {
+    G.achievements = normalizeAchievements(G.achievements);
+    G.stats = normalizeStats(G.stats);
+    for (const key of Object.keys(ACHIEVEMENT_DEFS)) {
+      if (G.achievements[key].completed) continue;
+      if (!achievementProgress(key).complete) continue;
+      G.achievements[key].completed = true;
+      G.achievements[key].completedAt = Date.now();
+      if (showToasts) toast(`Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}`);
+    }
+  }
   function prestigeLevel(key) {
     try {
       return Math.max(0, Math.floor(Number(G.prestige && G.prestige[key]) || 0));
@@ -1247,11 +1410,45 @@
     if (match.minValue != null && Math.max(p.collectedValue || 0, p.value || 0) < match.minValue) return false;
     return true;
   }
+  // ---------------------------------------------------------------------------
+  // Incremental collection cache.
+  //
+  // Album progress and the "avg roll" stat used to be recomputed by scanning the
+  // whole collection on every render/collect — O(albums × slots × collection)
+  // per penny, i.e. O(n²) over a run. Instead we keep running tallies: a count
+  // per album slot and a value sum, updated by +1/-1 as pennies enter or leave.
+  // albumProgress() and the avg stat then read O(1)/O(slots) tallies.
+  //
+  // Flat slot list drives the tallies. `key` is "album/slotId".
+  const ALBUM_SLOTS = [];
+  for (const albumKey of Object.keys(ALBUM_DEFS)) {
+    for (const slot of ALBUM_DEFS[albumKey].slots) {
+      ALBUM_SLOTS.push({ key: `${albumKey}/${slot.id}`, album: albumKey, id: slot.id, match: slot.match });
+    }
+  }
+  const colCache = {
+    slotCounts: Object.create(null), // "album/slotId" -> count
+    valueSum: 0,                      // Σ collectedValue over the collection
+    // Fold one penny into the tallies. sign=+1 to add, -1 to remove.
+    apply(p, sign) {
+      for (const s of ALBUM_SLOTS) {
+        if (pennyMatches(p, s.match)) this.slotCounts[s.key] = (this.slotCounts[s.key] || 0) + sign;
+      }
+      this.valueSum += sign * (p.collectedValue != null ? p.collectedValue : (p.value || 0));
+    },
+    // Full recompute from G.collection — used on load, reset, and bulk edits.
+    rebuild() {
+      this.slotCounts = Object.create(null);
+      this.valueSum = 0;
+      for (const p of G.collection) this.apply(p, 1);
+    },
+  };
+
   function albumProgress(albumKey) {
     const def = ALBUM_DEFS[albumKey];
     if (!def) return { complete: false, slots: [] };
     const slots = def.slots.map((slot) => {
-      const have = G.collection.reduce((sum, p) => sum + (pennyMatches(p, slot.match) ? 1 : 0), 0);
+      const have = colCache.slotCounts[`${albumKey}/${slot.id}`] || 0;
       return Object.assign({}, slot, { have, done: have >= slot.count });
     });
     return { complete: slots.every((slot) => slot.done), slots };
@@ -1303,6 +1500,9 @@
     if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
     if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
     return true;
+  }
+  function packSampleAvailable(key) {
+    return !!PACKS[key] && G.week < 5 && !(G.stats && G.stats.packSamplesClaimedThisRun && G.stats.packSamplesClaimedThisRun[key]);
   }
   function packCost(key) {
     const pk = PACKS[key] || PACKS.standard;
@@ -1473,6 +1673,7 @@
     let next = collectionModel.normalizeCollection({});
     for (const p of G.collection) next = collectionModel.applyDelta(next, [{ cardId: setCardIdFor(p), count: 1 }]);
     G.setCounts = next;
+    colCache.rebuild();
     refreshAlbumCompletion(false);
   }
   // No ceiling — hype can run as hot as the market lets it. Floor stays so a
@@ -1535,7 +1736,7 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "MARKET", "CREW", "DEBT", "SETTINGS"];
+  const TABS = ["COUNTER", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
 
   function makeScreen(parent) {
     const el = document.createElement("div");
@@ -1731,7 +1932,10 @@
     };
     const done = () => {
       wrap.remove();
+      G.stats = normalizeStats(G.stats);
+      G.stats.tutorialCompletionsThisRun += 1;
       G.settings.tutorialSeen = true;
+      checkAchievements(true);
       scheduleSave();
     };
     render();
@@ -1742,7 +1946,7 @@
     const scr = screensCtl.screens.counter; if (!scr || !scr.container) return;
     const el = scr.container.el;
     const avg = G.totalOpened > 0
-      ? Math.round(G.collection.reduce((a, p) => a + p.value, 0) / Math.max(1, Math.floor(G.totalOpened / ROLL_SIZE) || 1))
+      ? Math.round(colCache.valueSum / Math.max(1, Math.floor(G.totalOpened / ROLL_SIZE) || 1))
       : 0;
     el.querySelector("#counter-stats-line").textContent = `Total Opened: ${G.totalOpened} • Avg Roll: ${fmt$(avg)}`;
     const avail = availablePacks();
@@ -1758,10 +1962,11 @@
     const priceLabel = pk.currency === "red" ? `${icon("redpenny2")} ${cost}` : fmt$(cost);
     const affordable = pk.currency === "red" ? G.redPennies >= cost : G.cash >= cost;
     const packAvailable = selPack !== "red" || redPackAvailable();
-    buy.innerHTML = selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}` : `BUY — ${priceLabel}`;
-    buy.disabled = !affordable || !packAvailable;
-    buy.style.background = affordable && packAvailable ? "var(--copper)" : "";
-    buy.style.color = affordable && packAvailable ? "white" : "";
+    const sample = packSampleAvailable(selPack) && (!packUnlocked(selPack) || (selPack === "red" && !affordable));
+    buy.innerHTML = sample ? "CLAIM SAMPLE" : selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}` : `BUY — ${priceLabel}`;
+    buy.disabled = sample ? false : !affordable || !packAvailable;
+    buy.style.background = (sample || (affordable && packAvailable)) ? "var(--copper)" : "";
+    buy.style.color = (sample || (affordable && packAvailable)) ? "white" : "";
     const crack = el.querySelector("#btn-crack");
     const tooTired = owned > 0 && G.energy < pk.energy;
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
@@ -2070,11 +2275,18 @@
   function collectPenny(p) {
     const v = finalPennyValue(p);
     const kept = Object.assign({}, p, { value: v, collectedValue: v });
+    G.stats = normalizeStats(G.stats);
     G.cash += v;
     if (v > G.bestFind) G.bestFind = v;
     G.totalOpened += 1;
-    if (p.isRed) { G.redPennies += 1; toast(`${icon("redpenny2")} RED PENNY! Worth $1 — and Raymond can't take these.`, { html: true }); }
+    if (p.isRed) {
+      G.redPennies += 1;
+      G.stats.redPenniesFound += 1;
+      toast(`${icon("redpenny2")} RED PENNY! Worth $1 — and Raymond can't take these.`, { html: true });
+    }
     G.lifetimeEarned += v;
+    G.stats.totalEarnedCents += v;
+    G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
     if (p.isKey) G.weekStats.keys += 1;
@@ -2085,8 +2297,10 @@
       toast(`${icon("pipe")} Copper pipe found.`, { html: true });
     }
     G.collection.unshift(kept);
+    colCache.apply(kept, 1);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
     refreshAlbumCompletion(true);
+    checkAchievements(true);
     return kept;
   }
 
@@ -2192,7 +2406,7 @@
   // ---- actions from counter/shop ----
   let selPack = "standard";
   function availablePacks() {
-    return Object.keys(PACKS).filter((k) => packUnlocked(k));
+    return Object.keys(PACKS).filter((k) => packUnlocked(k) || packSampleAvailable(k));
   }
   function cyclePack(dir) {
     const avail = availablePacks();
@@ -2204,11 +2418,22 @@
 
   function buyPack(key) {
     const pk = PACKS[key];
-    if (!pk || !packUnlocked(key)) {
+    const cost = pk ? packCost(key) : 0;
+    const redSample = pk && key === "red" && G.redPennies < cost;
+    const sample = pk && packSampleAvailable(key) && (!packUnlocked(key) || redSample);
+    if (!pk || (!packUnlocked(key) && !sample)) {
       toast(PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk ? pk.unlockWeek : "?"}.`);
       return;
     }
-    const cost = packCost(key);
+    if (sample) {
+      G.stats = normalizeStats(G.stats);
+      G.stats.packSamplesClaimedThisRun[key] = true;
+      G.packs[key] = (G.packs[key] || 0) + 1;
+      play("buy"); moneyBurst();
+      toast(`${icon("pack")} Sample pack claimed: ${escapeHtml(pk.name)}.`, { html: true });
+      renderTopbar(); renderCounter(); scheduleSave();
+      return;
+    }
     if (key === "red" && !redPackAvailable()) {
       toast(`${icon("redpenny2")} Red Pack is ${escapeHtml(redPackLimitLabel())}; ${escapeHtml(redPackCooldownLabel())}.`, { html: true });
       return;
@@ -2238,6 +2463,8 @@
     if ((G.packs[key] || 0) <= 0) return;
     if (G.energy < pk.energy) { showTiredModal(key); return; }
     G.energy = normalizeEnergy(G.energy - pk.energy);
+    G.stats = normalizeStats(G.stats);
+    if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;
     G.weekStats.rolls += 1;
     G.packs[key] -= 1;
     const seed = rollRng.int(1, 2 ** 31 - 1);
@@ -2248,6 +2475,7 @@
       phase: "crack",
     };
     play("buy");
+    checkAchievements(true);
     renderTopbar(); scheduleSave();
     if (gsm.is("open")) renderOpen();
     else gsm.setState("open");
@@ -2257,14 +2485,21 @@
     const up = effectiveWorkerUpgrades(worker);
     const v = Math.max(1, Math.round(finalPennyValue(p) * (1 + (up.workerValue || 0))));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
+    G.stats = normalizeStats(G.stats);
     G.cash += v;
     worker.earned += v;
     worker.opened += 1;
     if (v > G.bestFind) G.bestFind = v;
     G.totalOpened += 1;
-    if (p.isRed) G.redPennies += 1;
+    if (p.isRed) {
+      G.redPennies += 1;
+      G.stats.redPenniesFound += 1;
+    }
     worker.xp = (worker.xp || 0) + 1 + (prestigeLevel("crewUnion") ? 1 : 0);
     G.lifetimeEarned += v;
+    G.stats.totalEarnedCents += v;
+    G.stats.crewEarnedCents += v;
+    G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
     if (p.isKey) G.weekStats.keys += 1;
@@ -2272,8 +2507,10 @@
     if (v > G.weekStats.best) G.weekStats.best = v;
     if (pipeRng.random() < (up.pipeBonus || 0) * (p.isCopper ? 1.35 : 1)) G.pipes += 1;
     G.collection.unshift(kept);
+    colCache.apply(kept, 1);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
     refreshAlbumCompletion(true);
+    checkAchievements(true);
     return { value: v, red: p.isRed ? 1 : 0 };
   }
 
@@ -2346,6 +2583,7 @@
     const tabs = [
       ["pennies", `PENNIES (${G.collection.length})`],
       ["albums", "ALBUMS"],
+      ["achievements", `ACHIEVEMENTS (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
       ["contracts", `CONTRACTS (${G.contracts.length})`],
     ];
     const tabRoot = el.querySelector("#collection-tabs");
@@ -2360,6 +2598,7 @@
     }
     const panel = el.querySelector("#collection-panel");
     if (collectionTab === "albums") { renderAlbumsInto(panel); return; }
+    if (collectionTab === "achievements") { renderAchievementsInto(panel); return; }
     if (collectionTab === "contracts") { ensureContracts(false); renderContractsInto(panel); return; }
     panel.innerHTML = `<div id="col-filters" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div><div id="col-grid" class="cards-3d"></div>`;
     const filtered = G.collection.filter((p) => {
@@ -2472,6 +2711,39 @@
       <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
         <div style="font-family:'Press Start 2P';font-size:0.75rem;">COLLECTION ALBUMS</div>
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Albums turn finds into permanent run power. Duplicate pennies count, and completed albums stay complete for this run.</div>
+      </div>
+      <div style="display:grid;gap:0.75rem;">${rows}</div>`;
+  }
+
+  function renderAchievementsInto(root) {
+    if (!root) return;
+    G.achievements = normalizeAchievements(G.achievements);
+    G.stats = normalizeStats(G.stats);
+    checkAchievements(false);
+    const completed = Object.values(G.achievements).filter((entry) => entry.completed).length;
+    const rows = Object.entries(ACHIEVEMENT_DEFS).map(([key, def]) => {
+      const progress = achievementProgress(key);
+      const done = G.achievements[key] && G.achievements[key].completed;
+      const pct = Math.min(100, (progress.value / progress.target) * 100);
+      return `
+        <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
+            <div style="flex:1;min-width:14rem;">
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;line-height:1.35;">${escapeHtml(def.title)}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">${escapeHtml(def.requirement)}</div>
+            </div>
+            <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : def.scope.toUpperCase()}</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
+            <span>PROGRESS</span><span>${progress.label}</span>
+          </div>
+          <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${done ? "var(--mint)" : "var(--accent)"};"></div></div>
+        </div>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;">ACHIEVEMENTS</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${completed}/${Object.keys(ACHIEVEMENT_DEFS).length} complete. Run achievements reset their setup on a fresh run; lifetime achievements keep counting.</div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows}</div>`;
   }
@@ -2624,11 +2896,7 @@
         <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} Max energy: <b>${currentEnergyMax()}${icon("energy")}</b></div>
         ${beddingRows}
       </div>`;
-    const marketPanel = `
-      <div style="display:grid;gap:0.5rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">Copper hype: <b>${G.hype.toFixed(2)}x</b> · no ceiling${G.marketPulse > 0 ? ` · bullish pulse ${G.marketPulse}` : ""}</div>
-        ${marketingActionsHtml("shop")}
-      </div>`;
+    const marketPanel = marketPanelHtml("shop");
     const panelByTab = {
       supplies: suppliesPanel,
       red: redPanel,
@@ -2717,12 +2985,11 @@
     const tr = root.querySelector(`#${ns}-trump`); if (tr) tr.addEventListener("click", buyTrumpLie);
   }
 
-  function renderMarket() {
-    const scr = screensCtl.screens.market; if (!scr || !scr.container) return;
+  function marketPanelHtml(ns) {
     const best = G.collection.find((p) => p.value === G.bestFind);
     const hypeChartMax = Math.max(1.95, ...G.hypeHistory, G.hype);
     const season = currentSeason();
-    scr.container.el.querySelector("#market-body").innerHTML = `
+    return `
       <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:0.875rem;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.625rem;align-items:center;">
           <div style="font-family:'Press Start 2P';font-size:0.75rem;">COPPER SPECULATION MARKET</div>
@@ -2736,14 +3003,20 @@
           ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / hypeChartMax) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
         </div>
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Pennies still come from banks at face value, but copper hype decides what Raymond can flip them for. Hype drifts every 8 seconds toward ${HYPE_BASELINE.toFixed(2)}x, so a paid spike bleeds off slowly. There is no ceiling. Raymond says: <i>"${G.quote}"</i></div>
-        <div style="margin-top:0.75rem;">${marketingActionsHtml("market")}</div>
+        <div style="margin-top:0.75rem;">${marketingActionsHtml(ns)}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S GOAL</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} due this week.</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
         </div>
       </div>`;
+  }
+
+  function renderMarket() {
+    const scr = screensCtl.screens.market; if (!scr || !scr.container) return;
+    scr.container.el.querySelector("#market-body").innerHTML = marketPanelHtml("market");
     wireMarketingActions(scr.container.el, "market");
+    paintIcons(scr.container.el);
   }
 
   // ---- CREW screen ----
@@ -3460,6 +3733,9 @@
             if (playerWon) {
               G.cash += finalPot;
               G.lifetimeEarned += finalPot;
+              G.stats = normalizeStats(G.stats);
+              G.stats.totalEarnedCents += finalPot;
+              if (G.debt > 0) G.stats.cutThroatRaymondWin = true;
               G.raymondDuelGoalMultiplier = 1;
               play("win"); moneyBurst();
             } else {
@@ -3474,6 +3750,7 @@
               pot: finalPot,
               won: playerWon,
             };
+            checkAchievements(true);
             scheduleSave();
           }
           render();
@@ -3538,6 +3815,7 @@
 
   function endWeek() {
     const s = G.weekStats;
+    G.stats = normalizeStats(G.stats);
     const previousDebt = G.debt;
     const debtPayment = Math.min(G.cash, previousDebt);
     if (debtPayment > 0) {
@@ -3549,10 +3827,13 @@
     const cut = Math.min(G.cash, owed);
     const shortfall = owed - cut;
     G.cash -= cut;
+    G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
     const debtReliefPack = shortfall > 0 && previousDebt <= 0 ? grantDebtReliefPack() : "";
     if (G.debt > 0) G.debtWeeks += 1;
     else G.debtWeeks = 0;
+    G.stats.debtAlternationPattern = normalizeDebtPattern([...G.stats.debtAlternationPattern, G.debt > 0 ? "debt" : "clear"]);
+    checkAchievements(true);
     if (G.debtWeeks >= 2) {
       G.lost = true;
       G.openRoll = null; G.current = null;
@@ -3706,9 +3987,12 @@
     const paid = Math.min(G.cash, G.debt);
     G.cash -= paid;
     G.debt -= paid;
+    G.stats = normalizeStats(G.stats);
+    G.stats.raymondPaidCents += paid;
     if (G.debt < 1) { G.debt = 0; G.debtWeeks = 0; }
     play("cash"); moneyBurst();
     toast(G.debt > 0 ? `Paid ${fmt$(paid)} debt. ${fmt$(G.debt)} still owed.` : `Debt cleared with ${fmt$(paid)} cash.`);
+    checkAchievements(true);
     scheduleSave();
     refreshAll();
   }
@@ -3966,9 +4250,11 @@
     G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
+    colCache.rebuild();
     G.albums = normalizeAlbums({});
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.stats = resetRunStats(G.stats);
     G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
@@ -3995,6 +4281,7 @@
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
+    colCache.rebuild();
     G.albums = normalizeAlbums({});
     G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
@@ -4007,6 +4294,7 @@
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.prestige = {};
+    G.stats = resetRunStats(G.stats);
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
@@ -4042,10 +4330,18 @@
   // Master loop: particles, sprites, typewriter, timer chip
   // -------------------------------------------------------------------------
   let lastT = performance.now();
+  const spriteTickBuf = [];
   function loop(t) {
     const dt = Math.min(100, t - lastT); lastT = t;
     fx.update(dt); drawFx();
-    for (const p of [...spritePlayers]) p.tick(dt);
+    // Tick sprite players via a reused snapshot buffer — players self-remove
+    // during tick(), so we can't iterate the live Set, but we also don't want
+    // to allocate a fresh array every frame when it's usually empty.
+    if (spritePlayers.size) {
+      spriteTickBuf.length = 0;
+      for (const p of spritePlayers) spriteTickBuf.push(p);
+      for (let i = 0; i < spriteTickBuf.length; i++) spriteTickBuf[i].tick(dt);
+    }
     tw.update(dt / 1000);
     requestAnimationFrame(loop);
   }
@@ -4086,7 +4382,11 @@
   const hasSave = loadSave();
   G.prestige = normalizePrestige(G.prestige);
   G.albums = normalizeAlbums(G.albums);
+  G.achievements = normalizeAchievements(G.achievements);
+  G.stats = normalizeStats(G.stats);
+  colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
   refreshAlbumCompletion(false);
+  checkAchievements(false);
   ensureContracts(false);
   applySettings();
   gsm.setState(hasSave ? (G.lost ? "lost" : "counter") : "intro");
