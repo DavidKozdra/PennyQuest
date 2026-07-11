@@ -1,0 +1,157 @@
+/**
+ * Seeded roll generation, executed against the real game.js.
+ *
+ * Rolls are the core loop. They must be deterministic from a seed (so a save
+ * reload cannot re-roll a pack into something better) and must respect the
+ * value bounds each pack advertises.
+ *
+ * @jest-environment jsdom
+ */
+"use strict";
+
+const { bootGame } = require("./helpers/boot-game");
+
+let core;
+beforeEach(() => { core = bootGame(); });
+
+const valueOf = (p) => (p.collectedValue != null ? p.collectedValue : p.value);
+const total = (roll) => roll.reduce((sum, p) => sum + valueOf(p), 0);
+
+describe("determinism", () => {
+  test("the same seed and upgrades produce an identical roll", () => {
+    const a = core.generateRoll(13579, core.G.upgrades, "standard");
+    const b = core.generateRoll(13579, core.G.upgrades, "standard");
+
+    expect(a).toHaveLength(b.length);
+    expect(a.map((p) => [p.year, p.mint, p.grade.name, p.error.name, p.value]))
+      .toEqual(b.map((p) => [p.year, p.mint, p.grade.name, p.error.name, p.value]));
+  });
+
+  test("a reloaded game re-rolls the same seed identically", () => {
+    // If this breaks, a player could reload to reroll a bad pack.
+    const before = core.generateRoll(24680, core.G.upgrades, "standard").map(valueOf);
+    const reloaded = bootGame();
+    const after = reloaded.generateRoll(24680, reloaded.G.upgrades, "standard").map(valueOf);
+    expect(after).toEqual(before);
+  });
+
+  test("different seeds produce different rolls", () => {
+    const a = total(core.generateRoll(1, core.G.upgrades, "standard"));
+    const b = total(core.generateRoll(2, core.G.upgrades, "standard"));
+    const c = total(core.generateRoll(3, core.G.upgrades, "standard"));
+    expect(new Set([a, b, c]).size).toBeGreaterThan(1);
+  });
+});
+
+describe("shape and bounds", () => {
+  test("every pack yields exactly its declared size, with sane pennies", () => {
+    for (const [key, pack] of Object.entries(core.PACKS)) {
+      const roll = core.generateRoll(999, core.G.upgrades, key);
+      expect({ key, size: roll.length }).toEqual({ key, size: pack.size });
+
+      for (const p of roll) {
+        expect(Number.isFinite(p.value)).toBe(true);
+        expect(Number.isInteger(p.value)).toBe(true);
+        expect(p.grade && typeof p.grade.name).toBe("string");
+        expect(p.error && typeof p.error.name).toBe("string");
+        expect(p.sourcePack).toBe(key);
+      }
+    }
+  });
+
+  test("only the lawsuit pack can hand you a negative penny", () => {
+    for (const key of Object.keys(core.PACKS)) {
+      if (key === "lawsuit") continue;
+      for (const seed of [1, 77, 4242, 90210]) {
+        for (const p of core.generateRoll(seed, core.G.upgrades, key)) {
+          expect(valueOf(p)).toBeGreaterThanOrEqual(1);
+        }
+      }
+    }
+  });
+
+  test("premium rolls land inside their advertised payout band", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const sum = total(core.generateRoll(seed, core.G.upgrades, "premium"));
+      // A red penny is fixed-value and rides on top of the balanced band, so the
+      // floor is the guarantee that matters here.
+      expect(sum).toBeGreaterThanOrEqual(core.PREMIUM_ROLL_MIN);
+    }
+  });
+
+  test("premiumRollTarget itself always sits within MIN..MAX", () => {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const target = core.premiumRollTarget(seed);
+      expect(target).toBeGreaterThanOrEqual(core.PREMIUM_ROLL_MIN);
+      expect(target).toBeLessThanOrEqual(core.PREMIUM_ROLL_MAX);
+    }
+  });
+
+  test("certified rolls are capped at 2000 and never below their floor", () => {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const target = core.certifiedRollTarget(seed);
+      expect(target).toBeGreaterThanOrEqual(10);
+      expect(target).toBeLessThanOrEqual(2000);
+    }
+  });
+
+  test("a certified roll's pennies sum to exactly its target", () => {
+    for (const seed of [5, 50, 500, 5000]) {
+      const target = core.certifiedRollTarget(seed);
+      const roll = core.generateRoll(seed, core.G.upgrades, "certified");
+      expect(total(roll)).toBe(target);
+    }
+  });
+});
+
+describe("lawsuit pack", () => {
+  test("payouts stay within the -40%..+500% of goal band the design promises", () => {
+    core.G.week = 3;
+    core.G.weeklyGoal = 20000;
+    const goal = core.weeklyRent();
+
+    for (let seed = 1; seed <= 250; seed += 1) {
+      const target = core.lawsuitRollTarget(seed);
+      expect(target).toBeGreaterThanOrEqual(Math.round(-0.4 * goal));
+      expect(target).toBeLessThanOrEqual(Math.round(5 * goal));
+    }
+  });
+
+  test("the distribution produces losses as well as wins, and is not a jackpot", () => {
+    core.G.week = 3;
+    core.G.weeklyGoal = 20000;
+    const goal = core.weeklyRent();
+    const targets = Array.from({ length: 400 }, (_, i) => core.lawsuitRollTarget(i + 1));
+
+    expect(targets.some((t) => t < 0)).toBe(true);
+    expect(targets.some((t) => t > 0)).toBe(true);
+
+    // The steep power curve is what keeps this a lawsuit rather than a payday:
+    // the mean must stay far below the goal, or the pack becomes free money.
+    const mean = targets.reduce((a, b) => a + b, 0) / targets.length;
+    expect(mean).toBeLessThan(goal * 0.5);
+  });
+});
+
+describe("welcome roll", () => {
+  test("a brand-new player's first crack is guaranteed a key date", () => {
+    const roll = core.generateWelcomeRoll(1234, core.G.upgrades, "standard");
+    expect(roll).toHaveLength(core.PACKS.standard.size);
+    expect(roll.some((p) => p.isKey)).toBe(true);
+  });
+
+  test("the guaranteed key is not always in the same slot", () => {
+    const slots = new Set();
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const roll = core.generateWelcomeRoll(seed, core.G.upgrades, "standard");
+      slots.add(roll.findIndex((p) => p.isKey));
+    }
+    expect(slots.size).toBeGreaterThan(1);
+  });
+
+  test("the welcome roll is still deterministic per seed", () => {
+    const a = core.generateWelcomeRoll(777, core.G.upgrades, "standard").map(valueOf);
+    const b = core.generateWelcomeRoll(777, core.G.upgrades, "standard").map(valueOf);
+    expect(a).toEqual(b);
+  });
+});

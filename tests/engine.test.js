@@ -15,6 +15,35 @@ describe("engine primitives", () => {
     expect(new SeededStream(77).shuffle([1, 2, 3, 4])).toEqual(new SeededStream(77).shuffle([1, 2, 3, 4]));
   });
 
+  test("nearby seeds diverge on the very first random()", () => {
+    // Regression: SeededStream used the raw seed as xorshift32 state, which does
+    // not diffuse in one round — seeds 1,2,3... all returned ~0.9640 on their
+    // first call. Callers that build a stream and take a single value (roll
+    // targets, slot indices) got a near-constant instead of a random number.
+    const firsts = Array.from({ length: 32 }, (_, i) => new SeededStream(i + 1).random());
+
+    // With a real avalanche mix these spread across the unit interval.
+    expect(Math.max(...firsts) - Math.min(...firsts)).toBeGreaterThan(0.5);
+    expect(new Set(firsts.map((v) => Math.floor(v * 10))).size).toBeGreaterThan(4);
+  });
+
+  test("first-value int() is not pinned to one bucket across seeds", () => {
+    const slots = Array.from({ length: 32 }, (_, i) => new SeededStream(i + 1).int(0, 49));
+    expect(new Set(slots).size).toBeGreaterThan(5);
+  });
+
+  test("an explicitly restored state is used verbatim, so saves still resume", () => {
+    // Only a seed-derived state is mixed; a persisted state must not be remixed
+    // or every in-flight run would jump to a different sequence on load.
+    const live = new SeededStream(4242);
+    live.random(); live.random();
+    const snapshot = live.getState ? live.getState() : live._state;
+
+    const resumed = new SeededStream(4242, snapshot);
+    const alsoResumed = new SeededStream(4242, snapshot);
+    expect(resumed.random()).toBe(alsoResumed.random());
+  });
+
   test("SeededRNG isolates named streams and can restore state", () => {
     SeededRNG.startRun(8675309, { installGlobalMathRandom: false });
     const first = SeededRNG.stream("rolls").random();

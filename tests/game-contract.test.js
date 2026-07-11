@@ -254,6 +254,8 @@ describe("game contract", () => {
     expect(source).toContain('["pack-mastery", `PACK MASTERY (${G.packMasteryPoints} MP)`]');
     expect(source).toContain("function renderPackMasteryInto(root)");
     expect(source).toContain("function trainSelectedPack(key)");
+    expect(source).toContain("function packTrainingCost(key, level)");
+    expect(source).toContain('pack.currency === "red" ? pack.cost * CASH_OUT_RATE : pack.cost');
     expect(source).toContain("packMasteryInvestments: G.packMasteryInvestments");
     expect(source).toContain("return earnedPackMasteryLevel(key) + packMasteryInvestmentLevel(key);");
     expect(source).toContain('id="train-selected-pack"');

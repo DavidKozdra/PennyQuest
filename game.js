@@ -614,7 +614,23 @@
 
   const PACK_MASTERY_THRESHOLDS = [10, 50, 250, 1000];
   const PACK_MASTERY_NAMES = ["Familiar", "Specialist", "Expert", "Raymond Certified"];
-  const PACK_TRAINING_COSTS = [5, 15, 50, 150];
+  const PACK_TRAINING_BASE_COSTS = [5, 15, 50, 150];
+  // Pack training improves value and discounts, so its payoff grows with the
+  // sticker price. Use a logarithmic multiplier: a Smudge Pack costs 4,000x a
+  // Lucky Stars pack, but training it only costs about 5x as much. Red Packs
+  // use their debt cash-out value so their separate currency compares fairly.
+  function packTrainingCashPrice(key) {
+    const pack = PACKS[key];
+    if (!pack) return ROLL_COST;
+    return pack.currency === "red" ? pack.cost * CASH_OUT_RATE : pack.cost;
+  }
+  function packTrainingCost(key, level) {
+    const base = PACK_TRAINING_BASE_COSTS[Math.max(0, Math.floor(level))];
+    if (!base) return 0;
+    const multiplier = Math.max(0.8, Math.min(5, 1 + Math.log10(packTrainingCashPrice(key) / ROLL_COST)));
+    const raw = base * multiplier;
+    return raw >= 25 ? Math.max(5, Math.round(raw / 5) * 5) : Math.max(1, Math.round(raw));
+  }
   // Shipping boxes buy in bulk. Each BOX stack unlocks the next tier, so the
   // upgrade keeps paying off instead of being a one-and-done purchase.
   const BOX_BULK_TIERS = [10, 20, 50, 100];
@@ -1887,7 +1903,7 @@
   }
   function normalizePackMasteryInvestments(value) {
     const source = value && typeof value === "object" ? value : {};
-    return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.min(PACK_TRAINING_COSTS.length, Math.floor(Number(source[key]) || 0)))]));
+    return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.min(PACK_TRAINING_BASE_COSTS.length, Math.floor(Number(source[key]) || 0)))]));
   }
   function packMasteryUpgradeLevel(key) {
     if (typeof G === "undefined") return 0;
@@ -1900,7 +1916,7 @@
   }
   function packMasteryInvestmentLevel(key) {
     if (typeof G === "undefined") return 0;
-    return Math.max(0, Math.min(PACK_TRAINING_COSTS.length, Number(G.packMasteryInvestments && G.packMasteryInvestments[key]) || 0));
+    return Math.max(0, Math.min(PACK_TRAINING_BASE_COSTS.length, Number(G.packMasteryInvestments && G.packMasteryInvestments[key]) || 0));
   }
   function packMasteryLevel(key) {
     return earnedPackMasteryLevel(key) + packMasteryInvestmentLevel(key);
@@ -1968,7 +1984,7 @@
     if (!PACKS[key]) return;
     G.packMasteryInvestments = normalizePackMasteryInvestments(G.packMasteryInvestments);
     const level = packMasteryInvestmentLevel(key);
-    const cost = PACK_TRAINING_COSTS[level];
+    const cost = packTrainingCost(key, level);
     if (!cost || G.packMasteryPoints < cost) return;
     G.packMasteryPoints -= cost;
     G.packMasteryInvestments[key] = level + 1;
@@ -3116,10 +3132,7 @@
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
         <div class="tree-screen">
-          <header class="tree-screen-head pixel-border">
          
-            <div id="tree-week-stamp"></div>
-          </header>
           <div class="tree-workspace">
             <aside class="tree-sidebar pixel-border"><div class="tree-sidebar-title">CATEGORIES</div><nav id="tree-category-tabs"></nav></aside>
             <section id="tree-category-panel" class="tree-category-panel pixel-border"></section>
@@ -3148,7 +3161,6 @@
   function renderTree() {
     const scr = screensCtl.screens.run; if (!scr || !scr.container) return;
     const el = scr.container.el;
-    el.querySelector("#tree-week-stamp").innerHTML = `<b>WEEK ${G.week}</b><span>DAY ${G.day}/${DAYS_PER_WEEK}</span>`;
     const owned = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
     const ownedInBranches = (branches) => Object.keys(owned)
       .filter((key) => owned[key] > 0 && branches.includes(PACK_MASTERY_UPGRADES[key].branch || "automation")).length;
@@ -4383,13 +4395,15 @@
     const earned = earnedPackMasteryLevel(key);
     const trained = packMasteryInvestmentLevel(key);
     const effective = packMasteryLevel(key);
-    const nextCost = PACK_TRAINING_COSTS[trained];
+    const nextCost = packTrainingCost(key, trained);
     const fixedDistribution = key === "certified" || key === "lawsuit";
     const selectors = Object.keys(PACKS).map((packKey) => {
       const candidate = PACKS[packKey];
       const usable = available.includes(packKey);
+      const candidateLevel = packMasteryInvestmentLevel(packKey);
+      const candidateCost = packTrainingCost(packKey, candidateLevel);
       return `<button class="pack-training-pick ${packKey === key ? "selected" : ""}" data-training-pack="${packKey}" ${usable ? "" : "disabled"} style="--pack-a:${candidate.colors[0]};--pack-b:${candidate.colors[1]};">
-        ${packMiniIcon(packKey)}<span><b>${escapeHtml(candidate.name)}</b><small>${usable ? `${G.packs[packKey] || 0} owned · +${packMasteryInvestmentLevel(packKey)} trained` : `Unlocks week ${candidate.unlockWeek}`}</small></span>
+        ${packMiniIcon(packKey)}<span><b>${escapeHtml(candidate.name)}</b><small>${usable ? `${G.packs[packKey] || 0} owned · +${candidateLevel} trained${candidateCost ? ` · next ${candidateCost} MP` : " · maxed"}` : `Unlocks week ${candidate.unlockWeek}`}</small></span>
       </button>`;
     }).join("");
     root.innerHTML = `
@@ -6453,10 +6467,15 @@
     resetDailySupplies();
     G.draftOffers = [];
     G.draftPending = true;
-    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
+    // Must come after the week reset: calculateWeeklyGoal() takes the week as an
+    // argument but its run-term multiplier reads the live G.week through
+    // activeRunTerms(). Computed any earlier, a player who lost on week 3+ would
+    // start the new run with the old run's terms still active and a 25% harder
+    // week-1 goal than someone who lost on week 2.
+    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
@@ -6613,6 +6632,41 @@
     // re-run the active screen's show() so it renders the demo state.
     screensCtl.onStateChange(gsm.getState());
   }
+
+  // ==== TEST HOOK ===========================================================
+  // The whole game is one IIFE, so nothing inside it is reachable from a test.
+  // When window.PQ_TEST is set (only ever by the Jest harness, never by
+  // index.html), publish the pure-logic surface and a handle on G so the suite
+  // can exercise the real shipped code instead of grepping this file for
+  // substrings. No-op in the browser.
+  if (window.PQ_TEST) {
+    window.PQ_TEST.core = {
+      // state handle
+      G,
+      // constants
+      GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
+      UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
+      ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
+      FIRST_WEEK_GOAL, WEEKLY_GOAL_BASE, WEEKLY_GOAL_PER_WEEK, WEEKLY_GOAL_RATE,
+      PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
+      // economy
+      upgradeCost, calculateWeeklyGoal, weeklyRent, redPenniesOnReset,
+      finalPennyValue, redPennyValueMult, redDollarGain, packCost, packUnlocked,
+      // rolls
+      generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
+      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget,
+      // save/load
+      loadSave, saveNow, saveApi,
+      normalizeSavedPenny, normalizeContracts, normalizeContractStats,
+      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
+      normalizeAchievements, normalizePackInventory, normalizeWeekStats,
+      finiteNumber, escapeHtml,
+      // progression
+      resetRun, startOverAfterLoss,
+      RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
+    };
+  }
+  // ==== TEST HOOK END =======================================================
 
   renderTopbar(); renderTabs();
   finishBootSplash();

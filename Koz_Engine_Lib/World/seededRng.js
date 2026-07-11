@@ -27,17 +27,38 @@ function fnv1a(str) {
   }
 
 /**
+ * SplitMix32 finalizer — an avalanche mix that makes every input bit affect
+ * every output bit.
+ *
+ * xorshift32 does not diffuse its state in a single round, so seeding it with a
+ * raw counter leaves nearby seeds producing nearly identical first outputs
+ * (seed=1,2,3 all yielded ~0.9640 before this mix existed). Any caller that
+ * builds a fresh stream and takes only one or two values — a roll target, a
+ * slot index — would get a near-constant result instead of a random one.
+ * Mixing the seed up front gives the very first random() full entropy.
+ * @param {number} value - Raw seed
+ * @returns {number} Well-diffused 32-bit seed
+ */
+function mixSeed(value) {
+    let x = value >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 2246822507) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+    return (x ^ (x >>> 16)) >>> 0;
+  }
+
+/**
  * A random stream with its own state, derived from a base seed.
  */
 class SeededStream {
   /**
    * Creates a new SeededStream.
    * @param {number} seed - Base seed
-   * @param {number} [state] - Initial state (defaults to seed)
+   * @param {number} [state] - Initial state. When given, it is used verbatim so
+   *   a persisted state restores exactly; only a seed-derived state is mixed.
    */
   constructor(seed, state) {
       this._seed = (seed >>> 0) || DEFAULT_NONZERO_SEED;
-      this._state = (state !== undefined ? Number(state) : this._seed) >>> 0;
+      this._state = (state !== undefined ? Number(state) >>> 0 : mixSeed(this._seed));
       if (this._state === 0) this._state = DEFAULT_NONZERO_SEED;
     }
 

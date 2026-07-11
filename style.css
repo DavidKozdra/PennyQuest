@@ -2465,15 +2465,6 @@ body.large-text {
 
 /* ---- weekly build draft and pack mastery ---- */
 .tree-screen { width: min(70rem, calc(100% - 1.5rem)); margin: 1rem auto; color: #1a0f08; }
-.tree-screen-head { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 0.9rem 1rem; color: #f4e4bc; background: linear-gradient(135deg, #174a46, #0a2422); }
-.tree-screen-head span { color: #ffd166; font-family: "Press Start 2P", monospace; font-size: 0.44rem; }
-.tree-screen-head h1 { margin: 0.25rem 0 0; font-family: "Press Start 2P", monospace; font-size: 1.1rem; }
-.tree-screen-head p { margin: 0.35rem 0 0; color: #d5eee7; font-size: 1rem; }
-#tree-week-stamp { flex: 0 0 auto; text-align: right; }
-#tree-week-stamp b,
-#tree-week-stamp span { display: block; }
-#tree-week-stamp b { font-family: "Press Start 2P", monospace; font-size: 0.65rem; }
-#tree-week-stamp span { margin-top: 0.25rem; color: #f4e4bc; font-family: "VT323", monospace; font-size: 1rem; }
 .tree-workspace { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 0.75rem; align-items: start; margin-top: 0.75rem; }
 .tree-sidebar { overflow: hidden; color: #f4e4bc; background: #1a0f08; box-shadow: 0.25rem 0.25rem 0 #000; }
 .tree-sidebar-title { padding: 0.65rem; color: #ffd166; border-bottom: 0.14rem solid #000; background: #2a1a0f; font-family: "Press Start 2P", monospace; font-size: 0.48rem; }
@@ -2691,9 +2682,7 @@ button.copper-draft-card {
 
 @media (max-width: 700px) {
   .tree-screen { width: calc(100% - 0.75rem); margin: 0.5rem auto; }
-  .tree-screen-head,
   .tree-panel-head { align-items: flex-start; flex-direction: column; }
-  #tree-week-stamp { text-align: left; }
   .tree-workspace { grid-template-columns: 9rem minmax(0, 1fr); gap: 0.45rem; }
   #tree-category-tabs button { padding: 0.55rem 0.4rem; }
   #tree-category-tabs button span { font-size: 0.38rem; }
