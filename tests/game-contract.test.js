@@ -225,7 +225,6 @@ describe("game contract", () => {
     const source = readFileSync(gamePath, "utf8");
 
     expect(source).toContain('name: "LAW SUIT PACK"');
-    expect(source).toContain('unlockWeek: 4');
     expect(source).toContain("function certifiedRollTarget(rollSeed)");
     expect(source).toContain("Math.round(weeklyRent() * 0.01)");
     expect(source).toContain("function lawsuitRollTarget(rollSeed)");

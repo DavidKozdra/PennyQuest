@@ -162,3 +162,45 @@ describe("breakdown", () => {
     expect(b.best).toBeNull();
   });
 });
+
+describe("pack unlock schedule", () => {
+  test("each pack becomes available exactly on its unlock week", () => {
+    // Run terms can block packs (sealed_premium), so clear them to test the
+    // schedule itself rather than this run's modifiers.
+    core.G.runTerms = [];
+
+    for (const [key, pack] of Object.entries(core.PACKS)) {
+      const week = pack.unlockWeek;
+      core.G.week = week - 1;
+      const before = core.packUnlocked(key);
+      core.G.week = week;
+      const atUnlock = core.packUnlocked(key);
+
+      expect({ key, week, before: week > 1 ? before : false, atUnlock })
+        .toEqual({ key, week, before: false, atUnlock: true });
+    }
+  });
+
+  test("premium is buyable from week 1 and certified from week 4", () => {
+    core.G.runTerms = [];
+
+    core.G.week = 1;
+    expect(core.packUnlocked("premium")).toBe(true);
+    expect(core.packUnlocked("certified")).toBe(false);
+
+    core.G.week = 3;
+    expect(core.packUnlocked("certified")).toBe(false);
+
+    core.G.week = 4;
+    expect(core.packUnlocked("certified")).toBe(true);
+  });
+
+  test("the sealed_premium run term still blocks premium and certified", () => {
+    core.G.runTerms = ["sealed_premium"];
+    core.G.week = 5; // past both unlock weeks and past TERMS_START_WEEK
+
+    expect(core.packUnlocked("premium")).toBe(false);
+    expect(core.packUnlocked("certified")).toBe(false);
+    expect(core.packUnlocked("standard")).toBe(true);
+  });
+});

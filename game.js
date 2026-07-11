@@ -188,7 +188,7 @@
   const IR_FIRM_RATIO = 2.4;
   const IR_FIRM_UNLOCK_WEEK = 4;
 
-  const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 3+
+  const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 4+
   const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
@@ -416,12 +416,12 @@
       desc: "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
     },
     premium: {
-      name: "PREMIUM", cost: PREMIUM_COST, currency: "cash", size: 50, energy: CRACK_ENERGY, unlockWeek: 3,
+      name: "PREMIUM", cost: PREMIUM_COST, currency: "cash", size: 50, energy: CRACK_ENERGY, unlockWeek: 1,
       colors: ["#4b0082", "#c77dff"],
       desc: "Hand-picked mints. Good, not great.",
     },
     certified: {
-      name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 3,
+      name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
       colors: ["#005f46", "#00ff9d"],
       desc: "Wild certified distribution: 1% of the goal to 2,000 pennies; about 140 pennies on average early on.",
     },
