@@ -2640,8 +2640,6 @@
           <p> 
                       Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
 
-          An off duty police officer working as a task rabbit brought a gun to my house and made it clear … 
-
           Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
 
           Please be advised just by playing this game you edge everything closer to my death second by second as I age
@@ -4851,7 +4849,7 @@
   });
 
   const INTRO_LINES = [
-    { id: "l1", text: "Listen, kid. The government stopped printing pennies, and Raymond sees the whole table now.", nextId: "l2" },
+    { id: "l1", text: "Listen, kid. The government stopped printing pennies, I am gonna get on top of this the Copper market is about to explode", nextId: "l2" },
     { id: "l2", text: "Banks still give rolls out at face value. Inside those rolls are old copper cents worth more than one cent to the right buyer.", nextId: "l3" },
     { id: "l3", text: "You crack the rolls. I watch the copper market. Every week I set a haul goal. Miss it and the shortfall goes in the ledger.", nextId: "l4" },
     { id: "l4", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l5" }] },
