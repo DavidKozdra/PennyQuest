@@ -34,9 +34,18 @@ describe("game contract", () => {
 
     expect(intro).toContain("function skipIntro()");
     expect(intro).toContain("tw.close();");
-    expect(intro).toContain('skip.textContent = "SKIP CUTSCENE ⏭";');
-    expect(intro).toContain('skip.style.marginLeft = "auto";');
-    expect(intro).toContain('skip.addEventListener("click", skipIntro);');
+    expect(intro).toContain('id="intro-skip"');
+    expect(intro).toContain("SKIP CUTSCENE ⏭");
+    expect(intro).toContain("margin-left:auto");
+    expect(intro).toContain('s.el.querySelector("#intro-skip").addEventListener("click", skipIntro);');
+
+    // renderIntro() re-runs on every revealed character. A SKIP button rebuilt in
+    // that path is destroyed between mousedown and mouseup, so the browser never
+    // emits a click and the button only works once the line has finished typing.
+    // It must live in the static markup and be wired once, in create().
+    const render = intro.slice(intro.indexOf("function renderIntro()"));
+    expect(render).not.toContain("intro-skip");
+    expect(render).toContain('el.querySelector("#intro-actions")');
   });
 
   test("full restart clears permanent progress while run reset retains it", () => {

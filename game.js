@@ -6453,13 +6453,20 @@
               <div style="flex:1;min-width:13.75rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">RAYMOND THE BEAR</div>
                 <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
-                <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;align-items:center;width:100%;"></div>
+                <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;align-items:center;width:100%;">
+                  <div id="intro-actions" style="display:flex;gap:0.625rem;flex-wrap:wrap;align-items:center;"></div>
+                  <button id="intro-skip" type="button" aria-label="Skip Raymond's opening cutscene" style="margin-left:auto;background:#1a0f08;color:#f4e4bc;">SKIP CUTSCENE ⏭</button>
+                </div>
                 <div style="margin-top:0.625rem;font-size:0.875rem;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
               </div>
             </div>
           </div>
         </div>`;
       paintIcons(s.el);
+      // Wired once, and never re-created: renderIntro() runs on every revealed
+      // character, and a button rebuilt between mousedown and mouseup never emits
+      // a click, so a rebuilt SKIP only worked once the line had finished typing.
+      s.el.querySelector("#intro-skip").addEventListener("click", skipIntro);
       return s;
     },
     show() { renderIntro(); },
@@ -6500,7 +6507,9 @@
       ? `<strong style="font-family:'Press Start 2P';font-size:0.875rem;">“${snap.visibleText}”</strong>`
       : `“${snap.visibleText}”<span class="cursor">&nbsp;</span>`;
 
-    const btns = el.querySelector("#intro-buttons");
+    // Only the line-advance controls churn per character. The SKIP button lives in
+    // the static markup so it stays clickable while Raymond is still talking.
+    const btns = el.querySelector("#intro-actions");
     btns.innerHTML = "";
     if (!snap.isFullyTyped) {
       const b = document.createElement("button");
@@ -6524,16 +6533,6 @@
       b.addEventListener("click", () => { tw.advance(); play("pop"); });
       btns.appendChild(b);
     }
-    const skip = document.createElement("button");
-    skip.id = "intro-skip";
-    skip.type = "button";
-    skip.textContent = "SKIP CUTSCENE ⏭";
-    skip.setAttribute("aria-label", "Skip Raymond's opening cutscene");
-    skip.style.marginLeft = "auto";
-    skip.style.background = "#1a0f08";
-    skip.style.color = "#f4e4bc";
-    skip.addEventListener("click", skipIntro);
-    btns.appendChild(skip);
   }
   tw.onChange(() => { if (gsm.is("intro")) renderIntro(); });
 
