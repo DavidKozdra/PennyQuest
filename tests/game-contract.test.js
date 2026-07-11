@@ -16,6 +16,18 @@ describe("game contract", () => {
     expect(result.stderr).toBe("");
   });
 
+  test("Raymond intro is reachable on first launch and every full restart", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));
+
+    expect(source).toContain('["menu", "intro"].concat(TABS.map(tabState), "lost")');
+    expect(source).toContain('if (hasSave) { gsm.setState("counter"); return; }');
+    expect(fullRestart).toContain('G.settings.tutorialSeen = false;');
+    expect(fullRestart).toContain('gsm.setState("intro");');
+    expect(fullRestart).toContain("startIntro();");
+    expect(fullRestart).not.toContain('gsm.setState("counter");');
+  });
+
   test("five-week Raymond duel is wired into week-end progression", () => {
     const source = readFileSync(gamePath, "utf8");
 
@@ -38,7 +50,7 @@ describe("game contract", () => {
   test("market is available through the shop tab instead of the main tab row", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain('const TABS = ["COUNTER", "RUN", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
+    expect(source).toContain('const TABS = ["COUNTER", "TREE", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
     expect(source).toContain('["market", "MARKET"]');
     expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
   });
@@ -177,6 +189,16 @@ describe("game contract", () => {
     expect(source).toContain('id="train-selected-pack"');
   });
 
+  test("collection sections render as a side navigation workspace", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain('class="collection-workspace"');
+    expect(source).toContain('class="collection-sidebar pixel-border"');
+    expect(source).toContain('class="collection-side-tabs"');
+    expect(source).toContain('class="collection-panel"');
+    expect(source).toContain('b.className = collectionTab === key ? "active" : "";');
+  });
+
   test("weekly Copper Draft offers three choices and stacks run perks", () => {
     const source = readFileSync(gamePath, "utf8");
 
@@ -188,15 +210,17 @@ describe("game contract", () => {
     expect(source).toContain("showCopperDraft(() => showCrewUnlockCutscene");
   });
 
-  test("run terms and drafted build live on the dedicated Run screen", () => {
+  test("run systems live in a categorized unlock Tree screen", () => {
     const source = readFileSync(gamePath, "utf8");
     const counterMarkup = source.slice(source.indexOf('// ---- COUNTER screen ----'), source.indexOf('const TUTORIAL_STEPS'));
 
     expect(source).toContain('screensCtl.registerScreen("run"');
-    expect(source).toContain('function renderRun()');
-    expect(source).toContain('id="run-terms-panel"');
-    expect(source).toContain('id="run-build-panel"');
-    expect(source).toContain('id="run-mastery-panel"');
+    expect(source).toContain('function renderTree()');
+    expect(source).toContain('class="tree-workspace"');
+    expect(source).toContain('id="tree-category-tabs"');
+    expect(source).toContain('id="tree-category-panel"');
+    expect(source).toContain('function renderSupplyTree(root)');
+    expect(source).toContain('function renderMasteryTree(root)');
     expect(counterMarkup).not.toContain('id="run-terms"');
     expect(counterMarkup).not.toContain('id="run-build"');
   });

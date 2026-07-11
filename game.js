@@ -2233,7 +2233,8 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "RUN", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
+  const TABS = ["COUNTER", "TREE", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
+  const tabState = (label) => label === "TREE" ? "run" : label.toLowerCase();
   const MENU_TRANSLATIONS = {
     en: {
       name: "English",
@@ -2387,7 +2388,7 @@
     for (const t of TABS) {
       if (t === "CREW" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
-      const state = t.toLowerCase();
+      const state = tabState(t);
       b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
       b.type = "button";
       b.setAttribute("role", "tab");
@@ -2480,7 +2481,6 @@
     play("pop");
     if (!confirm("Restart from the beginning? This overwrites the current run. Settings are kept.")) return;
     startOverAfterLoss();
-    hasSave = true;
   }
 
   function showCreditsModal() {
@@ -2546,23 +2546,33 @@
     }));
   }
 
-  // ---- RUN strategy screen ----
+  // ---- TREE unlock screen ----
+  const TREE_CATEGORIES = [
+    ["draft", "COPPER DRAFT"],
+    ["supplies", "SUPPLY TREE"],
+    ["mastery", "PACK TREE"],
+    ["clauses", "RUN CLAUSES"],
+  ];
+  let treeCategory = "draft";
+
   screensCtl.registerScreen("run", {
     validStates: ["run"],
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div class="run-screen">
-          <header class="run-screen-head pixel-border">
-            <div><span>RAYMOND FILE #${Date.now().toString(36).slice(-5).toUpperCase()}</span><h1>RUN STRATEGY</h1></div>
-            <div id="run-week-stamp"></div>
+        <div class="tree-screen">
+          <header class="tree-screen-head pixel-border">
+            <div><span>RAYMOND UNLOCK NETWORK</span><h1>TREE</h1><p>Trace every permit, supply, pack system, and clause in this run.</p></div>
+            <div id="tree-week-stamp"></div>
           </header>
-          <section id="run-terms-panel" class="run-panel"></section>
-          <section id="run-build-panel" class="run-panel"></section>
-          <section id="run-supplies-panel" class="run-panel"></section>
-          <section id="run-mastery-panel" class="run-panel"></section>
+          <div class="tree-workspace">
+            <aside class="tree-sidebar pixel-border"><div class="tree-sidebar-title">CATEGORIES</div><nav id="tree-category-tabs"></nav></aside>
+            <section id="tree-category-panel" class="tree-category-panel pixel-border"></section>
+          </div>
         </div>`;
       s.el.addEventListener("click", (event) => {
+        const categoryButton = event.target.closest("[data-tree-category]");
+        if (categoryButton) { treeCategory = categoryButton.dataset.treeCategory; play("pop"); renderTree(); return; }
         if (event.target.closest("#btn-run-draft")) showCopperDraft();
         const supplyButton = event.target.closest("[data-supply-upgrade]");
         if (supplyButton) buySupplyUpgrade(supplyButton.dataset.supplyUpgrade);
@@ -2571,73 +2581,80 @@
       });
       return s;
     },
-    show() { renderRun(); },
+    show() { renderTree(); },
   });
 
-  function renderRun() {
+  function treeNode(state, eyebrow, name, desc, action, attrs = "") {
+    return `<article class="unlock-node ${state}" ${attrs}><span class="unlock-node-state">${state === "owned" ? "UNLOCKED" : state === "available" ? "AVAILABLE" : "LOCKED"}</span><small>${escapeHtml(eyebrow)}</small><b>${escapeHtml(name)}</b><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
+  }
+
+  function renderTree() {
     const scr = screensCtl.screens.run; if (!scr || !scr.container) return;
     const el = scr.container.el;
-    el.querySelector("#run-week-stamp").innerHTML = `<b>WEEK ${G.week}</b><span>DAY ${G.day}/${DAYS_PER_WEEK}</span>`;
+    el.querySelector("#tree-week-stamp").innerHTML = `<b>WEEK ${G.week}</b><span>DAY ${G.day}/${DAYS_PER_WEEK}</span>`;
+    const counts = {
+      draft: Object.values(normalizeRunPerks(G.runPerks)).filter((level) => level > 0).length,
+      supplies: Object.values(normalizeSupplyUpgrades(G.supplyUpgrades)).filter((level) => level > 0).length,
+      mastery: Object.values(normalizePackMasteryUpgrades(G.packMasteryUpgrades)).filter((level) => level > 0).length,
+      clauses: activeRunTerms().length,
+    };
+    el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, label]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${label}</span><b>${counts[key]}</b></button>`).join("");
+    const panel = el.querySelector("#tree-category-panel");
+    if (treeCategory === "supplies") renderSupplyTree(panel);
+    else if (treeCategory === "mastery") renderMasteryTree(panel);
+    else if (treeCategory === "clauses") renderClauseTree(panel);
+    else renderDraftTree(panel);
+  }
 
-    const activeTerms = activeRunTerms();
-    const termsPanel = el.querySelector("#run-terms-panel");
-    if (activeTerms.length) {
-      termsPanel.innerHTML = `<div class="run-panel-head"><div><span>RAYMOND'S CLAUSES</span><h2>${activeTerms.length} TERMS ACTIVE</h2></div><small>These rules remain for the run.</small></div>
-        <div class="run-term-grid">${activeTerms.map((key) => {
-          const term = RUN_TERM_DEFS[key];
-          return `<article class="run-term-card ${term.bad ? "bad" : "good"}"><span>${term.bad ? "PRESSURE" : "ANGLE"}</span><b>${escapeHtml(term.name)}</b><p>${escapeHtml(term.desc)}</p></article>`;
-        }).join("")}</div>`;
-    } else {
-      const weeksLeft = Math.max(1, TERMS_START_WEEK - G.week);
-      termsPanel.innerHTML = `<div class="run-panel-head"><div><span>RAYMOND'S CLAUSES</span><h2>FILED WEEK ${TERMS_START_WEEK}</h2></div><small>${weeksLeft === 1 ? "Arrive next week" : `Arrive in ${weeksLeft} weeks`}</small></div>
-        <div class="run-locked-notice"><b>NO CLAUSES YET</b><p>Raymond is still rewriting the parts where everything becomes your fault.</p></div>`;
-    }
+  function treeHeader(kicker, title, copy, currency = "") {
+    return `<header class="tree-panel-head"><div><span>${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2><p>${escapeHtml(copy)}</p></div>${currency ? `<strong>${escapeHtml(currency)}</strong>` : ""}</header>`;
+  }
 
-    const buildPicks = Object.entries(normalizeRunPerks(G.runPerks)).filter((entry) => entry[1] > 0);
-    el.querySelector("#run-build-panel").innerHTML = `
-      <div class="run-panel-head"><div><span>COPPER DRAFT</span><h2>YOUR BUILD</h2></div>${G.draftPending ? `<button id="btn-run-draft">CHOOSE WEEK ${G.week} PERMIT</button>` : `<small>Next permit after Raymond's weekly cut</small>`}</div>
-      <div class="run-permit-list">${buildPicks.length ? buildPicks.map(([key, level]) => {
-        const perk = COPPER_DRAFT_DEFS[key];
-        return `<article><span>${escapeHtml(perk.tag)}</span><div><b>${escapeHtml(perk.name)}</b><p>${escapeHtml(perk.desc)}</p></div><strong>×${level}</strong></article>`;
-      }).join("") : `<div class="run-empty-build"><b>NO PERMITS</b><p>Choose a permit to give this run a direction.</p></div>`}</div>`;
+  function renderDraftTree(root) {
+    const perks = normalizeRunPerks(G.runPerks);
+    const nodes = Object.entries(COPPER_DRAFT_DEFS).map(([key, perk]) => {
+      const level = perks[key] || 0;
+      return treeNode(level ? "owned" : G.draftPending ? "available" : "locked", perk.tag, `${perk.name}${level ? ` ×${level}` : ""}`, perk.desc, "");
+    }).join("");
+    root.innerHTML = `${treeHeader("WEEKLY ROUTE", "COPPER DRAFT TREE", "Choose one of three permits each week. Owned permits stack into the current run.", `WEEK ${G.week}`)}
+      <div class="unlock-tree-root owned"><b>RAYMOND'S PERMIT DESK</b><span>${G.draftPending ? "A choice is waiting" : "Filed for this week"}</span>${G.draftPending ? `<button id="btn-run-draft">CHOOSE PERMIT</button>` : ""}</div>
+      <div class="unlock-tree-grid branch-grid">${nodes}</div>`;
+  }
 
+  function renderSupplyTree(root) {
     G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
-    const supplyRows = Object.keys(SUPPLY_UPGRADE_DEFS).map((key) => {
-      const def = SUPPLY_UPGRADE_DEFS[key];
+    const nodes = Object.entries(SUPPLY_UPGRADE_DEFS).map(([key, def]) => {
       const level = supplyUpgradeLevel(key);
-      const owned = def.max && level >= def.max;
       const unlocked = supplyUpgradeUnlocked(key);
+      const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
-      const lockedText = def.requires
-        ? `Needs ${def.requires.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(", ")}`
-        : def.requiresAny
-          ? `Needs ${def.requiresAny.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" or ")}`
-          : "";
-      const label = owned ? "OWNED" : !unlocked ? "LOCKED" : fmt$(cost);
-      return `<article data-run-supply-key="${key}" class="${unlocked ? "" : "locked"}"><span>${escapeHtml(def.tag)}</span><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? def.desc : lockedText)}</p></div><button data-supply-upgrade="${key}" ${owned || !unlocked || G.cash < cost ? "disabled" : ""}>${label}</button></article>`;
+      const needs = def.requires ? def.requires.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" + ") : def.requiresAny ? def.requiresAny.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" or ") : "Starts at Raymond's counter";
+      const state = level ? "owned" : unlocked ? "available" : "locked";
+      const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${maxed ? "OWNED" : fmt$(cost)}</button>`;
+      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${needs}`, action, `data-run-supply-key="${key}"`);
     }).join("");
-    el.querySelector("#run-supplies-panel").innerHTML = `
-      <div class="run-panel-head"><div><span>SHOP BRANCH</span><h2>SUPPLY SCALING</h2></div><small>Cups, refills and glizzies change what Raymond sells in the shop.</small></div>
-      <div class="run-permit-list run-supply-list">${supplyRows}</div>`;
+    root.innerHTML = `${treeHeader("CASH BRANCH", "SUPPLY UNLOCK TREE", "Follow prerequisite lines to expand cups, capacity, glizzies, and Raymond's industrial appetite.", fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid">${nodes}</div>`;
+  }
 
-    const masteryRows = Object.keys(PACKS).map((key) => {
-      const opened = Math.max(0, Number(G.packMastery && G.packMastery[key]) || 0);
-      const level = earnedPackMasteryLevel(key);
-      const trained = packMasteryInvestmentLevel(key);
-      const next = PACK_MASTERY_THRESHOLDS[level];
-      const previous = level ? PACK_MASTERY_THRESHOLDS[level - 1] : 0;
-      const pct = next ? Math.min(100, ((opened - previous) / (next - previous)) * 100) : 100;
-      return `<div class="run-mastery-row"><div><b>${escapeHtml(PACKS[key].name)}</b><small>${level ? PACK_MASTERY_NAMES[level - 1] : "Untrained"}${trained ? ` · +${trained} trained` : ""}</small></div><div class="run-mastery-track"><i><span style="width:${pct}%"></span></i><small>${next ? `${opened}/${next}` : `${opened} opened · max`}</small></div><strong>${level}+${trained}</strong></div>`;
-    }).join("");
+  function renderMasteryTree(root) {
     G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
-    const tree = Object.keys(PACK_MASTERY_UPGRADES).map((key) => {
-      const def = PACK_MASTERY_UPGRADES[key];
+    const nodes = Object.entries(PACK_MASTERY_UPGRADES).map(([key, def]) => {
       const level = packMasteryUpgradeLevel(key);
-      const locked = def.requires && packMasteryUpgradeLevel(def.requires) <= 0;
-      const maxed = def.max && level >= def.max;
-      return `<article class="mastery-tree-node ${locked ? "locked" : ""}"><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(locked ? `Needs ${PACK_MASTERY_UPGRADES[def.requires].name}` : def.desc)}</p></div><button data-mastery-upgrade="${key}" ${locked || maxed || G.packMasteryPoints < def.cost ? "disabled" : ""}>${maxed ? "OWNED" : `${def.cost} MP`}</button></article>`;
+      const locked = !!def.requires && packMasteryUpgradeLevel(def.requires) <= 0;
+      const maxed = !!def.max && level >= def.max;
+      const state = level ? "owned" : locked ? "locked" : "available";
+      const need = locked ? `Requires ${PACK_MASTERY_UPGRADES[def.requires].name}. ` : "";
+      const action = `<button data-mastery-upgrade="${key}" ${locked || maxed || G.packMasteryPoints < def.cost ? "disabled" : ""}>${maxed ? "OWNED" : `${def.cost} MP`}</button>`;
+      return treeNode(state, "PACK SYSTEM", `${def.name}${level ? ` [${level}]` : ""}`, `${need}${def.desc}`, action);
     }).join("");
-    el.querySelector("#run-mastery-panel").innerHTML = `<div class="run-panel-head"><div><span>PERMANENT PROGRESS</span><h2>PACK MASTERY · ${G.packMasteryPoints} MP</h2></div><small>Every pack opened earns 1 MP. Spend it on the pack tree.</small></div><div class="mastery-tree">${tree}</div><div class="run-mastery-list">${masteryRows}</div>`;
+    root.innerHTML = `${treeHeader("PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs. Every node unlocks the next system in the chain.", `${G.packMasteryPoints} MP`)}<div class="unlock-tree-grid mastery-chain">${nodes}</div>`;
+  }
+
+  function renderClauseTree(root) {
+    const active = new Set(activeRunTerms());
+    const available = G.week >= TERMS_START_WEEK;
+    const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? "PRESSURE" : "ANGLE", term.name, active.has(key) ? term.desc : available ? "Not filed in this run." : `Unlocks week ${TERMS_START_WEEK}.`, "")).join("");
+    root.innerHTML = `${treeHeader("RUN RULES", "RAYMOND'S CLAUSE TREE", "Three clauses are filed into each run. Green angles help; red pressure changes the rules against you.", `${active.size}/3 ACTIVE`)}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
   }
 
   // ---- COUNTER screen ----
@@ -3488,10 +3505,13 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div class="table-bg" style="padding:0.875rem;min-height:70vh;">
-          <div style="max-width:61.25rem;margin:0 auto;">
-            <div id="collection-tabs" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div>
-            <div id="collection-panel"></div>
+        <div class="table-bg collection-screen">
+          <div class="collection-workspace">
+            <aside class="collection-sidebar pixel-border" aria-label="Collection sections">
+              <div class="collection-sidebar-head"><span>RAYMOND'S</span><b>COLLECTION</b></div>
+              <nav id="collection-tabs" class="collection-side-tabs" aria-label="Collection sections"></nav>
+            </aside>
+            <div id="collection-panel" class="collection-panel"></div>
           </div>
         </div>`;
       return s;
@@ -3518,8 +3538,9 @@
     for (const [key, label] of tabs) {
       const b = document.createElement("button");
       b.textContent = label;
-      b.style.background = collectionTab === key ? "var(--accent)" : "var(--paper)";
-      b.style.color = collectionTab === key ? "white" : "#1a0f08";
+      b.type = "button";
+      b.className = collectionTab === key ? "active" : "";
+      b.setAttribute("aria-current", collectionTab === key ? "page" : "false");
       b.addEventListener("click", () => { collectionTab = key; play("pop"); renderCollection(); });
       tabRoot.appendChild(b);
     }
@@ -3808,8 +3829,10 @@
   function goToSupplyUpgrade(key) {
     const targetKey = SUPPLY_UPGRADE_DEFS[key] ? key : "koontzCups";
     play("pop");
+    treeCategory = "supplies";
     gsm.setState("run");
     requestAnimationFrame(() => {
+      renderTree();
       const target = document.querySelector(`[data-run-supply-key="${targetKey}"]`);
       if (!target) return;
       target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -4755,7 +4778,7 @@
   function refreshAll() {
     renderTopbar(); renderTabs();
     if (gsm.is("counter")) renderCounter();
-    if (gsm.is("run")) renderRun();
+    if (gsm.is("run")) renderTree();
     if (gsm.is("open")) renderOpen();
     if (gsm.is("collection")) renderCollection();
     if (gsm.is("shop")) renderShop();
@@ -5550,10 +5573,12 @@
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
     G.settings = settings;
+    G.settings.tutorialSeen = false;
     play("thud");
     scheduleSave();
-    gsm.setState("counter");
-    refreshAll();
+    hasSave = true;
+    gsm.setState("intro");
+    startIntro();
   }
 
   const QUOTES = [
@@ -5650,8 +5675,9 @@
   ensureContracts(false);
   applySettings();
   gsm.setState("menu");
-  // After boot, tabs move freely between the menu and main screens; intro is one-way.
-  gsm.setTransitionRules({ "*": ["menu"].concat(TABS.map((t) => t.toLowerCase()), "lost") });
+  // Intro must remain a legal destination for first launch and every full restart.
+  // No normal navigation control targets it, so it is still effectively one-way.
+  gsm.setTransitionRules({ "*": ["menu", "intro"].concat(TABS.map(tabState), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,
