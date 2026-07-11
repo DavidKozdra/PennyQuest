@@ -1104,6 +1104,7 @@ body[data-state="menu"] .tabrow {
 /* Censor bar. The name is never in the DOM, so there is nothing to select,
    copy, or read out of view-source. */
 .redacted {
+  text-align: center;
   display: inline-block;
   vertical-align: baseline;
   width: 7.5rem;
@@ -1114,7 +1115,29 @@ body[data-state="menu"] .tabrow {
   cursor: not-allowed;
   user-select: none;
   -webkit-user-select: none;
+  color:white;
+  animation: blink 3s infinite;
 }
+
+@keyframes blink {
+  0% {
+    color: rgba(255,255,255,.3);
+
+  background: #14100c;
+  }
+  50% {
+
+    color: rgba(255,255,255,.5);
+
+  background: #14100c;
+  }
+  100% {
+    color: rgba(255,255,255,.9999);
+
+  background: #14100c;
+  }
+}
+
 .language-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

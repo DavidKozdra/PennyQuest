@@ -290,9 +290,19 @@ describe("game contract", () => {
     expect(source).toContain('id="tree-category-tabs"');
     expect(source).toContain('id="tree-category-panel"');
     expect(source).toContain('function renderSupplyTree(root)');
-    expect(source).toContain('function renderMasteryTree(root)');
+    expect(source).toContain('function renderMasteryTree(root, only, header)');
     expect(counterMarkup).not.toContain('id="run-terms"');
     expect(counterMarkup).not.toContain('id="run-build"');
+  });
+
+  test("the market manipulation branch gets its own tree tab", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain('["market", "MARKET"]');
+    expect(source).toContain('treeCategory === "market"');
+    // Every mastery branch must be reachable from some tab, or its nodes render nowhere.
+    const branches = [...source.matchAll(/branch: "(\w+)"/g)].map((m) => m[1]);
+    expect(new Set(branches)).toEqual(new Set(["automation", "red", "market"]));
   });
 
   test("saved contracts are normalized and their strings are escaped at render", () => {

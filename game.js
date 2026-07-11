@@ -655,7 +655,7 @@
     smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100, requires: "coffeeRaymond6", desc: "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.", branch: "market", tier: "C.2", smudgeGlizzy: true },
     irFriends: { name: "I HAVE FRIENDS IN IR", cost: 250, requiresAll: ["freeCoffee", "hideSupply"], desc: "Market actions are half off the first time you press them each day.", branch: "market", tier: "A.3", marketFirstDiscount: 0.5 },
     marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "irFriends", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "B.3", marketBet: true },
-    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "marketSetPrice", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a smudge token.", branch: "market", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
+    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "marketSetPrice", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a Smudge Mark penny.", branch: "market", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
     glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"], desc: "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.", branch: "market", tier: "C.4", glizzyChain: true },
   };
 
@@ -1024,7 +1024,6 @@
     redDrinkBonusLastGranted: { week: 0, day: 0 },
     freeCoffeeLastGranted: { week: 0, day: 0 },
     smudgeLastSeen: { week: 0, day: 0 },
-    smudgeTokens: 0,
     glizzyCredits: 0,
     marketSupplyHidden: false,
     marketDirectionBet: null,
@@ -1110,7 +1109,6 @@
           redDrinkBonusLastGranted: G.redDrinkBonusLastGranted,
           freeCoffeeLastGranted: G.freeCoffeeLastGranted,
           smudgeLastSeen: G.smudgeLastSeen,
-          smudgeTokens: G.smudgeTokens,
           glizzyCredits: G.glizzyCredits,
           marketSupplyHidden: G.marketSupplyHidden,
           marketDirectionBet: G.marketDirectionBet,
@@ -1292,7 +1290,6 @@
       G.redDrinkBonusLastGranted = Object.assign({ week: 0, day: 0 }, data.redDrinkBonusLastGranted || {});
       G.freeCoffeeLastGranted = Object.assign({ week: 0, day: 0 }, data.freeCoffeeLastGranted || {});
       G.smudgeLastSeen = Object.assign({ week: 0, day: 0 }, data.smudgeLastSeen || {});
-      G.smudgeTokens = Math.max(0, Math.floor(Number(data.smudgeTokens) || 0));
       G.glizzyCredits = Math.max(0, Math.floor(Number(data.glizzyCredits) || 0));
       G.marketSupplyHidden = !!data.marketSupplyHidden;
       G.marketDirectionBet = data.marketDirectionBet && typeof data.marketDirectionBet === "object" ? data.marketDirectionBet : null;
@@ -2567,7 +2564,7 @@
     G.energy = normalizeEnergy(G.energy + heal);
     if (G.energy <= before) return false;
     if (!ignoreDailyLimit) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
-    awardSmudgeToken("coffee");
+    awardSmudgePenny("coffee");
     play("buy");
     toast(`${icon("drink")} Free coffee${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
     scheduleSave();
@@ -2581,7 +2578,7 @@
     const before = G.energy;
     G.energy = normalizeEnergy(G.energy + drinkEnergy(HALF_DRINK));
     if (G.energy <= before) return false;
-    awardSmudgeToken("beer boy");
+    awardSmudgePenny("beer boy");
     toast(`${icon("drink")} DRINK DRINK DRINK — Beer Boy pours you one: +${G.energy - before}${icon("energy")}`, { html: true });
     return true;
   }
@@ -2606,9 +2603,10 @@
   // the SMUDGE_COMPANION_BONUS never applies and it prices at its own base.
   function awardSmudgePenny(source) {
     if (!packMasteryUpgradeHas("suedForGlizzies")) return false;
-    const penny = generateRoll(`smudge-${Date.now()}-${Math.floor(Math.random() * 1e9)}`, G.upgrades, "smudge")[0];
-    const got = collectPenny(penny);
-    if (source) toast(`${icon("drink")} Smudge Mark from ${source} — ${fmt$(got.value)}.`, { html: true });
+    // Index 0 of a smudge pack is a guaranteed Smudge Mark (index < SMUDGE_GUARANTEED).
+    const seed = rollRng.int(1, 2 ** 31 - 1);
+    const kept = collectPenny(generatePenny(seed, 0, G.upgrades, false, "smudge"));
+    if (source) toast(`${icon("drink")} Smudge Mark from ${source} — ${fmt$(kept.value)}.`, { html: true });
     return true;
   }
   function maybeAutoCoffee(source) {
@@ -3036,14 +3034,15 @@
           Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
 
           Please be advised just by playing this game you edge everything closer to my death second by second as I age
-
+ </p>
+   <p> 
           For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
 
           Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
 
           </p>
 
-          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"></span></p>
+          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
           <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
          
         </div>
@@ -3097,6 +3096,7 @@
     ["draft", "COPPER DRAFT"],
     ["supplies", "SUPPLY TREE"],
     ["mastery", "PACK TREE"],
+    ["market", "MARKET"],
     ["industry", "INDUSTRY"],
     ["clauses", "RUN CLAUSES"],
   ];
@@ -3141,17 +3141,22 @@
     const scr = screensCtl.screens.run; if (!scr || !scr.container) return;
     const el = scr.container.el;
     el.querySelector("#tree-week-stamp").innerHTML = `<b>WEEK ${G.week}</b><span>DAY ${G.day}/${DAYS_PER_WEEK}</span>`;
+    const owned = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
+    const ownedInBranches = (branches) => Object.keys(owned)
+      .filter((key) => owned[key] > 0 && branches.includes(PACK_MASTERY_UPGRADES[key].branch || "automation")).length;
     const counts = {
       draft: Object.values(normalizeRunPerks(G.runPerks)).filter((level) => level > 0).length,
       supplies: Object.values(normalizeSupplyUpgrades(G.supplyUpgrades)).filter((level) => level > 0).length,
-      mastery: Object.values(normalizePackMasteryUpgrades(G.packMasteryUpgrades)).filter((level) => level > 0).length,
+      mastery: ownedInBranches(["automation", "red"]),
+      market: ownedInBranches(["market"]),
       industry: Object.values(normalizeIndustryUpgrades(G.industryUpgrades)).filter((level) => level > 0).length,
       clauses: activeRunTerms().length,
     };
     el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, label]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${label}</span><b>${counts[key]}</b></button>`).join("");
     const panel = el.querySelector("#tree-category-panel");
     if (treeCategory === "supplies") renderSupplyTree(panel);
-    else if (treeCategory === "mastery") renderMasteryTree(panel);
+    else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation", "red"]);
+    else if (treeCategory === "market") renderMasteryTree(panel, ["market"], ["PERMANENT BRANCH", "MARKET MANIPULATION TREE", "Press releases, coffee leverage, the copper desk, and the glizzy economics that follow."]);
     else if (treeCategory === "industry") renderIndustryTree(panel);
     else if (treeCategory === "clauses") renderClauseTree(panel);
     else renderDraftTree(panel);
@@ -3211,7 +3216,22 @@
       <div class="industry-tree-map">${nodes}</div>`;
   }
 
-  function renderMasteryTree(root) {
+  // Tier codes carry the tree's shape: the letter is the lane (A/B/C run in
+  // parallel) and the trailing number is the depth (A -> A.2 -> A.3 -> A.4).
+  // Turning them into grid coordinates is what makes the tree render as a tree
+  // instead of one long column.
+  const MASTERY_LANES = ["A", "B", "C", "D", "E"];
+  function masteryTierCoords(tier) {
+    const match = /^([A-E])(?:\.(\d+))?$/.exec(String(tier || "").trim());
+    if (!match) return null;
+    const lane = MASTERY_LANES.indexOf(match[1]);
+    if (lane < 0) return null;
+    return { col: lane + 1, row: Number(match[2] || 1) };
+  }
+
+  // `only` limits the render to a subset of branches so a branch can own its
+  // own tab instead of being buried at the bottom of one long column.
+  function renderMasteryTree(root, only, header) {
     G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
     const grouped = Object.entries(PACK_MASTERY_UPGRADES).reduce((acc, [key, def]) => {
       const branch = def.branch || "automation";
@@ -3219,7 +3239,7 @@
       acc[branch].push([key, def]);
       return acc;
     }, {});
-    const branchOrder = Object.keys(PACK_MASTERY_BRANCHES);
+    const branchOrder = Object.keys(PACK_MASTERY_BRANCHES).filter((branch) => !only || only.includes(branch));
     const sections = branchOrder.map((branch) => {
       const meta = PACK_MASTERY_BRANCHES[branch];
       const nodes = (grouped[branch] || []).map(([key, def]) => {
@@ -3243,7 +3263,8 @@
           <div class="unlock-tree-grid mastery-chain">${nodes}</div>
         </section>`;
     }).join("");
-    root.innerHTML = `${treeHeader("PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs. The red branch now carries the broken stuff.", `${G.packMasteryPoints} MP`)}<div style="display:grid;gap:0.75rem;">${sections}</div>`;
+    const head = header || ["PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs. The red branch now carries the broken stuff."];
+    root.innerHTML = `${treeHeader(head[0], head[1], head[2], `${G.packMasteryPoints} MP`)}<div style="display:grid;gap:0.75rem;">${sections}</div>`;
   }
 
   function renderClauseTree(root) {
@@ -5772,7 +5793,7 @@
     G.day += 1;
     resetDailySupplies();
     refillEnergy();
-    if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgeToken("sleep");
+    if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgePenny("sleep");
     if (packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()) {
       G.glizzyCredits += 1;
       toast(`${icon("drink")} Smudge Glizzy: +1 free glizzy credit today.`, { html: true });
@@ -5990,7 +6011,7 @@
     G.supplyUses.cups += 1;
     G.energy = normalizeEnergy(G.energy + energy);
     grantFreeRedDrinkPack();
-    awardSmudgeToken("coffee");
+    awardSmudgePenny("coffee");
     play("buy");
     toast(`${icon("drink")} ${full ? "FULL" : "HALF"} ENERGY DRINK: +${G.energy - before}${icon("energy")}`, { html: true });
     scheduleSave();
@@ -6014,10 +6035,10 @@
     if (!packMasteryUpgradeHas("suedForGlizzies")) G.noEnergyCapToday = true;
     if (packMasteryUpgradeHas("suedForGlizzies")) {
       G.pipes += Math.max(1, Math.round((G.printers || 0) * 0.2));
-      awardSmudgeToken("glizzy lawsuit");
+      awardSmudgePenny("glizzy lawsuit");
     } else {
       G.energy = normalizeEnergy(G.energy + glizzyEnergy());
-      awardSmudgeToken("glizzy");
+      awardSmudgePenny("glizzy");
     }
     play("buy"); moneyBurst();
     toast(packMasteryUpgradeHas("suedForGlizzies")
@@ -6201,7 +6222,7 @@
     if (G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax()) return;
     G.redPennies -= RED_RECHARGE_COST;
     refillEnergy();
-    awardSmudgeToken("recharge");
+    awardSmudgePenny("recharge");
     play("buy");
     toast(`${icon("energy")} FULL RECHARGE for ${icon("redpenny2")} ${RED_RECHARGE_COST}.`, { html: true });
     renderTopbar(); renderShop(); scheduleSave();
@@ -6342,7 +6363,6 @@
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
     G.smudgeLastSeen = { week: 0, day: 0 };
-    G.smudgeTokens = 0;
     G.glizzyCredits = 0;
     G.marketSupplyHidden = false;
     G.marketDirectionBet = null;
@@ -6393,7 +6413,6 @@
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
     G.smudgeLastSeen = { week: 0, day: 0 };
-    G.smudgeTokens = 0;
     G.glizzyCredits = 0;
     G.marketSupplyHidden = false;
     G.marketDirectionBet = null;
