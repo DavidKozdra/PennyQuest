@@ -3633,7 +3633,7 @@
         const duration = (5.5 + (i % 9) * 0.42).toFixed(2);
         const size = (0.72 + (i % 5) * 0.13).toFixed(2);
         const drift = ((i % 11) - 5) * 0.45;
-        return `<i style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;"></i>`;
+        return `<i class="penny-rain-coin spr spr-penny" style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;"></i>`;
       }).join("");
       s.el.innerHTML = `
         <section class="main-menu" aria-label="Main menu">
@@ -3819,7 +3819,6 @@
     },
     show() { renderTree(); },
   });
-
   function treeNode(state, eyebrow, name, desc, action, attrs = "") {
     return `<article class="unlock-node ${state}" ${attrs}><span class="unlock-node-state">${state === "owned" ? "UNLOCKED" : state === "available" ? "AVAILABLE" : "LOCKED"}</span><small>${escapeHtml(eyebrow)}</small><b>${escapeHtml(name)}</b><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
   }
