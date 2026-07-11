@@ -1,0 +1,150 @@
+/**
+ * The pack automation branch of the mastery tree, executed against the real game.
+ *
+ * @jest-environment jsdom
+ */
+"use strict";
+
+const { bootGame } = require("./helpers/boot-game");
+
+let core;
+beforeEach(() => { core = bootGame(); });
+
+/** Cost of `key` at each stack level, without permanently mutating state. */
+function costCurve(key, levels = 5) {
+  const out = [];
+  for (let lv = 0; lv < levels; lv += 1) {
+    core.G.packMasteryUpgrades[key] = lv;
+    out.push(core.masteryUpgradeCost(key));
+  }
+  core.G.packMasteryUpgrades[key] = 0;
+  return out;
+}
+
+describe("cost curves", () => {
+  test("each new node doubles (or x5s) from its base, with the first stack at base", () => {
+    expect(costCurve("electricBands")).toEqual([50, 100, 200, 400, 800]);
+    expect(costCurve("studentBands")).toEqual([10, 50, 250, 1250, 6250]);
+    expect(costCurve("preOpen")).toEqual([15, 30, 60, 120, 240]);
+    expect(costCurve("anyPackOpen")).toEqual([150, 300, 600, 1200, 2400]);
+  });
+
+  test("a flat-cost node is untouched by the ratio curve", () => {
+    expect(costCurve("uber")).toEqual([100, 100, 100, 100, 100]);
+  });
+
+  test("buying actually charges the escalating price", () => {
+    core.G.packMasteryUpgrades.rubberBands = 1; // prerequisite
+    core.G.packMasteryPoints = 50 + 100 + 200;
+
+    core.buyPackMasteryUpgrade("electricBands");
+    expect(core.packMasteryUpgradeLevel("electricBands")).toBe(1);
+    expect(core.G.packMasteryPoints).toBe(300);
+
+    core.buyPackMasteryUpgrade("electricBands");
+    expect(core.G.packMasteryPoints).toBe(200);
+
+    core.buyPackMasteryUpgrade("electricBands");
+    expect(core.G.packMasteryPoints).toBe(0);
+
+    // Fourth stack costs 400 and is unaffordable — must be a no-op.
+    core.buyPackMasteryUpgrade("electricBands");
+    expect(core.packMasteryUpgradeLevel("electricBands")).toBe(3);
+    expect(core.G.packMasteryPoints).toBe(0);
+  });
+});
+
+describe("ELECTRIC RUBBER BANDS", () => {
+  test("shaves 15% of pack energy per stack, floored at 1 and never zero", () => {
+    const base = core.PACKS.standard.energy;
+    expect(core.packEnergyCost("standard")).toBe(base);
+
+    const seen = [];
+    for (let lv = 1; lv <= 10; lv += 1) {
+      core.G.packMasteryUpgrades.electricBands = lv;
+      seen.push(core.packEnergyCost("standard"));
+    }
+
+    // Monotonically cheaper, never below 1.
+    for (let i = 1; i < seen.length; i += 1) expect(seen[i]).toBeLessThanOrEqual(seen[i - 1]);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(1);
+    expect(seen[0]).toBe(Math.round(base * 0.85));
+  });
+
+  test("the discount reaches the affordability gate, not just the spend", () => {
+    // 15 energy standard pack. With 3 stacks it costs 8, so 10 energy is enough.
+    core.G.packs.standard = 1;
+    core.G.energy = 10;
+    core.G.packMasteryUpgrades.electricBands = 3;
+
+    expect(core.packEnergyCost("standard")).toBeLessThanOrEqual(10);
+    expect(core.openPackBatch("standard", 1)).toBe(1);
+  });
+});
+
+describe("STUDENT BANDS", () => {
+  test("no stacks means exactly one MP per pack opened", () => {
+    core.G.packMasteryPoints = 0;
+    for (let i = 0; i < 100; i += 1) core.recordPackOpen("standard", false);
+    expect(core.G.packMasteryPoints).toBe(100);
+  });
+
+  test("stacks add bonus MP on top of the base point", () => {
+    core.G.packMasteryUpgrades.studentBands = 5; // 5 independent 20% rolls
+    core.G.packMasteryPoints = 0;
+    for (let i = 0; i < 400; i += 1) core.recordPackOpen("standard", false);
+
+    // Base 400, plus ~20% x 5 = ~1 bonus per open. Generous bounds: this is
+    // random, but it must clearly beat the no-stack baseline and stay sane.
+    expect(core.G.packMasteryPoints).toBeGreaterThan(400);
+    expect(core.G.packMasteryPoints).toBeLessThan(400 + 400 * 5);
+  });
+});
+
+describe("daily pre-opening", () => {
+  test("PRE OPEN grants 2 packs per stack on top of UBER's one", () => {
+    core.G.packMasteryUpgrades.uber = 1;
+    core.G.packMasteryUpgrades.preOpen = 2; // 4 extra + 1 from uber = 5
+    core.G.energy = 10000;
+    core.G.collection = [];
+
+    core.processPackMasteryDaily();
+
+    expect(core.G.collection).toHaveLength(5 * core.PACKS.standard.size);
+  });
+
+  test("free packs are never stranded unopened when energy runs out", () => {
+    // The perk is "arrives pre-opened" — granting packs the day's energy cannot
+    // crack would hand the player a free unopened stockpile they never bought.
+    core.G.packMasteryUpgrades.preOpen = 5; // wants 10 packs
+    core.G.energy = 30;                     // affords 2
+    core.G.packs.standard = 0;
+
+    core.processPackMasteryDaily();
+
+    expect(core.G.packs.standard).toBe(0);
+  });
+
+  test("SUPPLIER grants 4 packs of one unlocked cash type per stack", () => {
+    core.G.week = 10;
+    core.G.packMasteryUpgrades.anyPackOpen = 1;
+    core.G.energy = 100000;
+    core.G.collection = [];
+    core.G.packs = Object.fromEntries(Object.keys(core.PACKS).map((k) => [k, 0]));
+
+    core.processPackMasteryDaily();
+
+    // Four packs of a single type were opened, and none were left behind.
+    expect(core.G.collection.length).toBeGreaterThan(0);
+    expect(Object.values(core.G.packs).every((n) => n === 0)).toBe(true);
+  });
+
+  test("no automation nodes means no free packs at all", () => {
+    core.G.energy = 10000;
+    core.G.collection = [];
+
+    core.processPackMasteryDaily();
+
+    expect(core.G.collection).toHaveLength(0);
+  });
+});

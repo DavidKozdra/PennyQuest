@@ -239,12 +239,49 @@ describe("game contract", () => {
     for (const name of ["RUBBER BANDS", "BOX", "UBER FOR COPPER", "AMAZON FOR COPPER", "COPPER IS HIS GOD !!!"]) {
       expect(source).toContain(`name: "${name}"`);
     }
-    expect(source).toContain("G.packMasteryPoints += 1;");
+    expect(source).toContain("G.packMasteryPoints += 1 + bonusMasteryPoints();");
     expect(source).toContain("function buyPackMasteryUpgrade(key)");
     expect(source).toContain("function openPackBatch(packKey, requested)");
-    expect(source).toContain("Math.floor(G.energy / pk.energy)");
+    expect(source).toContain("Math.floor(G.energy / packEnergyCost(key))");
     expect(source).toContain("function processPackMasteryDaily()");
     expect(source).toContain('class="chip chip-packs"');
+  });
+
+  test("rubber bands are a passive pack save, not a second open button", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    // The save chance rides on the ordinary crack instead of getting its own
+    // button, so BAND OPEN must stay gone from the counter.
+    expect(source).not.toContain('id="btn-box-open"');
+    expect(source).not.toContain("BAND OPEN");
+    expect(source).toContain("function consumePack(key)");
+    expect(source).toContain("function packSaveChance()");
+    expect(source).toContain("const RUBBER_BAND_SAVE_CHANCE = 0.08;");
+
+    // Both open paths spend packs through the one helper that can save them.
+    const crackRoll = source.slice(source.indexOf("function crackRoll(packKey)"), source.indexOf("function collectWorkerPenny(p, worker)"));
+    expect(crackRoll).toContain("const saved = consumePack(key);");
+    const batchOpen = source.slice(source.indexOf("function openPackBatch(packKey, requested)"), source.indexOf("function copperGodOpen(key)"));
+    expect(batchOpen).toContain("if (consumePack(key)) saved += 1;");
+    expect(source).not.toContain("G.packs[key] -= 1;");
+
+    // The owned count gets its own badge on the pack card.
+    expect(source).toContain('id="pack-owned"');
+  });
+
+  test("mastery upgrade prices route through the escalating cost helper", () => {
+    const source = readFileSync(gamePath, "utf8");
+    expect(source).toContain("function masteryUpgradeCost(key)");
+
+    // A stale `def.cost` read would quote the base price forever, so the buy path
+    // and the tree label must both ask the helper.
+    const buy = source.slice(source.indexOf("function buyPackMasteryUpgrade(key)"), source.indexOf("function normalizeRunPerks(value)"));
+    expect(buy).toContain("const mpCost = masteryUpgradeCost(key);");
+    expect(buy).not.toContain("def.cost");
+
+    const tree = source.slice(source.indexOf("function renderMasteryTree(root, only, header)"), source.indexOf("function renderClauseTree(root)"));
+    expect(tree).toContain("const mpCost = masteryUpgradeCost(key);");
+    expect(tree).not.toContain("def.cost");
   });
 
   test("collection pack lab spends mastery points on a selected pack", () => {
@@ -417,7 +454,7 @@ describe("game contract", () => {
   test("auto-buy and counter render guard against bad pack data", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain("if (!(cost > 0) || !(pk.energy > 0)) return;");
+    expect(source).toContain("if (!(cost > 0) || !(packEnergyCost(key) > 0)) return;");
     expect(source).toContain('if (!avail.includes(selPack)) selPack = avail[0] || "standard";');
     expect(source).toContain("const pk = PACKS[selPack] || PACKS.standard;");
   });

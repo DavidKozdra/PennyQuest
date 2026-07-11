@@ -2226,7 +2226,13 @@ footer {
 }
 @media (max-width: 640px) {
   html {
-    font-size: clamp(12px, calc(100vw / 32), 16px);
+    /* Keep the narrow-screen viewport fit, but preserve the user's UI scale.
+       At the default 200% this resolves to the previous 12px–16px range. */
+    font-size: clamp(
+      calc(6px * var(--ui-scale, 2)),
+      calc((100vw / 64) * var(--ui-scale, 2)),
+      calc(8px * var(--ui-scale, 2))
+    );
   }
   body {
     overflow-x: hidden;
@@ -2646,6 +2652,46 @@ body.large-text {
 #pack-card[data-mastery="2"] { box-shadow: 0.25rem 0.25rem 0 #000, inset 0 0 0 0.18rem #ffd166; }
 #pack-card[data-mastery="3"] { box-shadow: 0.25rem 0.25rem 0 #000, 0 0 0.65rem #00ff9d; }
 #pack-card[data-mastery="4"] { box-shadow: 0.25rem 0.25rem 0 #000, 0 0 0.8rem #ffef70, inset 0 0 0 0.18rem #fff; animation: masteryPulse 1.8s steps(2) infinite; }
+
+/* ---- counter pack picker: a matched nav pair flanking the card ---- */
+.pack-picker { display: flex; gap: 0.5rem; align-items: stretch; }
+button.pack-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--paper);
+  background: var(--copper);
+  border: 0.25rem solid var(--dark);
+  box-shadow: 0.25rem 0.25rem 0 #000;
+}
+
+/* ---- owned-count badge on the pack card ---- */
+#pack-card { position: relative; }
+.pack-owned {
+  position: absolute;
+  top: -0.55rem;
+  right: -0.55rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.35rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.5rem;
+  line-height: 1;
+  color: var(--dark);
+  background: #ffd166;
+  border: 0.25rem solid var(--dark);
+  box-shadow: 0.25rem 0.25rem 0 #000;
+}
+.pack-owned.empty { color: #f4e4bc; background: #5a2a0f; }
 
 .copper-draft {
   width: min(48rem, calc(100vw - 1.5rem));

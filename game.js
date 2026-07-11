@@ -657,11 +657,15 @@
     },
   };
   const PACK_MASTERY_UPGRADES = {
-    rubberBands: { name: "RUBBER BANDS", cost: 3, desc: "+1 owned pack opened together per stack.", branch: "automation", tier: "A" },
+    rubberBands: { name: "RUBBER BANDS", cost: 3, costStep: 5, costEvery: 5, desc: "8% chance per stack that opening a pack doesn't use it up. 13 stacks and packs are free forever. Costs +5 MP every 5 stacks.", branch: "automation", tier: "A" },
     box: { name: "BOX", cost: 10, max: BOX_BULK_TIERS.length, requires: "rubberBands", desc: `Ship packs by the box: buy ${BOX_BULK_TIERS.join("/")} at once, ${Math.round(BOX_BULK_DISCOUNT * 100)}% off. Each stack unlocks the next box size.`, branch: "automation", tier: "B" },
     uber: { name: "UBER FOR COPPER", cost: 100, max: 1, requires: "box", desc: "A free Copper Gold pack arrives pre-opened every day.", branch: "automation", tier: "C" },
     amazon: { name: "AMAZON FOR COPPER", cost: 1000, max: 1, requires: "uber", desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford.", branch: "automation", tier: "D" },
     copperGod: { name: "COPPER IS HIS GOD !!!", cost: 10000, max: 1, requires: "amazon", desc: "Buy and open every selected pack you can afford at once, capped by energy.", branch: "automation", tier: "E" },
+    electricBands: { name: "ELECTRIC RUBBER BANDS", cost: 50, costRatio: 2, requires: "rubberBands", desc: "Opening a pack costs 15% less energy per stack, down to a 1 energy floor. Cost doubles each stack.", branch: "automation", tier: "A.2", bandEnergyDiscount: 0.15 },
+    studentBands: { name: "STUDENT BANDS", cost: 10, costRatio: 5, requires: "electricBands", desc: "+20% chance per stack to earn a bonus MP whenever you earn one. Cost x5 each stack.", branch: "automation", tier: "A.3", bonusMpChance: 0.20 },
+    preOpen: { name: "PRE OPEN", cost: 15, costRatio: 2, requires: "uber", desc: "2 extra free Copper Gold packs arrive pre-opened each day, per stack. Cost doubles each stack.", branch: "automation", tier: "C.2", freeStandardPerStack: 2 },
+    anyPackOpen: { name: "SUPPLIER ON SPEED DIAL", cost: 150, costRatio: 2, requires: "preOpen", desc: "4 free packs of a random unlocked type arrive pre-opened each day, per stack. Cost doubles each stack.", branch: "automation", tier: "C.3", freeRandomPerStack: 4 },
     redValue1: { name: "RED PENNY WORTH PART 1", cost: 2, redCost: 40, desc: "Red pennies are worth $2 more.", branch: "red", tier: "A", valueBonus: 200 },
     redPackOdds: { name: "RED PACK ODDS", cost: 1, redCost: 80, requires: "redValue1", desc: "Red pennies are 2x as common in Red packs.", branch: "red", tier: "B", redPackMult: 2 },
     redValue2: { name: "RED PENNY WORTH PART 2", cost: 50, redCostFraction: 0.125, requires: "redValue1", desc: "Red pennies are worth an extra $10.", branch: "red", tier: "A.2", valueBonus: 1000 },
@@ -1975,12 +1979,43 @@
     if (Number(def.redCostFraction) > 0) return Math.max(1, Math.ceil(G.redPennies * Number(def.redCostFraction)));
     return Math.max(0, Math.floor(Number(def.redCost) || 0));
   }
+  // MP cost escalates only for nodes that opt in with `costStep`/`costEvery`, so
+  // every other node keeps its flat price. RUBBER BANDS is uncapped, so its price
+  // has to climb or the last stacks are free money.
+  function masteryUpgradeCost(key) {
+    const def = PACK_MASTERY_UPGRADES[key];
+    if (!def) return 0;
+    const base = Math.max(0, Math.floor(Number(def.cost) || 0));
+    const step = Math.max(0, Math.floor(Number(def.costStep) || 0));
+    const every = Math.max(1, Math.floor(Number(def.costEvery) || 0));
+    const ratio = Number(def.costRatio) || 0;
+    // Multiplicative curve for uncapped nodes whose effect compounds: a linear
+    // price is free money by the tenth stack. The first stack costs `base`.
+    if (ratio > 1) return Math.round(base * Math.pow(ratio, packMasteryUpgradeLevel(key)));
+    if (!step) return base;
+    return base + step * Math.floor(packMasteryUpgradeLevel(key) / every);
+  }
+  // STUDENT BANDS: each stack adds a 20% chance of a bonus MP on top of the one
+  // you just earned. Stacks roll independently rather than summing into a single
+  // capped chance, so stack 6+ reliably pays more than one bonus instead of
+  // flatlining at 100%.
+  function bonusMasteryPoints() {
+    const stacks = packMasteryUpgradeLevel("studentBands");
+    if (!stacks) return 0;
+    const chance = PACK_MASTERY_UPGRADES.studentBands.bonusMpChance || 0;
+    let bonus = 0;
+    for (let i = 0; i < stacks; i += 1) {
+      if (marketRng.random() < chance) bonus += 1;
+    }
+    return bonus;
+  }
+
   function recordPackOpen(key, announce) {
     G.packMastery = normalizePackMastery(G.packMastery);
     const before = earnedPackMasteryLevel(key);
     G.packMastery[key] += 1;
     G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0));
-    G.packMasteryPoints += 1;
+    G.packMasteryPoints += 1 + bonusMasteryPoints();
     const after = earnedPackMasteryLevel(key);
     if (announce && after > before) {
       toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);
@@ -2006,8 +2041,9 @@
     const level = packMasteryUpgradeLevel(key);
     if ((def.max && level >= def.max) || !masteryUpgradeUnlocked(key)) return;
     const redCost = masteryUpgradeRedCost(def);
-    if (G.packMasteryPoints < def.cost || G.redPennies < redCost) return;
-    G.packMasteryPoints -= def.cost;
+    const mpCost = masteryUpgradeCost(key);
+    if (G.packMasteryPoints < mpCost || G.redPennies < redCost) return;
+    G.packMasteryPoints -= mpCost;
     G.redPennies -= redCost;
     G.packMasteryUpgrades[key] = level + 1;
     if (key === "redGoalRisk") G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
@@ -2421,11 +2457,27 @@
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
     return (PACKS[key] || PACKS.standard).currency;
   }
+  // The real energy price of cracking a pack. ELECTRIC RUBBER BANDS shaves 15%
+  // per stack off it, floored at 1 so a pack is never literally free to open.
+  // Every affordability check, batch-size calculation and UI label reads this
+  // rather than PACKS[key].energy, or the discount would apply on the spend but
+  // not on the "TOO TIRED" gate that decides whether you may spend at all.
+  function packEnergyCost(key) {
+    const pk = PACKS[key] || PACKS.standard;
+    const base = Math.max(0, Number(pk.energy) || 0);
+    if (!base) return 0;
+    const stacks = packMasteryUpgradeLevel("electricBands");
+    if (!stacks) return base;
+    const def = PACK_MASTERY_UPGRADES.electricBands;
+    const discount = Math.min(0.95, stacks * (def.bandEnergyDiscount || 0));
+    return Math.max(1, Math.round(base * (1 - discount)));
+  }
+
   function minimumOwnedPackEnergy() {
     const costs = Object.keys(PACKS)
-      .filter((key) => (G.packs[key] || 0) > 0 && Number(PACKS[key].energy) > 0)
-      .map((key) => PACKS[key].energy);
-    return costs.length ? Math.min(...costs) : PACKS.standard.energy;
+      .filter((key) => (G.packs[key] || 0) > 0 && packEnergyCost(key) > 0)
+      .map((key) => packEnergyCost(key));
+    return costs.length ? Math.min(...costs) : packEnergyCost("standard");
   }
   function redPackChanceMult() {
     return packMasteryUpgradeHas("redPackOdds") ? 2 : 1;
@@ -3311,10 +3363,11 @@
         const state = level ? "owned" : unlocked ? "available" : "locked";
         const reqText = treeRequirementText(def, PACK_MASTERY_UPGRADES);
         const redCost = masteryUpgradeRedCost(def);
+        const mpCost = masteryUpgradeCost(key);
         const buttonLabel = maxed
           ? "OWNED"
-          : `${def.cost} MP${redCost ? ` + ${icon("redpenny2")} ${redCost}` : ""}`;
-        const action = `<button data-mastery-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < def.cost || G.redPennies < redCost ? "disabled" : ""}>${buttonLabel}</button>`;
+          : `${mpCost} MP${redCost ? ` + ${icon("redpenny2")} ${redCost}` : ""}`;
+        const action = `<button data-mastery-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < mpCost || G.redPennies < redCost ? "disabled" : ""}>${buttonLabel}</button>`;
         const at = masteryTierCoords(def.tier);
         const placement = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
         const attrs = treeConnectionAttrs(key, def, placement);
@@ -3361,22 +3414,22 @@
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
                 <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" style="width:16rem;height:11rem;"></canvas>
-                <div style="display:flex;align-items:stretch;gap:0.5rem;">
-                  <button id="pack-prev" aria-label="Previous penny roll pack" style="min-width:2.75rem;">◀</button>
+                <div class="pack-picker">
+                  <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
                   <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
+                    <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
                     <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-mastery" class="pack-mastery"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
-                  <button id="pack-next" aria-label="Next penny roll pack" style="min-width:2.75rem;">▶</button>
+                  <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-pack"></button>
                   <button id="btn-buy-box" style="display:none;background:#8d5a2b;color:#f4e4bc;"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;"></button>
-                  <button id="btn-box-open" style="display:none;background:#174a46;color:white;"></button>
                   <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;">COPPER IS HIS GOD !!!</button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
                 </div>
@@ -3389,7 +3442,6 @@
       s.el.querySelector("#btn-buy-pack").addEventListener("click", () => buyPack(selPack));
       s.el.querySelector("#btn-buy-box").addEventListener("click", () => buyPackBox(selPack));
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
-      s.el.querySelector("#btn-box-open").addEventListener("click", () => openPackBatch(selPack, 1 + packMasteryUpgradeLevel("rubberBands")));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
       return s;
@@ -3423,7 +3475,7 @@
         <div>${icon("sleep", "spr-lg")}</div>
         <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.625rem;color:#1a0f08;">TOO TIRED</div>
         <div style="font-family:'VT323';font-size:1.25rem;line-height:1.3;color:#3a2510;">
-          <b>${pk.name}</b> needs <b>${pk.energy}${icon("energy")}</b> — you have <b>${G.energy}${icon("energy")}</b>.<br>Sleep it off, or chug something.
+          <b>${pk.name}</b> needs <b>${packEnergyCost(packKey)}${icon("energy")}</b> — you have <b>${G.energy}${icon("energy")}</b>.<br>Sleep it off, or chug something.
         </div>
         <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
           <button id="tired-sleep" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
@@ -3437,7 +3489,7 @@
     const drink = (full) => {
       wrap.remove();
       if (!buyDrink(full)) return;
-      if (G.energy >= pk.energy) crackRoll(packKey); // auto-retry the crack they wanted
+      if (G.energy >= packEnergyCost(packKey)) crackRoll(packKey); // auto-retry the crack they wanted
       else showTiredModal(packKey);
     };
     const dh = wrap.querySelector("#tired-half");
@@ -3501,7 +3553,10 @@
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
     el.querySelector("#pack-name").textContent = pk.name;
-    el.querySelector("#pack-count").innerHTML = `you have ${owned} • ${pk.size} pennies • ${pk.energy}${icon("energy")} to crack`;
+    const ownedBadge = el.querySelector("#pack-owned");
+    ownedBadge.textContent = String(owned);
+    ownedBadge.classList.toggle("empty", owned <= 0);
+    el.querySelector("#pack-count").innerHTML = `${pk.size} pennies • ${packEnergyCost(selPack)}${icon("energy")} to crack`;
     const masteryOpened = Math.max(0, Number(G.packMastery && G.packMastery[selPack]) || 0);
     const masteryLevel = earnedPackMasteryLevel(selPack);
     const trainedLevel = packMasteryInvestmentLevel(selPack);
@@ -3535,21 +3590,15 @@
     buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
     buy.style.color = (sample || canBuy) ? "white" : "";
     const crack = el.querySelector("#btn-crack");
-    const tooTired = owned > 0 && G.energy < pk.energy;
+    const tooTired = owned > 0 && G.energy < packEnergyCost(selPack);
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
     // modal that offers END DAY / drinks), but say so plainly so it doesn't read
     // as a dead button.
-    crack.innerHTML = tooTired ? `${icon("sleep")} TOO TIRED — needs ${pk.energy}${icon("energy")}` : `CRACK ${icon("hammer")} (${owned})`;
+    crack.innerHTML = tooTired ? `${icon("sleep")} TOO TIRED — needs ${packEnergyCost(selPack)}${icon("energy")}` : `CRACK ${icon("hammer")} (${owned})`;
     crack.disabled = owned <= 0;
     crack.title = tooTired ? "Out of energy — END DAY to refill, or grab a drink." : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
-    const box = el.querySelector("#btn-box-open");
-    const bandLevel = packMasteryUpgradeLevel("rubberBands");
-    const batchCount = Math.min(owned, Math.floor(G.energy / pk.energy), 1 + bandLevel);
-    box.style.display = bandLevel > 0 ? "" : "none";
-    box.textContent = `BAND OPEN ×${batchCount}`;
-    box.disabled = batchCount <= 0;
     const buyBox = el.querySelector("#btn-buy-box");
     const bulkQty = boxBulkSize();
     const canBox = bulkQty > 0 && unlocked && !sample && packCurrency(selPack) === "cash";
@@ -3562,7 +3611,7 @@
     }
     const god = el.querySelector("#btn-copper-god");
     god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && packCurrency(selPack) === "cash" ? "" : "none";
-    god.disabled = G.energy < pk.energy || G.cash < cost;
+    god.disabled = G.energy < packEnergyCost(selPack) || G.cash < cost;
     // Nudge the player toward END DAY whenever nothing they own is crackable OR
     // the selected pack is too pricey in energy to crack right now.
     const cheapest = minimumOwnedPackEnergy();
@@ -4095,6 +4144,21 @@
     renderTopbar(); renderCounter(); scheduleSave();
   }
 
+  // RUBBER BANDS: each stack is a flat 8% chance the band holds and the pack
+  // survives the open. Uncapped on purpose — 13 stacks is 100% and packs stop
+  // being consumed at all, which is the whole point of the node.
+  const RUBBER_BAND_SAVE_CHANCE = 0.08;
+  function packSaveChance() {
+    return Math.max(0, packMasteryUpgradeLevel("rubberBands") * RUBBER_BAND_SAVE_CHANCE);
+  }
+  // Spend one pack for an open. Returns true when the band held and the pack was
+  // NOT consumed, so callers can tell the player they got that open for free.
+  function consumePack(key) {
+    if (rollRng.chance(packSaveChance())) return true;
+    G.packs[key] = Math.max(0, (G.packs[key] || 0) - 1);
+    return false;
+  }
+
   function openPackBatch(packKey, requested) {
     const key = PACKS[packKey] ? packKey : "standard";
     const pk = PACKS[key];
@@ -4102,16 +4166,17 @@
     const count = Math.max(0, Math.min(
       Math.floor(Number(requested) || 0),
       G.packs[key] || 0,
-      Math.floor(G.energy / pk.energy)
+      Math.floor(G.energy / packEnergyCost(key))
     ));
     if (!count) return 0;
     let total = 0;
+    let saved = 0;
     const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
     G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
-      G.energy = normalizeEnergy(G.energy - pk.energy);
+      G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
       maybeAutoCoffee(`pack ${PACKS[key].name}`);
-      G.packs[key] -= 1;
+      if (consumePack(key)) saved += 1;
       G.weekStats.rolls += 1;
       G.stats = normalizeStats(G.stats);
       G.stats.packTypesOpenedThisRun[key] = true;
@@ -4130,6 +4195,7 @@
     const finds = [
       batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
       batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+      saved ? `${icon("pack")} ${saved} saved` : "",
     ].filter(Boolean).join(" · ");
     toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}.`, { html: true });
     scheduleSave(); refreshAll();
@@ -4141,8 +4207,8 @@
     if (!pk || packCurrency(key) !== "cash" || !packUnlocked(key)) return;
     if (G.openRoll && G.openRoll.phase !== "done") return;
     const cost = packCost(key);
-    if (!(cost > 0) || !(pk.energy > 0)) return;
-    const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / pk.energy));
+    if (!(cost > 0) || !(packEnergyCost(key) > 0)) return;
+    const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / packEnergyCost(key)));
     if (count <= 0) return;
     G.cash -= count * cost;
     G.packs[key] = (G.packs[key] || 0) + count;
@@ -4151,14 +4217,41 @@
 
   function processPackMasteryDaily() {
     if (G.openRoll && G.openRoll.phase !== "done") return;
-    if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= PACKS.standard.energy) {
+    if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= packEnergyCost("standard")) {
       G.packs.standard = (G.packs.standard || 0) + 1;
       openPackBatch("standard", 1);
+    }
+    // These are "arrives pre-opened" perks, so grant only what today's energy can
+    // actually crack. Handing over the full stack and letting openPackBatch cap
+    // itself would strand the remainder as free unopened packs in inventory — a
+    // cash-free stockpile the player never bought.
+    const grantAndOpen = (key, wanted) => {
+      const perPack = packEnergyCost(key);
+      const affordable = perPack > 0 ? Math.floor(G.energy / perPack) : 0;
+      const count = Math.max(0, Math.min(wanted, affordable));
+      if (count <= 0) return;
+      G.packs[key] = (G.packs[key] || 0) + count;
+      openPackBatch(key, count);
+    };
+    // PRE OPEN stacks on top of UBER's single pack rather than replacing it.
+    const preOpenStacks = packMasteryUpgradeLevel("preOpen");
+    if (preOpenStacks > 0) {
+      grantAndOpen("standard", preOpenStacks * (PACK_MASTERY_UPGRADES.preOpen.freeStandardPerStack || 0));
+    }
+    // SUPPLIER ON SPEED DIAL: the type is rolled once per day, so a stack is a
+    // real gamble on which pack shows up rather than an average across all of them.
+    const anyStacks = packMasteryUpgradeLevel("anyPackOpen");
+    if (anyStacks > 0) {
+      const pool = Object.keys(PACKS).filter((k) => packCurrency(k) === "cash" && packUnlocked(k));
+      if (pool.length) {
+        const pick = pool[Math.floor(marketRng.random() * pool.length)];
+        grantAndOpen(pick, anyStacks * (PACK_MASTERY_UPGRADES.anyPackOpen.freeRandomPerStack || 0));
+      }
     }
     if (packMasteryUpgradeLevel("amazon") <= 0) return;
     for (const key of Object.keys(PACKS)) {
       const pk = PACKS[key];
-      if (packCurrency(key) !== "cash" || !packUnlocked(key) || G.energy < pk.energy) continue;
+      if (packCurrency(key) !== "cash" || !packUnlocked(key) || G.energy < packEnergyCost(key)) continue;
       const cost = packCost(key);
       if (G.cash < cost) continue;
       G.cash -= cost;
@@ -4177,13 +4270,13 @@
       return;
     }
     if ((G.packs[key] || 0) <= 0) return;
-    if (G.energy < pk.energy) { showTiredModal(key); return; }
-    G.energy = normalizeEnergy(G.energy - pk.energy);
+    if (G.energy < packEnergyCost(key)) { showTiredModal(key); return; }
+    G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
     maybeAutoCoffee(`pack ${pk.name}`);
     G.stats = normalizeStats(G.stats);
     G.stats.packTypesOpenedThisRun[key] = true;
     G.weekStats.rolls += 1;
-    G.packs[key] -= 1;
+    const saved = consumePack(key);
     recordPackOpen(key, true);
     const seed = rollRng.int(1, 2 ** 31 - 1);
     // Guarantee a memorable first crack (see generateWelcomeRoll). totalOpened is
@@ -4199,6 +4292,7 @@
       phase: "crack",
     };
     play("buy");
+    if (saved) toast(`${icon("pack")} RUBBER BANDS held — free ${escapeHtml(pk.name)} pack.`, { html: true });
     checkAchievements(true);
     renderTopbar(); scheduleSave();
     if (gsm.is("open")) renderOpen();
@@ -5982,7 +6076,8 @@
     const duelResult = G.raymondDuelLastResult && G.raymondDuelLastResult.week === finishedWeek ? G.raymondDuelLastResult : null;
     const unlockRows = [
       G.week === 2 ? ["redpenny2", "WEEK 2 UNLOCKS", "Red Packs + Penny Printers"] : null,
-      G.week === 3 ? ["card", "WEEK 3 PACKS", "Lucky Stars, Premium + Moldy Old Pennies"] : null,
+      G.week === 3 ? ["card", "WEEK 3 PACKS", "Lucky Stars + Moldy Old Pennies"] : null,
+      G.week === 4 ? ["card", "NEW PACK", "ChippedCoins Certified"] : null,
       G.week === 5 ? ["pack", "NEW PACK", "Estate Jar"] : null,
       G.week === 6 ? ["briefcase", "NEW PACK", "CEO Pack"] : null,
       G.week === 8 ? ["briefcase", "NEW PACK", "Law Suit Pack"] : null,
@@ -6070,7 +6165,14 @@
         showCopperDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }));
         return;
       }
-      showCopperDraft();
+      // Land on the counter, exactly like endDay() does. END WEEK can be pressed
+      // from the Ledger while gsm is still on the open screen, and endWeek() has
+      // already cleared G.openRoll — staying put would drop the player on the open
+      // screen's "NO ROLL CRACKED" empty state instead of the new week's table.
+      showCopperDraft(() => {
+        if (gsm.is("counter")) refreshAll();
+        else gsm.setState("counter");
+      });
     });
     scheduleSave();
     renderTopbar();
@@ -6686,7 +6788,10 @@
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
       collectPenny, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
-      buyPackMasteryUpgrade, trainSelectedPack, checkAchievements,
+      gsm, screensCtl, endDay, collectAllAndContinue, finishRoll, showRollSummary,
+      buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
+      packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
+      PACK_MASTERY_UPGRADES,
       ensureContracts, contractProgress, grantDebtReliefPack,
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, endDay,

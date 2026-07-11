@@ -61,8 +61,20 @@ function bootGame({ localStorage: seedStorage = null, seed = 1337 } = {}) {
     for (const [k, v] of Object.entries(seedStorage)) window.localStorage.setItem(k, v);
   }
 
-  // The boot path expects these to exist; jsdom has no canvas or rAF by default.
-  document.body.innerHTML = '<div id="boot-error" hidden></div><div id="app"></div>';
+  // Mount the same container skeleton index.html provides. These must be REAL,
+  // attached nodes: game.js caches overlayRoot/screensRoot/tabrow at boot, and a
+  // detached stub would silently swallow every modal it appends (the roll summary
+  // included), which would make UI-flow tests pass for the wrong reason.
+  document.body.innerHTML = `
+    <div id="boot-error" hidden></div>
+    <div id="boot-splash"><div id="boot-splash-marquee"></div><div id="boot-splash-fill"></div><canvas id="boot-splash-crack"></canvas></div>
+    <canvas id="fx"></canvas>
+    <div id="topbar"></div>
+    <div id="tabrow"></div>
+    <div id="screens"></div>
+    <div id="scene"></div>
+    <div id="toasts"></div>
+    <div id="overlay-root"></div>`;
   window.KozEngine = buildEngine();
   window.PQ_TEST = {};
   window.requestAnimationFrame = () => 0;
@@ -88,9 +100,9 @@ function bootGame({ localStorage: seedStorage = null, seed = 1337 } = {}) {
     set: () => true,
   });
 
-  // Elements game.js looks up by id during boot. Missing nodes would throw on
-  // .hidden / .textContent; a permissive stub keeps the boot path on the rails
-  // without us having to mirror all of index.html.
+  // The skeleton above covers every id game.js looks up at boot. Anything still
+  // missing gets a detached stub so boot survives, but the containers that matter
+  // for UI flow (overlay-root, screens, tabrow) are real nodes in the document.
   const realGet = document.getElementById.bind(document);
   document.getElementById = (id) => realGet(id) || Object.assign(document.createElement("canvas"), { id });
 

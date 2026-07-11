@@ -205,3 +205,63 @@ describe("full restart (startOverAfterLoss)", () => {
     expect(restart.G.redPennies).toBe(0);
   });
 });
+
+describe("RUBBER BANDS (pack save chance)", () => {
+  test("packs are never consumed at 13 stacks", () => {
+    // 13 x 8% = 104%, so the band always holds. This is the intended top end of
+    // an uncapped node: you keep opening, you stop paying.
+    core.G.packMasteryUpgrades.rubberBands = 13;
+    core.G.packs.standard = 5;
+    core.G.energy = 100000;
+
+    expect(core.openPackBatch("standard", 5)).toBe(5);
+    expect(core.G.packs.standard).toBe(5);
+  });
+
+  test("every pack is consumed with no stacks", () => {
+    core.G.packs.standard = 5;
+    core.G.energy = 100000;
+
+    expect(core.openPackBatch("standard", 5)).toBe(5);
+    expect(core.G.packs.standard).toBe(0);
+  });
+
+  test("the save chance is 8% per stack", () => {
+    expect(core.packSaveChance()).toBe(0);
+    core.G.packMasteryUpgrades.rubberBands = 1;
+    expect(core.packSaveChance()).toBeCloseTo(0.08);
+    core.G.packMasteryUpgrades.rubberBands = 5;
+    expect(core.packSaveChance()).toBeCloseTo(0.4);
+  });
+});
+
+describe("escalating mastery upgrade cost", () => {
+  test("RUBBER BANDS costs 5 MP more every 5 stacks", () => {
+    expect(core.masteryUpgradeCost("rubberBands")).toBe(3);
+    core.G.packMasteryUpgrades.rubberBands = 4;
+    expect(core.masteryUpgradeCost("rubberBands")).toBe(3);
+    core.G.packMasteryUpgrades.rubberBands = 5;
+    expect(core.masteryUpgradeCost("rubberBands")).toBe(8);
+    core.G.packMasteryUpgrades.rubberBands = 10;
+    expect(core.masteryUpgradeCost("rubberBands")).toBe(13);
+  });
+
+  test("nodes without costStep keep their flat price", () => {
+    expect(core.masteryUpgradeCost("box")).toBe(10);
+    core.G.packMasteryUpgrades.box = 3;
+    expect(core.masteryUpgradeCost("box")).toBe(10);
+  });
+
+  test("buying a stack spends the escalated price, not the base", () => {
+    core.G.packMasteryUpgrades.rubberBands = 5;
+    core.G.packMasteryPoints = 7; // one short of the level-5 price of 8
+    core.buyPackMasteryUpgrade("rubberBands");
+    expect(core.G.packMasteryUpgrades.rubberBands).toBe(5);
+    expect(core.G.packMasteryPoints).toBe(7);
+
+    core.G.packMasteryPoints = 8;
+    core.buyPackMasteryUpgrade("rubberBands");
+    expect(core.G.packMasteryUpgrades.rubberBands).toBe(6);
+    expect(core.G.packMasteryPoints).toBe(0);
+  });
+});
