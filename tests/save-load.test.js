@@ -183,4 +183,33 @@ describe("save-controlled strings are escaped, not executed", () => {
     expect(document.querySelector("img")).toBeNull();
     expect(window.__pwned).toBeUndefined();
   });
+
+  test("the live collection never exceeds what the save can hold", () => {
+    // Regression: collectPenny/openPackBatch grew G.collection without bound while
+    // saveNow() only persisted the first 400. Twenty batched packs left 1000
+    // pennies on screen and 400 in the save — 600 vanished on the next reload.
+    const core = bootGame();
+    core.G.packs.standard = 20;
+    core.G.energy = 100000;
+    core.openPackBatch("standard", 20);
+
+    const inMemory = core.G.collection.length;
+    expect(inMemory).toBe(400);
+
+    core.saveNow();
+    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+
+    // What you saw is what you keep.
+    expect(reloaded.G.collection).toHaveLength(inMemory);
+    const value = (list) => list.reduce((sum, p) => sum + (p.collectedValue ?? p.value), 0);
+    expect(value(reloaded.G.collection)).toBe(value(core.G.collection));
+  });
+
+  test("single-penny collecting also respects the cap", () => {
+    const core = bootGame();
+    for (const p of core.generateRoll(7, core.G.upgrades, "standard")) core.collectPenny(p);
+    core.G.collection = new Array(399).fill(null).map((_, i) => ({ id: `x${i}`, value: 1, year: 1999 }));
+    for (const p of core.generateRoll(9, core.G.upgrades, "standard")) core.collectPenny(p);
+    expect(core.G.collection.length).toBeLessThanOrEqual(400);
+  });
 });

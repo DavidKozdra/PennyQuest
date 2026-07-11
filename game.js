@@ -109,6 +109,13 @@
     return Math.round(last * Math.pow(UPGRADE_COST_RATIO, lvl - (UPGRADE_LEVEL_SOFTCAP - 1)));
   }
 
+  // The save only ever persists this many collection entries. The in-memory
+  // collection must honour the same cap, or the player sees pennies that quietly
+  // disappear on the next load: 20 batched packs left 1000 entries on screen and
+  // 400 in the save. Cash, setCounts, Pennypedia and album progress are all
+  // banked at collect time, so trimming the tail drops only the oldest display
+  // *records*, never earned value.
+  const COLLECTION_MAX = 400;
   const ROLL_SIZE = 50;
   const ROLL_COST = 50;
   const LUCKY_COST = 25;
@@ -1088,7 +1095,7 @@
         saveApi.save({
           v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
-          collection: G.collection.slice(0, 400),
+          collection: G.collection.slice(0, COLLECTION_MAX),
           setCounts: G.setCounts,
           albums: G.albums,
           pennypedia: G.pennypedia,
@@ -1246,7 +1253,7 @@
       G.crewUnlocked = !!data.crewUnlocked;
       G.pennyWorkers = normalizePennyWorkers(data.pennyWorkers);
       G.nextWorkerId = Math.max(1, Number(data.nextWorkerId) || 1, nextWorkerIdFrom(G.pennyWorkers));
-      G.collection = Array.isArray(data.collection) ? data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, 400) : [];
+      G.collection = Array.isArray(data.collection) ? data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, COLLECTION_MAX) : [];
       G.setCounts = collectionModel.normalizeCollection(data.setCounts || {});
       G.albums = normalizeAlbums(data.albums);
       G.pennypedia = normalizePennypedia(data.pennypedia);
@@ -3847,6 +3854,12 @@
   }
 
   // ---- collect / advance ----
+  // Keep the live collection at the same size the save can hold, so the count in
+  // the COLLECTION tab is the count that survives a reload.
+  function trimCollection() {
+    if (G.collection.length > COLLECTION_MAX) G.collection.length = COLLECTION_MAX;
+  }
+
   function collectPenny(p, batch = null) {
     const v = finalPennyValue(p);
     const kept = Object.assign({}, p, { value: v, collectedValue: v });
@@ -3889,7 +3902,7 @@
       else toast(`${icon("pipe")} Copper pipe found.`, { html: true });
     }
     if (batch) batch.collected.push(kept);
-    else G.collection.unshift(kept);
+    else { G.collection.unshift(kept); trimCollection(); }
     recordPennypedia(kept);
     colCache.apply(kept, 1);
     if (batch) batch.setDeltas.push({ cardId: setCardIdFor(p), count: 1 });
@@ -4109,6 +4122,7 @@
     // Apply collection-wide work once per batch. Reversing preserves the same
     // newest-first order produced by repeated unshift calls in manual opening.
     G.collection.unshift(...batch.collected.reverse());
+    trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
     checkAchievements(true);
@@ -4220,6 +4234,7 @@
     if (v > G.weekStats.best) G.weekStats.best = v;
     if (pipeRng.random() < (up.pipeBonus || 0) * (p.isCopper ? 1.35 : 1)) G.pipes += 1;
     G.collection.unshift(kept);
+    trimCollection();
     recordPennypedia(kept);
     colCache.apply(kept, 1);
     G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
@@ -6417,10 +6432,13 @@
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.stats = resetRunStats(G.stats);
-    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
+    // After the week reset — see the same note in startOverAfterLoss(). A prestige
+    // reset always happens late in a run, so computing this first would give every
+    // fresh run a goal inflated by the terms the player just walked away from.
+    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
@@ -6664,6 +6682,16 @@
       // progression
       resetRun, startOverAfterLoss,
       RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
+      // week / debt / economy actions
+      endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
+      collectPenny, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
+      pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
+      buyPackMasteryUpgrade, trainSelectedPack, checkAchievements,
+      ensureContracts, contractProgress, grantDebtReliefPack,
+      albumProgress, albumBonuses, achievementProgress,
+      normalizeEnergy, refillEnergy, endDay,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
+      CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
     };
   }
   // ==== TEST HOOK END =======================================================

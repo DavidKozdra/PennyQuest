@@ -71,7 +71,7 @@ describe("game contract", () => {
     expect(source).toContain("function normalizePackInventory(value, fallback)");
     expect(source).toContain("function normalizeWeekStats(value)");
     expect(source).toContain("function normalizeSavedPenny(value, index)");
-    expect(source).toContain("data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, 400)");
+    expect(source).toContain("data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, COLLECTION_MAX)");
     expect(source).toContain("while (usedIds.has(id)) id += 1;");
   });
 
@@ -492,6 +492,6 @@ describe("game contract", () => {
     const source = readFileSync(gamePath, "utf8");
 
     expect(source).toContain("if (!data) return false;");
-    expect(source).toContain("collection: G.collection.slice(0, 400)");
+    expect(source).toContain("collection: G.collection.slice(0, COLLECTION_MAX)");
   });
 });

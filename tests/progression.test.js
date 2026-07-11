@@ -85,6 +85,24 @@ describe("prestige reset (resetRun)", () => {
     expect(core.G.cash).toBe(999999);
     expect(core.G.collection).toHaveLength(1);
   });
+
+  test("the week you prestiged on does not inflate the new run's week-1 goal", () => {
+    // Same ordering bug as startOverAfterLoss(), and worse here: a prestige reset
+    // is always taken late in a run, so *every* reset used to hand the player a
+    // fresh run whose week-1 goal still carried the terms they just walked away
+    // from (5000 -> 6250).
+    const goals = [2, 3, 10, 20].map((week) => {
+      const fresh = bootGame();
+      window.confirm = () => true;
+      fresh.G.week = week;
+      fresh.G.debt = 0;
+      fresh.G.lifetimeEarned = 25000 * 49;
+      fresh.resetRun();
+      return fresh.G.weeklyGoal;
+    });
+
+    expect(new Set(goals)).toEqual(new Set([core.FIRST_WEEK_GOAL]));
+  });
 });
 
 describe("full restart (startOverAfterLoss)", () => {
@@ -119,6 +137,25 @@ describe("full restart (startOverAfterLoss)", () => {
     // three terms have already been drawn.
     expect(core.G.runTerms).toHaveLength(3);
     expect(core.G.weeklyGoal).toBe(core.FIRST_WEEK_GOAL);
+  });
+
+  test("the week you lost on does not inflate the next run's week-1 goal", () => {
+    // Regression. calculateWeeklyGoal() takes the week as an argument, but its
+    // run-term multiplier reads the live G.week via activeRunTerms(). The goal
+    // used to be computed before `G.week = 1`, so a player who lost on week 3+
+    // (i.e. past TERMS_START_WEEK) started their next run with the *previous*
+    // run's terms still active — a silent 25% harder opening goal than someone
+    // who lost on week 2.
+    const goals = [1, 2, 3, 8, 30].map((lostOn) => {
+      const fresh = bootGame();
+      window.confirm = () => true;
+      fresh.G.week = lostOn;
+      fresh.G.lost = true;
+      fresh.startOverAfterLoss();
+      return fresh.G.weeklyGoal;
+    });
+
+    expect(new Set(goals)).toEqual(new Set([core.FIRST_WEEK_GOAL]));
   });
 
   test("drawn terms stay dormant until TERMS_START_WEEK, then bite", () => {
