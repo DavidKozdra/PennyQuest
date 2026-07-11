@@ -76,7 +76,7 @@ describe("game contract", () => {
   test("five-week Raymond duel is wired into week-end progression", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain("const RAYMOND_DUEL_INTERVAL = 5;");
+    expect(source).toContain("const RAYMOND_DUEL_INTERVAL = 9;");
     expect(source).toContain("const RAYMOND_DUEL_PICK_COUNT = 3;");
     expect(source).toContain("function shouldRunRaymondDuel()");
     expect(source).toContain("showRaymondDuel(endWeek)");
@@ -138,13 +138,20 @@ describe("game contract", () => {
     expect(source).toContain("renderAchievementsInto(panel)");
   });
 
-  test("pack achievement has pre-week-5 sample access and only counts early opens", () => {
+  test("free samples are gated on the pack being unlocked, and pack opens count all run", () => {
     const source = readFileSync(gamePath, "utf8");
 
+    // A sample is the reward for unlocking a tier, so it must never be offered
+    // for a locked pack, and it is claimable once per pack per run.
     expect(source).toContain("function packSampleAvailable(key)");
-    expect(source).toContain("G.week < 5");
+    expect(source).toContain("if (!PACKS[key] || !packUnlocked(key)) return false;");
     expect(source).toContain("G.stats.packSamplesClaimedThisRun[key] = true;");
-    expect(source).toContain("if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;");
+
+    // The Pack achievement counts opens at any week: late tiers (Estate wk5,
+    // CEO wk6, Auction wk7, Lawsuit wk8) unlock after the old week-5 cutoff and
+    // would otherwise be uncountable.
+    expect(source).not.toContain("if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;");
+    expect(source).toContain("G.stats.packTypesOpenedThisRun[key] = true;");
   });
 
   test("pre-commit hook is project-owned and runs tests plus the dist build", () => {
