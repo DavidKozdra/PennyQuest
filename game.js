@@ -901,22 +901,69 @@
     }, 250);
   }
 
+  function finiteNumber(value, fallback = 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  function normalizePackInventory(value, fallback) {
+    const source = value && typeof value === "object" ? value : {};
+    const base = fallback && typeof fallback === "object" ? fallback : {};
+    return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(finiteNumber(source[key], finiteNumber(base[key], 0))))]));
+  }
+  function normalizeWeekStats(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      earned: Math.round(finiteNumber(source.earned, 0)),
+      opened: Math.max(0, Math.floor(finiteNumber(source.opened, 0))),
+      rolls: Math.max(0, Math.floor(finiteNumber(source.rolls, 0))),
+      keys: Math.max(0, Math.floor(finiteNumber(source.keys, 0))),
+      errors: Math.max(0, Math.floor(finiteNumber(source.errors, 0))),
+      best: Math.max(0, Math.round(finiteNumber(source.best, 0))),
+    };
+  }
+  function normalizeSavedPenny(value, index) {
+    if (!value || typeof value !== "object") return null;
+    const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
+    const error = ERRORS.find((entry) => entry.name === (value.error && value.error.name)) || ERRORS[6];
+    const authenticator = AUTHS.find((entry) => entry.name === (value.authenticator && value.authenticator.name)) || AUTHS[3];
+    const pennyValue = Math.round(finiteNumber(value.collectedValue ?? value.value, 1));
+    return Object.assign({}, value, {
+      id: String(value.id || `saved-${index}-${Date.now()}`),
+      year: value.year == null ? "UNKNOWN" : value.year,
+      baseYear: Math.floor(finiteNumber(value.baseYear, finiteNumber(value.year, 0))),
+      mint: String(value.mint || ""),
+      grade: Object.assign({}, grade),
+      error: Object.assign({}, error),
+      authenticator: Object.assign({}, authenticator),
+      marketDemand: Math.max(0, finiteNumber(value.marketDemand, 1)),
+      rarityMod: Math.max(0, finiteNumber(value.rarityMod, 1)),
+      base: Math.round(finiteNumber(value.base, 1)),
+      value: pennyValue,
+      collectedValue: pennyValue,
+      sourcePack: PACKS[value.sourcePack] ? value.sourcePack : "standard",
+      isKey: value.isKey === true,
+      isCopper: value.isCopper === true,
+      isRed: value.isRed === true,
+      fixedValue: value.fixedValue === true,
+    });
+  }
+
   function loadSave() {
     try {
       const data = saveApi.load();
       if (!data) return false;
-      G.cash = data.cash ?? STARTING_CASH;
-      G.packs = Object.assign({ standard: 0, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 }, data.packs);
-      if (data.rolls) G.packs.standard += data.rolls;
-      if (data.premiumRolls) G.packs.premium += data.premiumRolls;
-      G.debt = data.debt ?? 0;
-      G.debtWeeks = data.debtWeeks ?? (G.debt > 0 ? 1 : 0);
+      G.cash = finiteNumber(data.cash, STARTING_CASH);
+      G.packs = normalizePackInventory(data.packs);
+      if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
+      if (data.premiumRolls) G.packs.premium += Math.max(0, Math.floor(finiteNumber(data.premiumRolls, 0)));
+      G.debt = Math.max(0, finiteNumber(data.debt, 0));
+      G.debtWeeks = Math.max(0, Math.floor(finiteNumber(data.debtWeeks, G.debt > 0 ? 1 : 0)));
       G.lost = !!data.lost;
       G.pipes = Math.max(0, Number(data.pipes) || 0);
       G.crewUnlocked = !!data.crewUnlocked;
       G.pennyWorkers = normalizePennyWorkers(data.pennyWorkers);
       G.nextWorkerId = Math.max(1, Number(data.nextWorkerId) || 1, nextWorkerIdFrom(G.pennyWorkers));
-      G.collection = Array.isArray(data.collection) ? data.collection : [];
+      G.collection = Array.isArray(data.collection) ? data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, 400) : [];
       G.setCounts = collectionModel.normalizeCollection(data.setCounts || {});
       G.albums = normalizeAlbums(data.albums);
       G.pennypedia = normalizePennypedia(data.pennypedia);
@@ -946,17 +993,17 @@
       G.marketWeekStartHype = Math.max(0.75, Number(data.marketWeekStartHype) || ((Number(data.week) || 1) === 1 ? 1 : G.hype));
       G.prestige = normalizePrestige(data.prestige);
       G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, radar: 0 }, data.upgrades);
-      G.bestFind = data.bestFind ?? 0;
-      G.totalOpened = data.totalOpened ?? 0;
-      G.lifetimeEarned = data.lifetimeEarned ?? 0;
-      G.week = data.week ?? 1;
+      G.bestFind = Math.max(0, Math.round(finiteNumber(data.bestFind, 0)));
+      G.totalOpened = Math.max(0, Math.floor(finiteNumber(data.totalOpened, 0)));
+      G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
+      G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
       G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week, G.cash)));
       if (!("crewUnlocked" in data) && G.week > CREW_UNLOCK_AFTER_WEEK) {
         G.crewUnlocked = true;
         if (G.pipes <= 0) G.pipes = CREW_UNLOCK_PIPE_GRANT;
       }
-      G.day = data.day ?? 1;
-      G.redPennies = data.redPennies ?? 0;
+      G.day = Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(finiteNumber(data.day, 1))));
+      G.redPennies = Math.max(0, Math.floor(finiteNumber(data.redPennies, 0)));
       // Old saves stored one capped "printer level" that drove both count and
       // output. Carrying it over as the count keeps their pennies/day identical.
       G.printers = Math.max(0, Math.floor(Number(data.printers) || 0));
@@ -977,7 +1024,7 @@
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
       G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
-      G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
+      G.weekStats = normalizeWeekStats(data.weekStats);
       return true;
     } catch (_e) { return false; }
   }
@@ -1518,7 +1565,11 @@
     setTimeout(() => el.remove(), 2600);
   }
 
-  const fmt$ = (cents) => `$${(cents / 100).toFixed(2)}`;
+  const fmt$ = (cents) => {
+    const value = Number(cents);
+    const safe = Number.isFinite(value) ? value : 0;
+    return `${safe < 0 ? "-" : ""}$${(Math.abs(safe) / 100).toFixed(2)}`;
+  };
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   }
@@ -2045,8 +2096,11 @@
   }
   function normalizePennyWorkers(workers) {
     if (!Array.isArray(workers)) return [];
+    const usedIds = new Set();
     return workers.map((raw, index) => {
-      const id = Math.max(1, Number(raw && raw.id) || index + 1);
+      let id = Math.max(1, Math.floor(finiteNumber(raw && raw.id, index + 1)));
+      while (usedIds.has(id)) id += 1;
+      usedIds.add(id);
       const packKey = PACKS[raw && raw.packKey] && PACKS[raw.packKey].currency === "cash" ? raw.packKey : "standard";
       const savedEnergy = Number(raw && raw.energy);
       return {
@@ -2056,7 +2110,7 @@
         packKey,
         budget: Math.max(0, Math.floor(Number(raw && raw.budget) || 0)),
         energy: Math.max(0, Math.min(WORKER_MAX_ENERGY, Number.isFinite(savedEnergy) ? Math.floor(savedEnergy) : WORKER_MAX_ENERGY)),
-        earned: Math.max(0, Math.floor(Number(raw && raw.earned) || 0)),
+        earned: Math.round(finiteNumber(raw && raw.earned, 0)),
         opened: Math.max(0, Math.floor(Number(raw && raw.opened) || 0)),
         packsOpened: Math.max(0, Math.floor(Number(raw && raw.packsOpened) || 0)),
         xp: Math.max(0, Math.floor(Number(raw && raw.xp) || 0)),
@@ -2242,6 +2296,7 @@
       title: "PENNY QUEST",
       subtitle: "COPPER IS LIFE // BANK ROLLS ARE OPEN // RAYMOND IS WATCHING",
       continue: "CONTINUE",
+      start: "START",
       restart: "RESTART",
       credits: "CREDITS",
       translation: "TRANSLATION",
@@ -2258,6 +2313,7 @@
       title: "PENNY QUEST",
       subtitle: "EL COBRE ES VIDA // LOS ROLLOS ESTÁN ABIERTOS // RAYMOND VIGILA",
       continue: "CONTINUAR",
+      start: "EMPEZAR",
       restart: "REINICIAR",
       credits: "CRÉDITOS",
       translation: "IDIOMA",
@@ -2274,6 +2330,7 @@
       title: "PENNY QUEST",
       subtitle: "LE CUIVRE C'EST LA VIE // LES ROULEAUX SONT OUVERTS // RAYMOND REGARDE",
       continue: "CONTINUER",
+      start: "COMMENCER",
       restart: "RECOMMENCER",
       credits: "CRÉDITS",
       translation: "LANGUE",
@@ -2290,6 +2347,7 @@
       title: "PENNY QUEST",
       subtitle: "KUPFER IST LEBEN // BANKROLLEN SIND OFFEN // RAYMOND SCHAUT ZU",
       continue: "WEITER",
+      start: "STARTEN",
       restart: "NEUSTART",
       credits: "CREDITS",
       translation: "SPRACHE",
@@ -2306,6 +2364,7 @@
       title: "PENNY QUEST",
       subtitle: "銅こそ命 // 銀行ロール開封中 // レイモンド監視中",
       continue: "続ける",
+      start: "はじめる",
       restart: "再スタート",
       credits: "クレジット",
       translation: "言語",
@@ -2456,7 +2515,7 @@
     const el = scr.container.el;
     el.querySelector("#menu-kicker").textContent = t.kicker;
     el.querySelector("#menu-subtitle").textContent = t.subtitle;
-    el.querySelector("#menu-continue").textContent = t.continue;
+    el.querySelector("#menu-continue").textContent = hasSave ? t.continue : (t.start || t.continue);
     el.querySelector("#menu-restart").textContent = t.restart;
     el.querySelector("#menu-credits").textContent = t.credits;
     el.querySelector("#menu-translation").textContent = t.translation;
@@ -3590,15 +3649,15 @@
       card.innerHTML = `
         <div class="shine"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-family:'Press Start 2P';font-size:0.5625rem;">${p.year}</span>
+          <span style="font-family:'Press Start 2P';font-size:0.5625rem;">${escapeHtml(p.year)}</span>
           <span style="width:0.625rem;height:0.625rem;border-radius:50%;background:${p.grade.color};border:0.125rem solid #000;display:inline-block;"></span>
         </div>
         <div style="display:flex;justify-content:center;margin:0.5rem 0;position:relative;">
-          <div class="penny-circle" style="width:3.5rem;height:3.5rem;font-size:0.375rem;">${p.mint || "P"}</div>
+          <div class="penny-circle" style="width:3.5rem;height:3.5rem;font-size:0.375rem;">${escapeHtml(p.mint || "P")}</div>
           ${dupes > 1 ? `<span style="position:absolute;right:0.25rem;bottom:0;font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.25rem;">×${dupes}</span>` : ""}
         </div>
         <div style="font-family:'Press Start 2P';font-size:0.5625rem;text-align:center;">${fmt$(p.value)}</div>
-        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.error.name !== "None" ? p.error.name : p.grade.name}</div>`;
+        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.error.name !== "None" ? p.error.name : p.grade.name)}</div>`;
       attachTilt(card, 16, 12);
       card.addEventListener("click", () => showPennyDetail(p));
       grid.appendChild(card);
@@ -3657,15 +3716,15 @@
     wrap.innerHTML = `
       <div class="paper-bg pixel-border" style="max-width:32.5rem;width:100%;padding:0.875rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-family:'Press Start 2P';font-size:0.75rem;">${p.year} ${p.mint || ""}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(p.year)} ${escapeHtml(p.mint || "")}</div>
           <button id="pd-x">X</button>
         </div>
         <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
-          <div class="penny-circle" style="width:6.875rem;height:6.875rem;">${p.year}</div>
+          <div class="penny-circle" style="width:6.875rem;height:6.875rem;">${escapeHtml(p.year)}</div>
           <div style="flex:1;min-width:12.5rem;font-family:'VT323';font-size:1.125rem;color:#1a0f08;">
-            <div>Grade: <b>${p.grade.name}</b> (${p.grade.mult}x) — ${p.grade.flavor}</div>
-            <div>Error: <b>${p.error.name}</b> (${p.error.bonus}x)</div>
-            <div>Auth: ${p.authenticator.name} (${p.authenticator.mult}x)</div>
+            <div>Grade: <b>${escapeHtml(p.grade.name)}</b> (${p.grade.mult}x) — ${escapeHtml(p.grade.flavor)}</div>
+            <div>Error: <b>${escapeHtml(p.error.name)}</b> (${p.error.bonus}x)</div>
+            <div>Auth: ${escapeHtml(p.authenticator.name)} (${p.authenticator.mult}x)</div>
             <div>Market: ${p.marketDemand.toFixed(2)}x • Rarity ${p.rarityMod.toFixed(1)}x</div>
             <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">Value ${fmt$(p.value)}</div>
           </div>
@@ -4100,7 +4159,7 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S GOAL</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} due this week.</div></div>
-          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? best.year : "—"}</div></div>
+          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? escapeHtml(best.year) : "—"}</div></div>
         </div>
       </div>`;
   }
@@ -5027,6 +5086,11 @@
   function endWeek() {
     const s = G.weekStats;
     G.stats = normalizeStats(G.stats);
+    // Law Suit losses may push cash below zero. Convert that overdraft into
+    // explicit debt before calculating payments so the summary never reports
+    // a negative payment or increases cash by "paying" a negative cut.
+    const cashDeficit = Math.max(0, -G.cash);
+    if (cashDeficit > 0) G.cash = 0;
     const previousDebt = G.debt;
     const debtPayment = Math.min(G.cash, previousDebt);
     if (debtPayment > 0) {
@@ -5036,7 +5100,7 @@
     const remainingPreviousDebt = G.debt;
     const owed = weeklyRent();
     const cut = Math.min(G.cash, owed);
-    const shortfall = owed - cut;
+    const shortfall = owed - cut + cashDeficit;
     G.cash -= cut;
     G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
@@ -5055,7 +5119,7 @@
       renderTopbar(); renderTabs();
       return;
     }
-    const red = Math.floor(s.earned / WEEKLY_RED_EARN_RATE);
+    const red = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
     G.redPennies += red;
     const finishedWeek = G.week;
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);

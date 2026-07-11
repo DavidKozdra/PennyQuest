@@ -28,6 +28,51 @@ describe("game contract", () => {
     expect(fullRestart).not.toContain('gsm.setState("counter");');
   });
 
+  test("full restart clears permanent progress while run reset retains it", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const runReset = source.slice(source.indexOf("function resetRun()"), source.indexOf("function startOverAfterLoss()"));
+    const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));
+
+    expect(runReset).toContain("G.albums = normalizeAlbums(G.albums);");
+    expect(runReset).toContain("G.packMastery = normalizePackMastery(G.packMastery);");
+    expect(fullRestart).toContain("G.albums = normalizeAlbums({});");
+    expect(fullRestart).toContain("G.pennypedia = normalizePennypedia({});");
+    expect(fullRestart).toContain("G.packMastery = normalizePackMastery({});");
+    expect(fullRestart).toContain("G.packMasteryPoints = 0;");
+    expect(fullRestart).toContain("G.achievements = normalizeAchievements({});");
+    expect(fullRestart).toContain("G.stats = normalizeStats({});");
+  });
+
+  test("automated pack opening obeys fixed losses and unlock gates", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const v = p.fixedValue ? baseValue");
+    expect(source).toContain('|| !packUnlocked(worker.packKey))');
+    expect(source).toContain('|| !packUnlocked(key)) return;');
+    expect(source).toContain('|| !packUnlocked(packKey)) return;');
+    expect(source).toContain("const red = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));");
+  });
+
+  test("save loading normalizes core state and legacy collection records", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("function finiteNumber(value, fallback = 0)");
+    expect(source).toContain("function normalizePackInventory(value, fallback)");
+    expect(source).toContain("function normalizeWeekStats(value)");
+    expect(source).toContain("function normalizeSavedPenny(value, index)");
+    expect(source).toContain("data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, 400)");
+    expect(source).toContain("while (usedIds.has(id)) id += 1;");
+  });
+
+  test("lawsuit overdrafts become debt without negative payments", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const cashDeficit = Math.max(0, -G.cash);");
+    expect(source).toContain("if (cashDeficit > 0) G.cash = 0;");
+    expect(source).toContain("const shortfall = owed - cut + cashDeficit;");
+    expect(source).toContain('return `${safe < 0 ? "-" : ""}$${(Math.abs(safe) / 100).toFixed(2)}`;');
+  });
+
   test("five-week Raymond duel is wired into week-end progression", () => {
     const source = readFileSync(gamePath, "utf8");
 
