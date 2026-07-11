@@ -627,7 +627,7 @@
     },
     red: {
       title: "RED PENNY BRANCH",
-      copy: "Red value, red packs, and the point where Raymond stops pretending this is a normal tree.",
+      copy: "Lane A buys red value. Lane B buys red supply. They meet at the Red Dollar.",
     },
     market: {
       title: "MARKET MANIPULATION BRANCH",
@@ -643,19 +643,19 @@
     redValue1: { name: "RED PENNY WORTH PART 1", cost: 2, redCost: 40, desc: "Red pennies are worth $2 more.", branch: "red", tier: "A", valueBonus: 200 },
     redPackOdds: { name: "RED PACK ODDS", cost: 1, redCost: 80, requires: "redValue1", desc: "Red pennies are 2x as common in Red packs.", branch: "red", tier: "B", redPackMult: 2 },
     redValue2: { name: "RED PENNY WORTH PART 2", cost: 50, redCostFraction: 0.125, requires: "redValue1", desc: "Red pennies are worth an extra $10.", branch: "red", tier: "A.2", valueBonus: 1000 },
-    freeRedDrinkPack: { name: "FREE RED PACK WITH DRINKS", cost: 100, redCostFraction: 0.10, requires: "redValue2", desc: "Every day you buy an energy drink, you also get a free Red Pack.", branch: "red", tier: "B.2", freeRedPackOnDrink: true },
-    redValue3: { name: "RED PENNY WORTH PART 3", cost: 500, redCost: 10000, requiresAll: ["redValue2", "redPackOdds"], desc: "All permanent red penny value gains rise by 2% of total value.", branch: "red", tier: "A.3", valueMult: 0.02 },
-    breakTheGame: { name: "BREAK THE GAME BUTTON", cost: 500, redCost: 10000, requiresAll: ["redValue3", "freeRedDrinkPack"], desc: "Red Packs cost gold instead: current red pack cost x 500,000.", branch: "red", tier: "B.3", redPackGoldCost: 500000 },
+    freeRedDrinkPack: { name: "FREE RED PACK WITH DRINKS", cost: 100, redCostFraction: 0.10, requires: "redPackOdds", desc: "Every day you buy an energy drink, you also get a free Red Pack.", branch: "red", tier: "B.2", freeRedPackOnDrink: true },
+    redValue3: { name: "RED PENNY WORTH PART 3", cost: 500, redCost: 10000, requires: "redValue2", desc: "All permanent red penny value gains rise by 2% of total value.", branch: "red", tier: "A.3", valueMult: 0.02 },
+    breakTheGame: { name: "BREAK THE GAME BUTTON", cost: 500, redCost: 10000, requires: "freeRedDrinkPack", desc: "Red Packs cost gold instead: current red pack cost x 500,000.", branch: "red", tier: "B.3", redPackGoldCost: 500000 },
     redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly goal. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
-    redDollar: { name: "RED DOLLAR", cost: 2000, redCost: 25000, requiresAll: ["redGoalRisk", "glizzyGentry", "marketSetPrice"], desc: "Everything positive is worth 10x. Anything negative gets +1000 cents.", branch: "red", tier: "C.4", redDollar: true },
+    redDollar: { name: "RED DOLLAR", cost: 2000, redCost: 25000, requiresAll: ["redValue1", "redPackOdds", "redValue2", "freeRedDrinkPack", "redValue3", "breakTheGame", "redGoalRisk"], desc: "Everything positive is worth 10x. Anything negative gets +1000 cents.", branch: "red", tier: "C.4", redDollar: true },
     kuntsButton: { name: "KUNT'S BUTTON", cost: 2, desc: "Press releases cost half as much and do 20% more.", branch: "market", tier: "A", pressCostMult: 0.5, pressPowerMult: 1.2 },
     freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
-    hideSupply: { name: "GENIUS MOVE", cost: 50, requires: "freeCoffee", desc: "Hide supply in the Market tab for 50% of your cash. While hidden, market activity rises 1% per 5,000 pennies opened.", branch: "market", tier: "A.2", marketHide: true, marketActivity: 0.01 },
-    coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "hideSupply", desc: "Every 6 pennies found in the same pack grants a free coffee.", branch: "market", tier: "B.2", coffeeOnSix: true },
+    hideSupply: { name: "GENIUS MOVE", cost: 50, requires: "kuntsButton", desc: "Hide supply in the Market tab for 50% of your cash. While hidden, market activity rises 1% per 5,000 pennies opened.", branch: "market", tier: "A.2", marketHide: true, marketActivity: 0.01 },
+    coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "freeCoffee", desc: "Every 6 pennies found in the same pack grants a free coffee.", branch: "market", tier: "B.2", coffeeOnSix: true },
     smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100, requires: "coffeeRaymond6", desc: "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.", branch: "market", tier: "C.2", smudgeGlizzy: true },
-    irFriends: { name: "I HAVE FRIENDS IN IR", cost: 250, requiresAll: ["freeCoffee", "hideSupply"], desc: "Market actions are half off the first time you press them each day.", branch: "market", tier: "A.3", marketFirstDiscount: 0.5 },
-    marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "irFriends", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "B.3", marketBet: true },
-    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "marketSetPrice", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a Smudge Mark penny.", branch: "market", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
+    irFriends: { name: "I HAVE FRIENDS IN IR", cost: 250, requires: "hideSupply", desc: "Market actions are half off the first time you press them each day.", branch: "market", tier: "A.3", marketFirstDiscount: 0.5 },
+    marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "coffeeRaymond6", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "B.3", marketBet: true },
+    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "smudgeGlizzy", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a Smudge Mark penny.", branch: "market", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
     glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"], desc: "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.", branch: "market", tier: "C.4", glizzyChain: true },
   };
 
@@ -3096,6 +3096,7 @@
     ["draft", "COPPER DRAFT"],
     ["supplies", "SUPPLY TREE"],
     ["mastery", "PACK TREE"],
+    ["red", "RED PENNIES"],
     ["market", "MARKET"],
     ["industry", "INDUSTRY"],
     ["clauses", "RUN CLAUSES"],
@@ -3147,7 +3148,8 @@
     const counts = {
       draft: Object.values(normalizeRunPerks(G.runPerks)).filter((level) => level > 0).length,
       supplies: Object.values(normalizeSupplyUpgrades(G.supplyUpgrades)).filter((level) => level > 0).length,
-      mastery: ownedInBranches(["automation", "red"]),
+      mastery: ownedInBranches(["automation"]),
+      red: ownedInBranches(["red"]),
       market: ownedInBranches(["market"]),
       industry: Object.values(normalizeIndustryUpgrades(G.industryUpgrades)).filter((level) => level > 0).length,
       clauses: activeRunTerms().length,
@@ -3155,7 +3157,8 @@
     el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, label]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${label}</span><b>${counts[key]}</b></button>`).join("");
     const panel = el.querySelector("#tree-category-panel");
     if (treeCategory === "supplies") renderSupplyTree(panel);
-    else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation", "red"]);
+    else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation"]);
+    else if (treeCategory === "red") renderMasteryTree(panel, ["red"], ["PERMANENT BRANCH", "RED PENNY TREE", "Expensive, and paid in red pennies. Grows red value and red supply until Raymond stops pretending this is a normal tree."]);
     else if (treeCategory === "market") renderMasteryTree(panel, ["market"], ["PERMANENT BRANCH", "MARKET MANIPULATION TREE", "Press releases, coffee leverage, the copper desk, and the glizzy economics that follow."]);
     else if (treeCategory === "industry") renderIndustryTree(panel);
     else if (treeCategory === "clauses") renderClauseTree(panel);
@@ -3254,16 +3257,24 @@
           : `${def.cost} MP${redCost ? ` + ${icon("redpenny2")} ${redCost}` : ""}`;
         const action = `<button data-mastery-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < def.cost || G.redPennies < redCost ? "disabled" : ""}>${buttonLabel}</button>`;
         const code = def.tier || branch.toUpperCase();
-        return treeNode(state, `${code} ${def.branch ? def.branch.toUpperCase() : "SYSTEM"}`, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${reqText}.`, action);
+        const at = masteryTierCoords(def.tier);
+        const place = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
+        return treeNode(state, `${code} ${def.branch ? def.branch.toUpperCase() : "SYSTEM"}`, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${reqText}.`, action, place);
       }).join("");
+      // Lanes = how many letters this branch actually uses, so a 2-lane branch
+      // doesn't render with a dead third column.
+      const lanes = Math.max(1, ...(grouped[branch] || []).map(([, def]) => {
+        const at = masteryTierCoords(def.tier);
+        return at ? at.col : 1;
+      }));
       return `
         <section class="pixel-border" style="background:#f4e4bc;padding:0.75rem;">
           <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#1a0f08;margin-bottom:0.625rem;">${meta.title}</div>
           <div style="font-family:'VT323';font-size:1rem;color:#5a2a0f;margin-bottom:0.75rem;">${meta.copy}</div>
-          <div class="unlock-tree-grid mastery-chain">${nodes}</div>
+          <div class="unlock-tree-grid mastery-tree" style="--mastery-lanes:${lanes};">${nodes}</div>
         </section>`;
     }).join("");
-    const head = header || ["PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs. The red branch now carries the broken stuff."];
+    const head = header || ["PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs to open more packs, faster."];
     root.innerHTML = `${treeHeader(head[0], head[1], head[2], `${G.packMasteryPoints} MP`)}<div style="display:grid;gap:0.75rem;">${sections}</div>`;
   }
 

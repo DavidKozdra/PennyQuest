@@ -2485,9 +2485,11 @@ body.large-text {
 .unlock-node > button { width: 100%; margin-top: 0.55rem; padding: 0.48rem; color: #1a0f08; background: #ffd166; font-size: 0.45rem; }
 .unlock-node > button:disabled { color: #f4e4bc; background: #30251d; opacity: 0.75; }
 .unlock-node.run-supply-focus { animation: runSupplyFocus 1100ms ease-out 2; }
-.mastery-chain { grid-template-columns: minmax(13rem, 28rem); justify-content: center; gap: 1.5rem; }
-.mastery-chain::before { right: 50%; left: auto; width: 0.18rem; height: 100%; }
-.mastery-chain .unlock-node::before { height: 1.65rem; }
+/* Lanes come from the tier letter (A/B/C), depth from the tier number, so the
+   branch draws as a tree: parallel lanes fanning down to the capstone. */
+.mastery-tree { grid-template-columns: repeat(var(--mastery-lanes, 3), minmax(0, 1fr)); gap: 1.65rem 0.8rem; }
+.mastery-tree::before { right: 8%; left: 8%; width: auto; height: 0.18rem; }
+.mastery-tree .unlock-node::before { height: 1.65rem; }
 .industry-tree-map { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 0.8rem; padding-top: 0.8rem; }
 .industry-tree-map::before { position: absolute; top: 0; right: 8%; left: 8%; height: 0.18rem; content: ""; background: #5a2a0f; }
 .industry-tree-map .unlock-node::before { position: absolute; right: 50%; bottom: 100%; width: 0.18rem; height: 0.9rem; content: ""; background: #5a2a0f; }
@@ -2667,6 +2669,9 @@ button.copper-draft-card {
   .unlock-tree-grid { grid-template-columns: 1fr; }
   .industry-tree-map { grid-template-columns: 1fr; }
   .industry-tree-map [data-industry-node] { grid-column: 1; }
+  /* Narrow screens stack the lanes; the inline grid coords must give way. */
+  .mastery-tree { grid-template-columns: 1fr; }
+  .mastery-tree .unlock-node { grid-column: 1 !important; grid-row: auto !important; }
   .unlock-tree-grid::before { right: 50%; left: auto; width: 0.18rem; height: 100%; }
   .unlock-node::before { height: 1.3rem; }
   .collection-screen { padding: 0.5rem; }
