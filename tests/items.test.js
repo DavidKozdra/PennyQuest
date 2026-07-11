@@ -43,6 +43,19 @@ describe("Gumball Machine", () => {
     expect(odds).toContain("DOLLAR");
     expect(odds).toContain("NOTHING");
   });
+
+  test("uses distinct existing visuals for Dollar and pack-bundle drops", () => {
+    core.gsm.setState("shop");
+    document.querySelector('[data-shop-tab="gumball"]').click();
+    core.G.packMasteryPoints = 10;
+
+    core.rollGumball(0.75);
+    expect(document.querySelector(".gumball-result.dollar .gumball-dollar-visual")).not.toBeNull();
+
+    core.rollGumball(0.55);
+    expect(document.querySelector(".gumball-result.bundle .spr-pack")).not.toBeNull();
+    expect(document.querySelector(".gumball-ledger-row.dollar .gumball-dollar-visual")).not.toBeNull();
+  });
 });
 
 describe("wallet and Charms", () => {

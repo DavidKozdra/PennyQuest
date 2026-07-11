@@ -35,6 +35,25 @@
     show() { renderShop(); },
   });
 
+  function gumballOutcomeTitle(outcome) {
+    return ({ item: "CHARM DROP", bundle: "FREE PACK BUNDLE", dollar: "DOLLAR DROP", nothing: "EMPTY DROP" })[outcome] || "EMPTY DROP";
+  }
+
+  function gumballOutcomeVisual(outcome, compact = false) {
+    if (outcome === "dollar") {
+      return `<span class="mini-dollar gumball-dollar-visual ${compact ? "compact" : ""}" role="img" aria-label="Dollar">$1</span>`;
+    }
+    const iconKey = outcome === "bundle" ? "pack" : outcome === "item" ? "penny" : "sleep";
+    return `<span class="gumball-icon-visual ${compact ? "compact" : ""}">${icon(iconKey, compact ? "" : "spr-lg")}</span>`;
+  }
+
+  function gumballOutcomeHint(outcome) {
+    if (outcome === "dollar") return "Placed in the first open wallet slot.";
+    if (outcome === "bundle") return `${GUMBALL_PACK_BUNDLE_SIZE} unlocked cash packs added to your counter.`;
+    if (outcome === "item") return "Charm effects are active as soon as you own it.";
+    return "The machine kept the mastery points.";
+  }
+
   function renderShop() {
     const scr = screensCtl.screens.shop; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#shop-body");
@@ -154,6 +173,7 @@
       </div>`;
     const gumball = gumballOdds();
     const gumballHistory = normalizeGumballHistory(G.gumballHistory);
+    const gumballLastResult = normalizeGumballHistory([G.gumballLastResult])[0];
     const gumballPanel = `
       <section class="gumball-panel">
         <div class="gumball-machine pixel-border" aria-label="Raymond's mastery point gumball machine">
@@ -170,9 +190,12 @@
             <div><b>${Math.round(gumball.nothing * 100)}%</b><span>NOTHING</span></div>
           </div>
           <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>ROLL THE MACHINE · ${GUMBALL_COST_MP} MP</button>
-          ${G.gumballLastResult ? `<div class="gumball-result ${G.gumballLastResult.outcome}"><span>LAST DROP</span><b>${escapeHtml(G.gumballLastResult.label)}</b></div>` : ""}
+          ${gumballLastResult ? `<article class="gumball-result ${gumballLastResult.outcome}" aria-live="polite">
+            <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult.outcome)}</div>
+            <div><span>LAST DROP · ${gumballOutcomeTitle(gumballLastResult.outcome)}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${gumballOutcomeHint(gumballLastResult.outcome)}</small></div>
+          </article>` : ""}
         </div>
-        <div class="gumball-ledger pixel-border"><span>RECENT DROPS · ${G.gumballRolls} TOTAL</span>${gumballHistory.map((entry) => `<div><b>${escapeHtml(entry.outcome.toUpperCase())}</b><span>${escapeHtml(entry.label)}</span><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>No rolls yet.</p>`}</div>
+        <div class="gumball-ledger pixel-border"><span>RECENT DROPS · ${G.gumballRolls} TOTAL</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${gumballOutcomeTitle(entry.outcome)}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>No rolls yet.</p>`}</div>
       </section>`;
     const marketPanel = marketPanelHtml("shop");
     const panelByTab = {
@@ -219,4 +242,3 @@
     body.querySelectorAll("[data-upg]").forEach((b) => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
     paintIcons(body);
   }
-
