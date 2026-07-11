@@ -43,6 +43,16 @@ describe("game contract", () => {
     expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
   });
 
+  test("market summaries show persisted red or green weekly percentage changes", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("function marketChangeSummary(");
+    expect(source).toContain('label: week === 1 ? "SINCE START" : "SINCE LAST WEEK"');
+    expect(source).toContain('class="chip market-change ${change.direction}"');
+    expect(source).toContain("marketWeekStartHype: G.marketWeekStartHype");
+    expect(source).toContain("G.marketWeekStartHype = G.hype;");
+  });
+
   test("achievement system defines the requested collection achievements", () => {
     const source = readFileSync(gamePath, "utf8");
 
@@ -127,6 +137,44 @@ describe("game contract", () => {
     expect(source).toContain("recordPackOpen(worker.packKey, false);");
     expect(source).toContain("packMastery: G.packMastery");
     expect(source).toContain('packMasteryLevel(penny.sourcePack || "standard")');
+  });
+
+  test("new certified and lawsuit distributions are goal-aware and bounded", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain('name: "LAW SUIT PACK"');
+    expect(source).toContain('unlockWeek: 4');
+    expect(source).toContain("function certifiedRollTarget(rollSeed)");
+    expect(source).toContain("Math.round(weeklyRent() * 0.01)");
+    expect(source).toContain("function lawsuitRollTarget(rollSeed)");
+    expect(source).toContain("const minimum = -0.4 * goal;");
+    expect(source).toContain("const maximum = 5 * goal;");
+    expect(source).toContain("if (penny.fixedValue)");
+  });
+
+  test("spendable pack mastery tree drives bundled and automated pack opening", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    for (const name of ["RUBBER BANDS", "BOX", "UBER FOR COPPER", "AMAZON FOR COPPER", "COPPER IS HIS GOD !!!"]) {
+      expect(source).toContain(`name: "${name}"`);
+    }
+    expect(source).toContain("G.packMasteryPoints += 1;");
+    expect(source).toContain("function buyPackMasteryUpgrade(key)");
+    expect(source).toContain("function openPackBatch(packKey, requested)");
+    expect(source).toContain("Math.floor(G.energy / pk.energy)");
+    expect(source).toContain("function processPackMasteryDaily()");
+    expect(source).toContain('class="chip chip-packs"');
+  });
+
+  test("collection pack lab spends mastery points on a selected pack", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain('["pack-mastery", `PACK MASTERY (${G.packMasteryPoints} MP)`]');
+    expect(source).toContain("function renderPackMasteryInto(root)");
+    expect(source).toContain("function trainSelectedPack(key)");
+    expect(source).toContain("packMasteryInvestments: G.packMasteryInvestments");
+    expect(source).toContain("return earnedPackMasteryLevel(key) + packMasteryInvestmentLevel(key);");
+    expect(source).toContain('id="train-selected-pack"');
   });
 
   test("weekly Copper Draft offers three choices and stacks run perks", () => {

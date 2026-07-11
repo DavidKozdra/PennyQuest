@@ -111,7 +111,11 @@
   ];
   const CRACK_ENERGY = 20;
   const HALF_DRINK = { cost: 25, energy: 20 };
-  const FULL_DRINK = { cost: 200, energy: 26 }; // 30% more time than the half
+  const FULL_DRINK = { cost: 200, energy: 35 };
+  const BASE_DAILY_CUPS = 2;
+  const BASE_DAILY_GLIZZIES = 1;
+  const GLIZZY_GOAL_RATE = 0.1;
+  const GLIZZY_ENERGY_RATE = 0.5;
   // Printers scale on two endless axes: how many you own (count) and how hard
   // each one runs (tune). Tuning MULTIPLIES output rather than adding to it —
   // against a compounding cost curve a linear payout makes deep investment
@@ -168,6 +172,8 @@
 
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 3+
   const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
+  const LAWSUIT_COST = 25000;
+  const LAWSUIT_ENERGY = 30;
 
   // Hype has no ceiling, so the drift is mean-reverting instead of an absolute
   // reroll: it decays toward HYPE_BASELINE, which lets a bought spike ride for
@@ -197,6 +203,17 @@
   const MINE_UPGRADE_RATIO = 2.7;
   const MINE_BASE_PIPES = 2;
   const MINE_UPGRADE_OUTPUT = 1.9;
+
+  const SUPPLY_UPGRADE_DEFS = {
+    koontzCups: { name: "KOONTZ CUPS", desc: "+20% drink size and energy. Drinks cost 2% more.", tag: "CUP", cost: 5000, max: 1 },
+    chenCup: { name: "CHEN CUP", desc: "+40% drink size and energy. Half the Koontz price.", tag: "CUP", cost: 2500, max: 1 },
+    cupPrinter: { name: "CUP PRINTER", desc: "+150% to total allowed energy drinks per day.", tag: "CAP", cost: 75000, max: 1, requires: ["koontzCups", "chenCup"] },
+    refillBottoms: { name: "LESS BOTTOMS ON REFILLS", desc: "+2 to the capped amount of cups per day.", tag: "CAP", cost: 20000, max: 1, requiresAny: ["koontzCups", "chenCup"] },
+    grizlyGrill: { name: "GRIZLY GLIZZIES GRILL", desc: "Unlock hot dogs. They cost 10% of goal, overfill energy today, and restore 50% max energy.", tag: "GLIZZY", cost: 100000, max: 1 },
+    glizzyUpdates: { name: "GLIZZY UPDATES", desc: "+5% max-energy restored and +1 glizzy per day per stack.", tag: "GLIZZY", cost: 250000, ratio: 2.2 },
+    gentryGoon: { name: "GENTRY GOON", desc: "Bullies the game dev into +1 of each cup type per day. This happens in real life so be careful.", tag: "GOON", cost: 5000000, max: 1, requires: ["koontzCups", "chenCup", "cupPrinter"] },
+    copperGrail: { name: "COPPER GRAIL", desc: "All cup upgrades get a 50% bonus per stack. Costs 1 billion pennies per stack.", tag: "GRAIL", cost: 1000000000, requires: ["koontzCups", "chenCup", "cupPrinter", "refillBottoms", "gentryGoon"] },
+  };
 
   // Endless printer scaling. `count` is how many printers you own, `tune` is
   // how well each one runs.
@@ -270,7 +287,12 @@
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 3,
       colors: ["#005f46", "#00ff9d"],
-      desc: "10 slabbed key dates. $125–$170, guaranteed. Certified means certified.",
+      desc: "Wild certified distribution: 1% of the goal to 2,000 pennies; about 140 pennies on average early on.",
+    },
+    lawsuit: {
+      name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 4,
+      colors: ["#561515", "#ffcf4a"],
+      desc: "Crazy distribution: lose 40% of the goal or win up to 5× it. Average outcome: −2% of the goal.",
     },
     estate: {
       name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 18, unlockWeek: 4, unlockAlbum: "wheat_years",
@@ -460,6 +482,14 @@
 
   const PACK_MASTERY_THRESHOLDS = [10, 50, 250, 1000];
   const PACK_MASTERY_NAMES = ["Familiar", "Specialist", "Expert", "Raymond Certified"];
+  const PACK_TRAINING_COSTS = [5, 15, 50, 150];
+  const PACK_MASTERY_UPGRADES = {
+    rubberBands: { name: "RUBBER BANDS", cost: 3, desc: "+1 pack in every purchased bundle per stack." },
+    box: { name: "BOX", cost: 10, requires: "rubberBands", desc: "+1 owned pack opened together per stack." },
+    uber: { name: "UBER FOR COPPER", cost: 100, max: 1, requires: "box", desc: "A free Copper Gold pack arrives pre-opened every day." },
+    amazon: { name: "AMAZON FOR COPPER", cost: 1000, max: 1, requires: "uber", desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford." },
+    copperGod: { name: "COPPER IS HIS GOD !!!", cost: 10000, max: 1, requires: "amazon", desc: "Buy and open every selected pack you can afford at once, capped by energy." },
+  };
 
   // One permit is drafted each week. Stacking is intentional: a run that
   // commits to errors or raw coins should play differently from a broad build.
@@ -504,19 +534,28 @@
     const r = () => rng.random();
     const pk = packKey || "standard";
 
-    // Certified slabs: tight guaranteed band, $12.50–$17.00 per coin.
+    // Certified slabs get their exact pack value in balanceCertifiedRoll().
     if (pk === "certified") {
       const keys = keyDateRegistry.values().filter((k) => !k.ultra);
       const def = keys[Math.floor(r() * keys.length)];
-      const big = r() < 0.25;
-      const value = big ? 1600 + Math.floor(r() * 101) : 1250 + Math.floor(r() * 350);
       const grade = r() < 0.6 ? GRADES[0] : GRADES[1];
       return {
         id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
         year: def.label, baseYear: def.year, mint: "S",
         grade, error: ERRORS[6], authenticator: AUTHS[0],
         marketDemand: 1.2, rarityMod: def.rarity, base: def.baseValue,
-        value, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
+        value: 1, fixedValue: true, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
+      };
+    }
+
+    if (pk === "lawsuit") {
+      const target = lawsuitRollTarget(rollSeed);
+      return {
+        id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
+        year: "COURT", baseYear: 2026, mint: "NY",
+        grade: GRADES[4], error: ERRORS[6], authenticator: AUTHS[3],
+        marketDemand: 1, rarityMod: 1, base: target,
+        value: target, fixedValue: true, isKey: false, isCopper: false, isRed: false, sourcePack: pk,
       };
     }
 
@@ -639,7 +678,9 @@
   function generateRoll(rollSeed, upgrades, packKey) {
     const size = (PACKS[packKey] || PACKS.standard).size;
     const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey));
-    return packKey === "premium" ? balancePremiumRoll(rollSeed, pennies) : pennies;
+    if (packKey === "premium") return balancePremiumRoll(rollSeed, pennies);
+    if (packKey === "certified") return balanceCertifiedRoll(rollSeed, pennies);
+    return pennies;
   }
 
   // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
@@ -654,7 +695,37 @@
     const pennies = Array.from({ length: size }, (_, i) =>
       generatePenny(rollSeed, i, upgrades, i === luckySlot, key)
     );
-    return key === "premium" ? balancePremiumRoll(rollSeed, pennies) : pennies;
+    if (key === "premium") return balancePremiumRoll(rollSeed, pennies);
+    if (key === "certified") return balanceCertifiedRoll(rollSeed, pennies);
+    return pennies;
+  }
+
+  function certifiedRollTarget(rollSeed) {
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("certified-distribution"));
+    const minimum = Math.min(2000, Math.max(10, Math.round(weeklyRent() * 0.01)));
+    // At the opening goal this power curve averages almost exactly 140 pennies,
+    // while retaining the requested long tail all the way to 2,000.
+    return Math.min(2000, minimum + Math.round((2000 - minimum) * Math.pow(rng.random(), 64)));
+  }
+
+  function balanceCertifiedRoll(rollSeed, pennies) {
+    let remaining = certifiedRollTarget(rollSeed);
+    pennies.forEach((p, index) => {
+      const slots = pennies.length - index;
+      p.value = index === pennies.length - 1 ? remaining : Math.max(1, Math.floor(remaining / slots));
+      p.fixedValue = true;
+      remaining -= p.value;
+    });
+    return pennies;
+  }
+
+  function lawsuitRollTarget(rollSeed) {
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("lawsuit-distribution"));
+    const goal = weeklyRent();
+    const minimum = -0.4 * goal;
+    const maximum = 5 * goal;
+    // E[min + range * U^13.2105] = -2% of goal.
+    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 13.210526));
   }
 
   function premiumRollTarget(rollSeed) {
@@ -720,13 +791,16 @@
   const G = {
     cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: calculateWeeklyGoal(1, STARTING_CASH),
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
-    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
+    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
     collection: [],
     setCounts: collectionModel.normalizeCollection({}),
     albums: {},
     pennypedia: { entries: {}, catalog: {} },
     runTerms: [],
     packMastery: {},
+    packMasteryPoints: 0,
+    packMasteryUpgrades: {},
+    packMasteryInvestments: {},
     runPerks: {},
     draftOffers: [],
     draftPending: true,
@@ -734,6 +808,9 @@
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
     achievements: {},
     stats: {},
+    supplyUpgrades: {},
+    supplyUses: {},
+    noEnergyCapToday: false,
     marketSeason: "steady",
     prestige: {},
     upgrades: { magnifier: 0, gloves: 0, grader: 0, radar: 0 },
@@ -751,6 +828,7 @@
     settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
+    marketWeekStartHype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
     marketPulse: 0,
     quote: "Copper is the future, kid. Buy the dip.",
@@ -785,6 +863,9 @@
           pennypedia: G.pennypedia,
           runTerms: G.runTerms,
           packMastery: G.packMastery,
+          packMasteryPoints: G.packMasteryPoints,
+          packMasteryUpgrades: G.packMasteryUpgrades,
+          packMasteryInvestments: G.packMasteryInvestments,
           runPerks: G.runPerks,
           draftOffers: G.draftOffers,
           draftPending: G.draftPending,
@@ -792,7 +873,13 @@
           contractStats: G.contractStats,
           achievements: G.achievements,
           stats: G.stats,
+          supplyUpgrades: G.supplyUpgrades,
+          supplyUses: G.supplyUses,
+          noEnergyCapToday: G.noEnergyCapToday,
           marketSeason: G.marketSeason,
+          hype: G.hype,
+          hypeHistory: G.hypeHistory,
+          marketWeekStartHype: G.marketWeekStartHype,
           prestige: G.prestige,
           upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
           lifetimeEarned: G.lifetimeEarned,
@@ -819,7 +906,7 @@
       const data = saveApi.load();
       if (!data) return false;
       G.cash = data.cash ?? STARTING_CASH;
-      G.packs = Object.assign({ standard: 0, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 }, data.packs);
+      G.packs = Object.assign({ standard: 0, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 }, data.packs);
       if (data.rolls) G.packs.standard += data.rolls;
       if (data.premiumRolls) G.packs.premium += data.premiumRolls;
       G.debt = data.debt ?? 0;
@@ -835,6 +922,11 @@
       G.pennypedia = normalizePennypedia(data.pennypedia);
       G.runTerms = normalizeRunTerms(data.runTerms);
       G.packMastery = normalizePackMastery(data.packMastery);
+      G.packMasteryUpgrades = normalizePackMasteryUpgrades(data.packMasteryUpgrades);
+      G.packMasteryInvestments = normalizePackMasteryInvestments(data.packMasteryInvestments);
+      G.packMasteryPoints = data.packMasteryPoints == null
+        ? Object.values(G.packMastery).reduce((sum, opened) => sum + opened, 0)
+        : Math.max(0, Math.floor(Number(data.packMasteryPoints) || 0));
       G.runPerks = normalizeRunPerks(data.runPerks);
       G.draftOffers = normalizeDraftOffers(data.draftOffers);
       G.draftPending = data.draftPending == null ? true : !!data.draftPending;
@@ -842,7 +934,16 @@
       G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, data.contractStats || {});
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
+      G.supplyUpgrades = normalizeSupplyUpgrades(data.supplyUpgrades);
+      G.supplyUses = normalizeSupplyUses(data.supplyUses);
+      G.noEnergyCapToday = !!data.noEnergyCapToday;
       G.marketSeason = MARKET_SEASONS[data.marketSeason] ? data.marketSeason : "steady";
+      G.hype = Math.max(0.75, Number(data.hype) || 1);
+      G.hypeHistory = Array.isArray(data.hypeHistory) && data.hypeHistory.length
+        ? data.hypeHistory.slice(-24).map((value) => Math.max(0.75, Number(value) || 1))
+        : Array.from({ length: 24 }, () => G.hype);
+      while (G.hypeHistory.length < 24) G.hypeHistory.unshift(G.hypeHistory[0] || G.hype);
+      G.marketWeekStartHype = Math.max(0.75, Number(data.marketWeekStartHype) || ((Number(data.week) || 1) === 1 ? 1 : G.hype));
       G.prestige = normalizePrestige(data.prestige);
       G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, radar: 0 }, data.upgrades);
       G.bestFind = data.bestFind ?? 0;
@@ -1220,6 +1321,7 @@
     lucky:     { paper: "#c9a86a", shade: "#8d5a2b", hi: "#e8c07a", band: "#1a0f08", ink: "#1a0f08", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#ffd9a0", spark: "#ffd700", deco: "star" },
     premium:   { paper: "#4b0082", shade: "#2e004f", hi: "#c77dff", band: "#ffd700", ink: "#12001f", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#fff2a8", spark: "#c77dff", deco: "gem" },
     certified: { paper: "#005f46", shade: "#003d2c", hi: "#00ff9d", band: "#f4e4bc", ink: "#001a12", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#bfffe4", spark: "#00ff9d", deco: "slab" },
+    lawsuit:   { paper: "#561515", shade: "#280808", hi: "#ffcf4a", band: "#f4e4bc", ink: "#190303", coin: "#b87333", coinD: "#5a2414", coinHi: "#ffe6a3", spark: "#ffcf4a", deco: "slab" },
     estate:    { paper: "#3d2f1f", shade: "#21170d", hi: "#d6b26a", band: "#8d5a2b", ink: "#050302", coin: "#d59b54", coinD: "#75491f", coinHi: "#ffe0a3", spark: "#d6b26a", deco: "star" },
     bankbox:   { paper: "#1f4c5c", shade: "#12303a", hi: "#8bd3e6", band: "#f4e4bc", ink: "#041217", coin: "#e8a75d", coinD: "#8d4a1f", coinHi: "#dff8ff", spark: "#8bd3e6", deco: "slab" },
     mold:      { paper: "#273f21", shade: "#172713", hi: "#9bc46b", band: "#2a1a0f", ink: "#050805", coin: "#b87945", coinD: "#5a3a1a", coinHi: "#d7e99a", spark: "#9bc46b", deco: "foil" },
@@ -1445,23 +1547,141 @@
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
   }
-  function packMasteryLevel(key) {
+  function normalizePackMasteryUpgrades(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(PACK_MASTERY_UPGRADES).map((key) => {
+      const def = PACK_MASTERY_UPGRADES[key];
+      const level = Math.max(0, Math.floor(Number(source[key]) || 0));
+      return [key, def.max ? Math.min(def.max, level) : level];
+    }));
+  }
+  function normalizePackMasteryInvestments(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.min(PACK_TRAINING_COSTS.length, Math.floor(Number(source[key]) || 0)))]));
+  }
+  function packMasteryUpgradeLevel(key) {
+    return Math.max(0, Number(G.packMasteryUpgrades && G.packMasteryUpgrades[key]) || 0);
+  }
+  function earnedPackMasteryLevel(key) {
     const opened = Math.max(0, Number(G.packMastery && G.packMastery[key]) || 0);
     return PACK_MASTERY_THRESHOLDS.filter((target) => opened >= target).length;
   }
+  function packMasteryInvestmentLevel(key) {
+    return Math.max(0, Math.min(PACK_TRAINING_COSTS.length, Number(G.packMasteryInvestments && G.packMasteryInvestments[key]) || 0));
+  }
+  function packMasteryLevel(key) {
+    return earnedPackMasteryLevel(key) + packMasteryInvestmentLevel(key);
+  }
   function recordPackOpen(key, announce) {
     G.packMastery = normalizePackMastery(G.packMastery);
-    const before = packMasteryLevel(key);
+    const before = earnedPackMasteryLevel(key);
     G.packMastery[key] += 1;
-    const after = packMasteryLevel(key);
+    G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0));
+    G.packMasteryPoints += 1;
+    const after = earnedPackMasteryLevel(key);
     if (announce && after > before) {
       toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);
       play("win");
     }
   }
+  function trainSelectedPack(key) {
+    if (!PACKS[key]) return;
+    G.packMasteryInvestments = normalizePackMasteryInvestments(G.packMasteryInvestments);
+    const level = packMasteryInvestmentLevel(key);
+    const cost = PACK_TRAINING_COSTS[level];
+    if (!cost || G.packMasteryPoints < cost) return;
+    G.packMasteryPoints -= cost;
+    G.packMasteryInvestments[key] = level + 1;
+    play("buy"); moneyBurst();
+    toast(`${PACKS[key].name} trained to level ${level + 1}.`);
+    scheduleSave(); refreshAll();
+  }
+  function buyPackMasteryUpgrade(key) {
+    const def = PACK_MASTERY_UPGRADES[key];
+    if (!def) return;
+    G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
+    const level = packMasteryUpgradeLevel(key);
+    if ((def.max && level >= def.max) || (def.requires && packMasteryUpgradeLevel(def.requires) <= 0)) return;
+    if (G.packMasteryPoints < def.cost) return;
+    G.packMasteryPoints -= def.cost;
+    G.packMasteryUpgrades[key] = level + 1;
+    play("buy");
+    toast(`${def.name} ${def.max ? "unlocked" : `stack ${level + 1}`}.`);
+    scheduleSave(); refreshAll();
+  }
   function normalizeRunPerks(value) {
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(COPPER_DRAFT_DEFS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
+  }
+  function normalizeSupplyUpgrades(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(SUPPLY_UPGRADE_DEFS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
+  }
+  function normalizeSupplyUses(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      cups: Math.max(0, Math.floor(Number(source.cups) || 0)),
+      glizzies: Math.max(0, Math.floor(Number(source.glizzies) || 0)),
+    };
+  }
+  function supplyUpgradeLevel(key) {
+    return Math.max(0, Math.floor(Number(G.supplyUpgrades && G.supplyUpgrades[key]) || 0));
+  }
+  function cupUpgradeBonus() {
+    return 1 + supplyUpgradeLevel("copperGrail") * 0.5;
+  }
+  function cupEnergyMult() {
+    const bonus = cupUpgradeBonus();
+    return 1 + supplyUpgradeLevel("koontzCups") * 0.2 * bonus + supplyUpgradeLevel("chenCup") * 0.4 * bonus;
+  }
+  function cupPriceMult() {
+    return 1 + supplyUpgradeLevel("koontzCups") * 0.02 * cupUpgradeBonus();
+  }
+  function drinkEnergy(drink) {
+    return Math.max(1, Math.round(drink.energy * cupEnergyMult()));
+  }
+  function drinkCost(drink) {
+    return Math.max(1, Math.round(drink.cost * cupPriceMult()));
+  }
+  function dailyCupLimit() {
+    const bonus = cupUpgradeBonus();
+    let limit = BASE_DAILY_CUPS;
+    limit += supplyUpgradeLevel("refillBottoms") * 2 * bonus;
+    limit += supplyUpgradeLevel("gentryGoon") * 2 * bonus;
+    if (supplyUpgradeLevel("cupPrinter") > 0) limit *= 1 + 1.5 * bonus;
+    return Math.max(1, Math.floor(limit));
+  }
+  function dailyGlizzyLimit() {
+    return BASE_DAILY_GLIZZIES + supplyUpgradeLevel("glizzyUpdates") + supplyUpgradeLevel("gentryGoon");
+  }
+  function glizzyCost() {
+    return Math.max(1, Math.round(weeklyRent() * GLIZZY_GOAL_RATE));
+  }
+  function glizzyEnergy() {
+    return Math.max(1, Math.round(currentEnergyMax() * (GLIZZY_ENERGY_RATE + supplyUpgradeLevel("glizzyUpdates") * 0.05)));
+  }
+  function canUseCup() {
+    G.supplyUses = normalizeSupplyUses(G.supplyUses);
+    return G.supplyUses.cups < dailyCupLimit();
+  }
+  function supplyUpgradeUnlocked(key) {
+    const def = SUPPLY_UPGRADE_DEFS[key];
+    if (!def) return false;
+    const has = (req) => supplyUpgradeLevel(req) > 0;
+    if (def.requires && !def.requires.every(has)) return false;
+    if (def.requiresAny && !def.requiresAny.some(has)) return false;
+    return true;
+  }
+  function supplyUpgradeCost(key) {
+    const def = SUPPLY_UPGRADE_DEFS[key];
+    const level = supplyUpgradeLevel(key);
+    if (!def) return 0;
+    if (key === "copperGrail") return def.cost;
+    return Math.round(def.cost * Math.pow(def.ratio || 1, level));
+  }
+  function resetDailySupplies() {
+    G.supplyUses = { cups: 0, glizzies: 0 };
+    G.noEnergyCapToday = false;
   }
   function normalizeDraftOffers(value) {
     return Array.isArray(value) ? [...new Set(value.filter((key) => COPPER_DRAFT_DEFS[key]))].slice(0, 3) : [];
@@ -1764,6 +1984,7 @@
     return true;
   }
   function packSampleAvailable(key) {
+    if (key === "lawsuit" && G.week < 4) return false;
     return !!PACKS[key] && !runTermBlocksPack(key) && G.week < 5 && !(G.stats && G.stats.packSamplesClaimedThisRun && G.stats.packSamplesClaimedThisRun[key]);
   }
   function packCost(key) {
@@ -1772,7 +1993,7 @@
     const seasonMult = currentSeason().packCost || 1;
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
-    const masteryDiscount = Math.max(0.9, 1 - packMasteryLevel(key) * 0.025);
+    const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
     return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * runTermTotal("packCost", 1)));
   }
   function redPennyValueMult(count = G.redPennies) {
@@ -1780,6 +2001,7 @@
     return 1 + Math.min(0.35, red * 0.002) + Math.min(0.35, Math.log1p(red) * 0.025);
   }
   function finalPennyValue(penny) {
+    if (penny.fixedValue) return Math.round(Number(penny.value) || 0);
     const season = currentSeason();
     const albums = albumBonuses();
     let mult = G.hype * redPennyValueMult() * season.value;
@@ -1855,7 +2077,9 @@
   function normalizeEnergy(value = G.energy) {
     const max = currentEnergyMax();
     const n = Number(value);
-    return Math.max(0, Math.min(Number.isFinite(n) ? n : max, max));
+    const raw = Number.isFinite(n) ? n : max;
+    const cap = G.noEnergyCapToday ? Math.max(max, raw) : max;
+    return Math.max(0, Math.min(raw, cap));
   }
   function refillEnergy() {
     G.energy = currentEnergyMax();
@@ -2140,7 +2364,11 @@
         <span class="chip-sep"></span>
         <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
       </div>
-      <div class="chip">${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}</div>
+      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
+        ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
+        <span class="chip-sep"></span>
+        MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
+      </div>
       <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
         <span class="chip-sep"></span>
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
@@ -2331,10 +2559,15 @@
           </header>
           <section id="run-terms-panel" class="run-panel"></section>
           <section id="run-build-panel" class="run-panel"></section>
+          <section id="run-supplies-panel" class="run-panel"></section>
           <section id="run-mastery-panel" class="run-panel"></section>
         </div>`;
       s.el.addEventListener("click", (event) => {
         if (event.target.closest("#btn-run-draft")) showCopperDraft();
+        const supplyButton = event.target.closest("[data-supply-upgrade]");
+        if (supplyButton) buySupplyUpgrade(supplyButton.dataset.supplyUpgrade);
+        const masteryButton = event.target.closest("[data-mastery-upgrade]");
+        if (masteryButton) buyPackMasteryUpgrade(masteryButton.dataset.masteryUpgrade);
       });
       return s;
     },
@@ -2368,15 +2601,43 @@
         return `<article><span>${escapeHtml(perk.tag)}</span><div><b>${escapeHtml(perk.name)}</b><p>${escapeHtml(perk.desc)}</p></div><strong>×${level}</strong></article>`;
       }).join("") : `<div class="run-empty-build"><b>NO PERMITS</b><p>Choose a permit to give this run a direction.</p></div>`}</div>`;
 
+    G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
+    const supplyRows = Object.keys(SUPPLY_UPGRADE_DEFS).map((key) => {
+      const def = SUPPLY_UPGRADE_DEFS[key];
+      const level = supplyUpgradeLevel(key);
+      const owned = def.max && level >= def.max;
+      const unlocked = supplyUpgradeUnlocked(key);
+      const cost = supplyUpgradeCost(key);
+      const lockedText = def.requires
+        ? `Needs ${def.requires.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(", ")}`
+        : def.requiresAny
+          ? `Needs ${def.requiresAny.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" or ")}`
+          : "";
+      const label = owned ? "OWNED" : !unlocked ? "LOCKED" : fmt$(cost);
+      return `<article data-run-supply-key="${key}" class="${unlocked ? "" : "locked"}"><span>${escapeHtml(def.tag)}</span><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? def.desc : lockedText)}</p></div><button data-supply-upgrade="${key}" ${owned || !unlocked || G.cash < cost ? "disabled" : ""}>${label}</button></article>`;
+    }).join("");
+    el.querySelector("#run-supplies-panel").innerHTML = `
+      <div class="run-panel-head"><div><span>SHOP BRANCH</span><h2>SUPPLY SCALING</h2></div><small>Cups, refills and glizzies change what Raymond sells in the shop.</small></div>
+      <div class="run-permit-list run-supply-list">${supplyRows}</div>`;
+
     const masteryRows = Object.keys(PACKS).map((key) => {
       const opened = Math.max(0, Number(G.packMastery && G.packMastery[key]) || 0);
-      const level = packMasteryLevel(key);
+      const level = earnedPackMasteryLevel(key);
+      const trained = packMasteryInvestmentLevel(key);
       const next = PACK_MASTERY_THRESHOLDS[level];
       const previous = level ? PACK_MASTERY_THRESHOLDS[level - 1] : 0;
       const pct = next ? Math.min(100, ((opened - previous) / (next - previous)) * 100) : 100;
-      return `<div class="run-mastery-row"><div><b>${escapeHtml(PACKS[key].name)}</b><small>${level ? PACK_MASTERY_NAMES[level - 1] : "Untrained"}</small></div><div class="run-mastery-track"><i><span style="width:${pct}%"></span></i><small>${next ? `${opened}/${next}` : `${opened} opened · max`}</small></div><strong>${level}/4</strong></div>`;
+      return `<div class="run-mastery-row"><div><b>${escapeHtml(PACKS[key].name)}</b><small>${level ? PACK_MASTERY_NAMES[level - 1] : "Untrained"}${trained ? ` · +${trained} trained` : ""}</small></div><div class="run-mastery-track"><i><span style="width:${pct}%"></span></i><small>${next ? `${opened}/${next}` : `${opened} opened · max`}</small></div><strong>${level}+${trained}</strong></div>`;
     }).join("");
-    el.querySelector("#run-mastery-panel").innerHTML = `<div class="run-panel-head"><div><span>PERMANENT PROGRESS</span><h2>PACK MASTERY</h2></div><small>Odds, value and bank discounts improve at every tier.</small></div><div class="run-mastery-list">${masteryRows}</div>`;
+    G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
+    const tree = Object.keys(PACK_MASTERY_UPGRADES).map((key) => {
+      const def = PACK_MASTERY_UPGRADES[key];
+      const level = packMasteryUpgradeLevel(key);
+      const locked = def.requires && packMasteryUpgradeLevel(def.requires) <= 0;
+      const maxed = def.max && level >= def.max;
+      return `<article class="mastery-tree-node ${locked ? "locked" : ""}"><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(locked ? `Needs ${PACK_MASTERY_UPGRADES[def.requires].name}` : def.desc)}</p></div><button data-mastery-upgrade="${key}" ${locked || maxed || G.packMasteryPoints < def.cost ? "disabled" : ""}>${maxed ? "OWNED" : `${def.cost} MP`}</button></article>`;
+    }).join("");
+    el.querySelector("#run-mastery-panel").innerHTML = `<div class="run-panel-head"><div><span>PERMANENT PROGRESS</span><h2>PACK MASTERY · ${G.packMasteryPoints} MP</h2></div><small>Every pack opened earns 1 MP. Spend it on the pack tree.</small></div><div class="mastery-tree">${tree}</div><div class="run-mastery-list">${masteryRows}</div>`;
   }
 
   // ---- COUNTER screen ----
@@ -2408,6 +2669,8 @@
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-pack"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;"></button>
+                  <button id="btn-box-open" style="display:none;background:#174a46;color:white;"></button>
+                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;">COPPER IS HIS GOD !!!</button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
                 </div>
               </div>
@@ -2418,6 +2681,8 @@
       s.el.querySelector("#pack-next").addEventListener("click", () => cyclePack(1));
       s.el.querySelector("#btn-buy-pack").addEventListener("click", () => buyPack(selPack));
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
+      s.el.querySelector("#btn-box-open").addEventListener("click", () => openPackBatch(selPack, 1 + packMasteryUpgradeLevel("box")));
+      s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
       return s;
     },
@@ -2441,8 +2706,8 @@
     if (document.querySelector(".modal-wrap")) return;
     play("thud");
     const pk = PACKS[packKey] || PACKS.standard;
-    const canHalf = G.cash >= HALF_DRINK.cost;
-    const canFull = fullDrinkAvailable() && G.cash >= FULL_DRINK.cost;
+    const canHalf = G.cash >= drinkCost(HALF_DRINK) && canUseCup();
+    const canFull = fullDrinkAvailable() && G.cash >= drinkCost(FULL_DRINK) && canUseCup();
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
@@ -2454,8 +2719,8 @@
         </div>
         <div style="margin-top:0.875rem;display:grid;gap:0.5rem;">
           <button id="tired-sleep" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
-          ${canHalf ? `<button id="tired-half" style="background:var(--mint);color:#1a0f08;">HALF DRINK — 25¢ · ${G.energy}${icon("energy")} → ${Math.min(currentEnergyMax(), G.energy + HALF_DRINK.energy)}${icon("energy")}</button>` : ``}
-          ${canFull ? `<button id="tired-full" style="background:#00c97d;color:#1a0f08;">FULL DRINK — $2 · ${G.energy}${icon("energy")} → ${Math.min(currentEnergyMax(), G.energy + FULL_DRINK.energy)}${icon("energy")}</button>` : ``}
+          ${canHalf ? `<button id="tired-half" style="background:var(--mint);color:#1a0f08;">HALF DRINK — ${fmt$(drinkCost(HALF_DRINK))} · ${G.energy}${icon("energy")} → ${Math.min(currentEnergyMax(), G.energy + drinkEnergy(HALF_DRINK))}${icon("energy")}</button>` : ``}
+          ${canFull ? `<button id="tired-full" style="background:#00c97d;color:#1a0f08;">FULL DRINK — ${fmt$(drinkCost(FULL_DRINK))} · ${G.energy}${icon("energy")} → ${Math.min(currentEnergyMax(), G.energy + drinkEnergy(FULL_DRINK))}${icon("energy")}</button>` : ``}
           <button id="tired-cancel">KEEP BROWSING</button>
         </div>
       </div>`;
@@ -2525,11 +2790,12 @@
     el.querySelector("#pack-name").textContent = pk.name;
     el.querySelector("#pack-count").innerHTML = `you have ${owned} • ${pk.size} pennies • ${pk.energy}${icon("energy")} to crack`;
     const masteryOpened = Math.max(0, Number(G.packMastery && G.packMastery[selPack]) || 0);
-    const masteryLevel = packMasteryLevel(selPack);
+    const masteryLevel = earnedPackMasteryLevel(selPack);
+    const trainedLevel = packMasteryInvestmentLevel(selPack);
     const nextMastery = PACK_MASTERY_THRESHOLDS[masteryLevel];
     const previousTarget = masteryLevel ? PACK_MASTERY_THRESHOLDS[masteryLevel - 1] : 0;
     const masteryPct = nextMastery ? Math.min(100, ((masteryOpened - previousTarget) / (nextMastery - previousTarget)) * 100) : 100;
-    el.querySelector("#pack-mastery").innerHTML = `<div><span>MASTERY ${masteryLevel}/4${masteryLevel ? ` · ${PACK_MASTERY_NAMES[masteryLevel - 1]}` : ""}</span><span>${nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} OPENED`}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
+    el.querySelector("#pack-mastery").innerHTML = `<div><span>MASTERY ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} TRAINED` : ""}${masteryLevel ? ` · ${PACK_MASTERY_NAMES[masteryLevel - 1]}` : ""}</span><span>${nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} OPENED`}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
     el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
     el.querySelector("#pack-desc").textContent = pk.desc;
     const buy = el.querySelector("#btn-buy-pack");
@@ -2552,6 +2818,15 @@
     crack.title = tooTired ? "Out of energy — END DAY to refill, or grab a drink." : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
+    const box = el.querySelector("#btn-box-open");
+    const boxLevel = packMasteryUpgradeLevel("box");
+    const batchCount = Math.min(owned, Math.floor(G.energy / pk.energy), 1 + boxLevel);
+    box.style.display = boxLevel > 0 ? "" : "none";
+    box.textContent = `BOX OPEN ×${batchCount}`;
+    box.disabled = batchCount <= 0;
+    const god = el.querySelector("#btn-copper-god");
+    god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && pk.currency === "cash" ? "" : "none";
+    god.disabled = G.energy < pk.energy || G.cash < cost;
     // Nudge the player toward END DAY whenever nothing they own is crackable OR
     // the selected pack is too pricey in energy to crack right now.
     const cheapest = Math.min(...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy), CRACK_ENERGY);
@@ -3028,10 +3303,67 @@
       if (G.cash < cost) return;
       G.cash -= cost;
     }
-    G.packs[key] = (G.packs[key] || 0) + 1;
+    const bundle = 1 + packMasteryUpgradeLevel("rubberBands");
+    G.packs[key] = (G.packs[key] || 0) + bundle;
     if (key === "red") G.redPackLastBought = { week: G.week, day: G.day };
     play("buy"); moneyBurst();
+    if (bundle > 1) toast(`${PACKS[key].name} bundled ×${bundle} with Rubber Bands.`);
     renderTopbar(); renderCounter(); scheduleSave();
+  }
+
+  function openPackBatch(packKey, requested) {
+    const key = PACKS[packKey] ? packKey : "standard";
+    const pk = PACKS[key];
+    if (G.openRoll && G.openRoll.phase !== "done") return 0;
+    const count = Math.max(0, Math.min(
+      Math.floor(Number(requested) || 0),
+      G.packs[key] || 0,
+      Math.floor(G.energy / pk.energy)
+    ));
+    if (!count) return 0;
+    let total = 0;
+    for (let opened = 0; opened < count; opened += 1) {
+      G.energy = normalizeEnergy(G.energy - pk.energy);
+      G.packs[key] -= 1;
+      G.weekStats.rolls += 1;
+      G.stats = normalizeStats(G.stats);
+      if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;
+      recordPackOpen(key, false);
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      for (const penny of generateRoll(seed, G.upgrades, key)) total += collectPenny(penny).value;
+    }
+    play("win");
+    toast(`${PACKS[key].name}: ${count} pack${count === 1 ? "" : "s"} pre-opened for ${fmt$(total)}.`);
+    checkAchievements(true); scheduleSave(); refreshAll();
+    return count;
+  }
+
+  function copperGodOpen(key) {
+    const pk = PACKS[key];
+    if (!pk || pk.currency !== "cash") return;
+    const cost = packCost(key);
+    const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / pk.energy));
+    if (count <= 0) return;
+    G.cash -= count * cost;
+    G.packs[key] = (G.packs[key] || 0) + count;
+    openPackBatch(key, count);
+  }
+
+  function processPackMasteryDaily() {
+    if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= PACKS.standard.energy) {
+      G.packs.standard = (G.packs.standard || 0) + 1;
+      openPackBatch("standard", 1);
+    }
+    if (packMasteryUpgradeLevel("amazon") <= 0) return;
+    for (const key of Object.keys(PACKS)) {
+      const pk = PACKS[key];
+      if (pk.currency !== "cash" || !packUnlocked(key) || G.energy < pk.energy) continue;
+      const cost = packCost(key);
+      if (G.cash < cost) continue;
+      G.cash -= cost;
+      G.packs[key] = (G.packs[key] || 0) + 1;
+      openPackBatch(key, 1);
+    }
   }
 
   function crackRoll(packKey) {
@@ -3168,6 +3500,7 @@
   });
 
   let collectionTab = "pennies";
+  let selectedMasteryPack = "standard";
 
   function renderCollection() {
     const scr = screensCtl.screens.collection; if (!scr || !scr.container) return;
@@ -3175,6 +3508,7 @@
     const tabs = [
       ["pennies", `PENNIES (${G.collection.length})`],
       ["albums", "ALBUMS"],
+      ["pack-mastery", `PACK MASTERY (${G.packMasteryPoints} MP)`],
       ["pennypedia", `PENNYPEDIA (${Object.keys(normalizePennypedia(G.pennypedia).entries).length})`],
       ["achievements", `ACHIEVEMENTS (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
       ["contracts", `CONTRACTS (${G.contracts.length})`],
@@ -3191,6 +3525,7 @@
     }
     const panel = el.querySelector("#collection-panel");
     if (collectionTab === "albums") { renderAlbumsInto(panel); return; }
+    if (collectionTab === "pack-mastery") { renderPackMasteryInto(panel); return; }
     if (collectionTab === "pennypedia") { renderPennypediaInto(panel); return; }
     if (collectionTab === "achievements") { renderAchievementsInto(panel); return; }
     if (collectionTab === "contracts") { ensureContracts(false); renderContractsInto(panel); return; }
@@ -3246,6 +3581,52 @@
       card.addEventListener("click", () => showPennyDetail(p));
       grid.appendChild(card);
     }
+  }
+
+  function renderPackMasteryInto(root) {
+    if (!root) return;
+    G.packMastery = normalizePackMastery(G.packMastery);
+    G.packMasteryInvestments = normalizePackMasteryInvestments(G.packMasteryInvestments);
+    const available = Object.keys(PACKS).filter((key) => packUnlocked(key) || (G.packs[key] || 0) > 0 || (G.packMastery[key] || 0) > 0);
+    if (!available.includes(selectedMasteryPack)) selectedMasteryPack = available[0] || "standard";
+    const key = selectedMasteryPack;
+    const pack = PACKS[key];
+    const opened = G.packMastery[key] || 0;
+    const earned = earnedPackMasteryLevel(key);
+    const trained = packMasteryInvestmentLevel(key);
+    const effective = packMasteryLevel(key);
+    const nextCost = PACK_TRAINING_COSTS[trained];
+    const fixedDistribution = key === "certified" || key === "lawsuit";
+    const selectors = Object.keys(PACKS).map((packKey) => {
+      const candidate = PACKS[packKey];
+      const usable = available.includes(packKey);
+      return `<button class="pack-training-pick ${packKey === key ? "selected" : ""}" data-training-pack="${packKey}" ${usable ? "" : "disabled"} style="--pack-a:${candidate.colors[0]};--pack-b:${candidate.colors[1]};">
+        ${packMiniIcon(packKey)}<span><b>${escapeHtml(candidate.name)}</b><small>${usable ? `${G.packs[packKey] || 0} owned · +${packMasteryInvestmentLevel(packKey)} trained` : `Unlocks week ${candidate.unlockWeek}`}</small></span>
+      </button>`;
+    }).join("");
+    root.innerHTML = `
+      <section class="pack-training pixel-border">
+        <header><div><span>COLLECTION PACK LAB</span><h2>SELECT A PACK TO UPGRADE</h2></div><strong>${G.packMasteryPoints} MP</strong></header>
+        <div class="pack-training-grid">${selectors}</div>
+        <div class="pack-training-selected" style="--pack-a:${pack.colors[0]};--pack-b:${pack.colors[1]};">
+          <div class="pack-training-title">${packMiniIcon(key)}<div><span>SELECTED PACK</span><h3>${escapeHtml(pack.name)}</h3><small>${opened} opened · earned mastery ${earned}/4 · trained ${trained}/4</small></div></div>
+          <div class="pack-training-effects">
+            <div><b>${fixedDistribution ? "FIXED" : `+${(effective * 2.5).toFixed(1)}%`}</b><span>VALUE</span></div>
+            <div><b>${pack.currency === "cash" ? `${Math.min(20, effective * 2.5).toFixed(1)}%` : "FIXED"}</b><span>BANK DISCOUNT</span></div>
+            <div><b>${fixedDistribution ? "FIXED" : `+${(effective * 0.15).toFixed(2)}%`}</b><span>KEY ODDS</span></div>
+            <div><b>${fixedDistribution ? "FIXED" : `+${(effective * 0.6).toFixed(1)}%`}</b><span>ERROR ODDS</span></div>
+          </div>
+          <button id="train-selected-pack" ${!nextCost || G.packMasteryPoints < nextCost ? "disabled" : ""}>${nextCost ? `UPGRADE SELECTED PACK · ${nextCost} MP` : "SELECTED PACK MAXED"}</button>
+          <p>Earned mastery and MP training stack permanently. Certified and Law Suit distributions keep their fixed payout bounds; training still improves their purchase discount.</p>
+        </div>
+      </section>`;
+    paintPackIcons(root);
+    root.querySelectorAll("[data-training-pack]").forEach((button) => button.addEventListener("click", () => {
+      selectedMasteryPack = button.dataset.trainingPack;
+      play("pop"); renderPackMasteryInto(root);
+    }));
+    const upgrade = root.querySelector("#train-selected-pack");
+    if (upgrade) upgrade.addEventListener("click", () => trainSelectedPack(key));
   }
 
   function showPennyDetail(p) {
@@ -3424,6 +3805,21 @@
     ["market", "MARKET"],
   ];
   let shopTab = "upgrades";
+  function goToSupplyUpgrade(key) {
+    const targetKey = SUPPLY_UPGRADE_DEFS[key] ? key : "koontzCups";
+    play("pop");
+    gsm.setState("run");
+    requestAnimationFrame(() => {
+      const target = document.querySelector(`[data-run-supply-key="${targetKey}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.remove("run-supply-focus");
+      void target.offsetWidth;
+      target.classList.add("run-supply-focus");
+      const button = target.querySelector("button");
+      if (button && !button.disabled) button.focus({ preventScroll: true });
+    });
+  }
   screensCtl.registerScreen("shop", {
     validStates: ["shop"],
     create() {
@@ -3494,13 +3890,46 @@
     const tabNav = SHOP_TABS.map(([key, label]) => `
       <button data-shop-tab="${key}" class="${shopTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${shopTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
     `).join("");
+    const cupLimit = dailyCupLimit();
+    const cupUsed = normalizeSupplyUses(G.supplyUses).cups;
+    const cupCapped = cupUsed >= cupLimit;
+    const halfCost = drinkCost(HALF_DRINK);
+    const fullCost = drinkCost(FULL_DRINK);
+    const halfEnergy = drinkEnergy(HALF_DRINK);
+    const fullEnergy = drinkEnergy(FULL_DRINK);
+    const glizzyUnlocked = supplyUpgradeLevel("grizlyGrill") > 0;
+    const glizzyUsed = normalizeSupplyUses(G.supplyUses).glizzies;
+    const glizzyLimit = dailyGlizzyLimit();
+    const glizzyButton = glizzyUnlocked
+      ? `<button id="shop-glizzy" ${G.cash < glizzyCost() || glizzyUsed >= glizzyLimit ? "disabled" : ""} style="background:#ffb347;color:#1a0f08;">GRIZLY GLIZZY — ${fmt$(glizzyCost())} · +${glizzyEnergy()}${icon("energy")} today · ${glizzyLimit - glizzyUsed}/${glizzyLimit} left</button>`
+      : `<button data-go-run-supplies="grizlyGrill" class="shop-unlock-pulse">${icon("drink")} Unlock Grizly Glizzes Grill</button>`;
+    const shopSupplyRows = Object.keys(SUPPLY_UPGRADE_DEFS).map((key) => {
+      const def = SUPPLY_UPGRADE_DEFS[key];
+      const level = supplyUpgradeLevel(key);
+      const owned = def.max && level >= def.max;
+      const unlocked = supplyUpgradeUnlocked(key);
+      const cost = supplyUpgradeCost(key);
+      const lockedText = def.requires
+        ? `Requires ${def.requires.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(", ")}`
+        : def.requiresAny
+          ? `Requires ${def.requiresAny.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" or ")}`
+          : "Unlock this branch first.";
+      const action = !unlocked
+        ? `<button data-go-run-supplies="${key}" class="shop-unlock-pulse">UNLOCK</button>`
+        : `<button data-shop-supply-upgrade="${key}" ${owned || G.cash < cost ? "disabled" : ""}>${owned ? "OWNED" : fmt$(cost)}</button>`;
+      return `<article class="shop-supply-card ${unlocked ? "" : "locked"}"><span>${escapeHtml(def.tag)}</span><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? def.desc : lockedText)}</p></div>${action}</article>`;
+    }).join("");
     const suppliesPanel = `
       <div style="display:grid;gap:0.5rem;">
         <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("pack")} Bank rolls live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
-        <button id="shop-half-drink" ${G.cash < HALF_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — 25¢ · +${HALF_DRINK.energy}${icon("energy")} today</button>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Cups today: <b>${cupUsed}/${cupLimit}</b>${supplyUpgradeLevel("koontzCups") || supplyUpgradeLevel("chenCup") ? ` · drink energy ×${cupEnergyMult().toFixed(2)}` : ` · start with <button data-go-run-supplies="koontzCups" class="shop-inline-unlock">KOONTZ CUPS</button>`}</div>
+        <button id="shop-half-drink" ${G.cash < halfCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — ${fmt$(halfCost)} · +${halfEnergy}${icon("energy")} today</button>
         ${fullDrinkAvailable()
-          ? `<button id="shop-full-drink" ${G.cash < FULL_DRINK.cost || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — $2 · +${FULL_DRINK.energy}${icon("energy")} (30% more than the half)</button>`
+          ? `<button id="shop-full-drink" ${G.cash < fullCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — ${fmt$(fullCost)} · +${fullEnergy}${icon("energy")}</button>`
           : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Full energy drink unlocks <b>Day 3</b></div>`}
+        ${cupCapped ? `<button data-go-run-supplies="refillBottoms" class="shop-unlock-pulse">Daily cup cap hit — unlock refill upgrades</button>` : ``}
+        ${glizzyButton}
+        <div class="shop-supply-grid">${shopSupplyRows}</div>
       </div>`;
     const redPanel = `
       <div style="display:grid;gap:0.5rem;">
@@ -3545,6 +3974,9 @@
     body.querySelectorAll("[data-shop-tab]").forEach((b) => b.addEventListener("click", () => { shopTab = b.dataset.shopTab; play("pop"); renderShop(); }));
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
+    const gz = body.querySelector("#shop-glizzy"); if (gz) gz.addEventListener("click", buyGlizzy);
+    body.querySelectorAll("[data-go-run-supplies]").forEach((b) => b.addEventListener("click", () => goToSupplyUpgrade(b.dataset.goRunSupplies)));
+    body.querySelectorAll("[data-shop-supply-upgrade]").forEach((b) => b.addEventListener("click", () => buySupplyUpgrade(b.dataset.shopSupplyUpgrade)));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
     const pt = body.querySelector("#shop-printer-tune"); if (pt) pt.addEventListener("click", buyPrinterTune);
     const rp = body.querySelector("#shop-red-pack"); if (rp) rp.addEventListener("click", () => { buyPack("red"); renderShop(); });
@@ -3607,15 +4039,30 @@
     const tr = root.querySelector(`#${ns}-trump`); if (tr) tr.addEventListener("click", buyTrumpLie);
   }
 
+  function marketChangeSummary(current = G.hype, baseline = G.marketWeekStartHype, week = G.week) {
+    const start = Math.max(0.0001, Number(baseline) || 1);
+    const pct = ((Number(current) || 0) / start - 1) * 100;
+    return {
+      pct,
+      direction: pct < 0 ? "down" : "up",
+      text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`,
+      label: week === 1 ? "SINCE START" : "SINCE LAST WEEK",
+    };
+  }
+
   function marketPanelHtml(ns) {
     const best = G.collection.find((p) => p.value === G.bestFind);
     const hypeChartMax = Math.max(1.95, ...G.hypeHistory, G.hype);
     const season = currentSeason();
+    const change = marketChangeSummary();
     return `
       <div class="pixel-border" style="background:#f4e4bc;color:#1a0f08;padding:0.875rem;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.625rem;align-items:center;">
           <div style="font-family:'Press Start 2P';font-size:0.75rem;">COPPER SPECULATION MARKET</div>
-          <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
+          <div class="market-summary-chips">
+            <div class="chip" style="background:#1a0f08;color:${G.hype > 1.2 ? "#00ff9d" : G.hype < 0.95 ? "#ff4444" : "#f4e4bc"};">HYPE: ${G.hype.toFixed(2)}x</div>
+            <div class="chip market-change ${change.direction}">${change.text} <small>${change.label}</small></div>
+          </div>
         </div>
         <div class="pixel-border" style="background:#fff;padding:0.625rem;margin-top:0.75rem;">
           <div style="font-family:'Press Start 2P';font-size:0.5625rem;">THIS WEEK: ${season.name}</div>
@@ -4534,8 +4981,10 @@
     }
     track("day_end", { week: G.week, day: G.day, cash: G.cash });
     G.day += 1;
+    resetDailySupplies();
     refillEnergy();
     recoverPennyWorkers();
+    processPackMasteryDaily();
     ensureContracts(true);
     if (G.day === 3 && G.week === 1) toast(`${icon("drink")} FULL ENERGY DRINKS now in the shop!`, { html: true });
     toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}.`, { html: true });
@@ -4584,6 +5033,7 @@
     const red = Math.floor(s.earned / WEEKLY_RED_EARN_RATE);
     G.redPennies += red;
     const finishedWeek = G.week;
+    const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
     const crewUnlockWeek = Math.max(2, CREW_UNLOCK_AFTER_WEEK - prestigeLevel("crewUnion"));
     const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= crewUnlockWeek;
     if (crewUnlockedNow) {
@@ -4592,6 +5042,8 @@
     }
     track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
     G.week += 1; G.day = 1;
+    G.marketWeekStartHype = G.hype;
+    resetDailySupplies();
     G.draftPending = true;
     G.draftOffers = [];
     // Goal is 15% of the cash you START the week with, so this must run after
@@ -4608,6 +5060,7 @@
     refillEnergy();
     recoverPennyWorkers();
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
+    processPackMasteryDaily();
     play("win"); shake(); flash();
 
     const goalPct = Math.min(100, Math.max(0, owed > 0 ? (cut / owed) * 100 : 100));
@@ -4619,6 +5072,7 @@
     const unlockRows = [
       G.week === 2 ? ["printer", "NEW TOOL", "Penny Printer"] : null,
       G.week === 3 ? ["card", "NEW PACK", "ChippedCoins Certified"] : null,
+      G.week === 4 ? ["briefcase", "NEW PACK", "Law Suit Pack"] : null,
       crewUnlockedNow ? ["briefcase", "NEW OPERATION", "Raymond has a crew pitch"] : null,
     ].filter(Boolean).map(([iconKey, label, text]) => `
       <div class="week-unlock pixel-border">
@@ -4688,7 +5142,7 @@
 
         <div class="week-next pixel-border">
           <div><span>NEXT GOAL</span><b>${fmt$(G.weeklyGoal)}</b></div>
-          <div><span>MARKET</span><b>${currentSeason().name}</b></div>
+          <div><span>MARKET</span><b>${currentSeason().name}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
         </div>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
@@ -4711,13 +5165,34 @@
 
   function buyDrink(full) {
     const d = full ? FULL_DRINK : HALF_DRINK;
+    const cost = drinkCost(d);
+    const energy = drinkEnergy(d);
     G.energy = normalizeEnergy();
-    if (G.cash < d.cost || G.energy >= currentEnergyMax() || (full && !fullDrinkAvailable())) return false;
+    G.supplyUses = normalizeSupplyUses(G.supplyUses);
+    if (G.cash < cost || G.energy >= currentEnergyMax() || !canUseCup() || (full && !fullDrinkAvailable())) return false;
     const before = G.energy;
-    G.cash -= d.cost;
-    G.energy = normalizeEnergy(G.energy + d.energy);
+    G.cash -= cost;
+    G.supplyUses.cups += 1;
+    G.energy = normalizeEnergy(G.energy + energy);
     play("buy");
     toast(`${icon("drink")} ${full ? "FULL" : "HALF"} ENERGY DRINK: +${G.energy - before}${icon("energy")}`, { html: true });
+    scheduleSave();
+    refreshAll();
+    return true;
+  }
+
+  function buyGlizzy() {
+    if (supplyUpgradeLevel("grizlyGrill") <= 0) { gsm.setState("run"); return false; }
+    G.supplyUses = normalizeSupplyUses(G.supplyUses);
+    const cost = glizzyCost();
+    if (G.cash < cost || G.supplyUses.glizzies >= dailyGlizzyLimit()) return false;
+    const before = G.energy;
+    G.cash -= cost;
+    G.supplyUses.glizzies += 1;
+    G.noEnergyCapToday = true;
+    G.energy = normalizeEnergy(G.energy + glizzyEnergy());
+    play("buy"); moneyBurst();
+    toast(`${icon("drink")} GRIZLY GLIZZY: +${G.energy - before}${icon("energy")} and no energy cap today.`, { html: true });
     scheduleSave();
     refreshAll();
     return true;
@@ -4977,6 +5452,22 @@
     refreshAll();
   }
 
+  function buySupplyUpgrade(key) {
+    const def = SUPPLY_UPGRADE_DEFS[key];
+    if (!def) return;
+    G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
+    const level = supplyUpgradeLevel(key);
+    if ((def.max && level >= def.max) || !supplyUpgradeUnlocked(key)) return;
+    const cost = supplyUpgradeCost(key);
+    if (G.cash < cost) return;
+    G.cash -= cost;
+    G.supplyUpgrades[key] = level + 1;
+    play("buy"); moneyBurst();
+    toast(`${escapeHtml(def.name)} ${def.max ? "unlocked" : `stack ${G.supplyUpgrades[key]}`}.`);
+    scheduleSave();
+    refreshAll();
+  }
+
   function resetRun() {
     if (G.debt > 0) {
       toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
@@ -4989,7 +5480,7 @@
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     const packMemory = prestigeLevel("packMemory");
-    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
+    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();
@@ -4998,6 +5489,8 @@
     G.runTerms = rollRunTerms();
     G.packMastery = normalizePackMastery(G.packMastery);
     G.runPerks = normalizeRunPerks({});
+    G.supplyUpgrades = normalizeSupplyUpgrades({});
+    resetDailySupplies();
     G.draftOffers = [];
     G.draftPending = true;
     G.contracts = [];
@@ -5011,6 +5504,7 @@
     G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
+    G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     ensureContracts(true);
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
@@ -5026,7 +5520,7 @@
     const settings = Object.assign({}, G.settings);
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
-    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
+    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();
@@ -5035,6 +5529,8 @@
     G.runTerms = rollRunTerms();
     G.packMastery = normalizePackMastery(G.packMastery);
     G.runPerks = normalizeRunPerks({});
+    G.supplyUpgrades = normalizeSupplyUpgrades({});
+    resetDailySupplies();
     G.draftOffers = [];
     G.draftPending = true;
     G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
@@ -5045,6 +5541,7 @@
     G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
+    G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.prestige = {};
@@ -5139,6 +5636,9 @@
   G.pennypedia = normalizePennypedia(G.pennypedia);
   G.runTerms = normalizeRunTerms(G.runTerms);
   G.packMastery = normalizePackMastery(G.packMastery);
+  G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
+  G.packMasteryInvestments = normalizePackMasteryInvestments(G.packMasteryInvestments);
+  G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0));
   G.runPerks = normalizeRunPerks(G.runPerks);
   G.draftOffers = normalizeDraftOffers(G.draftOffers);
   if (G.runTerms.length < 3) G.runTerms = rollRunTerms();

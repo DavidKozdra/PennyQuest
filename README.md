@@ -57,8 +57,9 @@ port will restore your run.
   availability, weekly goals, drop odds, valuations, or copper-hype volatility.
 - **Copper Draft** — choose one of three permits each week and stack them into a focused
   run build: error hunting, raw coins, red odds, energy, cheap packs, debt control, and more.
-- **Pack Mastery** — every pack tracks 10/50/250/1000 opens permanently. Higher mastery
-  improves that pack's odds, value, bank discount, and wrapper treatment; crew opens count.
+- **Pack Mastery** — every opened pack earns a permanent mastery point. Spend points on
+  Rubber Bands, Boxes, Uber/Amazon automation, and the 10,000-point Copper God bulk opener;
+  the original 10/50/250/1000 pack milestones still improve odds, value, and bank discounts.
 
   ![Raymond's ledger](docs/screenshots/debt.png)
 
