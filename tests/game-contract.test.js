@@ -46,7 +46,7 @@ describe("game contract", () => {
   test("automated pack opening obeys fixed losses and unlock gates", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain("const v = p.fixedValue ? baseValue");
+    expect(source).toContain("const v = (p.fixedValue || p.isRed) ? baseValue");
     expect(source).toContain('|| !packUnlocked(worker.packKey))');
     expect(source).toContain('|| !packUnlocked(key)) return;');
     expect(source).toContain('|| !packUnlocked(packKey)) return;');
@@ -274,5 +274,79 @@ describe("game contract", () => {
     expect(source).toContain('function renderMasteryTree(root)');
     expect(counterMarkup).not.toContain('id="run-terms"');
     expect(counterMarkup).not.toContain('id="run-build"');
+  });
+
+  test("saved contracts are normalized and their strings are escaped at render", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("function normalizeContracts(value, index)");
+    expect(source).toContain("function normalizeContractStats(value)");
+    expect(source).toContain("function normalizeContractReward(value)");
+    // req drives contractMatches(); a non-object entry must be dropped.
+    expect(source).toContain("if (!raw.req || typeof raw.req !== \"object\") return null;");
+    expect(source).toContain("G.contracts = normalizeContracts(data.contracts);");
+    expect(source).toContain("G.contractStats = normalizeContractStats(data.contractStats);");
+    // Save-controlled title + id must be escaped into innerHTML / attributes.
+    expect(source).toContain("${escapeHtml(contract.title)}");
+    expect(source).toContain('data-contract="${escapeHtml(contract.id)}"');
+  });
+
+  test("contract and achievement progress bars guard divide-by-zero / NaN", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("const count = Math.max(1, finiteNumber(contract.count, 1));");
+    expect(source).toContain("const pct = Math.max(0, Math.min(100, (have / count) * 100));");
+    expect(source).toContain("const target = finiteNumber(progress.target, 0);");
+    expect(source).toContain("target > 0 ? Math.max(0, Math.min(100, (progress.value / target) * 100))");
+  });
+
+  test("penny year/mint sinks are escaped on the live penny face and roll summary", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("<div>${escapeHtml(p.year)}</div>");
+    expect(source).toContain('${escapeHtml(p.mint || "•")}');
+    expect(source).toContain('Best penny: <b>${escapeHtml(b.best.year)}');
+    expect(source).toContain("const foundAt = finiteNumber(entry.firstFoundAt, 0);");
+  });
+
+  test("red pennies scale in value and read the same for player and crew", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    // Toast advertises the real (scaled) value, not a flat $1.
+    expect(source).toContain("RED PENNY! Worth ${fmt$(v)} — and Raymond can't take these.");
+    // Crew reds scale like a hand-collected red without the worker bonus stacked on.
+    expect(source).toContain('const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));');
+  });
+
+  test("lawsuit losses cannot drag lifetime totals below crossed thresholds", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("G.lifetimeEarned += Math.max(0, v);");
+    expect(source).toContain("G.stats.totalEarnedCents += Math.max(0, v);");
+    expect(source).toContain("G.stats.crewEarnedCents += Math.max(0, v);");
+  });
+
+  test("debt loss streak cannot be dodged by a mid-week cash payoff", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const payDebt = source.slice(source.indexOf("function payDebtWithCash()"), source.indexOf("function bailOutCost()"));
+
+    // endWeek is the sole authority on debtWeeks; the cash payoff must not zero it.
+    expect(payDebt).toContain("if (G.debt < 1) G.debt = 0;");
+    expect(payDebt).not.toContain("G.debtWeeks = 0");
+  });
+
+  test("auto-buy and counter render guard against bad pack data", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("if (!(cost > 0) || !(pk.energy > 0)) return;");
+    expect(source).toContain('if (!avail.includes(selPack)) selPack = avail[0] || "standard";');
+    expect(source).toContain("const pk = PACKS[selPack] || PACKS.standard;");
+  });
+
+  test("save loading survives missing and malformed payloads", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain("if (!data) return false;");
+    expect(source).toContain("collection: G.collection.slice(0, 400)");
   });
 });

@@ -921,6 +921,42 @@
       best: Math.max(0, Math.round(finiteNumber(source.best, 0))),
     };
   }
+  function normalizeContractReward(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      cash: Math.round(finiteNumber(source.cash, 0)),
+      hype: finiteNumber(source.hype, 0),
+      red: Math.max(0, Math.floor(finiteNumber(source.red, 0))),
+      pipes: Math.max(0, Math.floor(finiteNumber(source.pipes, 0))),
+    };
+  }
+  function normalizeContracts(value, index) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .map((raw, i) => {
+        if (!raw || typeof raw !== "object") return null;
+        // req drives contractMatches(); a non-object would crash the render.
+        if (!raw.req || typeof raw.req !== "object") return null;
+        return {
+          id: String(raw.id || `contract-${i}-${Date.now()}`),
+          title: String(raw.title == null ? "Contract" : raw.title),
+          req: raw.req,
+          count: Math.max(1, Math.floor(finiteNumber(raw.count, 1))),
+          reward: normalizeContractReward(raw.reward),
+        };
+      })
+      .filter(Boolean)
+      .slice(0, 12);
+  }
+  function normalizeContractStats(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      completed: Math.max(0, Math.floor(finiteNumber(source.completed, 0))),
+      tier: Math.max(1, Math.floor(finiteNumber(source.tier, 1))),
+      generatedWeek: Math.max(0, Math.floor(finiteNumber(source.generatedWeek, 0))),
+      generatedDay: Math.max(0, Math.floor(finiteNumber(source.generatedDay, 0))),
+    };
+  }
   function normalizeSavedPenny(value, index) {
     if (!value || typeof value !== "object") return null;
     const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
@@ -977,8 +1013,8 @@
       G.runPerks = normalizeRunPerks(data.runPerks);
       G.draftOffers = normalizeDraftOffers(data.draftOffers);
       G.draftPending = data.draftPending == null ? true : !!data.draftPending;
-      G.contracts = Array.isArray(data.contracts) ? data.contracts : [];
-      G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, data.contractStats || {});
+      G.contracts = normalizeContracts(data.contracts);
+      G.contractStats = normalizeContractStats(data.contractStats);
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
       G.supplyUpgrades = normalizeSupplyUpgrades(data.supplyUpgrades);
@@ -2859,8 +2895,8 @@
       : 0;
     el.querySelector("#counter-stats-line").textContent = `Total Opened: ${G.totalOpened} • Avg Roll: ${fmt$(avg)}`;
     const avail = availablePacks();
-    if (!avail.includes(selPack)) selPack = avail[0];
-    const pk = PACKS[selPack];
+    if (!avail.includes(selPack)) selPack = avail[0] || "standard";
+    const pk = PACKS[selPack] || PACKS.standard;
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
     el.querySelector("#pack-name").textContent = pk.name;
@@ -3114,8 +3150,8 @@
     chip.style.background = `linear-gradient(135deg, ${chipPack.colors[0]}, ${chipPack.colors[1]})`;
     const face = el.querySelector("#penny-face");
     face.innerHTML = `<div style="transform:rotate(-8deg);">
-        <div>${p.year}</div>
-        <div style="font-size:1rem;margin-top:0.25rem;">${p.mint || "•"}</div>
+        <div>${escapeHtml(p.year)}</div>
+        <div style="font-size:1rem;margin-top:0.25rem;">${escapeHtml(p.mint || "•")}</div>
         <div style="font-size:0.4375rem;margin-top:0.375rem;opacity:.8;">ONE CENT</div>
       </div>`;
     face.style.animation = "none"; void face.offsetWidth;
@@ -3215,10 +3251,12 @@
     if (p.isRed) {
       G.redPennies += 1;
       G.stats.redPenniesFound += 1;
-      toast(`${icon("redpenny2")} RED PENNY! Worth $1 — and Raymond can't take these.`, { html: true });
+      toast(`${icon("redpenny2")} RED PENNY! Worth ${fmt$(v)} — and Raymond can't take these.`, { html: true });
     }
-    G.lifetimeEarned += v;
-    G.stats.totalEarnedCents += v;
+    // Lawsuit pennies carry a negative value; don't let a loss drag lifetime
+    // totals back below thresholds the player has already crossed.
+    G.lifetimeEarned += Math.max(0, v);
+    G.stats.totalEarnedCents += Math.max(0, v);
     G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
@@ -3310,7 +3348,7 @@
         <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
           Errors found: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
-        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${b.best.year}${b.best.mint ? " " + b.best.mint : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
@@ -3418,6 +3456,7 @@
     const pk = PACKS[key];
     if (!pk || pk.currency !== "cash" || !packUnlocked(key)) return;
     const cost = packCost(key);
+    if (!(cost > 0) || !(pk.energy > 0)) return;
     const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / pk.energy));
     if (count <= 0) return;
     G.cash -= count * cost;
@@ -3482,7 +3521,9 @@
   function collectWorkerPenny(p, worker) {
     const up = effectiveWorkerUpgrades(worker);
     const baseValue = finalPennyValue(p);
-    const v = p.fixedValue ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));
+    // Red pennies scale with the market like a player-collected red, but the
+    // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -3495,9 +3536,9 @@
       G.stats.redPenniesFound += 1;
     }
     worker.xp = (worker.xp || 0) + 1 + (prestigeLevel("crewUnion") ? 1 : 0);
-    G.lifetimeEarned += v;
-    G.stats.totalEarnedCents += v;
-    G.stats.crewEarnedCents += v;
+    G.lifetimeEarned += Math.max(0, v);
+    G.stats.totalEarnedCents += Math.max(0, v);
+    G.stats.crewEarnedCents += Math.max(0, v);
     G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
@@ -3790,7 +3831,8 @@
       </section>`).join("");
     const records = entries.slice(0, 120).map((entry) => {
       const pack = PACKS[entry.sourcePack] || PACKS.standard;
-      const date = entry.firstFoundAt ? new Date(entry.firstFoundAt).toLocaleDateString() : "Unknown";
+      const foundAt = finiteNumber(entry.firstFoundAt, 0);
+      const date = foundAt > 0 ? new Date(foundAt).toLocaleDateString() : "Unknown";
       return `<div class="pedia-record"><span class="pedia-record-coin">1¢</span><div><b>${escapeHtml(entry.name)}</b><small>${escapeHtml(entry.bestGrade)} · best ${fmt$(entry.bestValue)} · ×${entry.count}</small><small>First found ${date} (${escapeHtml(entry.firstFoundWeek)}) · ${escapeHtml(pack.name)}</small><em>${escapeHtml(entry.lore)}</em></div></div>`;
     }).join("");
     root.innerHTML = `
@@ -3808,7 +3850,8 @@
     const rows = Object.entries(ACHIEVEMENT_DEFS).map(([key, def]) => {
       const progress = achievementProgress(key);
       const done = G.achievements[key] && G.achievements[key].completed;
-      const pct = Math.min(100, (progress.value / progress.target) * 100);
+      const target = finiteNumber(progress.target, 0);
+      const pct = target > 0 ? Math.max(0, Math.min(100, (progress.value / target) * 100)) : (done ? 100 : 0);
       return `
         <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
@@ -3837,7 +3880,7 @@
     if (reward.cash) parts.push(fmt$(reward.cash));
     if (reward.red) parts.push(`${icon("redpenny2")} ${reward.red}`);
     if (reward.pipes) parts.push(`${icon("pipe")} ${reward.pipes}`);
-    if (reward.hype) parts.push(`+${Math.round(reward.hype * 100)}% hype`);
+    if (reward.hype) parts.push(`+${Math.round(finiteNumber(reward.hype, 0) * 100)}% hype`);
     return parts.join(" · ") || "Raymond nods";
   }
 
@@ -3846,19 +3889,20 @@
     ensureContracts(false);
     const rows = G.contracts.map((contract) => {
       const have = contractProgress(contract);
-      const ready = have >= contract.count;
-      const pct = Math.min(100, (have / contract.count) * 100);
+      const count = Math.max(1, finiteNumber(contract.count, 1));
+      const ready = have >= count;
+      const pct = Math.max(0, Math.min(100, (have / count) * 100));
       return `
         <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
-              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${contract.title}</div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(contract.title)}</div>
               <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Trade matching pennies for ${rewardLabel(contract.reward)}.</div>
             </div>
-            <button data-contract="${contract.id}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+            <button data-contract="${escapeHtml(contract.id)}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
           </div>
           <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
-            <span>PROGRESS</span><span>${Math.min(have, contract.count)}/${contract.count}</span>
+            <span>PROGRESS</span><span>${Math.min(have, count)}/${count}</span>
           </div>
           <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${ready ? "var(--mint)" : "var(--accent)"};"></div></div>
         </div>`;
@@ -4813,18 +4857,23 @@
               <div style="font-family:'VT323';font-size:1.45rem;line-height:1.25;min-height:7rem;">"${CREW_UNLOCK_CUTSCENE[step]}"</div>
               <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;margin-top:0.875rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.65;">${step + 1} / ${CREW_UNLOCK_CUTSCENE.length}</div>
-                <button id="crew-cutscene-next" style="background:${last ? "var(--accent)" : "var(--mint)"};color:${last ? "white" : "#1a0f08"};">${last ? "OPEN CREW ▶" : "NEXT ▶"}</button>
+                <div style="display:flex;gap:0.5rem;align-items:center;">
+                  ${last ? "" : `<button id="crew-cutscene-skip" style="background:#ccc;color:#1a0f08;">SKIP ⏭</button>`}
+                  <button id="crew-cutscene-next" style="background:${last ? "var(--accent)" : "var(--mint)"};color:${last ? "white" : "#1a0f08"};">${last ? "OPEN CREW ▶" : "NEXT ▶"}</button>
+                </div>
               </div>
             </div>
           </div>
         </div>`;
       paintIcons(wrap);
+      const finish = () => { wrap.remove(); if (onDone) onDone(); };
       wrap.querySelector("#crew-cutscene-next").addEventListener("click", () => {
         play("pop");
         if (!last) { step += 1; render(); return; }
-        wrap.remove();
-        if (onDone) onDone();
+        finish();
       });
+      const skipBtn = wrap.querySelector("#crew-cutscene-skip");
+      if (skipBtn) skipBtn.addEventListener("click", () => { play("pop"); finish(); });
     };
     render();
     overlayRoot.appendChild(wrap);
@@ -5294,7 +5343,10 @@
     G.debt -= paid;
     G.stats = normalizeStats(G.stats);
     G.stats.raymondPaidCents += paid;
-    if (G.debt < 1) { G.debt = 0; G.debtWeeks = 0; }
+    // Clearing the balance mid-week does NOT reset the loss streak — endWeek is
+    // the sole authority on debtWeeks, so a cheap pre-Monday payoff can't dodge
+    // the two-week loss. If the week genuinely ends clear, endWeek zeroes it.
+    if (G.debt < 1) G.debt = 0;
     play("cash"); moneyBurst();
     toast(G.debt > 0 ? `Paid ${fmt$(paid)} debt. ${fmt$(G.debt)} still owed.` : `Debt cleared with ${fmt$(paid)} cash.`);
     checkAchievements(true);
