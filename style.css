@@ -1101,6 +1101,20 @@ body[data-state="menu"] .tabrow {
 .menu-modal-body p {
   margin: 0.55rem 0;
 }
+/* Censor bar. The name is never in the DOM, so there is nothing to select,
+   copy, or read out of view-source. */
+.redacted {
+  display: inline-block;
+  vertical-align: baseline;
+  width: 7.5rem;
+  height: 1em;
+  margin-bottom: -0.1em;
+  background: #14100c;
+  box-shadow: 0 0 0 2px #14100c;
+  cursor: not-allowed;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .language-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -2451,6 +2465,12 @@ body.large-text {
 .mastery-chain { grid-template-columns: minmax(13rem, 28rem); justify-content: center; gap: 1.5rem; }
 .mastery-chain::before { right: 50%; left: auto; width: 0.18rem; height: 100%; }
 .mastery-chain .unlock-node::before { height: 1.65rem; }
+.industry-tree-map { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 0.8rem; padding-top: 0.8rem; }
+.industry-tree-map::before { position: absolute; top: 0; right: 8%; left: 8%; height: 0.18rem; content: ""; background: #5a2a0f; }
+.industry-tree-map .unlock-node::before { position: absolute; right: 50%; bottom: 100%; width: 0.18rem; height: 0.9rem; content: ""; background: #5a2a0f; }
+.industry-tree-map [data-industry-node="doctorGenius"],
+.industry-tree-map [data-industry-node="beerBoy"] { grid-column: 2; }
+.industry-tree-map [data-industry-node="superEnergyMan"] { grid-column: 2; }
 .clause-tree-grid .unlock-node.owned { background: #17645b; }
 
 .run-screen {
@@ -2622,6 +2642,8 @@ button.copper-draft-card {
   #tree-category-tabs button span { font-size: 0.38rem; }
   .tree-category-panel { padding: 0.6rem; }
   .unlock-tree-grid { grid-template-columns: 1fr; }
+  .industry-tree-map { grid-template-columns: 1fr; }
+  .industry-tree-map [data-industry-node] { grid-column: 1; }
   .unlock-tree-grid::before { right: 50%; left: auto; width: 0.18rem; height: 100%; }
   .unlock-node::before { height: 1.3rem; }
   .collection-screen { padding: 0.5rem; }

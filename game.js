@@ -37,6 +37,8 @@
     { name: "BinThereDoneThat Cards & Coins", mult: 1.05 },
     { name: "Raw / Unverified", mult: 1 },
   ];
+  // "None" must stay the last entry: ERROR_NONE indexes off the end, and the
+  // weighted roll in generatePenny() only picks from the entries before it.
   const ERRORS = [
     { name: "Double Die Obverse", bonus: 2.8, rare: true },
     { name: "Off-Center 25%",     bonus: 2.2 },
@@ -44,8 +46,15 @@
     { name: "BIE Error",          bonus: 1.4 },
     { name: "Zinc Bubbles",       bonus: 0.85, bad: true },
     { name: "Mystery Goo",        bonus: 0.7,  bad: true },
+    // Smudge Mark has no bonus of its own. Its value comes from
+    // SMUDGE_COMPANION_BONUS, applied per non-smudge penny sharing its pack.
+    { name: "Smudge Mark",        bonus: 1, rare: true, smudge: true },
     { name: "None",               bonus: 1 },
   ];
+  const ERROR_NONE = ERRORS[ERRORS.length - 1];
+  const ERROR_SMUDGE = ERRORS.find((e) => e.smudge);
+  // Each non-smudge penny in the same pack lifts every smudge penny by 5%.
+  const SMUDGE_COMPANION_BONUS = 0.05;
   const MINTS = ["D", "S", "P", ""];
 
   // Key dates live in the engine item registry so byTag / lookup helpers work.
@@ -110,6 +119,7 @@
     { level: 2, name: "BETTER BED", cost: 50000, unlockWeek: 4, energyMax: 120, desc: `A real bed for long penny nights. Max energy becomes 120${icon("energy")}.` },
   ];
   const CRACK_ENERGY = 20;
+  const COPPER_GOLD_ENERGY = 15;
   const HALF_DRINK = { cost: 25, energy: 20 };
   const FULL_DRINK = { cost: 200, energy: 35 };
   const BASE_DAILY_CUPS = 2;
@@ -175,6 +185,14 @@
   const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
+
+  // Smudge pack, week 10+: $1000 for 10 pennies, the first 5 of which are
+  // always Smudge Marks. The 5 normal pennies behind them are what make the
+  // smudges worth anything (SMUDGE_COMPANION_BONUS), so the split is the point.
+  const SMUDGE_COST = 100000;
+  const SMUDGE_ENERGY = 25;
+  const SMUDGE_PACK_SIZE = 10;
+  const SMUDGE_GUARANTEED = 5;
 
   // Hype has no ceiling, so the drift is mean-reverting instead of an absolute
   // reroll: it decays toward HYPE_BASELINE, which lets a bought spike ride for
@@ -354,15 +372,20 @@
   }
   function marketActivityBonus() {
     if (!packMasteryUpgradeHas("hideSupply") || !G.marketSupplyHidden) return 0;
-    return Math.min(0.5, Math.floor(Math.max(0, G.lifetimeEarned) / 5000) * 0.01);
+    return Math.floor(Math.max(0, G.totalOpened) / 5000) * 0.01;
   }
   function marketBetActive() {
     return G.marketDirectionBet && G.marketDirectionBet.week === G.week && G.marketDirectionBet.day === G.day;
   }
   function toggleMarketSupply() {
     if (!packMasteryUpgradeHas("hideSupply")) return;
+    if (!G.marketSupplyHidden) {
+      const hiddenCost = Math.floor(Math.max(0, G.cash) * 0.5);
+      G.cash -= hiddenCost;
+      toast(`Genius Move hid supply for ${fmt$(hiddenCost)}.`);
+    }
     G.marketSupplyHidden = !G.marketSupplyHidden;
-    toast(G.marketSupplyHidden ? "Supply is hidden from the market floor." : "Supply is visible again.", { html: true });
+    if (!G.marketSupplyHidden) toast("Supply is visible again.");
     scheduleSave();
     refreshAll();
   }
@@ -377,7 +400,7 @@
   // Pack registry. Every pack cracks through the same reveal flow.
   const PACKS = {
     standard: {
-      name: "COPPER GOLD", cost: ROLL_COST, currency: "cash", size: 50, energy: CRACK_ENERGY, unlockWeek: 1,
+      name: "COPPER GOLD", cost: ROLL_COST, currency: "cash", size: 50, energy: COPPER_GOLD_ENERGY, unlockWeek: 1,
       colors: ["#8d5a2b", "#e8c07a"],
       desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
     },
@@ -402,9 +425,9 @@
       desc: "Crazy distribution: lose 40% of the goal or win up to 5× it. Average outcome: −2% of the goal.",
     },
     estate: {
-      name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 18, unlockWeek: 5,
+      name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
       colors: ["#3d2f1f", "#d6b26a"],
-      desc: "Grandma copper. Fewer pennies, older odds, weird smell.",
+      desc: "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
     },
     bankbox: {
       name: "CEO PACK", cost: 7500, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
@@ -412,7 +435,7 @@
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
-      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 16, unlockWeek: 3,
+      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 20, unlockWeek: 3,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
     },
@@ -425,6 +448,11 @@
       name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: CRACK_ENERGY, unlockWeek: 2,
       colors: ["#7a1010", "#ff6b6b"],
       desc: "Premium pool, 5× red penny odds. Paid in red.",
+    },
+    smudge: {
+      name: "SMUDGE PACK", cost: SMUDGE_COST, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
+      colors: ["#3a2f3a", "#b8a1c9"],
+      desc: "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
     },
   };
 
@@ -602,12 +630,8 @@
       copy: "Red value, red packs, and the point where Raymond stops pretending this is a normal tree.",
     },
     market: {
-      title: "MARKET BRANCH",
-      copy: "Press releases, coffee leverage, and trading the copper desk like it owes you money.",
-    },
-    glizzy: {
-      title: "GLIZZY BRANCH",
-      copy: "Fast food economics for late-run nonsense.",
+      title: "MARKET MANIPULATION BRANCH",
+      copy: "Press releases, coffee leverage, trading the copper desk like it owes you money, and the fast food economics that follow.",
     },
   };
   const PACK_MASTERY_UPGRADES = {
@@ -624,14 +648,15 @@
     breakTheGame: { name: "BREAK THE GAME BUTTON", cost: 500, redCost: 10000, requiresAll: ["redValue3", "freeRedDrinkPack"], desc: "Red Packs cost gold instead: current red pack cost x 500,000.", branch: "red", tier: "B.3", redPackGoldCost: 500000 },
     redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly goal. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
     redDollar: { name: "RED DOLLAR", cost: 2000, redCost: 25000, requiresAll: ["redGoalRisk", "glizzyGentry", "marketSetPrice"], desc: "Everything positive is worth 10x. Anything negative gets +1000 cents.", branch: "red", tier: "C.4", redDollar: true },
-    kuntsButton: { name: "KUNTS BUTTON", cost: 2, requires: "redValue1", desc: "Press releases cost half as much and do 20% more.", branch: "market", tier: "A", pressCostMult: 0.5, pressPowerMult: 1.2 },
+    kuntsButton: { name: "KUNT'S BUTTON", cost: 2, desc: "Press releases cost half as much and do 20% more.", branch: "market", tier: "A", pressCostMult: 0.5, pressPowerMult: 1.2 },
     freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
-    hideSupply: { name: "GENIUS MOVE", cost: 50, requires: "freeCoffee", desc: "Hide supply in the market tab. While hidden, market activity rises by 1% for every 5,000 pennies you have earned.", branch: "market", tier: "A.2", marketHide: true, marketActivity: 0.01 },
-    coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "hideSupply", desc: "Finding 6 pennies in the same pack grants a free coffee.", branch: "market", tier: "B.2", coffeeOnSix: true },
+    hideSupply: { name: "GENIUS MOVE", cost: 50, requires: "freeCoffee", desc: "Hide supply in the Market tab for 50% of your cash. While hidden, market activity rises 1% per 5,000 pennies opened.", branch: "market", tier: "A.2", marketHide: true, marketActivity: 0.01 },
+    coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "hideSupply", desc: "Every 6 pennies found in the same pack grants a free coffee.", branch: "market", tier: "B.2", coffeeOnSix: true },
+    smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100, requires: "coffeeRaymond6", desc: "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.", branch: "market", tier: "C.2", smudgeGlizzy: true },
     irFriends: { name: "I HAVE FRIENDS IN IR", cost: 250, requiresAll: ["freeCoffee", "hideSupply"], desc: "Market actions are half off the first time you press them each day.", branch: "market", tier: "A.3", marketFirstDiscount: 0.5 },
-    marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "irFriends", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $1 and a free copper printer.", branch: "market", tier: "B.3", marketBet: true },
-    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "marketSetPrice", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a smudge token.", branch: "glizzy", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
-    glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["suedForGlizzies", "redGoalRisk"], desc: "You get a glizzy every day you eat one, and 2 free after a good weekly summary.", branch: "glizzy", tier: "C.4", glizzyChain: true },
+    marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "irFriends", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "B.3", marketBet: true },
+    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "marketSetPrice", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a smudge token.", branch: "market", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
+    glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"], desc: "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.", branch: "market", tier: "C.4", glizzyChain: true },
   };
 
   // One permit is drafted each week. Stacking is intentional: a run that
@@ -685,7 +710,7 @@
       return {
         id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
         year: def.label, baseYear: def.year, mint: "S",
-        grade, error: ERRORS[6], authenticator: AUTHS[0],
+        grade, error: ERROR_NONE, authenticator: AUTHS[0],
         marketDemand: 1.2, rarityMod: def.rarity, base: def.baseValue,
         value: 1, fixedValue: true, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
       };
@@ -696,13 +721,15 @@
       return {
         id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
         year: "COURT", baseYear: 2026, mint: "NY",
-        grade: GRADES[4], error: ERRORS[6], authenticator: AUTHS[3],
+        grade: GRADES[4], error: ERROR_NONE, authenticator: AUTHS[3],
         marketDemand: 1, rarityMod: 1, base: target,
         value: target, fixedValue: true, isKey: false, isCopper: false, isRed: false, sourcePack: pk,
       };
     }
 
-    const premium = pk === "premium" || pk === "red" || pk === "auction";
+    // Smudge rolls from the premium pool: at $1000 a pack it has to pull real
+    // copper, and the smudge multiplier needs a base above 1c to bite at all.
+    const premium = pk === "premium" || pk === "red" || pk === "auction" || pk === "smudge";
     const albumBonus = albumBonuses();
     const season = currentSeason();
 
@@ -758,7 +785,7 @@
     else if (gradeRoll < 0.97) grade = GRADES[1];
     else grade = GRADES[0];
 
-    let error = ERRORS[6];
+    let error = ERROR_NONE;
     const errorBoost = pk === "mold" ? 0.17 : pk === "auction" ? 0.06 : 0;
     const termErrorBoost = runTermTotal("errorChance", 0);
     if (r() < 0.09 + errorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
@@ -770,6 +797,10 @@
       else if (e < 0.87) error = ERRORS[4];
       else error = ERRORS[5];
     }
+    // Smudge packs hand-place their guarantee in the leading slots. This runs
+    // after the normal roll (not instead of it) so the RNG stream stays aligned
+    // with every other pack and the remaining slots roll their own errors.
+    if (pk === "smudge" && index < SMUDGE_GUARANTEED) error = ERROR_SMUDGE;
 
     let auth = AUTHS[3];
     if (r() > 0.75 - Math.min(0.55, (up.grader || 0) * UPGRADE_EFFECTS.grader)) {
@@ -819,11 +850,32 @@
     };
   }
 
+  // A smudge penny is only worth what it is standing next to: every non-smudge
+  // penny sharing the pack lifts it by SMUDGE_COMPANION_BONUS. Counted from the
+  // roll itself rather than assumed, so a stray Smudge Mark from any other
+  // source still prices correctly.
+  function balanceSmudgeRoll(pennies) {
+    const isSmudge = (p) => p.error && p.error.smudge;
+    const companions = pennies.filter((p) => !isSmudge(p)).length;
+    if (!companions) return pennies;
+    const mult = 1 + SMUDGE_COMPANION_BONUS * companions;
+    for (const penny of pennies) {
+      if (!isSmudge(penny)) continue;
+      // Tag every smudge so the reveal UI can explain the bonus, but leave
+      // flat-priced pennies alone: a red is worth its fixed dollar, not $1.25.
+      penny.smudgeCompanions = companions;
+      if (penny.fixedValue || penny.isRed) continue;
+      penny.value = Math.max(1, Math.round(penny.value * mult));
+    }
+    return pennies;
+  }
+
   function generateRoll(rollSeed, upgrades, packKey) {
     const size = (PACKS[packKey] || PACKS.standard).size;
     const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey));
     if (packKey === "premium") return balancePremiumRoll(rollSeed, pennies);
     if (packKey === "certified") return balanceCertifiedRoll(rollSeed, pennies);
+    if (packKey === "smudge") return balanceSmudgeRoll(pennies);
     return pennies;
   }
 
@@ -841,6 +893,7 @@
     );
     if (key === "premium") return balancePremiumRoll(rollSeed, pennies);
     if (key === "certified") return balanceCertifiedRoll(rollSeed, pennies);
+    if (key === "smudge") return balanceSmudgeRoll(pennies);
     return pennies;
   }
 
@@ -1141,7 +1194,7 @@
   function normalizeSavedPenny(value, index) {
     if (!value || typeof value !== "object") return null;
     const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
-    const error = ERRORS.find((entry) => entry.name === (value.error && value.error.name)) || ERRORS[6];
+    const error = ERRORS.find((entry) => entry.name === (value.error && value.error.name)) || ERROR_NONE;
     const authenticator = AUTHS.find((entry) => entry.name === (value.authenticator && value.authenticator.name)) || AUTHS[3];
     const pennyValue = Math.round(finiteNumber(value.collectedValue ?? value.value, 1));
     return Object.assign({}, value, {
@@ -2341,6 +2394,12 @@
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
     return (PACKS[key] || PACKS.standard).currency;
   }
+  function minimumOwnedPackEnergy() {
+    const costs = Object.keys(PACKS)
+      .filter((key) => (G.packs[key] || 0) > 0 && Number(PACKS[key].energy) > 0)
+      .map((key) => PACKS[key].energy);
+    return costs.length ? Math.min(...costs) : PACKS.standard.energy;
+  }
   function redPackChanceMult() {
     return packMasteryUpgradeHas("redPackOdds") ? 2 : 1;
   }
@@ -2500,14 +2559,14 @@
     const lastStamp = (Math.max(1, last.week) - 1) * DAYS_PER_WEEK + Math.max(1, last.day);
     return currentStamp - lastStamp <= 7;
   }
-  function grantFreeCoffee(source) {
+  function grantFreeCoffee(source, ignoreDailyLimit = false) {
     if (!packMasteryUpgradeHas("freeCoffee")) return false;
-    if (isToday(G.freeCoffeeLastGranted)) return false;
+    if (!ignoreDailyLimit && isToday(G.freeCoffeeLastGranted)) return false;
     const heal = Math.max(1, Math.round(currentEnergyMax() * 0.25));
     const before = G.energy;
     G.energy = normalizeEnergy(G.energy + heal);
     if (G.energy <= before) return false;
-    G.freeCoffeeLastGranted = { week: G.week, day: G.day };
+    if (!ignoreDailyLimit) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
     awardSmudgeToken("coffee");
     play("buy");
     toast(`${icon("drink")} Free coffee${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
@@ -2541,11 +2600,15 @@
     }
     return true;
   }
-  function awardSmudgeToken(source) {
+  // A smudge award is a real Smudge Mark penny, not a separate currency: it goes
+  // through collectPenny so it pays cash, lands in the pennypedia, and refreshes
+  // smudgeLastSeen like any other find. Standing alone it has no companions, so
+  // the SMUDGE_COMPANION_BONUS never applies and it prices at its own base.
+  function awardSmudgePenny(source) {
     if (!packMasteryUpgradeHas("suedForGlizzies")) return false;
-    G.smudgeTokens += 1;
-    G.smudgeLastSeen = { week: G.week, day: G.day };
-    if (source) toast(`${icon("drink")} Smudge token gained from ${source}.`, { html: true });
+    const penny = generateRoll(`smudge-${Date.now()}-${Math.floor(Math.random() * 1e9)}`, G.upgrades, "smudge")[0];
+    const got = collectPenny(penny);
+    if (source) toast(`${icon("drink")} Smudge Mark from ${source} — ${fmt$(got.value)}.`, { html: true });
     return true;
   }
   function maybeAutoCoffee(source) {
@@ -2692,8 +2755,9 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["COUNTER", "TREE", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
-  const tabState = (label) => label === "TREE" ? "run" : label.toLowerCase();
+  const TABS = ["OPEN PACKS", "TREE", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
+  const tabState = (label) => label === "OPEN PACKS" ? "counter" : label === "TREE" ? "run" : label.toLowerCase();
+  const tabIsActive = (state) => gsm.is(state) || (state === "counter" && gsm.is("open"));
   const MENU_TRANSLATIONS = {
     en: {
       name: "English",
@@ -2837,7 +2901,7 @@
       <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
         <span class="chip-sep"></span>
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
-        <span class="weekbar"><div class="${G.energy < CRACK_ENERGY ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
+        <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
       ${G.crewUnlocked ? `<div class="chip">${icon("pipe")} Pipes: ${G.pipes}</div>` : ""}
       ${G.crewUnlocked ? `<div class="chip">Crew: ${G.pennyWorkers.length}</div>` : ""}
@@ -2856,9 +2920,9 @@
       b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
       b.type = "button";
       b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", gsm.is(state) ? "true" : "false");
+      b.setAttribute("aria-selected", tabIsActive(state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
-      if (gsm.is(state)) b.classList.add("active");
+      if (tabIsActive(state)) b.classList.add("active");
       b.addEventListener("click", () => { play("pop"); gsm.setState(state); });
       tabrow.appendChild(b);
     }
@@ -2979,9 +3043,9 @@
 
           </p>
 
-          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text">Redacted</span></p>
+          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"></span></p>
           <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
-          <p>Built with the local Koz Engine modules, pixel UI sprites, and a procedurally animated penny-roll system.</p>
+         
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
@@ -3125,24 +3189,26 @@
 
   function renderIndustryTree(root) {
     G.industryUpgrades = normalizeIndustryUpgrades(G.industryUpgrades);
-    if (!G.crewUnlocked) {
-      root.innerHTML = `${treeHeader("CREW BRANCH", "INDUSTRY TREE", "Raymond will not talk industry until you have monkeys to run it.", `${G.packMasteryPoints} MP`)}
-        <div class="unlock-tree-root"><b>NO CREW YET</b><span>Bank week ${crewUnlockWeek()} to open the crew. Raymond throws in ${CREW_UNLOCK_MASTERY_GRANT} MP to start this tree.</span></div>`;
-      return;
-    }
     const nodes = Object.entries(INDUSTRY_UPGRADE_DEFS).map(([key, def]) => {
       const level = industryUpgradeLevel(key);
       const unlocked = industryUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = industryUpgradeCost(key);
       const state = level ? "owned" : unlocked ? "available" : "locked";
-      const need = !unlocked && def.requires ? `Requires ${INDUSTRY_UPGRADE_DEFS[def.requires].name}. ` : "";
+      const need = !G.crewUnlocked
+        ? `Bank week ${crewUnlockWeek()} to unlock the crew. `
+        : !unlocked && def.requires ? `Requires ${INDUSTRY_UPGRADE_DEFS[def.requires].name}. ` : "";
       const action = `<button data-industry-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < cost ? "disabled" : ""}>${maxed ? "OWNED" : `${cost} MP`}</button>`;
-      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, `${need}${def.desc}`, action);
+      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, `${need}${def.desc}`, action, `data-industry-node="${key}"`);
     }).join("");
     root.innerHTML = `${treeHeader("CREW BRANCH", "INDUSTRY TREE", "Spend mastery points on the monkeys, the printers, and the machines that outlive any single run.", `${G.packMasteryPoints} MP`)}
-      <div class="unlock-tree-root owned"><b>RAYMOND'S SHOP FLOOR</b><span>${G.pennyWorkers.length} monkey${G.pennyWorkers.length === 1 ? "" : "s"} · ${workerMaxEnergy()} max energy each</span></div>
-      <div class="unlock-tree-grid supply-tree-grid">${nodes}</div>`;
+      <div class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}">
+        <b>${G.crewUnlocked ? "RAYMOND'S SHOP FLOOR" : "CREW MILESTONE"}</b>
+        <span>${G.crewUnlocked
+          ? `${G.pennyWorkers.length} monkey${G.pennyWorkers.length === 1 ? "" : "s"} · ${workerMaxEnergy()} max energy each`
+          : `Bank week ${crewUnlockWeek()} to hire monkeys and reveal the shop floor. Raymond includes ${CREW_UNLOCK_MASTERY_GRANT} starter MP.`}</span>
+      </div>
+      <div class="industry-tree-map">${nodes}</div>`;
   }
 
   function renderMasteryTree(root) {
@@ -3245,7 +3311,7 @@
 
   const TUTORIAL_STEPS = [
     [`${icon("bear")} RAYMOND'S COPPER PLAY`, "The government stopped printing pennies, so Raymond is obsessed with copper cents. Banks still hand them out at face value. Old copper can sell for more than one cent."],
-    [`${icon("pack")} BANK ROLLS`, `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a roll costs <b>${CRACK_ENERGY}${icon("energy")}</b>. When you're out of energy, END DAY and start fresh.`],
+    [`${icon("pack")} BANK ROLLS`, `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}${icon("energy")}</b>. Other roll types show their own energy cost. When you're out of energy, END DAY and start fresh.`],
     [`${icon("penny")} READING PENNIES`, "Every penny has a Year, Grade, Error, Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
     [`${icon("cash")} COPPER SPREAD`, "You pay the bank one cent per penny. Raymond sells the copper, key dates, errors, and hype for more. Bad rolls can flop; hot copper turns trash into margin."],
     [`${icon("house")} RAYMOND'S GOAL`, `Raymond sets a weekly copper haul goal, then takes his cut at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}.`],
@@ -3407,7 +3473,7 @@
     god.disabled = G.energy < pk.energy || G.cash < cost;
     // Nudge the player toward END DAY whenever nothing they own is crackable OR
     // the selected pack is too pricey in energy to crack right now.
-    const cheapest = Math.min(...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy), CRACK_ENERGY);
+    const cheapest = minimumOwnedPackEnergy();
     const endDayBtn = el.querySelector("#btn-end-day");
     const nudgeEndDay = tooTired || G.energy < cheapest;
     endDayBtn.style.animation = nudgeEndDay ? "rollShake 0.8s infinite" : "";
@@ -3675,11 +3741,7 @@
     // button on the card itself (to the right of collect) instead of routing them
     // through the TOO TIRED modal afterward. Collecting the current roll stays
     // free, so Next / Collect All remain active to finish it.
-    const cheapestOwned = Math.min(
-      Infinity,
-      ...Object.keys(PACKS).filter((k) => (G.packs[k] || 0) > 0).map((k) => PACKS[k].energy)
-    );
-    const outOfEnergy = !Number.isFinite(cheapestOwned) || G.energy < cheapestOwned;
+    const outOfEnergy = G.energy < minimumOwnedPackEnergy();
     const endBtn = el.querySelector("#btn-open-endday");
     if (endBtn) endBtn.style.display = outOfEnergy ? "inline-block" : "none";
     renderLiveTally();
@@ -3700,10 +3762,10 @@
   }
 
   // ---- collect / advance ----
-  function collectPenny(p) {
+  function collectPenny(p, batch = null) {
     const v = finalPennyValue(p);
     const kept = Object.assign({}, p, { value: v, collectedValue: v });
-    G.stats = normalizeStats(G.stats);
+    if (!batch) G.stats = normalizeStats(G.stats);
     G.cash += v;
     if (v > G.bestFind) G.bestFind = v;
     // First "wow" find (>= $5) of this install — the moment we want to correlate
@@ -3717,14 +3779,14 @@
     if (p.error && (p.error.name === "Mystery Goo" || p.error.name === "Zinc Bubbles")) {
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
-    if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && !G.openRoll.coffeeFromSixGranted && (G.openRoll.collected.length + 1) >= 6) {
-      G.openRoll.coffeeFromSixGranted = true;
-      grantFreeCoffee("six in the pack");
+    if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
+      grantFreeCoffee("six in the pack", true);
     }
     if (p.isRed) {
       G.redPennies += 1;
       G.stats.redPenniesFound += 1;
-      toast(`${icon("redpenny2")} RED PENNY! Worth ${fmt$(v)} — and Raymond can't take these.`, { html: true });
+      if (batch) batch.red += 1;
+      else toast(`${icon("redpenny2")} RED PENNY! Worth ${fmt$(v)} — and Raymond can't take these.`, { html: true });
     }
     // Lawsuit pennies carry a negative value; don't let a loss drag lifetime
     // totals back below thresholds the player has already crossed.
@@ -3738,14 +3800,19 @@
     if (v > G.weekStats.best) G.weekStats.best = v;
     if (G.crewUnlocked && pipeRng.random() < PIPE_FIND_CHANCE * (p.isCopper ? 1.35 : 1) * (p.isKey ? 2 : 1)) {
       G.pipes += 1;
-      toast(`${icon("pipe")} Copper pipe found.`, { html: true });
+      if (batch) batch.pipes += 1;
+      else toast(`${icon("pipe")} Copper pipe found.`, { html: true });
     }
-    G.collection.unshift(kept);
+    if (batch) batch.collected.push(kept);
+    else G.collection.unshift(kept);
     recordPennypedia(kept);
     colCache.apply(kept, 1);
-    G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
-    refreshAlbumCompletion(true);
-    checkAchievements(true);
+    if (batch) batch.setDeltas.push({ cardId: setCardIdFor(p), count: 1 });
+    else {
+      G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+      refreshAlbumCompletion(true);
+      checkAchievements(true);
+    }
     return kept;
   }
 
@@ -3941,6 +4008,8 @@
     ));
     if (!count) return 0;
     let total = 0;
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
       G.energy = normalizeEnergy(G.energy - pk.energy);
       maybeAutoCoffee(`pack ${PACKS[key].name}`);
@@ -3950,17 +4019,28 @@
       G.stats.packTypesOpenedThisRun[key] = true;
       recordPackOpen(key, false);
       const seed = rollRng.int(1, 2 ** 31 - 1);
-      for (const penny of generateRoll(seed, G.upgrades, key)) total += collectPenny(penny).value;
+      for (const penny of generateRoll(seed, G.upgrades, key)) total += collectPenny(penny, batch).value;
     }
+    // Apply collection-wide work once per batch. Reversing preserves the same
+    // newest-first order produced by repeated unshift calls in manual opening.
+    G.collection.unshift(...batch.collected.reverse());
+    G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+    refreshAlbumCompletion(true);
+    checkAchievements(true);
     play("win");
-    toast(`${PACKS[key].name}: ${count} pack${count === 1 ? "" : "s"} pre-opened for ${fmt$(total)}.`);
-    checkAchievements(true); scheduleSave(); refreshAll();
+    const finds = [
+      batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
+      batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+    ].filter(Boolean).join(" · ");
+    toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}.`, { html: true });
+    scheduleSave(); refreshAll();
     return count;
   }
 
   function copperGodOpen(key) {
     const pk = PACKS[key];
     if (!pk || packCurrency(key) !== "cash" || !packUnlocked(key)) return;
+    if (G.openRoll && G.openRoll.phase !== "done") return;
     const cost = packCost(key);
     if (!(cost > 0) || !(pk.energy > 0)) return;
     const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / pk.energy));
@@ -3971,6 +4051,7 @@
   }
 
   function processPackMasteryDaily() {
+    if (G.openRoll && G.openRoll.phase !== "done") return;
     if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= PACKS.standard.energy) {
       G.packs.standard = (G.packs.standard || 0) + 1;
       openPackBatch("standard", 1);
@@ -4079,6 +4160,8 @@
       worker.budget -= cost;
       worker.energy -= pk.energy;
       worker.packsOpened += 1;
+      G.stats = normalizeStats(G.stats);
+      G.stats.packTypesOpenedThisRun[worker.packKey] = true;
       recordPackOpen(worker.packKey, false);
       G.weekStats.rolls += 1;
       report.packs += 1;
@@ -4675,7 +4758,7 @@
 
         ${supplyUnlocked ? `
           <button id="${ns}-toggle-supply" style="background:${G.marketSupplyHidden ? "#5a2a0f" : "#1a0f08"};color:#f4e4bc;">${G.marketSupplyHidden ? "SHOW SUPPLY" : "HIDE SUPPLY"}</button>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">${G.marketSupplyHidden ? "Supply is hidden. Market activity bonus: " + Math.round(marketActivityBonus() * 100) + "%" : "Hide supply to convert earned pennies into market activity."}</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">${G.marketSupplyHidden ? "Supply is hidden. Market activity bonus: " + Math.round(marketActivityBonus() * 100) + "%" : "Hide supply for 50% of current cash; gain 1% activity per 5,000 pennies opened."}</div>
         ` : ``}
 
         ${marketBetUnlocked ? `
@@ -5028,9 +5111,10 @@
 
   function buyWorkerDrink(id) {
     const worker = findPennyWorker(id); if (!worker) return;
-    if (worker.budget < WORKER_DRINK_COST || worker.energy >= WORKER_MAX_ENERGY) return;
+    const maxEnergy = workerMaxEnergy();
+    if (worker.budget < WORKER_DRINK_COST || worker.energy >= maxEnergy) return;
     worker.budget -= WORKER_DRINK_COST;
-    worker.energy = Math.min(WORKER_MAX_ENERGY, worker.energy + WORKER_DRINK_ENERGY);
+    worker.energy = Math.min(maxEnergy, worker.energy + WORKER_DRINK_ENERGY);
     play("buy");
     scheduleSave(); renderCrew();
   }
@@ -5297,7 +5381,7 @@
               <div style="flex:1;min-width:13.75rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">RAYMOND THE BEAR</div>
                 <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
-                <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;"></div>
+                <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;align-items:center;width:100%;"></div>
                 <div style="margin-top:0.625rem;font-size:0.875rem;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
               </div>
             </div>
@@ -5328,6 +5412,12 @@
     });
   }
 
+  function skipIntro() {
+    if (!tw.isOpen()) return;
+    play("pop");
+    tw.close();
+  }
+
   function renderIntro() {
     const scr = screensCtl.screens.intro; if (!scr || !scr.container) return;
     const el = scr.container.el;
@@ -5342,7 +5432,7 @@
     btns.innerHTML = "";
     if (!snap.isFullyTyped) {
       const b = document.createElement("button");
-      b.textContent = "SKIP ▶";
+      b.textContent = "SHOW LINE ▶";
       b.addEventListener("click", () => { tw.advance(); play("pop"); });
       btns.appendChild(b);
     } else if (isQuestion) {
@@ -5362,6 +5452,16 @@
       b.addEventListener("click", () => { tw.advance(); play("pop"); });
       btns.appendChild(b);
     }
+    const skip = document.createElement("button");
+    skip.id = "intro-skip";
+    skip.type = "button";
+    skip.textContent = "SKIP CUTSCENE ⏭";
+    skip.setAttribute("aria-label", "Skip Raymond's opening cutscene");
+    skip.style.marginLeft = "auto";
+    skip.style.background = "#1a0f08";
+    skip.style.color = "#f4e4bc";
+    skip.addEventListener("click", skipIntro);
+    btns.appendChild(skip);
   }
   tw.onChange(() => { if (gsm.is("intro")) renderIntro(); });
 
@@ -5654,7 +5754,7 @@
         G.lifetimeEarned += paid;
         toast(`${icon("briefcase")} Market call hit: +${fmt$(paid)}.`, { html: true });
       } else {
-        const payout = redDollarGain(100);
+        const payout = redDollarGain(10000);
         G.cash += payout;
         G.lifetimeEarned += payout;
         G.printers += 1;
@@ -5673,9 +5773,9 @@
     resetDailySupplies();
     refillEnergy();
     if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgeToken("sleep");
-    if (packMasteryUpgradeHas("glizzyGentry") && recentSmudgeSeen()) {
+    if (packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()) {
       G.glizzyCredits += 1;
-      toast(`${icon("drink")} Glizzy Gentry: +1 free glizzy credit today.`, { html: true });
+      toast(`${icon("drink")} Smudge Glizzy: +1 free glizzy credit today.`, { html: true });
     }
     recoverPennyWorkers();
     processPackMasteryDaily();
@@ -5730,14 +5830,16 @@
       renderTopbar(); renderTabs();
       return;
     }
-    const red = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
+    const finishedWeek = G.week;
+    const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
+    const weeklyRed = finishedWeek;
+    const red = earnedRed + weeklyRed;
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
       G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
       toast(`${icon("redpenny2")} Debt knocked RED DOLLAR SAFETY CLAUSE off the table. Rebuy it if you want the bonus back.`, { html: true });
     }
-    const finishedWeek = G.week;
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
     const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= crewUnlockWeek();
     if (crewUnlockedNow) {
@@ -5847,7 +5949,7 @@
             </div>` : ""}
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
-            <div><span>RED PENNIES</span><b>${red}</b><small>${red > 0 ? "banked" : "none found"}</small></div>
+            <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""}</small></div>
           </div>
         </div>
 
@@ -5906,6 +6008,9 @@
     if (freeCredit) G.glizzyCredits -= 1;
     else G.cash -= cost;
     G.supplyUses.glizzies += 1;
+    if (packMasteryUpgradeHas("glizzyGentry") && G.supplyUses.glizzies === 1) {
+      G.glizzyCredits += 1;
+    }
     if (!packMasteryUpgradeHas("suedForGlizzies")) G.noEnergyCapToday = true;
     if (packMasteryUpgradeHas("suedForGlizzies")) {
       G.pipes += Math.max(1, Math.round((G.printers || 0) * 0.2));
@@ -6412,7 +6517,7 @@
   gsm.setState("menu");
   // Intro must remain a legal destination for first launch and every full restart.
   // No normal navigation control targets it, so it is still effectively one-way.
-  gsm.setTransitionRules({ "*": ["menu", "intro"].concat(TABS.map(tabState), "lost") });
+  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map(tabState), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,
@@ -6422,7 +6527,7 @@
   // Dev/demo hook: index.html?demo=counter|open|collection|shop|market|debt
   // jumps straight to a state with sample data. Never touches your save.
   const demoState = new URLSearchParams(location.search).get("demo");
-  if (demoState && (TABS.map((t) => t.toLowerCase()).includes(demoState) || demoState === "reveal")) {
+  if (demoState && (STATES.includes(demoState) || demoState === "reveal")) {
     saveDisabled = true;
     tw.close();
     G.cash = 2000; G.packs.standard = 3;

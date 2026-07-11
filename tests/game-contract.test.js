@@ -20,12 +20,23 @@ describe("game contract", () => {
     const source = readFileSync(gamePath, "utf8");
     const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));
 
-    expect(source).toContain('["menu", "intro"].concat(TABS.map(tabState), "lost")');
+    expect(source).toContain('["menu", "intro", "open"].concat(TABS.map(tabState), "lost")');
     expect(source).toContain('if (hasSave) { gsm.setState("counter"); return; }');
     expect(fullRestart).toContain('G.settings.tutorialSeen = false;');
     expect(fullRestart).toContain('gsm.setState("intro");');
     expect(fullRestart).toContain("startIntro();");
     expect(fullRestart).not.toContain('gsm.setState("counter");');
+  });
+
+  test("opening Raymond cutscene has a right-aligned full skip", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const intro = source.slice(source.indexOf("// ---- INTRO overlay"), source.indexOf("const CREW_UNLOCK_CUTSCENE"));
+
+    expect(intro).toContain("function skipIntro()");
+    expect(intro).toContain("tw.close();");
+    expect(intro).toContain('skip.textContent = "SKIP CUTSCENE ⏭";');
+    expect(intro).toContain('skip.style.marginLeft = "auto";');
+    expect(intro).toContain('skip.addEventListener("click", skipIntro);');
   });
 
   test("full restart clears permanent progress while run reset retains it", () => {
@@ -50,7 +61,7 @@ describe("game contract", () => {
     expect(source).toContain('|| !packUnlocked(worker.packKey))');
     expect(source).toContain('|| !packUnlocked(key)) return;');
     expect(source).toContain('|| !packUnlocked(packKey)) return;');
-    expect(source).toContain("const red = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));");
+    expect(source).toContain("const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));");
   });
 
   test("save loading normalizes core state and legacy collection records", () => {
@@ -95,7 +106,8 @@ describe("game contract", () => {
   test("market is available through the shop tab instead of the main tab row", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain('const TABS = ["COUNTER", "TREE", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
+    expect(source).toContain('const TABS = ["OPEN PACKS", "TREE", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
+    expect(source).toContain('state === "counter" && gsm.is("open")');
     expect(source).toContain('["market", "MARKET"]');
     expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
   });
@@ -348,6 +360,71 @@ describe("game contract", () => {
     expect(source).toContain("if (!(cost > 0) || !(pk.energy > 0)) return;");
     expect(source).toContain('if (!avail.includes(selPack)) selPack = avail[0] || "standard";');
     expect(source).toContain("const pk = PACKS[selPack] || PACKS.standard;");
+  });
+
+  test("energy costs and pack-type tracking stay consistent across open paths", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const crew = source.slice(source.indexOf("function processPennyCrew()"), source.indexOf("function recoverPennyWorkers()"));
+    const workerDrink = source.slice(source.indexOf("function buyWorkerDrink(id)"), source.indexOf("// ---- DEBT screen"));
+    const copperGod = source.slice(source.indexOf("function copperGodOpen(key)"), source.indexOf("function processPackMasteryDaily()"));
+
+    expect(source).toContain("energy: COPPER_GOLD_ENERGY");
+    expect(source).toContain('name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10');
+    expect(source).toContain("function minimumOwnedPackEnergy()");
+    expect(source).toContain("G.energy < minimumOwnedPackEnergy()");
+    expect(source).toContain("Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}");
+    expect(crew).toContain("worker.energy -= pk.energy;");
+    expect(crew).toContain("G.stats.packTypesOpenedThisRun[worker.packKey] = true;");
+    expect(workerDrink).toContain("const maxEnergy = workerMaxEnergy();");
+    expect(workerDrink).not.toContain("Math.min(WORKER_MAX_ENERGY");
+    expect(copperGod).toContain('if (G.openRoll && G.openRoll.phase !== "done") return;');
+  });
+
+  test("batch opening settles collection work and notifications once", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const batchOpen = source.slice(source.indexOf("function openPackBatch(packKey, requested)"), source.indexOf("function copperGodOpen(key)"));
+
+    expect(source).toContain("function collectPenny(p, batch = null)");
+    expect(batchOpen).toContain("const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };");
+    expect(batchOpen).toContain("G.collection.unshift(...batch.collected.reverse());");
+    expect(batchOpen).toContain("collectionModel.applyDelta(G.setCounts, batch.setDeltas)");
+    expect((batchOpen.match(/refreshAlbumCompletion\(true\)/g) || []).length).toBe(1);
+    expect((batchOpen.match(/checkAchievements\(true\)/g) || []).length).toBe(1);
+    expect((batchOpen.match(/toast\(/g) || []).length).toBe(1);
+  });
+
+  test("industry tree previews every node before the crew unlock", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const industryTree = source.slice(source.indexOf("function renderIndustryTree(root)"), source.indexOf("function renderMasteryTree(root)"));
+
+    expect(industryTree).not.toContain("if (!G.crewUnlocked) {");
+    expect(industryTree).toContain('class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}');
+    expect(industryTree).toContain('data-industry-node="${key}"');
+    expect(industryTree).toContain('class="industry-tree-map"');
+    expect(industryTree).toContain("Bank week ${crewUnlockWeek()} to unlock the crew.");
+  });
+
+  test("market manipulation tree mechanics match their node promises", () => {
+    const source = readFileSync(gamePath, "utf8");
+
+    expect(source).toContain('kuntsButton: { name: "KUNT\'S BUTTON", cost: 2');
+    expect(source).toContain('smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100');
+    expect(source).toContain('requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"]');
+    expect(source).toContain("Math.max(0, G.totalOpened) / 5000");
+    expect(source).toContain("const hiddenCost = Math.floor(Math.max(0, G.cash) * 0.5);");
+    expect(source).toContain('grantFreeCoffee("six in the pack", true);');
+    expect(source).toContain("const payout = redDollarGain(10000);");
+    expect(source).toContain('packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()');
+    expect(source).toContain('packMasteryUpgradeHas("glizzyGentry") && G.supplyUses.glizzies === 1');
+  });
+
+  test("weekly summary grants the completed week count as guaranteed red pennies", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const endWeek = source.slice(source.indexOf("function endWeek()"), source.indexOf("function buyDrink(full)"));
+
+    expect(endWeek).toContain("const weeklyRed = finishedWeek;");
+    expect(endWeek).toContain("const red = earnedRed + weeklyRed;");
+    expect(endWeek).toContain("${weeklyRed} week bonus");
   });
 
   test("save loading survives missing and malformed payloads", () => {
