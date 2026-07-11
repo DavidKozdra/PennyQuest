@@ -181,7 +181,12 @@
   const HYPE_BASELINE = 1.2;
   const HYPE_REVERSION = 0.22; // fraction of the gap closed each tick
   const HYPE_NOISE = 0.16;
-  const CREW_UNLOCK_AFTER_WEEK = 5;
+  // Crew opens when week 2 is banked, so the player starts week 3 with a crew.
+  // One full week is enough to learn the counter/pack loop, and pipes drip in
+  // too slowly (PIPE_FIND_CHANCE) to bootstrap a crew without the grant below.
+  const CREW_UNLOCK_AFTER_WEEK = 2;
+  const CREW_UNLOCK_MIN_WEEK = 1; // floor once crewUnion ranks pull the unlock earlier
+  // Exactly one hire (WORKER_HIRE_PIPE_COST), so the unlock cutscene's promise lands.
   const CREW_UNLOCK_PIPE_GRANT = 8;
   const WORKER_HIRE_PIPE_COST = 8;
   const WORKER_MAX_ENERGY = 60;
@@ -405,7 +410,7 @@
     copperBlood: { name: "Copper Blood", desc: "+5% penny value per level.", max: 20, cost: (n) => 4 + n * 3 },
     raymondCredit: { name: "Raymond Credit", desc: "-3% weekly goals per level.", max: 10, cost: (n) => 6 + n * 4 },
     packMemory: { name: "Pack Memory", desc: "Start with better packs and unlock pack tiers earlier.", max: 5, cost: (n) => 10 + n * 8 },
-    crewUnion: { name: "Crew Union", desc: "Crew unlocks earlier and workers level faster.", max: 5, cost: (n) => 12 + n * 8 },
+    crewUnion: { name: "Crew Union", desc: "+1 worker XP per pack per level. Rank 1 also unlocks crew a week early.", max: 5, cost: (n) => 12 + n * 8 },
     marketLies: { name: "Market Lies", desc: "Marketing actions hit harder.", max: 10, cost: (n) => 8 + n * 5 },
     albumMemory: { name: "Album Memory", desc: "Album bonuses count stronger.", max: 10, cost: (n) => 8 + n * 5 },
   };
@@ -852,7 +857,15 @@
   function scheduleSave() {
     if (saveDisabled) return;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+    saveTimer = setTimeout(saveNow, 250);
+  }
+  // Write immediately, skipping the debounce. Call before anything that tears the
+  // page down (tab close, service-worker update reload) — otherwise the last few
+  // actions live only in memory and die with the page.
+  function saveNow() {
+    if (saveDisabled) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
       try {
         saveApi.save({
           v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
@@ -898,8 +911,14 @@
           settings: G.settings,
         });
       } catch (_e) {}
-    }, 250);
   }
+
+  // The service-worker update path (index.html) reloads the page when a new
+  // deploy lands. Give it a way to flush first so a mid-session update can't
+  // eat the player's last few actions. pagehide covers the ordinary tab close,
+  // which had the same hole.
+  window.PQ_saveNow = saveNow;
+  window.addEventListener("pagehide", saveNow);
 
   function finiteNumber(value, fallback = 0) {
     const parsed = Number(value);
@@ -1034,7 +1053,9 @@
       G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
       G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
       G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week, G.cash)));
-      if (!("crewUnlocked" in data) && G.week > CREW_UNLOCK_AFTER_WEEK) {
+      // Pre-crew saves have no flag. G.week is the week about to be played, so a
+      // save that banked the unlock week sits at unlockWeek + 1 or later.
+      if (!("crewUnlocked" in data) && G.week > crewUnlockWeek()) {
         G.crewUnlocked = true;
         if (G.pipes <= 0) G.pipes = CREW_UNLOCK_PIPE_GRANT;
       }
@@ -1947,6 +1968,11 @@
       return 0;
     }
   }
+  // The week that, once banked, opens the crew. crewUnion buys it a week earlier
+  // per rank, down to the floor. Save migration and week-end must agree on this.
+  function crewUnlockWeek() {
+    return Math.max(CREW_UNLOCK_MIN_WEEK, CREW_UNLOCK_AFTER_WEEK - prestigeLevel("crewUnion"));
+  }
   function albumMemoryMult() {
     return 1 + prestigeLevel("albumMemory") * 0.08;
   }
@@ -2073,6 +2099,20 @@
   function packSampleAvailable(key) {
     if (key === "lawsuit" && G.week < 4) return false;
     return !!PACKS[key] && !runTermBlocksPack(key) && G.week < 5 && !(G.stats && G.stats.packSamplesClaimedThisRun && G.stats.packSamplesClaimedThisRun[key]);
+  }
+  // A sample is only *offered* for a pack you couldn't otherwise get your hands
+  // on: locked packs, and Red (unlocked from week 1 but gated by red pennies and
+  // its cooldown). Samples are what make the Pack achievement reachable.
+  function packSampleOffered(key) {
+    if (!packSampleAvailable(key)) return false;
+    if (!packUnlocked(key)) return true;
+    return key === "red" && (G.redPennies < packCost(key) || !redPackAvailable());
+  }
+  function packLockLabel(key) {
+    const pk = PACKS[key];
+    if (!pk) return "Locked";
+    if (runTermBlocksPack(key)) return "Blocked by this run's terms";
+    return PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk.unlockWeek}`;
   }
   function packCost(key) {
     const pk = PACKS[key] || PACKS.standard;
@@ -2773,6 +2813,7 @@
                   <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
                     <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
+                    <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-mastery" class="pack-mastery"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
@@ -2915,11 +2956,23 @@
     const priceLabel = pk.currency === "red" ? `${icon("redpenny2")} ${cost}` : fmt$(cost);
     const affordable = pk.currency === "red" ? G.redPennies >= cost : G.cash >= cost;
     const packAvailable = selPack !== "red" || redPackAvailable();
-    const sample = packSampleAvailable(selPack) && (!packUnlocked(selPack) || (selPack === "red" && !affordable));
-    buy.innerHTML = sample ? "CLAIM SAMPLE" : selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}` : `BUY — ${priceLabel}`;
-    buy.disabled = sample ? false : !affordable || !packAvailable;
-    buy.style.background = (sample || (affordable && packAvailable)) ? "var(--copper)" : "";
-    buy.style.color = (sample || (affordable && packAvailable)) ? "white" : "";
+    const unlocked = packUnlocked(selPack);
+    const sample = packSampleOffered(selPack);
+    const lock = el.querySelector("#pack-lock");
+    lock.innerHTML = sample
+      ? `FREE SAMPLE — ONE PER RUN, GONE AFTER WEEK 4${unlocked ? "" : ` · ${escapeHtml(packLockLabel(selPack))}`}`
+      : !unlocked ? `LOCKED — ${escapeHtml(packLockLabel(selPack))}` : "";
+    lock.style.display = sample || !unlocked ? "" : "none";
+    const canBuy = unlocked && affordable && packAvailable;
+    buy.innerHTML = sample
+      ? `${icon("pack")} CLAIM FREE SAMPLE`
+      : !unlocked ? "LOCKED"
+      : selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}`
+      : `BUY — ${priceLabel}`;
+    buy.disabled = !sample && !canBuy;
+    buy.title = !sample && !unlocked ? packLockLabel(selPack) : "";
+    buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
+    buy.style.color = (sample || canBuy) ? "white" : "";
     const crack = el.querySelector("#btn-crack");
     const tooTired = owned > 0 && G.energy < pk.energy;
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
@@ -3378,7 +3431,9 @@
   // ---- actions from counter/shop ----
   let selPack = "standard";
   function availablePacks() {
-    return Object.keys(PACKS).filter((k) => packUnlocked(k) || packSampleAvailable(k));
+    // Owned packs stay in the carousel even while locked, otherwise a claimed
+    // sample vanishes the instant you claim it and can never be cracked.
+    return Object.keys(PACKS).filter((k) => packUnlocked(k) || packSampleOffered(k) || (G.packs[k] || 0) > 0);
   }
   function cyclePack(dir) {
     const avail = availablePacks();
@@ -3391,10 +3446,9 @@
   function buyPack(key) {
     const pk = PACKS[key];
     const cost = pk ? packCost(key) : 0;
-    const redSample = pk && key === "red" && G.redPennies < cost;
-    const sample = pk && packSampleAvailable(key) && (!packUnlocked(key) || redSample);
+    const sample = pk && packSampleOffered(key);
     if (!pk || (!packUnlocked(key) && !sample)) {
-      toast(PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk ? pk.unlockWeek : "?"}.`);
+      toast(pk ? `${pk.name} is locked — ${packLockLabel(key)}.` : "Unknown pack.");
       return;
     }
     if (sample) {
@@ -3535,7 +3589,7 @@
       G.redPennies += 1;
       G.stats.redPenniesFound += 1;
     }
-    worker.xp = (worker.xp || 0) + 1 + (prestigeLevel("crewUnion") ? 1 : 0);
+    worker.xp = (worker.xp || 0) + 1 + prestigeLevel("crewUnion");
     G.lifetimeEarned += Math.max(0, v);
     G.stats.totalEarnedCents += Math.max(0, v);
     G.stats.crewEarnedCents += Math.max(0, v);
@@ -4833,7 +4887,7 @@
   tw.onChange(() => { if (gsm.is("intro")) renderIntro(); });
 
   const CREW_UNLOCK_CUTSCENE = [
-    "Good work, kid. Usually people don't last in my employ this long.",
+    "Two weeks in and you haven't quit. That's two weeks longer than most, kid.",
     "You understand the spread now: bank pennies at face value, copper sold into a market that forgot how to calm down.",
     "The table is too small. Bank rolls stay our bread and butter, but a real copper operation needs pipes, old fittings, whatever the walls are hiding.",
     "Bring me copper pipes. Pipes hire assistants. Assistants mean more rolls opened before the market cools off.",
@@ -5172,8 +5226,7 @@
     G.redPennies += red;
     const finishedWeek = G.week;
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
-    const crewUnlockWeek = Math.max(2, CREW_UNLOCK_AFTER_WEEK - prestigeLevel("crewUnion"));
-    const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= crewUnlockWeek;
+    const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= crewUnlockWeek();
     if (crewUnlockedNow) {
       G.crewUnlocked = true;
       G.pipes += CREW_UNLOCK_PIPE_GRANT;

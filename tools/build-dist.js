@@ -25,6 +25,9 @@ const INCLUDE = [
   "game.js",
   "style.css",
   "sw.js",
+  // Edge cache rules — without this, Cloudflare can serve a stale sw.js for ~24h
+  // and players stay pinned to the previous deploy. See _headers.
+  "_headers",
   "manifest.webmanifest",
   "favicon.ico",
   "favicon.png",

@@ -49,7 +49,7 @@ port will restore your run.
 
   ![Copper speculation market](docs/screenshots/market.png)
 
-- **Crew** — hired workers (unlocks after week 5) who crack packs for you using pipe currency.
+- **Crew** — hired workers (unlocks after week 2) who crack packs for you using pipe currency.
 - **Debt** — Raymond's ledger. He collects weekly rent that doubles monthly. **Reset Run**
   keeps red pennies, Pennypedia discoveries, and album tiers while resetting the active
   collection and industry.

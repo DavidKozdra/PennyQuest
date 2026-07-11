@@ -98,10 +98,51 @@
 <script>
   // Register the service worker for offline play + installability.
   // Only on http(s); file:// has no SW support.
+  //
+  // Installed PWAs and long-lived tabs can otherwise sit on an old deploy
+  // forever: the page never cold-starts, so it never asks for a new worker.
+  // We poll for one, and reload once the replacement has taken control.
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch((err) => {
+    window.addEventListener("load", async () => {
+      let reg;
+      try {
+        reg = await navigator.serviceWorker.register("sw.js");
+      } catch (err) {
         console.warn("[pwa] service worker registration failed:", err);
+        return;
+      }
+
+      // A new worker took over: the code on this page is now the old deploy.
+      // Reload once (guarded — controllerchange also fires on first install).
+      // Flush the save first: the game debounces writes, so a reload landing in
+      // that window would silently drop the player's last few actions.
+      let reloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (reloading || !navigator.serviceWorker.controller) return;
+        reloading = true;
+        try { window.PQ_saveNow?.(); } catch (_e) {}
+        location.reload();
+      });
+
+      // Tell a waiting worker to activate immediately (sw.js handles SKIP_WAITING).
+      const promote = (worker) => {
+        if (!worker) return;
+        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+          worker.postMessage("SKIP_WAITING");
+        }
+      };
+      promote(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const incoming = reg.installing;
+        incoming?.addEventListener("statechange", () => promote(incoming));
+      });
+
+      // Check for a new deploy on an interval and whenever the player comes
+      // back to the tab — that's when a stale install is most likely.
+      const checkForUpdate = () => reg.update().catch(() => {});
+      setInterval(checkForUpdate, 60 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") checkForUpdate();
       });
     });
   }

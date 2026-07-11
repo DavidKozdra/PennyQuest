@@ -1,0 +1,19 @@
+# Cloudflare edge cache rules. Staged into dist/ by tools/build-dist.js.
+#
+# The service worker and the app shell are the two files that decide which
+# version of the game a player runs. If either is edge- or browser-cached, a
+# deploy can take up to a day to reach people — the SW hands back the old
+# game.js because the old sw.js is still the one installed. Everything else
+# (images, fonts, audio) is content and can be cached hard.
+
+/sw.js
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache

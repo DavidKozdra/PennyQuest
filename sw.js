@@ -4,13 +4,18 @@
  * Strategy:
  *  - Precache the core app shell at install so the game boots offline.
  *  - Navigations: network-first, fall back to the cached shell (offline / flaky net).
- *  - Same-origin GETs (engine modules, assets, images): stale-while-revalidate so the
- *    game keeps working offline while quietly picking up updated files in the background.
+ *  - Same-origin code (JS/CSS): network-first, cache only as an offline fallback.
+ *    These must match the HTML that references them, so a stale copy is a bug, not
+ *    a speedup — serving cache-first here means players run the previous deploy.
+ *  - Same-origin static assets (images, fonts, audio, JSON): stale-while-revalidate.
+ *    Content, not code — a one-load-old image is fine, and this keeps boot fast.
  *  - Cross-origin (Google Fonts): cache-first, cached opaquely on first success.
  *
  * Bump CACHE_VERSION on any release so old caches are cleared on activate.
+ * Note: /sw.js and /index.html must be served no-cache at the edge (see _headers),
+ * or the browser can keep handing back this very file's old version for ~24h.
  */
-const CACHE_VERSION = "pq-v1";
+const CACHE_VERSION = "pq-v2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -71,6 +76,9 @@ self.addEventListener("message", (event) => {
 
 const FONT_HOSTS = new Set(["fonts.googleapis.com", "fonts.gstatic.com"]);
 
+// Code must stay in lockstep with the HTML that loads it; assets need not.
+const isCodeAsset = (pathname) => /\.(?:js|mjs|css)$/i.test(pathname);
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -118,20 +126,40 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Same-origin assets: stale-while-revalidate.
-  if (url.origin === self.location.origin) {
+  if (url.origin !== self.location.origin) return;
+
+  // Same-origin code: network-first. The cache is an offline fallback only, never
+  // the fast path — a stale game.js against a fresh index.html is a broken game.
+  if (isCodeAsset(url.pathname)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(RUNTIME_CACHE);
-        const cached = await cache.match(request);
-        const network = fetch(request)
-          .then((resp) => {
-            if (resp && resp.ok) cache.put(request, resp.clone());
-            return resp;
-          })
-          .catch(() => null);
-        return cached || (await network) || Response.error();
+        try {
+          const fresh = await fetch(request);
+          if (fresh && fresh.ok) cache.put(request, fresh.clone());
+          return fresh;
+        } catch (err) {
+          const cached = await cache.match(request);
+          if (cached) return cached;
+          throw err;
+        }
       })()
     );
+    return;
   }
+
+  // Same-origin static assets: stale-while-revalidate.
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(RUNTIME_CACHE);
+      const cached = await cache.match(request);
+      const network = fetch(request)
+        .then((resp) => {
+          if (resp && resp.ok) cache.put(request, resp.clone());
+          return resp;
+        })
+        .catch(() => null);
+      return cached || (await network) || Response.error();
+    })()
+  );
 });
