@@ -748,7 +748,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film" },
+    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
     weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
     hype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
@@ -875,7 +875,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film" }, data.settings);
+      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = Object.assign({ earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 }, data.weekStats);
       return true;
     } catch (_e) { return false; }
@@ -1378,10 +1378,12 @@
   function shake() { if (G.settings.reduceFlash) return; scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
   function flash() { if (G.settings.reduceFlash) return; document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
   function applySettings() {
+    if (!MENU_TRANSLATIONS[G.settings.language]) G.settings.language = "en";
     document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion);
     document.body.classList.toggle("high-contrast", !!G.settings.highContrast);
     document.body.classList.toggle("large-text", !!G.settings.largeText);
     document.documentElement.style.setProperty("--ui-scale", String(G.settings.uiScale ?? 2));
+    document.documentElement.lang = G.settings.language;
     document.body.dataset.filter = G.settings.visualFilter || "film";
   }
 
@@ -2008,6 +2010,92 @@
   const overlayRoot = document.getElementById("overlay-root");
 
   const TABS = ["COUNTER", "RUN", "OPEN", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
+  const MENU_TRANSLATIONS = {
+    en: {
+      name: "English",
+      kicker: "RAYMOND PRESENTS",
+      title: "PENNY QUEST",
+      subtitle: "COPPER IS LIFE // BANK ROLLS ARE OPEN // RAYMOND IS WATCHING",
+      continue: "CONTINUE",
+      restart: "RESTART",
+      credits: "CREDITS",
+      translation: "TRANSLATION",
+      settings: "SETTINGS",
+      active: "Active",
+      selectLanguage: "LANGUAGE SELECT",
+      foot: "Language selection updates the main menu UI.",
+      noSave: "No save found. Continue starts Raymond's intro.",
+      saveFound: (week, day) => `Save found: Week ${week}, Day ${day}. Continue returns to the counter.`,
+    },
+    es: {
+      name: "Español",
+      kicker: "RAYMOND PRESENTA",
+      title: "PENNY QUEST",
+      subtitle: "EL COBRE ES VIDA // LOS ROLLOS ESTÁN ABIERTOS // RAYMOND VIGILA",
+      continue: "CONTINUAR",
+      restart: "REINICIAR",
+      credits: "CRÉDITOS",
+      translation: "IDIOMA",
+      settings: "AJUSTES",
+      active: "Activo",
+      selectLanguage: "SELECCIONAR IDIOMA",
+      foot: "La selección de idioma actualiza el menú principal.",
+      noSave: "No hay partida guardada. Continuar inicia la introducción de Raymond.",
+      saveFound: (week, day) => `Partida encontrada: Semana ${week}, Día ${day}. Continuar vuelve al mostrador.`,
+    },
+    fr: {
+      name: "Français",
+      kicker: "RAYMOND PRÉSENTE",
+      title: "PENNY QUEST",
+      subtitle: "LE CUIVRE C'EST LA VIE // LES ROULEAUX SONT OUVERTS // RAYMOND REGARDE",
+      continue: "CONTINUER",
+      restart: "RECOMMENCER",
+      credits: "CRÉDITS",
+      translation: "LANGUE",
+      settings: "RÉGLAGES",
+      active: "Actif",
+      selectLanguage: "CHOIX DE LANGUE",
+      foot: "Le choix de langue met à jour le menu principal.",
+      noSave: "Aucune sauvegarde. Continuer lance l'introduction de Raymond.",
+      saveFound: (week, day) => `Sauvegarde trouvée : Semaine ${week}, Jour ${day}. Continuer revient au comptoir.`,
+    },
+    de: {
+      name: "Deutsch",
+      kicker: "RAYMOND PRÄSENTIERT",
+      title: "PENNY QUEST",
+      subtitle: "KUPFER IST LEBEN // BANKROLLEN SIND OFFEN // RAYMOND SCHAUT ZU",
+      continue: "WEITER",
+      restart: "NEUSTART",
+      credits: "CREDITS",
+      translation: "SPRACHE",
+      settings: "OPTIONEN",
+      active: "Aktiv",
+      selectLanguage: "SPRACHE WÄHLEN",
+      foot: "Die Sprachwahl aktualisiert das Hauptmenü.",
+      noSave: "Kein Speicherstand gefunden. Weiter startet Raymonds Intro.",
+      saveFound: (week, day) => `Speicherstand gefunden: Woche ${week}, Tag ${day}. Weiter kehrt zum Tresen zurück.`,
+    },
+    ja: {
+      name: "日本語",
+      kicker: "レイモンド提供",
+      title: "PENNY QUEST",
+      subtitle: "銅こそ命 // 銀行ロール開封中 // レイモンド監視中",
+      continue: "続ける",
+      restart: "再スタート",
+      credits: "クレジット",
+      translation: "言語",
+      settings: "設定",
+      active: "選択中",
+      selectLanguage: "言語選択",
+      foot: "言語選択はメインメニューに反映されます。",
+      noSave: "セーブがありません。続けるとレイモンドの導入が始まります。",
+      saveFound: (week, day) => `セーブあり: 週 ${week}・${day}日目。続けるとカウンターへ戻ります。`,
+    },
+  };
+
+  function currentMenuText() {
+    return MENU_TRANSLATIONS[G.settings.language] || MENU_TRANSLATIONS.en;
+  }
 
   function makeScreen(parent) {
     const el = document.createElement("div");
@@ -2067,7 +2155,7 @@
   function renderTabs() {
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
-    if (gsm.is("lost")) return;
+    if (gsm.is("lost") || gsm.is("menu")) return;
     for (const t of TABS) {
       if (t === "CREW" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
@@ -2081,6 +2169,153 @@
       b.addEventListener("click", () => { play("pop"); gsm.setState(state); });
       tabrow.appendChild(b);
     }
+  }
+
+  // ---- MAIN MENU screen ----
+  screensCtl.registerScreen("menu", {
+    validStates: ["menu"],
+    create() {
+      const s = makeScreen(screensRoot);
+      const title = currentMenuText().title;
+      let titleIndex = 0;
+      const titleLetters = title.split(" ").map((word) => {
+        const letters = [...word].map((ch) => {
+          const delay = (titleIndex * 0.075).toFixed(3);
+          titleIndex += 1;
+          return `<span style="--i:${titleIndex};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
+        }).join("");
+        return `<span class="main-menu-title-word">${letters}</span>`;
+      }).join("");
+      const rain = Array.from({ length: 54 }, (_, i) => {
+        const left = (i * 37) % 100;
+        const delay = -((i * 0.29) % 7.5).toFixed(2);
+        const duration = (5.5 + (i % 9) * 0.42).toFixed(2);
+        const size = (0.72 + (i % 5) * 0.13).toFixed(2);
+        const drift = ((i % 11) - 5) * 0.45;
+        return `<i style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;"></i>`;
+      }).join("");
+      s.el.innerHTML = `
+        <section class="main-menu" aria-label="Main menu">
+          <div class="penny-rain" aria-hidden="true">${rain}</div>
+          <div class="main-menu-card pixel-border">
+            <div class="main-menu-kicker" id="menu-kicker"></div>
+            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest">${titleLetters}</h1>
+            <div class="main-menu-subtitle" id="menu-subtitle"></div>
+            <nav class="main-menu-actions" aria-label="Main menu actions">
+              <button id="menu-continue" type="button"></button>
+              <button id="menu-restart" type="button"></button>
+              <button id="menu-credits" type="button"></button>
+              <button id="menu-translation" type="button"></button>
+              <button id="menu-settings" type="button"></button>
+            </nav>
+            <div id="menu-save-note" class="main-menu-note"></div>
+          </div>
+        </section>`;
+      s.el.querySelector("#menu-continue").addEventListener("click", continueFromMenu);
+      s.el.querySelector("#menu-restart").addEventListener("click", restartFromMenu);
+      s.el.querySelector("#menu-credits").addEventListener("click", showCreditsModal);
+      s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
+      s.el.querySelector("#menu-settings").addEventListener("click", () => { play("pop"); gsm.setState("settings"); });
+      return s;
+    },
+    show() { renderMenu(); },
+  });
+
+  function renderMenu() {
+    const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
+    const t = currentMenuText();
+    const el = scr.container.el;
+    el.querySelector("#menu-kicker").textContent = t.kicker;
+    el.querySelector("#menu-subtitle").textContent = t.subtitle;
+    el.querySelector("#menu-continue").textContent = t.continue;
+    el.querySelector("#menu-restart").textContent = t.restart;
+    el.querySelector("#menu-credits").textContent = t.credits;
+    el.querySelector("#menu-translation").textContent = t.translation;
+    el.querySelector("#menu-settings").textContent = t.settings;
+    const note = scr.container.el.querySelector("#menu-save-note");
+    if (note) {
+      note.textContent = hasSave
+        ? t.saveFound(G.week, G.day)
+        : t.noSave;
+    }
+  }
+
+  function continueFromMenu() {
+    play("pop");
+    if (G.lost) { gsm.setState("lost"); return; }
+    if (hasSave) { gsm.setState("counter"); return; }
+    gsm.setState("intro");
+    startIntro();
+  }
+
+  function restartFromMenu() {
+    play("pop");
+    if (!confirm("Restart from the beginning? This overwrites the current run. Settings are kept.")) return;
+    startOverAfterLoss();
+    hasSave = true;
+  }
+
+  function showCreditsModal() {
+    play("pop");
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border menu-modal-card">
+        <div class="menu-modal-head">
+          <div>
+            <div class="menu-modal-kicker">CREDITS</div>
+            <h2>RAYMOND'S PENNY QUEST</h2>
+          </div>
+          <button id="credits-close" type="button" aria-label="Close credits">×</button>
+        </div>
+        <div class="menu-modal-body">
+          <p>Design, game logic, penny economy, and Koz Engine integration by David Kozdra.</p>
+          <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
+          <p>Built with the local Koz Engine modules, pixel UI sprites, and a procedurally animated penny-roll system.</p>
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector("#credits-close").addEventListener("click", () => wrap.remove());
+  }
+
+  function showTranslationModal() {
+    play("pop");
+    const t = currentMenuText();
+    const activeLang = MENU_TRANSLATIONS[G.settings.language] ? G.settings.language : "en";
+    const languages = Object.entries(MENU_TRANSLATIONS).map(([code, data]) => [code, data.name]);
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border menu-modal-card">
+        <div class="menu-modal-head">
+          <div>
+            <div class="menu-modal-kicker">${escapeHtml(t.translation)}</div>
+            <h2>${escapeHtml(t.selectLanguage)}</h2>
+          </div>
+          <button id="translation-close" type="button" aria-label="Close translation">×</button>
+        </div>
+        <div class="language-grid">
+          ${languages.map(([code, label]) => `
+            <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
+              <span>${label}</span>
+              <small>${code === activeLang ? escapeHtml(t.active) : code.toUpperCase()}</small>
+            </button>
+          `).join("")}
+        </div>
+        <p class="menu-modal-foot">${escapeHtml(t.foot)}</p>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector("#translation-close").addEventListener("click", () => wrap.remove());
+    wrap.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+      G.settings.language = MENU_TRANSLATIONS[b.dataset.lang] ? b.dataset.lang : "en";
+      applySettings();
+      scheduleSave();
+      renderMenu();
+      toast(`${MENU_TRANSLATIONS[G.settings.language].name} selected.`);
+      wrap.remove();
+    }));
   }
 
   // ---- RUN strategy screen ----
@@ -3979,6 +4214,7 @@
     tw.start(INTRO_LINES, {
       onComplete() {
         play("win"); flash(); shake();
+        hasSave = true;
         gsm.setState("counter");
       },
     });
@@ -4828,7 +5064,7 @@
     "Copper is the future, kid. Banks are still selling it for a cent.",
     "Zinc is a government scam. Trust copper.",
     "I saw a 1909-S in a parking lot once. Never forgot.",
-    "Raymond's gut says hype is up. Raymond's gut is 90% coffee.",
+    "Raymond's gut says hype is up. Raymond's gut is 90% starbux fruit cups and anger.",
     "Hoard the brown metal. They are not making more cents.",
     "Face value at the bank. More than face value in my paws.",
     "That penny smells like 1955. Or tuna.",
@@ -4888,7 +5124,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["intro", "counter", "run", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -4897,7 +5133,7 @@
     renderTabs();
   });
 
-  const hasSave = loadSave();
+  let hasSave = loadSave();
   G.prestige = normalizePrestige(G.prestige);
   G.albums = normalizeAlbums(G.albums);
   G.pennypedia = normalizePennypedia(G.pennypedia);
@@ -4913,10 +5149,9 @@
   checkAchievements(false);
   ensureContracts(false);
   applySettings();
-  gsm.setState(hasSave ? (G.lost ? "lost" : "counter") : "intro");
-  // After boot, tabs move freely between the main screens; intro is one-way.
-  gsm.setTransitionRules({ "*": TABS.map((t) => t.toLowerCase()).concat("lost") });
-  if (!hasSave) startIntro();
+  gsm.setState("menu");
+  // After boot, tabs move freely between the menu and main screens; intro is one-way.
+  gsm.setTransitionRules({ "*": ["menu"].concat(TABS.map((t) => t.toLowerCase()), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,
