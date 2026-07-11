@@ -1,0 +1,499 @@
+  function trimCollection() {
+    if (G.collection.length > COLLECTION_MAX) G.collection.length = COLLECTION_MAX;
+  }
+
+  function collectPenny(p, batch = null) {
+    const v = finalPennyValue(p);
+    const kept = Object.assign({}, p, { value: v, collectedValue: v });
+    if (!batch) G.stats = normalizeStats(G.stats);
+    G.cash += v;
+    if (v > G.bestFind) G.bestFind = v;
+    // First "wow" find (>= $5) of this install — the moment we want to correlate
+    // with retention. Fires once; BIG_FIND_CENTS is the same feel-good threshold.
+    const BIG_FIND_CENTS = 500;
+    if (v >= BIG_FIND_CENTS && !G.stats.firstBigFindTracked) {
+      G.stats.firstBigFindTracked = true;
+      track("first_big_find", { cents: v, year: p.year || "", key: !!p.isKey, red: !!p.isRed });
+    }
+    G.totalOpened += 1;
+    const foundSmudge = pennyHasMark(p, ERROR_SMUDGE);
+    if (foundSmudge) {
+      G.smudgeLastSeen = { week: G.week, day: G.day };
+    }
+    if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
+      grantFreeCoffee("six in the pack", true);
+    }
+    if (p.isRed) {
+      G.redPennies += 1;
+      G.stats.redPenniesFound += 1;
+      if (batch) batch.red += 1;
+      else toast(`${icon("redpenny2")} RED PENNY! Worth ${fmt$(v)} — and Raymond can't take these.`, { html: true });
+    }
+    // Lawsuit pennies carry a negative value; don't let a loss drag lifetime
+    // totals back below thresholds the player has already crossed.
+    G.lifetimeEarned += Math.max(0, v);
+    G.stats.totalEarnedCents += Math.max(0, v);
+    G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
+    G.weekStats.earned += v;
+    G.weekStats.opened += 1;
+    if (p.isKey) G.weekStats.keys += 1;
+    if (pennyMarkCount(p) > 0) G.weekStats.errors += 1;
+    if (foundSmudge) G.weekStats.smudges = Math.max(0, Number(G.weekStats.smudges) || 0) + 1;
+    if (v > G.weekStats.best) G.weekStats.best = v;
+    if (G.crewUnlocked && pipeRng.random() < PIPE_FIND_CHANCE * (p.isCopper ? 1.35 : 1) * (p.isKey ? 2 : 1)) {
+      G.pipes += 1;
+      if (batch) batch.pipes += 1;
+      else toast(`${icon("pipe")} Copper pipe found.`, { html: true });
+    }
+    if (batch) batch.collected.push(kept);
+    else { G.collection.unshift(kept); trimCollection(); }
+    recordPennypedia(kept);
+    colCache.apply(kept, 1);
+    if (batch) batch.setDeltas.push({ cardId: setCardIdFor(p), count: 1 });
+    else {
+      G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+      refreshAlbumCompletion(true);
+      checkAchievements(true);
+    }
+    return kept;
+  }
+
+  function keepCurrent() {
+    const roll = G.openRoll;
+    if (!roll || !G.current || roll.phase !== "reveal") return;
+    const el = openEls().el;
+    el.querySelector("#btn-keep").disabled = true;
+    const kept = collectPenny(G.current);
+    roll.collected.push(kept);
+    roll.collectedCents += kept.value;
+    play("cash");
+    burstAtEl(el.querySelector("#pcard"), { count: 14, color: "#00ff9d", speed: 150 });
+    renderTopbar(); renderTabs(); scheduleSave();
+
+    const next = roll.index + 1;
+    if (next >= roll.pennies.length) { finishRoll(); return; }
+    renderLiveTally();
+    clearTimeout(advanceTimer);
+    advanceTimer = setTimeout(() => {
+      if (G.openRoll === roll && roll.phase === "reveal") revealPenny(next);
+    }, revealDelayMs());
+  }
+
+  function collectAllAndContinue(showSummary = true) {
+    const roll = G.openRoll;
+    if (!roll || roll.phase !== "reveal") return;
+    clearTimeout(advanceTimer);
+    // Collect current penny + everything still wrapped, in one sweep.
+    for (let i = roll.index; i < roll.pennies.length; i++) {
+      const kept = collectPenny(roll.pennies[i]);
+      roll.collected.push(kept);
+      roll.collectedCents += kept.value;
+    }
+    play("win"); shake(); flash();
+    copperExplosion(openEls().el.querySelector("#pcard"));
+    renderTopbar(); renderTabs(); scheduleSave();
+    finishRoll(showSummary);
+  }
+
+  function finishRoll(showSummary = true) {
+    const roll = G.openRoll; if (!roll) return;
+    roll.phase = "done";
+    const packKey = roll.pack;
+    const breakdown = computeBreakdown(roll.collected);
+    G.openRoll = null; G.current = null;
+    if (showSummary) showRollSummary(breakdown, packKey);
+    scheduleSave();
+  }
+
+  function showRollSummary(b, packKey = selPack) {
+    const type = rollTypeFor(b.total);
+    const badgeBg = type.includes("Rare") ? "var(--accent)" : type.includes("Good") ? "var(--mint)" : type.includes("Bad") ? "#ff4444" : "#1a0f08";
+    const badgeCol = type.includes("Good") ? "#1a0f08" : "white";
+    const quip = b.total <= 49 ? "Raymond sighs. Copper is cold today."
+      : b.total <= 65 ? "It is technically money."
+      : b.total <= 125 ? "Nice haul, kid. Raymond nods approvingly."
+      : "RAYMOND SCREAMS. THAT'S COPPER GOLD!";
+    const gradeRows = GRADES.filter((g) => b.byGrade[g.name]).map((g) => `
+      <div style="display:flex;justify-content:space-between;gap:0.75rem;font-family:'VT323';font-size:1.1875rem;">
+        <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
+        <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
+      </div>`).join("");
+
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:28.75rem;width:100%;text-align:center;">
+        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">ROLL BREAKDOWN</div>
+        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${b.count} pennies)</span></div>
+        <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
+        <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
+        <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
+          Marked pennies: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+        </div>
+        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
+        <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+          <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
+          <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
+          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    const nextPack = PACKS[packKey] ? packKey : selPack;
+    const nextPk = PACKS[nextPack] || PACKS.standard;
+    const nextOwned = G.packs[nextPack] || 0;
+    const again = wrap.querySelector("#sum-again");
+    const tooTired = nextOwned > 0 && G.energy < nextPk.energy;
+    again.disabled = nextOwned <= 0;
+    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextPk.energy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
+    again.style.opacity = tooTired ? "0.85" : "1";
+    // When they can't afford another crack, surface END DAY right here so the
+    // obvious next action isn't a dimmed button that pops yet another modal.
+    const endday = wrap.querySelector("#sum-endday");
+    const stuck = tooTired || G.energy < nextPk.energy;
+    endday.style.display = stuck ? "inline-block" : "none";
+    wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
+    again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
+    endday.addEventListener("click", () => { wrap.remove(); endDay(); });
+  }
+
+  // ---- actions from counter/shop ----
+  let selPack = "standard";
+  function availablePacks() {
+    // Owned packs stay in the carousel even while locked, otherwise a pack held
+    // across a run-term block vanishes and can never be cracked.
+    return Object.keys(PACKS).filter((k) => packUnlocked(k) || (G.packs[k] || 0) > 0);
+  }
+  function cyclePack(dir) {
+    const avail = availablePacks();
+    const i = Math.max(0, avail.indexOf(selPack));
+    selPack = avail[(i + dir + avail.length) % avail.length];
+    play("pop");
+    renderCounter();
+  }
+
+  function buyPack(key) {
+    const pk = PACKS[key];
+    const cost = pk ? packCost(key) : 0;
+    const sample = pk && packSampleOffered(key);
+    if (!pk || (!packUnlocked(key) && !sample)) {
+      toast(pk ? `${pk.name} is locked — ${packLockLabel(key)}.` : "Unknown pack.");
+      return;
+    }
+    if (sample) {
+      G.stats = normalizeStats(G.stats);
+      G.stats.packSamplesClaimedThisRun[key] = true;
+      G.packs[key] = (G.packs[key] || 0) + 1;
+      play("buy"); moneyBurst();
+      toast(`${icon("pack")} Sample pack claimed: ${escapeHtml(pk.name)}.`, { html: true });
+      renderTopbar(); renderCounter(); scheduleSave();
+      return;
+    }
+    if (packBuyingLocked()) {
+      toast("NEVER WORK AGAIN locked pack buying forever. Free packs still arrive.");
+      return;
+    }
+    if (key === "red" && !redPackAvailable()) {
+      toast(`${icon("redpenny2")} Red Pack is ${escapeHtml(redPackLimitLabel())}; ${escapeHtml(redPackCooldownLabel())}.`, { html: true });
+      return;
+    }
+    if (packCurrency(key) === "red") {
+      if (G.redPennies < cost) return;
+      G.redPennies -= cost;
+    } else {
+      if (G.cash < cost) return;
+      G.cash -= cost;
+    }
+    G.packs[key] = (G.packs[key] || 0) + 1;
+    if (key === "red") G.redPackLastBought = { week: G.week, day: G.day };
+    play("buy"); moneyBurst();
+    renderTopbar(); renderCounter(); scheduleSave();
+  }
+
+  // How many packs the current BOX stack ships at once, and what that costs
+  // after the bulk discount. Level 0 means no box, so no bulk buy.
+  function boxBulkSize() {
+    const level = packMasteryUpgradeLevel("box");
+    if (level <= 0) return 0;
+    return BOX_BULK_TIERS[Math.min(level, BOX_BULK_TIERS.length) - 1];
+  }
+  function boxBulkCost(key, qty = boxBulkSize()) {
+    return Math.max(1, Math.round(packCost(key) * qty * (1 - BOX_BULK_DISCOUNT)));
+  }
+
+  function buyPackBox(key) {
+    const pk = PACKS[key];
+    const qty = boxBulkSize();
+    if (!pk || !qty) return;
+    if (packBuyingLocked()) { toast("NEVER WORK AGAIN locked pack buying forever."); return; }
+    // Bulk buying is a cash-counter convenience; sample claims, red-penny packs
+    // and the red cooldown all keep their one-at-a-time rules.
+    if (!packUnlocked(key) || packCurrency(key) !== "cash") {
+      toast(`${pk ? pk.name : "That pack"} can't be boxed — buy it one at a time.`);
+      return;
+    }
+    const total = boxBulkCost(key, qty);
+    if (G.cash < total) {
+      toast(`A box of ${qty} ${pk.name} costs ${fmt$(total)}.`);
+      return;
+    }
+    G.cash -= total;
+    G.packs[key] = (G.packs[key] || 0) + qty;
+    play("buy"); moneyBurst();
+    toast(`${icon("pack")} Boxed ×${qty} ${escapeHtml(pk.name)} — ${Math.round(BOX_BULK_DISCOUNT * 100)}% off at ${fmt$(total)}.`, { html: true });
+    renderTopbar(); renderCounter(); scheduleSave();
+  }
+
+  // RUBBER BANDS: each stack is a flat 8% chance the band holds and the pack
+  // survives the open. Uncapped on purpose — 13 stacks is 100% and packs stop
+  // being consumed at all, which is the whole point of the node.
+  const RUBBER_BAND_SAVE_CHANCE = 0.08;
+  function packSaveChance() {
+    return Math.max(0, packMasteryUpgradeLevel("rubberBands") * RUBBER_BAND_SAVE_CHANCE);
+  }
+  // Spend one pack for an open. Returns true when the band held and the pack was
+  // NOT consumed, so callers can tell the player they got that open for free.
+  function consumePack(key) {
+    if (rollRng.chance(packSaveChance())) return true;
+    G.packs[key] = Math.max(0, (G.packs[key] || 0) - 1);
+    return false;
+  }
+
+  function openPackBatch(packKey, requested) {
+    const key = PACKS[packKey] ? packKey : "standard";
+    const pk = PACKS[key];
+    if (G.openRoll && G.openRoll.phase !== "done") return 0;
+    const count = Math.max(0, Math.min(
+      Math.floor(Number(requested) || 0),
+      G.packs[key] || 0,
+      Math.floor(G.energy / packEnergyCost(key))
+    ));
+    if (!count) return 0;
+    let total = 0;
+    let saved = 0;
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    G.stats = normalizeStats(G.stats);
+    for (let opened = 0; opened < count; opened += 1) {
+      G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
+      maybeAutoCoffee(`pack ${PACKS[key].name}`);
+      if (consumePack(key)) saved += 1;
+      G.weekStats.rolls += 1;
+      G.stats = normalizeStats(G.stats);
+      G.stats.packTypesOpenedThisRun[key] = true;
+      recordPackOpen(key, false);
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      const pennies = generateRoll(seed, G.upgrades, key);
+      applyPrincessDollarAuto(pennies, seed);
+      for (const penny of pennies) total += collectPenny(penny, batch).value;
+    }
+    // Apply collection-wide work once per batch. Reversing preserves the same
+    // newest-first order produced by repeated unshift calls in manual opening.
+    G.collection.unshift(...batch.collected.reverse());
+    trimCollection();
+    G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+    refreshAlbumCompletion(true);
+    checkAchievements(true);
+    play("win");
+    const finds = [
+      batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
+      batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+      saved ? `${icon("pack")} ${saved} saved` : "",
+    ].filter(Boolean).join(" · ");
+    toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}.`, { html: true });
+    scheduleSave(); refreshAll();
+    return count;
+  }
+
+  function copperGodOpen(key) {
+    const pk = PACKS[key];
+    if (packBuyingLocked()) return;
+    if (!pk || packCurrency(key) !== "cash" || !packUnlocked(key)) return;
+    if (G.openRoll && G.openRoll.phase !== "done") return;
+    const cost = packCost(key);
+    if (!(cost > 0) || !(packEnergyCost(key) > 0)) return;
+    const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / packEnergyCost(key)));
+    if (count <= 0) return;
+    G.cash -= count * cost;
+    G.packs[key] = (G.packs[key] || 0) + count;
+    openPackBatch(key, count);
+  }
+
+  function processPackMasteryDaily() {
+    if (G.openRoll && G.openRoll.phase !== "done") return;
+    if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= packEnergyCost("standard")) {
+      G.packs.standard = (G.packs.standard || 0) + 1;
+      openPackBatch("standard", 1);
+    }
+    // These are "arrives pre-opened" perks, so grant only what today's energy can
+    // actually crack. Handing over the full stack and letting openPackBatch cap
+    // itself would strand the remainder as free unopened packs in inventory — a
+    // cash-free stockpile the player never bought.
+    const grantAndOpen = (key, wanted) => {
+      const perPack = packEnergyCost(key);
+      const affordable = perPack > 0 ? Math.floor(G.energy / perPack) : 0;
+      const count = Math.max(0, Math.min(wanted, affordable));
+      if (count <= 0) return;
+      G.packs[key] = (G.packs[key] || 0) + count;
+      openPackBatch(key, count);
+    };
+    // PRE OPEN stacks on top of UBER's single pack rather than replacing it.
+    const preOpenStacks = packMasteryUpgradeLevel("preOpen");
+    if (preOpenStacks > 0) {
+      grantAndOpen("standard", preOpenStacks * (PACK_MASTERY_UPGRADES.preOpen.freeStandardPerStack || 0));
+    }
+    // SUPPLIER ON SPEED DIAL: the type is rolled once per day, so a stack is a
+    // real gamble on which pack shows up rather than an average across all of them.
+    const anyStacks = packMasteryUpgradeLevel("anyPackOpen");
+    if (anyStacks > 0) {
+      const pool = Object.keys(PACKS).filter((k) => packCurrency(k) === "cash" && packUnlocked(k));
+      if (pool.length) {
+        const pick = pool[Math.floor(marketRng.random() * pool.length)];
+        grantAndOpen(pick, anyStacks * (PACK_MASTERY_UPGRADES.anyPackOpen.freeRandomPerStack || 0));
+      }
+    }
+    if (packMasteryUpgradeLevel("amazon") <= 0 || packBuyingLocked()) return;
+    for (const key of Object.keys(PACKS)) {
+      const pk = PACKS[key];
+      if (packCurrency(key) !== "cash" || !packUnlocked(key) || G.energy < packEnergyCost(key)) continue;
+      const cost = packCost(key);
+      if (G.cash < cost) continue;
+      G.cash -= cost;
+      G.packs[key] = (G.packs[key] || 0) + 1;
+      openPackBatch(key, 1);
+    }
+  }
+
+  function crackRoll(packKey) {
+    const key = PACKS[packKey] ? packKey : "standard";
+    const pk = PACKS[key];
+    G.energy = normalizeEnergy();
+    if (G.openRoll && G.openRoll.phase !== "done") {
+      toast(`${icon("pack")} Finish your open pack first.`, { html: true });
+      gsm.setState("open");
+      return;
+    }
+    if ((G.packs[key] || 0) <= 0) return;
+    if (G.energy < packEnergyCost(key)) { showTiredModal(key); return; }
+    G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
+    maybeAutoCoffee(`pack ${pk.name}`);
+    G.stats = normalizeStats(G.stats);
+    G.stats.packTypesOpenedThisRun[key] = true;
+    G.weekStats.rolls += 1;
+    const saved = consumePack(key);
+    recordPackOpen(key, true);
+    const seed = rollRng.int(1, 2 ** 31 - 1);
+    // Guarantee a memorable first crack (see generateWelcomeRoll). totalOpened is
+    // still 0 here — it's incremented per revealed penny below/in the open screen.
+    const firstEverCrack = (G.totalOpened || 0) === 0 && !G.stats.welcomeRollUsed;
+    if (firstEverCrack) { G.stats.welcomeRollUsed = true; track("first_crack", { pack: key }); }
+    G.openRoll = {
+      seed, pack: key,
+      pennies: firstEverCrack
+        ? generateWelcomeRoll(seed, G.upgrades, key)
+        : generateRoll(seed, G.upgrades, key),
+      index: 0, collected: [], collectedCents: 0,
+      phase: "crack", princessUsed: false,
+    };
+    play("buy");
+    if (saved) toast(`${icon("pack")} RUBBER BANDS held — free ${escapeHtml(pk.name)} pack.`, { html: true });
+    checkAchievements(true);
+    renderTopbar(); scheduleSave();
+    if (gsm.is("open")) renderOpen();
+    else gsm.setState("open");
+  }
+
+  function collectWorkerPenny(p, worker) {
+    const up = effectiveWorkerUpgrades(worker);
+    const baseValue = finalPennyValue(p);
+    // Red pennies scale with the market like a player-collected red, but the
+    // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));
+    const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
+    G.stats = normalizeStats(G.stats);
+    G.cash += v;
+    worker.earned += v;
+    worker.opened += 1;
+    if (v > G.bestFind) G.bestFind = v;
+    G.totalOpened += 1;
+    if (p.isRed) {
+      G.redPennies += 1;
+      G.stats.redPenniesFound += 1;
+    }
+    worker.xp = (worker.xp || 0) + 1 + prestigeLevel("crewUnion");
+    G.lifetimeEarned += Math.max(0, v);
+    G.stats.totalEarnedCents += Math.max(0, v);
+    G.stats.crewEarnedCents += Math.max(0, v);
+    G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
+    G.weekStats.earned += v;
+    G.weekStats.opened += 1;
+    if (p.isKey) G.weekStats.keys += 1;
+    if (pennyMarkCount(p) > 0) G.weekStats.errors += 1;
+    if (pennyHasMark(p, ERROR_SMUDGE)) {
+      G.weekStats.smudges = Math.max(0, Number(G.weekStats.smudges) || 0) + 1;
+      G.smudgeLastSeen = { week: G.week, day: G.day };
+    }
+    if (v > G.weekStats.best) G.weekStats.best = v;
+    if (pipeRng.random() < (up.pipeBonus || 0) * (p.isCopper ? 1.35 : 1)) G.pipes += 1;
+    G.collection.unshift(kept);
+    trimCollection();
+    recordPennypedia(kept);
+    colCache.apply(kept, 1);
+    G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+    refreshAlbumCompletion(true);
+    checkAchievements(true);
+    return { value: v, red: p.isRed ? 1 : 0 };
+  }
+
+  function processPennyCrew() {
+    if (!G.crewUnlocked || !G.pennyWorkers.length) return null;
+    if (packBuyingLocked()) return null;
+    // Apes strong together: pool budgets before anyone shops, so the evening's
+    // packs get bought instead of stranded in one monkey's pocket.
+    balanceCrewBudgets();
+    const report = { packs: 0, opened: 0, earned: 0, red: 0 };
+    for (const worker of G.pennyWorkers) {
+      if (!worker.enabled) continue;
+      if (!PACKS[worker.packKey] || packCurrency(worker.packKey) !== "cash" || !packUnlocked(worker.packKey)) {
+        worker.packKey = "standard";
+      }
+      const pk = PACKS[worker.packKey];
+      const cost = packCost(worker.packKey);
+      if (worker.budget < cost || worker.energy < pk.energy) continue;
+      worker.budget -= cost;
+      worker.energy -= pk.energy;
+      worker.packsOpened += 1;
+      G.stats = normalizeStats(G.stats);
+      G.stats.packTypesOpenedThisRun[worker.packKey] = true;
+      recordPackOpen(worker.packKey, false);
+      G.weekStats.rolls += 1;
+      report.packs += 1;
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      const pennies = generateRoll(seed, effectiveWorkerUpgrades(worker), worker.packKey);
+      applyPrincessDollarAuto(pennies, seed);
+      for (const penny of pennies) {
+        const kept = collectWorkerPenny(penny, worker);
+        report.opened += 1;
+        report.earned += kept.value;
+        report.red += kept.red;
+      }
+    }
+    return report.packs > 0 ? report : null;
+  }
+
+  function recoverPennyWorkers() {
+    if (!G.crewUnlocked) return;
+    for (const worker of G.pennyWorkers) {
+      worker.energy = Math.min(workerMaxEnergy(), worker.energy + WORKER_DAILY_RECOVERY);
+    }
+  }
+
+  function buyUpgrade(key) {
+    const lvl = G.upgrades[key];
+    const cost = upgradeCost(lvl);
+    if (!Number.isFinite(cost) || G.cash < cost) return;
+    G.cash -= cost;
+    G.upgrades[key] += 1;
+    play("buy"); moneyBurst();
+    renderTopbar(); renderShop(); scheduleSave();
+  }
+

@@ -1,0 +1,652 @@
+  function normalizeAchievements(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(ACHIEVEMENT_DEFS).map((key) => {
+      const raw = source[key] && typeof source[key] === "object" ? source[key] : {};
+      return [key, { completed: raw.completed === true, completedAt: Math.max(0, Math.floor(Number(raw.completedAt) || 0)) }];
+    }));
+  }
+  function normalizeMap(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? Object.assign({}, value) : {};
+  }
+  function normalizeDebtPattern(value) {
+    return Array.isArray(value) ? value.filter((entry) => entry === "debt" || entry === "clear").slice(-15) : [];
+  }
+  function normalizeStats(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      totalEarnedCents: Math.max(0, Math.floor(Number(source.totalEarnedCents) || G.lifetimeEarned || 0)),
+      raymondPaidCents: Math.max(0, Math.floor(Number(source.raymondPaidCents) || 0)),
+      crewEarnedCents: Math.max(0, Math.floor(Number(source.crewEarnedCents) || 0)),
+      redPenniesFound: Math.max(0, Math.floor(Number(source.redPenniesFound) || 0)),
+      tutorialCompletionsThisRun: Math.max(0, Math.floor(Number(source.tutorialCompletionsThisRun) || 0)),
+      packTypesOpenedThisRun: normalizeMap(source.packTypesOpenedThisRun),
+      packSamplesClaimedThisRun: normalizeMap(source.packSamplesClaimedThisRun),
+      uniquePennyTypesLifetime: normalizeMap(source.uniquePennyTypesLifetime),
+      debtAlternationPattern: normalizeDebtPattern(source.debtAlternationPattern),
+      cutThroatRaymondWin: source.cutThroatRaymondWin === true,
+      welcomeRollUsed: source.welcomeRollUsed === true,
+      firstBigFindTracked: source.firstBigFindTracked === true,
+    };
+  }
+  function resetRunStats(stats) {
+    const keepLifetime = normalizeStats(stats);
+    return Object.assign({}, keepLifetime, {
+      tutorialCompletionsThisRun: 0,
+      packTypesOpenedThisRun: {},
+      packSamplesClaimedThisRun: {},
+      debtAlternationPattern: [],
+      cutThroatRaymondWin: false,
+    });
+  }
+  function pennyTypeKey(p) {
+    return [
+      p.year || "",
+      p.mint || "P",
+      p.grade && p.grade.name || "",
+      markNames(p).join("+") || "",
+      p.authenticator && p.authenticator.name || "",
+      p.isKey ? "key" : "common",
+      p.isRed ? "red" : "normal",
+    ].join("|");
+  }
+  function debtAlternationDebtCount(pattern = G.stats.debtAlternationPattern) {
+    let expect = "debt";
+    let debtCount = 0;
+    for (const outcome of pattern) {
+      if (outcome !== expect) {
+        debtCount = outcome === "debt" ? 1 : 0;
+        expect = outcome === "debt" ? "clear" : "debt";
+        continue;
+      }
+      if (outcome === "debt") debtCount += 1;
+      expect = outcome === "debt" ? "clear" : "debt";
+    }
+    return debtCount;
+  }
+  function achievementProgress(key) {
+    const stats = normalizeStats(G.stats);
+    const def = ACHIEVEMENT_DEFS[key];
+    if (!def) return { value: 0, target: 1, complete: false, label: "0/1" };
+    let value = 0;
+    if (key === "two_yachts_money") value = stats.raymondPaidCents;
+    else if (key === "every_penny_family") value = debtAlternationDebtCount(stats.debtAlternationPattern);
+    else if (key === "monkey_business") value = stats.crewEarnedCents;
+    else if (key === "foley_rich") value = stats.totalEarnedCents;
+    else if (key === "every_penny") value = Object.keys(stats.uniquePennyTypesLifetime).length;
+    else if (key === "pack") value = Object.keys(stats.packTypesOpenedThisRun).filter((packKey) => PACKS[packKey]).length;
+    else if (key === "teaching_you") value = stats.tutorialCompletionsThisRun;
+    else if (key === "cut_throat_new_york") value = stats.cutThroatRaymondWin ? 1 : 0;
+    else if (key === "redshit_losers") value = stats.redPenniesFound;
+    const target = Math.max(1, Number(def.target) || 1);
+    return { value, target, complete: value >= target, label: `${Math.min(value, target).toLocaleString()} / ${target.toLocaleString()}` };
+  }
+  function checkAchievements(showToasts) {
+    G.achievements = normalizeAchievements(G.achievements);
+    G.stats = normalizeStats(G.stats);
+    for (const key of Object.keys(ACHIEVEMENT_DEFS)) {
+      if (G.achievements[key].completed) continue;
+      if (!achievementProgress(key).complete) continue;
+      G.achievements[key].completed = true;
+      G.achievements[key].completedAt = Date.now();
+      if (showToasts) toast(`Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}`);
+    }
+  }
+  function prestigeLevel(key) {
+    try {
+      return Math.max(0, Math.floor(Number(G.prestige && G.prestige[key]) || 0));
+    } catch (_e) {
+      return 0;
+    }
+  }
+  // The week that, once banked, opens the crew. crewUnion buys it a week earlier
+  // per rank, down to the floor. Save migration and week-end must agree on this.
+  function crewUnlockWeek() {
+    return Math.max(CREW_UNLOCK_MIN_WEEK, CREW_UNLOCK_AFTER_WEEK - prestigeLevel("crewUnion"));
+  }
+  function albumMemoryMult() {
+    return 1 + prestigeLevel("albumMemory") * 0.08;
+  }
+  function pennyMatches(p, match) {
+    if (!p || !match) return false;
+    const year = Number(p.baseYear || p.year);
+    if (match.yearMin != null && (!(year >= match.yearMin))) return false;
+    if (match.yearMax != null && (!(year <= match.yearMax))) return false;
+    if (match.copper && !p.isCopper) return false;
+    if (match.red && !p.isRed) return false;
+    if (match.key && !p.isKey) return false;
+    if (match.redOrKey && !p.isRed && !p.isKey) return false;
+    if (match.error && pennyMarkCount(p) === 0) return false;
+    if (match.goodError && !pennyMarks(p).some((mark) => !mark.bad)) return false;
+    if (match.rareError && !pennyMarks(p).some((mark) => mark.rare)) return false;
+    if (match.grade && (!p.grade || p.grade.name !== match.grade)) return false;
+    if (match.minGradeIndex != null) {
+      const idx = GRADES.findIndex((g) => g.name === (p.grade && p.grade.name));
+      if (idx < 0 || idx > match.minGradeIndex) return false;
+    }
+    if (match.authenticated && (!p.authenticator || p.authenticator.name === "Raw / Unverified")) return false;
+    if (match.minValue != null && Math.max(p.collectedValue || 0, p.value || 0) < match.minValue) return false;
+    return true;
+  }
+  // ---------------------------------------------------------------------------
+  // Incremental collection cache.
+  //
+  // Album progress and the "avg roll" stat used to be recomputed by scanning the
+  // whole collection on every render/collect — O(albums × slots × collection)
+  // per penny, i.e. O(n²) over a run. Instead we keep running tallies: a count
+  // per album slot and a value sum, updated by +1/-1 as pennies enter or leave.
+  // albumProgress() and the avg stat then read O(1)/O(slots) tallies.
+  //
+  // Flat slot list drives the tallies. `key` is "album/slotId".
+  const ALBUM_SLOTS = [];
+  for (const albumKey of Object.keys(ALBUM_DEFS)) {
+    for (const slot of ALBUM_DEFS[albumKey].slots) {
+      ALBUM_SLOTS.push({ key: `${albumKey}/${slot.id}`, album: albumKey, id: slot.id, match: slot.match });
+    }
+  }
+  const colCache = {
+    slotCounts: Object.create(null), // "album/slotId" -> count
+    valueSum: 0,                      // Σ collectedValue over the collection
+    // Fold one penny into the tallies. sign=+1 to add, -1 to remove.
+    apply(p, sign) {
+      for (const s of ALBUM_SLOTS) {
+        if (pennyMatches(p, s.match)) this.slotCounts[s.key] = (this.slotCounts[s.key] || 0) + sign;
+      }
+      this.valueSum += sign * (p.collectedValue != null ? p.collectedValue : (p.value || 0));
+    },
+    // Full recompute from G.collection — used on load, reset, and bulk edits.
+    rebuild() {
+      this.slotCounts = Object.create(null);
+      this.valueSum = 0;
+      for (const p of G.collection) this.apply(p, 1);
+    },
+  };
+
+  function albumProgress(albumKey) {
+    const def = ALBUM_DEFS[albumKey];
+    if (!def) return { complete: false, slots: [] };
+    const slots = def.slots.map((slot) => {
+      const have = colCache.slotCounts[`${albumKey}/${slot.id}`] || 0;
+      return Object.assign({}, slot, { have, done: have >= slot.count });
+    });
+    const earnedTier = ALBUM_TIERS.reduce((earned, tier, index) => (
+      slots.every((slot) => slot.have >= Math.ceil(slot.count * tier.requirement)) ? index + 1 : earned
+    ), 0);
+    return { complete: earnedTier >= 3, earnedTier, slots };
+  }
+  function refreshAlbumCompletion(showToasts) {
+    G.albums = normalizeAlbums(G.albums);
+    for (const key of Object.keys(ALBUM_DEFS)) {
+      const progress = albumProgress(key);
+      const previousTier = G.albums[key].tier || 0;
+      if (progress.earnedTier > previousTier) {
+        G.albums[key].tier = progress.earnedTier;
+        G.albums[key].completed = progress.earnedTier >= 3;
+        if (showToasts) toast(`${ALBUM_DEFS[key].name}: ${ALBUM_TIERS[progress.earnedTier - 1].name} tier. Permanent reward upgraded.`);
+      }
+    }
+  }
+  function albumBonuses() {
+    refreshAlbumCompletion(false);
+    const out = { value: 0, keyChance: 0, redChance: 0, errorValue: 0, goalDiscount: 0 };
+    for (const key of Object.keys(ALBUM_DEFS)) {
+      const tier = G.albums[key] && G.albums[key].tier || 0;
+      if (!tier) continue;
+      const bonus = ALBUM_DEFS[key].bonus || {};
+      const tierMult = ALBUM_TIERS[tier - 1].reward;
+      for (const [bonusKey, amount] of Object.entries(bonus)) out[bonusKey] = (out[bonusKey] || 0) + amount * tierMult * albumMemoryMult();
+    }
+    return out;
+  }
+  function currentSeason() {
+    return MARKET_SEASONS[G.marketSeason] || MARKET_SEASONS.steady;
+  }
+  function rollMarketSeason() {
+    const weights = [
+      ["steady", 28],
+      ["boom", 18 + Math.min(12, G.pressReleasesThisWeek * 2 + prestigeLevel("marketLies"))],
+      ["zinc", 13],
+      ["convention", 16 + Math.min(8, G.contractStats.tier || 1)],
+      ["crackdown", 13 + Math.max(0, G.trumpsThisWeek + G.irFirmsThisWeek - 1) * 3],
+      ["redweek", 12 + Math.min(10, G.redPennies)],
+    ];
+    const total = weights.reduce((sum, entry) => sum + entry[1], 0);
+    let pick = marketRng.random() * total;
+    for (const [key, weight] of weights) {
+      pick -= weight;
+      if (pick <= 0) return key;
+    }
+    return "steady";
+  }
+  function packUnlocked(key) {
+    const pk = PACKS[key];
+    if (runTermBlocksPack(key)) return false;
+    const weekNeed = Math.max(1, pk ? pk.unlockWeek - prestigeLevel("packMemory") : 1);
+    if (!pk || G.week < weekNeed) return false;
+    if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
+    if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
+    return true;
+  }
+  // Every pack tier hands you one free sample the week it unlocks — Raymond lets
+  // you taste what you just earned. One per pack per run, no expiry, which is
+  // what keeps the Pack achievement reachable across the whole run.
+  function packSampleAvailable(key) {
+    if (!PACKS[key] || !packUnlocked(key)) return false;
+    return !(G.stats && G.stats.packSamplesClaimedThisRun && G.stats.packSamplesClaimedThisRun[key]);
+  }
+  function packSampleOffered(key) {
+    return packSampleAvailable(key);
+  }
+  function packLockLabel(key) {
+    const pk = PACKS[key];
+    if (!pk) return "Locked";
+    if (runTermBlocksPack(key)) return "Blocked by this run's terms";
+    return PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk.unlockWeek}`;
+  }
+  function packCost(key) {
+    const pk = PACKS[key] || PACKS.standard;
+    if (pk.currency !== "cash") return pk.cost;
+    if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return Math.max(1, Math.round(RED_PREMIUM_COST * 500000));
+    const seasonMult = currentSeason().packCost || 1;
+    const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
+    const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
+    const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
+    return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * runTermTotal("packCost", 1)));
+  }
+  function packCurrency(key) {
+    if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
+    return (PACKS[key] || PACKS.standard).currency;
+  }
+  // The real energy price of cracking a pack. ELECTRIC RUBBER BANDS shaves 15%
+  // per stack off it, floored at 1 so a pack is never literally free to open.
+  // Every affordability check, batch-size calculation and UI label reads this
+  // rather than PACKS[key].energy, or the discount would apply on the spend but
+  // not on the "TOO TIRED" gate that decides whether you may spend at all.
+  function packEnergyCost(key) {
+    const pk = PACKS[key] || PACKS.standard;
+    const base = Math.max(0, Number(pk.energy) || 0);
+    if (!base) return 0;
+    const stacks = packMasteryUpgradeLevel("electricBands");
+    if (!stacks) return base;
+    const def = PACK_MASTERY_UPGRADES.electricBands;
+    const discount = Math.min(0.95, stacks * (def.bandEnergyDiscount || 0));
+    return Math.max(1, Math.round(base * (1 - discount)));
+  }
+
+  function minimumOwnedPackEnergy() {
+    const costs = Object.keys(PACKS)
+      .filter((key) => (G.packs[key] || 0) > 0 && packEnergyCost(key) > 0)
+      .map((key) => packEnergyCost(key));
+    return costs.length ? Math.min(...costs) : packEnergyCost("standard");
+  }
+  function redPackChanceMult() {
+    return packMasteryUpgradeHas("redPackOdds") ? 2 : 1;
+  }
+  function redPackBaseValueBonus() {
+    let value = 0;
+    if (packMasteryUpgradeHas("redValue1")) value += 200;
+    if (packMasteryUpgradeHas("redValue2")) value += 1000;
+    return value;
+  }
+  function redPackValueMult() {
+    let mult = 1;
+    if (packMasteryUpgradeHas("redValue3")) mult *= 1.02;
+    if (packMasteryUpgradeHas("redGoalRisk") && G.debt <= 0) mult *= 1.10;
+    if (packMasteryUpgradeHas("redDollar")) mult *= 10;
+    return mult;
+  }
+  function redPackDollarAdjust(value) {
+    const n = Math.round(Number(value) || 0);
+    if (!packMasteryUpgradeHas("redDollar")) return n;
+    if (n > 0) return n * 10;
+    if (n < 0) return n + 1000;
+    return 0;
+  }
+  function redDollarGain(value) {
+    const n = Math.round(Number(value) || 0);
+    if (!packMasteryUpgradeHas("redDollar")) return n;
+    return n >= 0 ? n * 10 : n + 1000;
+  }
+  function redPennyValueMult(count = G.redPennies) {
+    const red = Math.max(0, Number(count) || 0);
+    const debtSafe = packMasteryUpgradeHas("redGoalRisk") && G.debt <= 0 ? 0.10 : 0;
+    return (1 + Math.min(0.35, red * 0.002) + Math.min(0.35, Math.log1p(red) * 0.025) + debtSafe) * redPackValueMult();
+  }
+  function dollarPennyValueMultiplier(penny) {
+    let mult = Number(G.dollarValueBonus) === 1.5 ? 1.5 : 1;
+    if (hasWalletDollar("smudgeDollar") && penny && penny.isCopper) {
+      mult *= 1 + Math.max(0, Number(G.weekStats && G.weekStats.smudges) || 0) * 0.01;
+    }
+    if (dollarTreeHas("neverWorkAgain") && penny && penny.sourcePack === "bankbox") mult *= 3;
+    return mult;
+  }
+  function finalPennyValue(penny) {
+    if (penny.fixedValue) {
+      const base = Number(penny.value) || 0;
+      const dollarAdjusted = base > 0 ? Math.round(base * dollarPennyValueMultiplier(penny)) : base;
+      return redPackDollarAdjust(dollarAdjusted);
+    }
+    const season = currentSeason();
+    const albums = albumBonuses();
+    let mult = G.hype * redPennyValueMult() * season.value;
+    mult *= 1 + prestigeLevel("copperBlood") * 0.05 + (albums.value || 0);
+    if (!penny.isCopper && season.zincValue) mult *= season.zincValue;
+    if (season.rawPenalty && penny.authenticator && penny.authenticator.name === "Raw / Unverified") mult *= season.rawPenalty;
+    if (season.authBonus && penny.authenticator && penny.authenticator.name !== "Raw / Unverified") mult *= season.authBonus;
+    if (pennyMarkCount(penny) > 0) mult *= 1 + (albums.errorValue || 0);
+    if (pennyMarkCount(penny) > 0) mult *= 1 + runTermTotal("errorValue", 0);
+    mult *= penny.isCopper ? runTermTotal("copperValue", 1) : runTermTotal("zincValue", 1);
+    const isRaw = penny.authenticator && penny.authenticator.name === "Raw / Unverified";
+    mult *= isRaw ? runTermTotal("rawValue", 1) : runTermTotal("authValue", 1);
+    if (isRaw) mult *= 1 + runPerkTotal("rawValue");
+    if (pennyMarkCount(penny) > 0) mult *= 1 + runPerkTotal("errorValue");
+    mult *= 1 + runPerkTotal("value");
+    const masteryPower = 1 + runPerkTotal("masteryPower");
+    mult *= 1 + packMasteryLevel(penny.sourcePack || "standard") * 0.025 * masteryPower;
+    mult *= dollarPennyValueMultiplier(penny);
+    return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
+  }
+  // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
+  function calculateWeeklyGoal(week, currentCash) {
+    const w = Math.max(1, Math.floor(week));
+    const flat = WEEKLY_GOAL_BASE + WEEKLY_GOAL_PER_WEEK * w;
+    const share = Math.max(0, currentCash) * WEEKLY_GOAL_RATE;
+    const baseGoal = w === 1 ? FIRST_WEEK_GOAL : flat + share;
+    let albumDiscount = 0;
+    try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
+    const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
+    const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
+    const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
+    return Math.max(1, Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult));
+  }
+  function nextWorkerIdFrom(workers) {
+    return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
+  }
+  function crewPackKeys() {
+    return Object.keys(PACKS).filter((key) => packCurrency(key) === "cash" && packUnlocked(key));
+  }
+  function grantDebtReliefPack() {
+    const choices = crewPackKeys();
+    const key = choices.length ? choices[Math.floor(marketRng.random() * choices.length)] : "standard";
+    G.packs[key] = (G.packs[key] || 0) + 1;
+    return key;
+  }
+  function normalizePennyWorkers(workers) {
+    if (!Array.isArray(workers)) return [];
+    const usedIds = new Set();
+    return workers.map((raw, index) => {
+      let id = Math.max(1, Math.floor(finiteNumber(raw && raw.id, index + 1)));
+      while (usedIds.has(id)) id += 1;
+      usedIds.add(id);
+      const packKey = PACKS[raw && raw.packKey] && packCurrency(raw.packKey) === "cash" ? raw.packKey : "standard";
+      const savedEnergy = Number(raw && raw.energy);
+      return {
+        id,
+        name: String(raw && raw.name ? raw.name : `Penny Monkey ${id}`).slice(0, 24),
+        enabled: !raw || raw.enabled !== false,
+        packKey,
+        budget: Math.max(0, Math.floor(Number(raw && raw.budget) || 0)),
+        energy: Math.max(0, Math.min(workerMaxEnergy(), Number.isFinite(savedEnergy) ? Math.floor(savedEnergy) : workerMaxEnergy())),
+        earned: Math.round(finiteNumber(raw && raw.earned, 0)),
+        opened: Math.max(0, Math.floor(Number(raw && raw.opened) || 0)),
+        packsOpened: Math.max(0, Math.floor(Number(raw && raw.packsOpened) || 0)),
+        xp: Math.max(0, Math.floor(Number(raw && raw.xp) || 0)),
+        specialization: WORKER_SPECS[raw && raw.specialization] ? raw.specialization : "",
+      };
+    });
+  }
+  function effectiveWorkerUpgrades(worker) {
+    const up = Object.assign({ pipeBonus: 0, workerValue: 0, redBonus: 0 }, G.upgrades);
+    const spec = WORKER_SPECS[worker && worker.specialization];
+    if (spec && spec.apply) spec.apply(up, worker);
+    return up;
+  }
+  function currentEnergyMax() {
+    const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
+    return (upgrade ? upgrade.energyMax : ENERGY_MAX) + runPerkTotal("energy");
+  }
+  function normalizeEnergy(value = G.energy) {
+    const max = currentEnergyMax();
+    const n = Number(value);
+    const raw = Number.isFinite(n) ? n : max;
+    // Carried energy may start a day above the normal cap. It can be spent, but
+    // it cannot be topped up further unless today's normal no-cap effect is on.
+    const carriedCap = hasCharm("energyCharm") && Number(G.energy) > max ? Number(G.energy) : max;
+    const cap = G.noEnergyCapToday ? Math.max(max, raw) : carriedCap;
+    // SUPER ENERGY MAN feeds on the energy this clamp is about to throw away.
+    // Banking it here catches every source: drinks, glizzies, coffee, beer.
+    if (industryUpgradeHas("superEnergyMan") && raw > cap) {
+      G.energyOverflow = Math.max(0, Number(G.energyOverflow) || 0) + (raw - cap);
+    }
+    return Math.max(0, Math.min(raw, cap));
+  }
+  function energyCharmCarryover(value = G.energy) {
+    if (!hasCharm("energyCharm")) return 0;
+    return Math.max(0, Math.floor((Number(value) - currentEnergyMax()) * ENERGY_CHARM_CARRY_RATE));
+  }
+  function refillEnergy(carryover = 0) {
+    G.energy = currentEnergyMax() + Math.max(0, Math.floor(Number(carryover) || 0));
+  }
+  function setNextDayDollarBonus(endedWithFullEnergy) {
+    G.dollarValueBonus = hasWalletDollar("allWork") && endedWithFullEnergy ? 1.5 : 1;
+  }
+  function redPackAvailable() {
+    const last = G.redPackLastBought || { week: 0, day: 0 };
+    if (G.redPackDaily) return last.week !== G.week || last.day !== G.day;
+    return last.week !== G.week;
+  }
+  function redPackLimitLabel() {
+    return G.redPackDaily ? "once per day" : "once per week";
+  }
+  function redPackCooldownLabel() {
+    return G.redPackDaily ? "available tomorrow" : "available next week";
+  }
+  function todayStamp() {
+    return `${G.week}:${G.day}`;
+  }
+  function isToday(stamp) {
+    return stamp && stamp.week === G.week && stamp.day === G.day;
+  }
+  function grantFreeRedDrinkPack() {
+    if (!packMasteryUpgradeHas("freeRedDrinkPack")) return false;
+    if (isToday(G.redDrinkBonusLastGranted)) return false;
+    G.redDrinkBonusLastGranted = { week: G.week, day: G.day };
+    G.packs.red = (G.packs.red || 0) + 1;
+    toast(`${icon("redpenny2")} Free Red Pack from your drink.`, { html: true });
+    return true;
+  }
+  function recentSmudgeSeen() {
+    const last = G.smudgeLastSeen || { week: 0, day: 0 };
+    if (!last.week) return false;
+    const currentStamp = (Math.max(1, G.week) - 1) * DAYS_PER_WEEK + Math.max(1, G.day);
+    const lastStamp = (Math.max(1, last.week) - 1) * DAYS_PER_WEEK + Math.max(1, last.day);
+    return currentStamp - lastStamp <= 7;
+  }
+  function grantFreeCoffee(source, ignoreDailyLimit = false) {
+    if (!packMasteryUpgradeHas("freeCoffee")) return false;
+    if (!ignoreDailyLimit && isToday(G.freeCoffeeLastGranted)) return false;
+    const heal = Math.max(1, Math.round(currentEnergyMax() * 0.25));
+    const before = G.energy;
+    G.energy = normalizeEnergy(G.energy + heal);
+    if (G.energy <= before) return false;
+    if (!ignoreDailyLimit) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
+    awardSmudgePenny("coffee");
+    play("buy");
+    toast(`${icon("drink")} Free coffee${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
+    scheduleSave();
+    refreshAll();
+    return true;
+  }
+  // BEER BOY: hiring a monkey is cause for celebration. No once-per-day gate --
+  // the gate is that hires already cost pipes.
+  function grantBeerBoyDrink() {
+    if (!industryUpgradeHas("beerBoy")) return false;
+    const before = G.energy;
+    G.energy = normalizeEnergy(G.energy + drinkEnergy(HALF_DRINK));
+    if (G.energy <= before) return false;
+    awardSmudgePenny("beer boy");
+    toast(`${icon("drink")} DRINK DRINK DRINK — Beer Boy pours you one: +${G.energy - before}${icon("energy")}`, { html: true });
+    return true;
+  }
+  // DOCTOR GENIUS MONKEYS: "Apes strong together." Level the crew's budgets so a
+  // broke monkey can still buy a pack instead of idling while another hoards.
+  function balanceCrewBudgets() {
+    if (!industryUpgradeHas("doctorGenius")) return false;
+    const crew = G.pennyWorkers.filter((worker) => worker.enabled);
+    if (crew.length < 2) return false;
+    const pot = crew.reduce((sum, worker) => sum + Math.max(0, Number(worker.budget) || 0), 0);
+    if (pot <= 0) return false;
+    const share = Math.floor(pot / crew.length);
+    let remainder = pot - share * crew.length;
+    for (const worker of crew) {
+      worker.budget = share + (remainder-- > 0 ? 1 : 0);
+    }
+    return true;
+  }
+  // A smudge award is a real Smudge Mark penny, not a separate currency: it goes
+  // through collectPenny so it pays cash, lands in the pennypedia, and refreshes
+  // smudgeLastSeen like any other find. Standing alone it has no companions, so
+  // the SMUDGE_COMPANION_BONUS never applies and it prices at its own base.
+  function awardSmudgePenny(source) {
+    if (!packMasteryUpgradeHas("suedForGlizzies")) return false;
+    // Index 0 of a smudge pack is a guaranteed Smudge Mark (index < SMUDGE_GUARANTEED).
+    const seed = rollRng.int(1, 2 ** 31 - 1);
+    const kept = collectPenny(generatePenny(seed, 0, G.upgrades, false, "smudge"));
+    if (source) toast(`${icon("drink")} Smudge Mark from ${source} — ${fmt$(kept.value)}.`, { html: true });
+    return true;
+  }
+  function maybeAutoCoffee(source) {
+    if (!packMasteryUpgradeHas("freeCoffee")) return false;
+    if (isToday(G.freeCoffeeLastGranted)) return false;
+    if (G.energy > currentEnergyMax() * 0.15) return false;
+    return grantFreeCoffee(source || "auto");
+  }
+  function contractRewardMult() {
+    return currentSeason().contract * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04));
+  }
+  function contractPool() {
+    const tier = Math.max(1, G.contractStats.tier || 1);
+    return [
+      { title: "Old Copper Buyer", req: { copper: true, yearMax: 1982 }, count: 8 + tier * 2, reward: { cash: 250 + tier * 120 } },
+      { title: "Error Dealer", req: { error: true }, count: 2 + Math.floor(tier / 2), reward: { cash: 500 + tier * 180, hype: 0.04 } },
+      { title: "Mint Snob", req: { minGradeIndex: 1 }, count: 5 + tier, reward: { cash: 420 + tier * 160 } },
+      { title: "Raymond's Zinc Scheme", req: { copper: false }, count: 20 + tier * 5, reward: { cash: 300 + tier * 130, pipes: tier >= 3 ? 1 : 0 } },
+      { title: "Museum Clerk", req: { key: true }, count: 1, reward: { cash: 1500 + tier * 450, red: tier >= 3 ? 1 : 0 } },
+      { title: "Slab Collector", req: { authenticated: true }, count: 6 + tier, reward: { cash: 700 + tier * 220 } },
+      { title: "Red Penny Whisperer", req: { red: true }, count: Math.max(1, Math.floor(tier / 3)), reward: { cash: 1000 + tier * 300, red: 1 } },
+    ].filter((c) => c.req.key ? G.week >= 2 : c.req.red ? G.redPennies > 0 || G.week >= 3 : true);
+  }
+  function makeContract(seed, index) {
+    const rng = new SeededStream(((seed >>> 0) + index * 7919) ^ fnv1a("contracts"));
+    const pool = contractPool();
+    const base = pool[Math.floor(rng.random() * pool.length)] || pool[0];
+    const reward = Object.assign({}, base.reward);
+    if (reward.cash) reward.cash = Math.round(reward.cash * (0.85 + rng.random() * 0.35) * contractRewardMult());
+    return {
+      id: `${G.week}-${G.day}-${index}-${Math.floor(rng.random() * 1e6)}`,
+      title: base.title,
+      req: base.req,
+      count: base.count,
+      reward,
+    };
+  }
+  function ensureContracts(force) {
+    G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, G.contractStats || {});
+    if (!force && G.contractStats.generatedWeek === G.week && G.contractStats.generatedDay === G.day) return;
+    const seed = (G.week * 1009 + G.day * 9176 + (G.contractStats.completed || 0) * 37) >>> 0;
+    G.contracts = [0, 1, 2].map((i) => makeContract(seed, i));
+    G.contractStats.generatedWeek = G.week;
+    G.contractStats.generatedDay = G.day;
+  }
+  function contractMatches(p, req) {
+    if (req.copper === false && p.isCopper) return false;
+    return pennyMatches(p, req);
+  }
+  function contractProgress(contract) {
+    return G.collection.reduce((sum, p) => sum + (contractMatches(p, contract.req) ? 1 : 0), 0);
+  }
+  function completeContract(id) {
+    ensureContracts(false);
+    const contract = G.contracts.find((c) => c.id === id);
+    if (!contract || contractProgress(contract) < contract.count) return;
+    let remaining = contract.count;
+    const kept = [];
+    for (const p of G.collection) {
+      if (remaining > 0 && contractMatches(p, contract.req)) {
+        remaining -= 1;
+        continue;
+      }
+      kept.push(p);
+    }
+    G.collection = kept;
+    rebuildSetCounts();
+    const reward = contract.reward || {};
+    if (reward.cash) G.cash += redDollarGain(reward.cash);
+    if (reward.red) G.redPennies += redDollarGain(reward.red);
+    if (reward.pipes) G.pipes += redDollarGain(reward.pipes);
+    if (reward.hype) pushHype(G.hype + reward.hype);
+    G.contractStats.completed += 1;
+    G.contractStats.tier = 1 + Math.floor(G.contractStats.completed / 3);
+    G.contracts = G.contracts.filter((c) => c.id !== id);
+    toast(`Contract complete: ${contract.title}.`);
+    play("cash"); moneyBurst();
+    scheduleSave(); refreshAll();
+  }
+  function rebuildSetCounts() {
+    let next = collectionModel.normalizeCollection({});
+    for (const p of G.collection) next = collectionModel.applyDelta(next, [{ cardId: setCardIdFor(p), count: 1 }]);
+    G.setCounts = next;
+    colCache.rebuild();
+    refreshAlbumCompletion(false);
+  }
+  // No ceiling — hype can run as hot as the market lets it. Floor stays so a
+  // bad streak can't zero out your finds.
+  function pushHype(next) {
+    G.hype = Math.max(0.75, Number.isFinite(next) ? next : 1);
+    G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
+  }
+  let bootSplashStop = null;
+  function initBootSplash() {
+    const marquee = document.getElementById("boot-splash-marquee");
+    if (marquee) {
+      const shuffled = BOOT_LOADING_LINES
+        .map((text) => ({ text, sort: Math.random() }))
+        .sort((a, b) => a.sort - b.sort)
+        .map((entry) => entry.text);
+      marquee.textContent = `${[...shuffled, ...shuffled].join("  //  ")}  //  `;
+    }
+    const canvas = document.getElementById("boot-splash-crack");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const sheet = getRollSheet("standard");
+    ctx.imageSmoothingEnabled = false;
+    let frame = 0;
+    let acc = 0;
+    let last = performance.now();
+    let stopped = false;
+    function tick(t) {
+      if (stopped) return;
+      acc += t - last;
+      last = t;
+      while (acc >= 80) {
+        acc -= 80;
+        frame = (frame + 1) % SPR.frames;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(sheet, frame * SPR.fw, 0, SPR.fw, SPR.fh, 0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    bootSplashStop = () => { stopped = true; };
+  }
+  function finishBootSplash() {
+    const splash = document.getElementById("boot-splash");
+    const fill = document.getElementById("boot-splash-fill");
+    if (fill) fill.style.width = "100%";
+    if (!splash) return;
+    setTimeout(() => splash.classList.add("done"), 650);
+    setTimeout(() => {
+      if (bootSplashStop) bootSplashStop();
+      splash.remove();
+    }, 1200);
+  }
+

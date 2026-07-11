@@ -1,0 +1,487 @@
+  // -------------------------------------------------------------------------
+  function fullDrinkAvailable() { return G.week > 1 || G.day >= 3; }
+  function redPenniesOnReset() { return Math.floor(Math.sqrt(Math.max(0, G.lifetimeEarned) / 25000)); }
+
+  function refreshAll() {
+    renderTopbar(); renderTabs();
+    if (gsm.is("counter")) renderCounter();
+    if (gsm.is("run")) renderTree();
+    if (gsm.is("open")) renderOpen();
+    if (gsm.is("collection")) renderCollection();
+    if (gsm.is("items")) renderItems();
+    if (gsm.is("shop")) renderShop();
+    if (gsm.is("crew")) renderCrew();
+    if (gsm.is("debt")) renderDebt();
+    if (gsm.is("market")) renderMarket();
+    if (gsm.is("settings")) renderSettings();
+  }
+
+  function shouldRunRaymondDuel() {
+    return G.week > 0
+      && G.week % RAYMOND_DUEL_INTERVAL === 0
+      && G.day >= DAYS_PER_WEEK
+      && G.raymondDuelLastWeek !== G.week;
+  }
+
+  function raymondDuelPackKeys() {
+    const keys = Object.keys(PACKS).filter((key) => {
+      const pk = PACKS[key];
+      return pk && packCurrency(key) === "cash" && G.week >= pk.unlockWeek;
+    });
+    return keys.length ? keys : ["standard", "lucky", "premium"];
+  }
+
+  function makeRaymondDuelTable() {
+    const keys = raymondDuelPackKeys();
+    return Array.from({ length: RAYMOND_DUEL_TABLE_PACKS }, (_, index) => {
+      const packKey = keys[Math.floor(marketRng.random() * keys.length)] || "standard";
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      const value = generateRoll(seed, G.upgrades, packKey).reduce((sum, penny) => sum + finalPennyValue(penny), 0);
+      return { index, packKey, value, owner: "" };
+    });
+  }
+
+  function showRaymondDuel(onDone) {
+    G.raymondDuelLastResult = null;
+
+    const table = makeRaymondDuelTable();
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    let playerPicks = 0;
+    let revealed = false;
+
+    const render = () => {
+      const playerTotal = table.filter((slot) => slot.owner === "player").reduce((sum, slot) => sum + slot.value, 0);
+      const raymondTotal = table.filter((slot) => slot.owner === "raymond").reduce((sum, slot) => sum + slot.value, 0);
+      const pot = playerTotal + raymondTotal;
+      const result = revealed
+        ? playerTotal > raymondTotal ? "YOU WIN THE POT" : "RAYMOND WINS"
+        : `PICK ${RAYMOND_DUEL_PICK_COUNT - playerPicks} MORE`;
+      const resultCopy = revealed
+        ? playerTotal > raymondTotal
+          ? `${fmt$(pot)} added to your cash.`
+          : `Next week's goal doubles. Raymond keeps the ${fmt$(pot)} pot.`
+        : "All packs have the same back. The money is inside.";
+      wrap.innerHTML = `
+        <div class="paper-bg pixel-border" style="width:min(38rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">RAYMOND'S FIVE-WEEK TABLE</div>
+              <div style="font-family:'VT323';font-size:1.15rem;margin-top:0.25rem;color:#5a2a0f;">You pick three packs. Raymond picks three. Bigger total wins the pot.</div>
+            </div>
+            <div class="chip" style="background:#1a0f08;color:#f4e4bc;">WEEK ${G.week}</div>
+          </div>
+          <div style="margin:0.875rem 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;">
+            ${table.map((slot) => {
+              const pk = PACKS[slot.packKey] || PACKS.standard;
+              const picked = !!slot.owner;
+              const faceStyle = revealed && picked ? `background:linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]});color:#f4e4bc;` : "background:#2a1a0f;color:#f4e4bc;";
+              const label = revealed && picked
+                ? `${slot.owner === "player" ? "YOU" : "RAYMOND"}<br><b>${fmt$(slot.value)}</b><small>${escapeHtml(pk.name)}</small>`
+                : picked
+                  ? `${slot.owner === "player" ? "YOUR PICK" : "RAYMOND"}<br><b>SEALED</b>`
+                  : `${icon("pack", "spr-lg")}<br><b>SEALED</b>`;
+              return `<button data-duel-pack="${slot.index}" ${revealed || picked || playerPicks >= RAYMOND_DUEL_PICK_COUNT ? "disabled" : ""} class="pixel-border" style="${faceStyle}min-height:6.75rem;padding:0.5rem;font-family:'Press Start 2P';font-size:0.55rem;line-height:1.45;text-align:center;">
+                ${label}
+              </button>`;
+            }).join("")}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;margin-bottom:0.875rem;">
+            <div class="pixel-border" style="background:#fff;padding:0.5rem;text-align:center;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">YOU</div><b style="font-family:'VT323';font-size:1.5rem;">${revealed ? fmt$(playerTotal) : `${playerPicks}/${RAYMOND_DUEL_PICK_COUNT}`}</b></div>
+            <div class="pixel-border" style="background:#fff;padding:0.5rem;text-align:center;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">POT</div><b style="font-family:'VT323';font-size:1.5rem;">${revealed ? fmt$(pot) : "HIDDEN"}</b></div>
+            <div class="pixel-border" style="background:#fff;padding:0.5rem;text-align:center;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND</div><b style="font-family:'VT323';font-size:1.5rem;">${revealed ? fmt$(raymondTotal) : "WAITING"}</b></div>
+          </div>
+          <div style="font-family:'Press Start 2P';font-size:0.7rem;text-align:center;color:${revealed && playerTotal <= raymondTotal ? "#cc3322" : "#1a0f08"};">${result}</div>
+          <div style="font-family:'VT323';font-size:1.15rem;text-align:center;margin-top:0.375rem;color:#5a2a0f;">${resultCopy}</div>
+          <div style="display:flex;justify-content:center;margin-top:0.875rem;">
+            <button id="duel-continue" ${revealed ? "" : "disabled"} style="background:var(--accent);color:white;">CONTINUE TO WEEK SUMMARY</button>
+          </div>
+        </div>`;
+      paintIcons(wrap);
+      wrap.querySelectorAll("[data-duel-pack]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const slot = table[Number(button.dataset.duelPack)];
+          if (!slot || slot.owner || revealed || playerPicks >= RAYMOND_DUEL_PICK_COUNT) return;
+          slot.owner = "player";
+          playerPicks += 1;
+          play("pop");
+          if (playerPicks >= RAYMOND_DUEL_PICK_COUNT) {
+            const remaining = table.filter((entry) => !entry.owner);
+            for (let i = 0; i < RAYMOND_DUEL_PICK_COUNT && remaining.length; i++) {
+              const pickIndex = Math.floor(marketRng.random() * remaining.length);
+              remaining.splice(pickIndex, 1)[0].owner = "raymond";
+            }
+            revealed = true;
+            const finalPlayerTotal = table.filter((entry) => entry.owner === "player").reduce((sum, entry) => sum + entry.value, 0);
+            const finalRaymondTotal = table.filter((entry) => entry.owner === "raymond").reduce((sum, entry) => sum + entry.value, 0);
+            const finalPot = finalPlayerTotal + finalRaymondTotal;
+            const playerWon = finalPlayerTotal > finalRaymondTotal;
+            if (playerWon) {
+              G.cash += finalPot;
+              G.lifetimeEarned += finalPot;
+              G.stats = normalizeStats(G.stats);
+              G.stats.totalEarnedCents += finalPot;
+              if (G.debt > 0) G.stats.cutThroatRaymondWin = true;
+              G.raymondDuelGoalMultiplier = 1;
+              play("win"); moneyBurst();
+            } else {
+              G.raymondDuelGoalMultiplier = 2;
+              play("thud"); shake();
+            }
+            G.raymondDuelLastWeek = G.week;
+            G.raymondDuelLastResult = {
+              week: G.week,
+              playerTotal: finalPlayerTotal,
+              raymondTotal: finalRaymondTotal,
+              pot: finalPot,
+              won: playerWon,
+            };
+            checkAchievements(true);
+            scheduleSave();
+          }
+          render();
+        });
+      });
+      wrap.querySelector("#duel-continue").addEventListener("click", () => {
+        if (!revealed) return;
+        wrap.remove();
+        if (onDone) onDone();
+      });
+    };
+    render();
+    overlayRoot.appendChild(wrap);
+  }
+
+  function showCopperDraft(onDone) {
+    if (!G.draftPending) { if (onDone) onDone(); return; }
+    if (document.querySelector(".copper-draft-wrap")) return;
+    const offers = ensureDraftOffers();
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap copper-draft-wrap";
+    wrap.innerHTML = `
+      <div class="copper-draft pixel-border">
+        <div class="copper-draft-head">
+          <div>${pixelIcon("raymond", 2.5)}</div>
+          <div><span>WEEK ${G.week} PERMIT</span><h2>RAYMOND'S COPPER DRAFT</h2><p>Pick one. Stack it later or turn the run in a new direction.</p></div>
+        </div>
+        <div class="copper-draft-grid">${offers.map((key) => {
+          const def = COPPER_DRAFT_DEFS[key];
+          const current = runPerkLevel(key);
+          return `<button data-draft-pick="${key}" class="copper-draft-card">
+            <span>${escapeHtml(def.tag)}</span>
+            <b>${escapeHtml(def.name)}</b>
+            <small>${escapeHtml(def.desc)}</small>
+            <em>${current ? `STACK ${current} → ${current + 1}` : "NEW BUILD PIECE"}</em>
+          </button>`;
+        }).join("")}</div>
+        <div class="copper-draft-quote">"I made three good permits. Legally, one of them has to be yours."</div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
+    wrap.querySelectorAll("[data-draft-pick]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.draftPick;
+        if (!G.draftPending || !COPPER_DRAFT_DEFS[key]) return;
+        const energyBefore = currentEnergyMax();
+        G.runPerks = normalizeRunPerks(G.runPerks);
+        G.runPerks[key] += 1;
+        G.draftPending = false;
+        G.draftOffers = [];
+        const energyGain = currentEnergyMax() - energyBefore;
+        if (energyGain > 0) G.energy = normalizeEnergy(G.energy + energyGain);
+        G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+        play("win"); moneyBurst();
+        wrap.remove();
+        toast(`${COPPER_DRAFT_DEFS[key].name} added to the run. Stack ${G.runPerks[key]}.`);
+        scheduleSave();
+        refreshAll();
+        if (onDone) onDone();
+      });
+    });
+  }
+
+  let pendingWeekCarryover = null;
+  let pendingWeekFullEnergy = null;
+  function endDay() {
+    if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    const carryover = energyCharmCarryover();
+    const endedWithFullEnergy = G.energy >= currentEnergyMax();
+    const dayStartHype = Math.max(0.75, Number(G.marketDayStartHype) || G.hype);
+    let dayIncome = 0;
+    if (G.printers > 0) {
+      const minted = printerPenniesPerDay();
+      const income = redDollarGain(minted * PRINTER_PENNY_VALUE);
+      G.cash += income;
+      dayIncome += income;
+      G.lifetimeEarned += income;
+      toast(`${icon("printer")} Printers made ${minted} pennies → Raymond paid ${fmt$(income)}`, { html: true });
+    }
+    if (G.factories > 0) {
+      const income = redDollarGain(factoryDailyIncome());
+      G.cash += income;
+      dayIncome += income;
+      G.lifetimeEarned += income;
+      toast(`${icon("factory")} Factories processed copper contracts for ${fmt$(income)}.`, { html: true });
+    }
+    if (G.mines > 0) {
+      const pipes = redDollarGain(mineDailyPipes());
+      G.pipes += pipes;
+      toast(`${icon("pick")} Mines pulled up ${icon("pipe")} ${pipes} copper pipe${pipes === 1 ? "" : "s"}.`, { html: true });
+    }
+    const crewReport = processPennyCrew();
+    if (crewReport) {
+      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}.`, { html: true });
+    }
+    if (marketBetActive()) {
+      const bet = G.marketDirectionBet;
+      const actualUp = G.hype >= dayStartHype;
+      const correct = bet.direction === (actualUp ? "up" : "down");
+      if (correct) {
+        const bonus = Math.max(1, Math.round(dayIncome * 0.15));
+        const paid = redDollarGain(bonus);
+        G.cash += paid;
+        G.lifetimeEarned += paid;
+        toast(`${icon("briefcase")} Market call hit: +${fmt$(paid)}.`, { html: true });
+      } else {
+        const payout = redDollarGain(10000);
+        G.cash += payout;
+        G.lifetimeEarned += payout;
+        G.printers += 1;
+        toast(`${icon("briefcase")} Market call missed: ${fmt$(payout)} and a free copper printer.`, { html: true });
+      }
+      G.marketDirectionBet = null;
+    }
+    play("thud");
+    if (G.day >= DAYS_PER_WEEK) {
+      pendingWeekCarryover = carryover;
+      pendingWeekFullEnergy = endedWithFullEnergy;
+      if (shouldRunRaymondDuel()) showRaymondDuel(endWeek);
+      else endWeek();
+      return;
+    }
+    track("day_end", { week: G.week, day: G.day, cash: G.cash });
+    G.day += 1;
+    resetDailySupplies();
+    setNextDayDollarBonus(endedWithFullEnergy);
+    refillEnergy(carryover);
+    if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgePenny("sleep");
+    if (packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()) {
+      G.glizzyCredits += 1;
+      toast(`${icon("drink")} Smudge Glizzy: +1 free glizzy credit today.`, { html: true });
+    }
+    recoverPennyWorkers();
+    processDollarTreeDaily();
+    processPackMasteryDaily();
+    ensureContracts(true);
+    G.marketDayStartHype = G.hype;
+    if (G.day === 3 && G.week === 1) toast(`${icon("drink")} FULL ENERGY DRINKS now in the shop!`, { html: true });
+    toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
+    scheduleSave();
+    // Always land on a freshly rendered counter. END DAY can be pressed from the
+    // TOO TIRED modal or the Ledger while gsm is still on the open/debt screen;
+    // switching state here guarantees the player sees the refilled energy on the
+    // table instead of a stale screen. setState triggers the counter's show().
+    if (gsm.is("counter")) refreshAll();
+    else gsm.setState("counter");
+  }
+
+  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week, G.cash); }
+
+  function endWeek() {
+    const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
+    const endedWithFullEnergy = pendingWeekFullEnergy == null ? G.energy >= currentEnergyMax() : pendingWeekFullEnergy;
+    pendingWeekCarryover = null;
+    pendingWeekFullEnergy = null;
+    const s = G.weekStats;
+    G.stats = normalizeStats(G.stats);
+    // Law Suit losses may push cash below zero. Convert that overdraft into
+    // explicit debt before calculating payments so the summary never reports
+    // a negative payment or increases cash by "paying" a negative cut.
+    const cashDeficit = Math.max(0, -G.cash);
+    if (cashDeficit > 0) G.cash = 0;
+    const previousDebt = G.debt;
+    const debtPayment = Math.min(G.cash, previousDebt);
+    if (debtPayment > 0) {
+      G.cash -= debtPayment;
+      G.debt -= debtPayment;
+    }
+    const remainingPreviousDebt = G.debt;
+    const owed = weeklyRent();
+    const cut = Math.min(G.cash, owed);
+    const shortfall = owed - cut + cashDeficit;
+    G.cash -= cut;
+    G.stats.raymondPaidCents += debtPayment + cut;
+    if (shortfall > 0) G.debt += shortfall;
+    const debtReliefPack = shortfall > 0 && previousDebt <= 0 ? grantDebtReliefPack() : "";
+    if (G.debt > 0) G.debtWeeks += 1;
+    else G.debtWeeks = 0;
+    G.stats.debtAlternationPattern = normalizeDebtPattern([...G.stats.debtAlternationPattern, G.debt > 0 ? "debt" : "clear"]);
+    checkAchievements(true);
+    if (G.debtWeeks >= 2) {
+      G.lost = true;
+      G.openRoll = null; G.current = null;
+      track("game_over", { week: G.week, lifetimeCents: G.lifetimeEarned });
+      play("thud"); shake(); flash();
+      scheduleSave();
+      gsm.setState("lost");
+      renderTopbar(); renderTabs();
+      return;
+    }
+    const finishedWeek = G.week;
+    const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
+    const weeklyRed = finishedWeek;
+    const red = earnedRed + weeklyRed;
+    G.redPennies += red;
+    if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
+      G.packMasteryUpgrades.redGoalRisk = 0;
+      G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+      toast(`${icon("redpenny2")} Debt knocked RED DOLLAR SAFETY CLAUSE off the table. Rebuy it if you want the bonus back.`, { html: true });
+    }
+    const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
+    const crewUnlockedNow = !G.crewUnlocked && finishedWeek >= crewUnlockWeek();
+    if (crewUnlockedNow) {
+      G.crewUnlocked = true;
+      G.pipes += CREW_UNLOCK_PIPE_GRANT;
+      // Seed the Industry tree so its first node is affordable the moment the
+      // crew exists, instead of making the player grind MP before it does anything.
+      G.packMasteryPoints += CREW_UNLOCK_MASTERY_GRANT;
+    }
+    track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
+    G.week += 1; G.day = 1;
+    G.marketWeekStartHype = G.hype;
+    resetDailySupplies();
+    G.draftPending = true;
+    G.draftOffers = [];
+    // Goal is 15% of the cash you START the week with, so this must run after
+    // debt and Raymond's cut have already come out of G.cash.
+    const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
+    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week, G.cash) * duelGoalMultiplier));
+    G.raymondDuelGoalMultiplier = 1;
+    // Marketing prices reset every Monday.
+    G.pressReleasesThisWeek = 0;
+    G.trumpsThisWeek = 0;
+    G.irFirmsThisWeek = 0;
+    G.marketSeason = rollMarketSeason();
+    ensureContracts(true);
+    setNextDayDollarBonus(endedWithFullEnergy);
+    refillEnergy(carryover);
+    recoverPennyWorkers();
+    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
+    processDollarTreeDaily();
+    processPackMasteryDaily();
+    if (shortfall <= 0 && packMasteryUpgradeHas("glizzyGentry")) {
+      G.glizzyCredits += 2;
+      toast(`${icon("drink")} Glizzy Gentry: +2 free glizzy credits for a clean weekly summary.`, { html: true });
+    }
+    play("win"); shake(); flash();
+
+    const goalPct = Math.min(100, Math.max(0, owed > 0 ? (cut / owed) * 100 : 100));
+    const resultState = shortfall > 0 ? "IN DEBT" : "GOAL HIT";
+    const resultClass = shortfall > 0 ? "debt" : "success";
+    const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
+    const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
+    const duelResult = G.raymondDuelLastResult && G.raymondDuelLastResult.week === finishedWeek ? G.raymondDuelLastResult : null;
+    const unlockRows = [
+      G.week === 2 ? ["redpenny2", "WEEK 2 UNLOCKS", "Red Packs + Penny Printers"] : null,
+      G.week === 3 ? ["card", "WEEK 3 PACKS", "Lucky Stars + Moldy Old Pennies"] : null,
+      G.week === 4 ? ["card", "NEW PACK", "ChippedCoins Certified"] : null,
+      G.week === 5 ? ["pack", "NEW PACK", "Estate Jar"] : null,
+      G.week === 6 ? ["briefcase", "NEW PACK", "CEO Pack"] : null,
+      G.week === 8 ? ["briefcase", "NEW PACK", "Law Suit Pack"] : null,
+      crewUnlockedNow ? ["briefcase", "NEW OPERATION", "Raymond has a crew pitch"] : null,
+    ].filter(Boolean).map(([iconKey, label, text]) => `
+      <div class="week-unlock pixel-border">
+        ${icon(iconKey, "spr-lg")}
+        <div>
+          <div>${label}</div>
+          <span>${text}</span>
+        </div>
+      </div>
+    `).join("");
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border week-summary">
+        <div class="week-summary-hero">
+          <div class="week-raymond">${pixelIcon("raymond", 4)}</div>
+          <div class="week-summary-title">
+            <div class="week-kicker">WEEK ${finishedWeek} COMPLETE</div>
+            <div class="week-status ${resultClass}">${resultState}</div>
+          </div>
+        </div>
+
+        <div class="week-stat-grid">
+          <div class="week-stat pixel-border">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b>${s.opened}</b><small>${s.rolls} rolls</small></div></div>
+          <div class="week-stat pixel-border">${icon("cash", "spr-lg")}<div><span>EARNED</span><b>${fmt$(s.earned)}</b><small>this week</small></div></div>
+          <div class="week-stat pixel-border">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b>${s.keys}</b><small>${s.errors} marked · ${s.smudges || 0} Smudge</small></div></div>
+          <div class="week-stat pixel-border">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b>${fmt$(s.best)}</b><small>single penny</small></div></div>
+        </div>
+
+        <div class="week-goal pixel-border">
+          <div class="week-goal-head">
+            <div>${icon("goal")} RAYMOND'S GOAL</div>
+            <b>${fmt$(cut)} / ${fmt$(owed)}</b>
+          </div>
+          <div class="week-goal-bar"><div style="width:${goalPct}%;"></div></div>
+          <div class="week-goal-foot">
+            <span>${shortfall > 0 ? `${fmt$(shortfall)} short` : "Paid in full"}</span>
+            ${previousDebt > 0 ? `<span>Previous debt paid: ${fmt$(debtPayment)}${remainingPreviousDebt > 0 ? ` / ${fmt$(remainingPreviousDebt)} remained` : ""}</span>` : `<span>${Math.round(goalPct)}%</span>`}
+          </div>
+        </div>
+
+        <div class="week-card-row">
+          ${shortfall > 0 ? `
+            <div class="week-debt-card pixel-border">
+              <span>DEBT ADDED</span>
+              <b>${fmt$(shortfall)}</b>
+              <small>Debt streak ${G.debtWeeks}/2. Ledger can clear it with cash or Red Pennies.</small>
+            </div>` : ""}
+          ${packGift ? `
+            <div class="week-pack-gift pixel-border" style="${packGiftStyle}">
+              <span>RAYMOND GAVE YOU</span>
+              <b>${escapeHtml(packGift.name)}</b>
+              <small>+1 free pack</small>
+            </div>` : ""}
+          ${duelResult ? `
+            <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
+              ${icon("pack", "spr-lg")}
+              <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "GOAL x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
+            </div>` : ""}
+          <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
+            ${icon("redpenny2", "spr-lg")}
+            <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""}</small></div>
+          </div>
+        </div>
+
+        ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
+
+        <div class="week-next pixel-border">
+          <div><span>NEXT GOAL</span><b>${fmt$(G.weeklyGoal)}</b></div>
+          <div><span>MARKET</span><b>${currentSeason().name}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
+        </div>
+
+        <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
+        <button id="week-continue" class="week-continue">${crewUnlockedNow ? "HEAR RAYMOND OUT" : `START WEEK ${G.week}`}</button>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
+    wrap.querySelector("#week-continue").addEventListener("click", () => {
+      wrap.remove();
+      play("pop");
+      if (crewUnlockedNow) {
+        showCopperDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }));
+        return;
+      }
+      // Land on the counter, exactly like endDay() does. END WEEK can be pressed
+      // from the Ledger while gsm is still on the open screen, and endWeek() has
+      // already cleared G.openRoll — staying put would drop the player on the open
+      // screen's "NO ROLL CRACKED" empty state instead of the new week's table.
+      showCopperDraft(() => {
+        if (gsm.is("counter")) refreshAll();
+        else gsm.setState("counter");
+      });
+    });
+    scheduleSave();
+    renderTopbar();
+  }
+

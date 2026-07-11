@@ -1,0 +1,298 @@
+  // ---- ITEMS screen ----
+  screensCtl.registerScreen("items", {
+    validStates: ["items"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div class="table-bg collection-screen items-screen">
+          <div class="collection-workspace">
+            <aside class="collection-sidebar pixel-border" aria-label="Item sections">
+              <div class="collection-sidebar-head items-sidebar-head"><span>PERMANENT</span><b>ITEMS</b></div>
+              <nav id="items-tabs" class="collection-side-tabs" aria-label="Item sections"></nav>
+            </aside>
+            <div id="items-panel" class="collection-panel"></div>
+          </div>
+        </div>`;
+      return s;
+    },
+    show() { renderItems(); },
+  });
+
+  let itemsTab = "wallet";
+  let selectedDollarId = "";
+
+  function itemMarkBadges(marks) {
+    const list = normalizeDollarMarks(marks);
+    return list.length
+      ? list.map((mark) => `<span class="item-mark ${mark.smudge ? "smudge" : mark.raymond ? "raymond" : ""}">${escapeHtml(mark.name)}</span>`).join("")
+      : `<span class="item-mark clean">CLEAN</span>`;
+  }
+
+  function renderItems() {
+    const scr = screensCtl.screens.items; if (!scr || !scr.container) return;
+    G.charms = normalizeCharms(G.charms);
+    G.dollars = normalizeDollars(G.dollars);
+    G.wallet = normalizeWallet(G.wallet, G.dollars);
+    if (selectedDollarId && !G.dollars.some((dollar) => dollar.id === selectedDollarId && !G.wallet.includes(dollar.id))) selectedDollarId = "";
+    const el = scr.container.el;
+    const charmCount = Object.values(G.charms).reduce((sum, count) => sum + count, 0);
+    const tabs = [
+      ["wallet", `WALLET (${walletDollarCount()}/${WALLET_SIZE})`],
+      ["charms", `CHARMS (${charmCount})`],
+    ];
+    el.querySelector("#items-tabs").innerHTML = tabs.map(([key, label]) => `<button data-items-tab="${key}" class="${itemsTab === key ? "active" : ""}" aria-current="${itemsTab === key ? "page" : "false"}">${label}</button>`).join("");
+    el.querySelectorAll("[data-items-tab]").forEach((button) => button.addEventListener("click", () => {
+      itemsTab = button.dataset.itemsTab;
+      selectedDollarId = "";
+      play("pop");
+      renderItems();
+    }));
+    const panel = el.querySelector("#items-panel");
+    if (itemsTab === "charms") renderCharmsInto(panel);
+    else renderWalletInto(panel);
+    paintIcons(el);
+  }
+
+  function renderWalletInto(root) {
+    if (!root) return;
+    const dollars = normalizeDollars(G.dollars);
+    const byId = Object.fromEntries(dollars.map((dollar) => [dollar.id, dollar]));
+    const wallet = normalizeWallet(G.wallet, dollars);
+    const unlocked = dollars.length > 0;
+    const slots = wallet.map((id, index) => {
+      const dollar = id && byId[id];
+      if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>SLOT ${index + 1}</span><b>${selectedDollarId ? "PLACE HERE" : "EMPTY"}</b><small>${selectedDollarId ? "Click to equip selected Dollar" : "Win a Dollar from the Gumball Machine"}</small></button>`;
+      const def = DOLLAR_DEFS[dollar.type];
+      return `<button class="wallet-slot filled" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
+        <span>SLOT ${index + 1} · ACTIVE</span><b>${escapeHtml(def.name)}</b><div class="wallet-bill">$1</div><small>${escapeHtml(def.desc)}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${selectedDollarId ? "Click to replace" : "Click to remove"}</em>
+      </button>`;
+    }).join("");
+    const inventory = dollars.map((dollar) => {
+      const def = DOLLAR_DEFS[dollar.type];
+      const slot = wallet.indexOf(dollar.id);
+      const selected = selectedDollarId === dollar.id;
+      return `<button class="dollar-inventory-card ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
+        <span>${slot >= 0 ? `ACTIVE · SLOT ${slot + 1}` : selected ? "SELECT A SLOT" : "INVENTORY"}</span>
+        <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(def.name)}</b></div>
+        <q>${escapeHtml(def.quote)}</q><p>${escapeHtml(def.desc)}</p>
+        <div class="item-marks">${itemMarkBadges(dollar.marks)}</div>
+        <small>Raymond value: $0.00 · ${slot >= 0 ? "click to unequip" : selected ? "click a wallet slot" : "click to place"}</small>
+      </button>`;
+    }).join("");
+    const smudgeBoost = hasWalletDollar("smudgeDollar") ? Math.max(0, Number(G.weekStats.smudges) || 0) : 0;
+    root.innerHTML = `
+      <section class="wallet-panel pixel-border">
+        <header><div><span>SIX ACTIVE SLOTS</span><h2>DOLLAR WALLET</h2><p>Dollars are worthless to Raymond, but their effects are active while placed here. Click or drag to edit the grid.</p></div><strong>${wallet.filter(Boolean).length}/${WALLET_SIZE}</strong></header>
+        <div class="wallet-status-row">
+          <span>Next-day value: <b>${Number(G.dollarValueBonus) === 1.5 ? "1.5x ACTIVE" : "1.0x"}</b></span>
+          <span>Smudge copper boost: <b>+${smudgeBoost}%</b></span>
+          <span>Dollar marks: <b>Raymond pays $0</b></span>
+        </div>
+        <div class="wallet-grid ${unlocked ? "" : "locked"}">${slots}</div>
+        ${unlocked ? "" : `<div class="wallet-locked-note">The wallet becomes editable after your first Dollar drops from Raymond's Gumball Machine.</div>`}
+      </section>
+      <section class="dollar-inventory pixel-border" data-wallet-inventory-drop>
+        <header><div><span>OWNED DOLLARS</span><h2>WALLET INVENTORY</h2></div><strong>${dollars.length}</strong></header>
+        <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">No Dollars yet. Each Gumball roll has a 20% base chance.</div>`}</div>
+      </section>`;
+
+    const finishEdit = () => { selectedDollarId = ""; play("pop"); scheduleSave(); renderItems(); renderTopbar(); };
+    root.querySelectorAll("[data-dollar-pick]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const id = button.dataset.dollarPick;
+        const at = G.wallet.indexOf(id);
+        if (at >= 0) { removeDollarFromWallet(at); finishEdit(); return; }
+        const empty = G.wallet.findIndex((current) => !current);
+        if (empty >= 0) { placeDollarInWallet(id, empty); finishEdit(); return; }
+        selectedDollarId = selectedDollarId === id ? "" : id;
+        play("pop"); renderItems();
+      });
+      button.addEventListener("dragstart", (event) => event.dataTransfer && event.dataTransfer.setData("text/plain", button.dataset.dollarPick));
+    });
+    root.querySelectorAll("[data-wallet-slot]").forEach((button) => {
+      const slot = Number(button.dataset.walletSlot);
+      button.addEventListener("dragover", (event) => event.preventDefault());
+      button.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const id = event.dataTransfer && event.dataTransfer.getData("text/plain");
+        if (id && placeDollarInWallet(id, slot)) finishEdit();
+      });
+      button.addEventListener("dragstart", (event) => {
+        const id = button.dataset.walletDollar;
+        if (id && event.dataTransfer) event.dataTransfer.setData("text/plain", id);
+      });
+      button.addEventListener("click", () => {
+        if (selectedDollarId) { placeDollarInWallet(selectedDollarId, slot); finishEdit(); }
+        else if (G.wallet[slot]) { removeDollarFromWallet(slot); finishEdit(); }
+      });
+    });
+    const inventoryDrop = root.querySelector("[data-wallet-inventory-drop]");
+    inventoryDrop.addEventListener("dragover", (event) => event.preventDefault());
+    inventoryDrop.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const id = event.dataTransfer && event.dataTransfer.getData("text/plain");
+      const slot = G.wallet.indexOf(id);
+      if (slot >= 0) { removeDollarFromWallet(slot); finishEdit(); }
+    });
+  }
+
+  function renderCharmsInto(root) {
+    if (!root) return;
+    const cards = charmRegistry.entries().map(([key, def]) => {
+      const count = Math.max(0, Number(G.charms[key]) || 0);
+      const owned = count > 0;
+      const live = key === "energyCharm"
+        ? `${energyCharmCarryover()} energy would carry tonight`
+        : owned ? "5% Smudge Mark chance is live on every penny" : "Smudge cannot roll from this charm yet";
+      return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
+        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${owned ? `OWNED${count > 1 ? ` ×${count}` : ""}` : "NOT FOUND"}</span><h2>${escapeHtml(def.name)}</h2><p>${escapeHtml(def.desc)}</p><small>${escapeHtml(live)}</small></div>
+      </article>`;
+    }).join("");
+    root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>GUMBALL ITEMS</span><h2>CHARMS</h2><p>Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
+  }
+
+  function renderAlbumsInto(root) {
+    if (!root) return;
+    refreshAlbumCompletion(false);
+    const rows = Object.entries(ALBUM_DEFS).map(([key, def]) => {
+      const progress = albumProgress(key);
+      const savedTier = G.albums[key] && G.albums[key].tier || 0;
+      const nextTier = ALBUM_TIERS[Math.min(savedTier, ALBUM_TIERS.length - 1)];
+      const slots = progress.slots.map((slot) => {
+        const target = Math.ceil(slot.count * nextTier.requirement);
+        const shown = Math.min(16, target);
+        const filled = Math.round(Math.min(1, slot.have / target) * shown);
+        return `
+          <div class="album-page">
+            <div class="album-slot-head">
+              <span>${slot.label}</span><span>${Math.min(slot.have, target)}/${target}</span>
+            </div>
+            <div class="album-stickers">${Array.from({ length: shown }, (_, index) => `<span class="album-sticker ${index < filled ? "found" : ""}">${index < filled ? "1¢" : "?"}</span>`).join("")}</div>
+          </div>`;
+      }).join("");
+      return `
+        <div class="paper-bg pixel-border" style="padding:0.875rem;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${def.name}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">${def.rewardText}</div>
+            </div>
+            <div class="album-tier-stack">${ALBUM_TIERS.map((tier, index) => `<span class="${index < savedTier ? "earned" : index === savedTier ? "next" : ""}">${tier.name}</span>`).join("")}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.5rem;margin-top:0.75rem;">${slots}</div>
+        </div>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;">COLLECTION ALBUMS</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Fill the coin holes like a real book. Five permanent tiers amplify each reward and survive every reset.</div>
+      </div>
+      <div style="display:grid;gap:0.75rem;">${rows}</div>`;
+  }
+
+  function renderPennypediaInto(root) {
+    if (!root) return;
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    const entries = Object.values(G.pennypedia.entries).sort((a, b) => (b.firstFoundAt || 0) - (a.firstFoundAt || 0));
+    const foundCatalog = Object.keys(G.pennypedia.catalog).length;
+    const groups = [...new Set(PEDIA_CATALOG.map((entry) => entry.group))];
+    const museum = groups.map((group) => `
+      <section class="pedia-shelf">
+        <h3>${group}</h3>
+        <div class="pedia-grid">${PEDIA_CATALOG.filter((entry) => entry.group === group).map((entry) => {
+          const found = !!G.pennypedia.catalog[entry.id];
+          return `<div class="pedia-specimen ${found ? "found" : "missing"}"><span class="pedia-coin">${found ? "1¢" : "?"}</span><b>${found ? escapeHtml(entry.name) : "UNKNOWN"}</b><small>${found ? "CATALOGED" : "MISSING SILHOUETTE"}</small></div>`;
+        }).join("")}</div>
+      </section>`).join("");
+    const records = entries.slice(0, 120).map((entry) => {
+      const pack = PACKS[entry.sourcePack] || PACKS.standard;
+      const foundAt = finiteNumber(entry.firstFoundAt, 0);
+      const date = foundAt > 0 ? new Date(foundAt).toLocaleDateString() : "Unknown";
+      return `<div class="pedia-record"><span class="pedia-record-coin">1¢</span><div><b>${escapeHtml(entry.name)}</b><small>${escapeHtml(entry.bestGrade)} · best ${fmt$(entry.bestValue)} · ×${entry.count}</small><small>First found ${date} (${escapeHtml(entry.firstFoundWeek)}) · ${escapeHtml(pack.name)}</small><em>${escapeHtml(entry.lore)}</em></div></div>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="pedia-header pixel-border"><div><h2>PENNYPEDIA</h2><p>Raymond's permanent museum. Exact variants remember their first find, best grade, value and source pack.</p></div><div class="pedia-count"><b>${foundCatalog}/${PEDIA_CATALOG.length}</b><span>SPECIMENS</span><small>${entries.length.toLocaleString()} exact variants</small></div></div>
+      <div class="pedia-book">${museum}</div>
+      <div class="pedia-records"><h2>DISCOVERY LEDGER</h2>${records || `<p class="pedia-empty">The cases are empty. Raymond says that makes them easier to insure.</p>`}</div>`;
+  }
+
+  function renderAchievementsInto(root) {
+    if (!root) return;
+    G.achievements = normalizeAchievements(G.achievements);
+    G.stats = normalizeStats(G.stats);
+    checkAchievements(false);
+    const completed = Object.values(G.achievements).filter((entry) => entry.completed).length;
+    const rows = Object.entries(ACHIEVEMENT_DEFS).map(([key, def]) => {
+      const progress = achievementProgress(key);
+      const done = G.achievements[key] && G.achievements[key].completed;
+      const target = finiteNumber(progress.target, 0);
+      const pct = target > 0 ? Math.max(0, Math.min(100, (progress.value / target) * 100)) : (done ? 100 : 0);
+      return `
+        <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
+            <div style="flex:1;min-width:14rem;">
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;line-height:1.35;">${escapeHtml(def.title)}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">${escapeHtml(def.requirement)}</div>
+            </div>
+            <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : def.scope.toUpperCase()}</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
+            <span>PROGRESS</span><span>${progress.label}</span>
+          </div>
+          <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${done ? "var(--mint)" : "var(--accent)"};"></div></div>
+        </div>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
+        <div style="font-family:'Press Start 2P';font-size:0.75rem;">ACHIEVEMENTS</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${completed}/${Object.keys(ACHIEVEMENT_DEFS).length} complete. Run achievements reset their setup on a fresh run; lifetime achievements keep counting.</div>
+      </div>
+      <div style="display:grid;gap:0.75rem;">${rows}</div>`;
+  }
+
+  function rewardLabel(reward) {
+    const parts = [];
+    if (reward.cash) parts.push(fmt$(reward.cash));
+    if (reward.red) parts.push(`${icon("redpenny2")} ${reward.red}`);
+    if (reward.pipes) parts.push(`${icon("pipe")} ${reward.pipes}`);
+    if (reward.hype) parts.push(`+${Math.round(finiteNumber(reward.hype, 0) * 100)}% hype`);
+    return parts.join(" · ") || "Raymond nods";
+  }
+
+  function renderContractsInto(root) {
+    if (!root) return;
+    ensureContracts(false);
+    const rows = G.contracts.map((contract) => {
+      const have = contractProgress(contract);
+      const count = Math.max(1, finiteNumber(contract.count, 1));
+      const ready = have >= count;
+      const pct = Math.max(0, Math.min(100, (have / count) * 100));
+      return `
+        <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(contract.title)}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Trade matching pennies for ${rewardLabel(contract.reward)}.</div>
+            </div>
+            <button data-contract="${escapeHtml(contract.id)}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
+            <span>PROGRESS</span><span>${Math.min(have, count)}/${count}</span>
+          </div>
+          <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${pct}%;background:${ready ? "var(--mint)" : "var(--accent)"};"></div></div>
+        </div>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
+        <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+          <div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;">BUYER CONTRACTS</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. You get today's offers once; new buyers arrive tomorrow. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
+          </div>
+          <div class="chip" style="background:#1a0f08;color:#f4e4bc;">Day ${G.day}/${DAYS_PER_WEEK}</div>
+        </div>
+      </div>
+      <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
+    root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
+  }
+

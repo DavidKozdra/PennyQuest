@@ -1,0 +1,384 @@
+
+  // -------------------------------------------------------------------------
+  // Game state
+  // -------------------------------------------------------------------------
+  const G = {
+    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: 0,
+    pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
+    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
+    collection: [],
+    setCounts: collectionModel.normalizeCollection({}),
+    albums: {},
+    pennypedia: { entries: {}, catalog: {} },
+    runTerms: [],
+    packMastery: {},
+    packMasteryPoints: 0,
+    packMasteryUpgrades: {},
+    packMasteryInvestments: {},
+    runPerks: {},
+    draftOffers: [],
+    draftPending: true,
+    contracts: [],
+    contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
+    achievements: {},
+    stats: {},
+    charms: {},
+    dollars: [],
+    wallet: Array.from({ length: WALLET_SIZE }, () => null),
+    nextItemId: 1,
+    dollarTree: {},
+    gumballRolls: 0,
+    gumballHistory: [],
+    gumballLastResult: null,
+    dollarValueBonus: 1,
+    neverWorkLastGrant: { week: 0, day: 0 },
+    supplyUpgrades: {},
+    industryUpgrades: {},
+    energyOverflow: 0,
+    supplyUses: {},
+    noEnergyCapToday: false,
+    marketSeason: "steady",
+    prestige: {},
+    upgrades: { magnifier: 0, gloves: 0, grader: 0, radar: 0 },
+    bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
+    week: 1, day: 1, energy: ENERGY_MAX,
+    redPennies: 0, printers: 0, printerTune: 0,
+    factories: 0, factoryLevel: 0, mines: 0, mineLevel: 0,
+    pressReleasesThisWeek: 0, trumpsThisWeek: 0, irFirmsThisWeek: 0,
+    beddingLevel: 0,
+    redPackDaily: false,
+    redPackLastBought: { week: 0, day: 0 },
+    redDrinkBonusLastGranted: { week: 0, day: 0 },
+    freeCoffeeLastGranted: { week: 0, day: 0 },
+    smudgeLastSeen: { week: 0, day: 0 },
+    glizzyCredits: 0,
+    marketSupplyHidden: false,
+    marketDirectionBet: null,
+    marketDayStartHype: 1,
+    marketActionDiscountLast: { week: 0, day: 0 },
+    raymondDuelLastWeek: 0,
+    raymondDuelGoalMultiplier: 1,
+    raymondDuelLastResult: null,
+    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
+    weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 },
+    hype: 1,
+    marketWeekStartHype: 1,
+    hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
+    marketPulse: 0,
+    quote: "Copper is the future, kid. Buy the dip.",
+    filter: "ALL",
+    openRoll: null,   // { seed, pennies, index, collected: [], phase: "crack"|"reveal"|"done" }
+    current: null,    // penny being read
+  };
+  G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+
+  SeededRNG.startRun(Date.now(), { installGlobalMathRandom: false });
+  const rollRng = SeededRNG.stream("rolls");
+  const marketRng = SeededRNG.stream("market");
+  const pipeRng = SeededRNG.stream("pipes");
+  const itemRng = SeededRNG.stream("items");
+
+  const saveApi = new SaveAPI({
+    driver: createLocalStorageDriver(),
+    key: "raymond-quest-koz-v1",
+  });
+
+  let saveTimer = null;
+  let saveDisabled = false;
+  function scheduleSave() {
+    if (saveDisabled) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 250);
+  }
+  // Write immediately, skipping the debounce. Call before anything that tears the
+  // page down (tab close, service-worker update reload) — otherwise the last few
+  // actions live only in memory and die with the page.
+  function saveNow() {
+    if (saveDisabled) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+      try {
+        saveApi.save({
+          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
+          pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
+          collection: G.collection.slice(0, COLLECTION_MAX),
+          setCounts: G.setCounts,
+          albums: G.albums,
+          pennypedia: G.pennypedia,
+          runTerms: G.runTerms,
+          packMastery: G.packMastery,
+          packMasteryPoints: G.packMasteryPoints,
+          packMasteryUpgrades: G.packMasteryUpgrades,
+          packMasteryInvestments: G.packMasteryInvestments,
+          runPerks: G.runPerks,
+          draftOffers: G.draftOffers,
+          draftPending: G.draftPending,
+          contracts: G.contracts,
+          contractStats: G.contractStats,
+          achievements: G.achievements,
+          stats: G.stats,
+          charms: G.charms,
+          dollars: G.dollars,
+          wallet: G.wallet,
+          nextItemId: G.nextItemId,
+          dollarTree: G.dollarTree,
+          gumballRolls: G.gumballRolls,
+          gumballHistory: G.gumballHistory,
+          gumballLastResult: G.gumballLastResult,
+          dollarValueBonus: G.dollarValueBonus,
+          neverWorkLastGrant: G.neverWorkLastGrant,
+          supplyUpgrades: G.supplyUpgrades,
+          industryUpgrades: G.industryUpgrades,
+          energyOverflow: G.energyOverflow,
+          supplyUses: G.supplyUses,
+          noEnergyCapToday: G.noEnergyCapToday,
+          marketSeason: G.marketSeason,
+          hype: G.hype,
+          hypeHistory: G.hypeHistory,
+          marketWeekStartHype: G.marketWeekStartHype,
+          prestige: G.prestige,
+          upgrades: G.upgrades, bestFind: G.bestFind, totalOpened: G.totalOpened,
+          lifetimeEarned: G.lifetimeEarned,
+          week: G.week, day: G.day, energy: G.energy,
+          redPennies: G.redPennies, printers: G.printers, printerTune: G.printerTune,
+          factories: G.factories, factoryLevel: G.factoryLevel, mines: G.mines, mineLevel: G.mineLevel,
+          beddingLevel: G.beddingLevel, weekStats: G.weekStats,
+          redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
+          redDrinkBonusLastGranted: G.redDrinkBonusLastGranted,
+          freeCoffeeLastGranted: G.freeCoffeeLastGranted,
+          smudgeLastSeen: G.smudgeLastSeen,
+          glizzyCredits: G.glizzyCredits,
+          marketSupplyHidden: G.marketSupplyHidden,
+          marketDirectionBet: G.marketDirectionBet,
+          marketDayStartHype: G.marketDayStartHype,
+          marketActionDiscountLast: G.marketActionDiscountLast,
+          raymondDuelLastWeek: G.raymondDuelLastWeek,
+          raymondDuelGoalMultiplier: G.raymondDuelGoalMultiplier,
+          raymondDuelLastResult: G.raymondDuelLastResult,
+          marketPulse: G.marketPulse,
+          pressReleasesThisWeek: G.pressReleasesThisWeek,
+          trumpsThisWeek: G.trumpsThisWeek,
+          irFirmsThisWeek: G.irFirmsThisWeek,
+          settings: G.settings,
+        });
+      } catch (_e) {}
+  }
+
+  // The service-worker update path (index.html) reloads the page when a new
+  // deploy lands. Give it a way to flush first so a mid-session update can't
+  // eat the player's last few actions. pagehide covers the ordinary tab close,
+  // which had the same hole.
+  window.PQ_saveNow = saveNow;
+  window.addEventListener("pagehide", saveNow);
+
+  function finiteNumber(value, fallback = 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  function normalizePackInventory(value, fallback) {
+    const source = value && typeof value === "object" ? value : {};
+    const base = fallback && typeof fallback === "object" ? fallback : {};
+    return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(finiteNumber(source[key], finiteNumber(base[key], 0))))]));
+  }
+  function normalizeWeekStats(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      earned: Math.round(finiteNumber(source.earned, 0)),
+      opened: Math.max(0, Math.floor(finiteNumber(source.opened, 0))),
+      rolls: Math.max(0, Math.floor(finiteNumber(source.rolls, 0))),
+      keys: Math.max(0, Math.floor(finiteNumber(source.keys, 0))),
+      errors: Math.max(0, Math.floor(finiteNumber(source.errors, 0))),
+      smudges: Math.max(0, Math.floor(finiteNumber(source.smudges, 0))),
+      best: Math.max(0, Math.round(finiteNumber(source.best, 0))),
+    };
+  }
+  function normalizeGumballHistory(value) {
+    if (!Array.isArray(value)) return [];
+    return value.map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const outcome = ["item", "bundle", "dollar", "nothing"].includes(entry.outcome) ? entry.outcome : "nothing";
+      return {
+        outcome,
+        label: String(entry.label || "Nothing"),
+        week: Math.max(1, Math.floor(Number(entry.week) || 1)),
+        day: Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(entry.day) || 1))),
+      };
+    }).filter(Boolean).slice(0, 10);
+  }
+  function normalizeContractReward(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      cash: Math.round(finiteNumber(source.cash, 0)),
+      hype: finiteNumber(source.hype, 0),
+      red: Math.max(0, Math.floor(finiteNumber(source.red, 0))),
+      pipes: Math.max(0, Math.floor(finiteNumber(source.pipes, 0))),
+    };
+  }
+  function normalizeContracts(value, index) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .map((raw, i) => {
+        if (!raw || typeof raw !== "object") return null;
+        // req drives contractMatches(); a non-object would crash the render.
+        if (!raw.req || typeof raw.req !== "object") return null;
+        return {
+          id: String(raw.id || `contract-${i}-${Date.now()}`),
+          title: String(raw.title == null ? "Contract" : raw.title),
+          req: raw.req,
+          count: Math.max(1, Math.floor(finiteNumber(raw.count, 1))),
+          reward: normalizeContractReward(raw.reward),
+        };
+      })
+      .filter(Boolean)
+      .slice(0, 12);
+  }
+  function normalizeContractStats(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      completed: Math.max(0, Math.floor(finiteNumber(source.completed, 0))),
+      tier: Math.max(1, Math.floor(finiteNumber(source.tier, 1))),
+      generatedWeek: Math.max(0, Math.floor(finiteNumber(source.generatedWeek, 0))),
+      generatedDay: Math.max(0, Math.floor(finiteNumber(source.generatedDay, 0))),
+    };
+  }
+  function normalizeSavedPenny(value, index) {
+    if (!value || typeof value !== "object") return null;
+    const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
+    const marks = normalizePennyMarks(value.marks, value.error);
+    const error = marks[0] || ERROR_NONE;
+    const authenticator = AUTHS.find((entry) => entry.name === (value.authenticator && value.authenticator.name)) || AUTHS[3];
+    const pennyValue = Math.round(finiteNumber(value.collectedValue ?? value.value, 1));
+    return Object.assign({}, value, {
+      id: String(value.id || `saved-${index}-${Date.now()}`),
+      year: value.year == null ? "UNKNOWN" : value.year,
+      baseYear: Math.floor(finiteNumber(value.baseYear, finiteNumber(value.year, 0))),
+      mint: String(value.mint || ""),
+      grade: Object.assign({}, grade),
+      error: Object.assign({}, error),
+      marks,
+      authenticator: Object.assign({}, authenticator),
+      marketDemand: Math.max(0, finiteNumber(value.marketDemand, 1)),
+      rarityMod: Math.max(0, finiteNumber(value.rarityMod, 1)),
+      base: Math.round(finiteNumber(value.base, 1)),
+      value: pennyValue,
+      collectedValue: pennyValue,
+      sourcePack: PACKS[value.sourcePack] ? value.sourcePack : "standard",
+      isKey: value.isKey === true,
+      isCopper: value.isCopper === true,
+      isRed: value.isRed === true,
+      fixedValue: value.fixedValue === true,
+      markBaseValue: value.markBaseValue == null ? undefined : Math.max(1, Math.round(finiteNumber(value.markBaseValue, pennyValue))),
+    });
+  }
+
+  function loadSave() {
+    try {
+      const data = saveApi.load();
+      if (!data) return false;
+      G.cash = finiteNumber(data.cash, STARTING_CASH);
+      G.packs = normalizePackInventory(data.packs);
+      if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
+      if (data.premiumRolls) G.packs.premium += Math.max(0, Math.floor(finiteNumber(data.premiumRolls, 0)));
+      G.debt = Math.max(0, finiteNumber(data.debt, 0));
+      G.debtWeeks = Math.max(0, Math.floor(finiteNumber(data.debtWeeks, G.debt > 0 ? 1 : 0)));
+      G.lost = !!data.lost;
+      G.pipes = Math.max(0, Number(data.pipes) || 0);
+      G.crewUnlocked = !!data.crewUnlocked;
+      G.pennyWorkers = normalizePennyWorkers(data.pennyWorkers);
+      G.nextWorkerId = Math.max(1, Number(data.nextWorkerId) || 1, nextWorkerIdFrom(G.pennyWorkers));
+      G.collection = Array.isArray(data.collection) ? data.collection.map(normalizeSavedPenny).filter(Boolean).slice(0, COLLECTION_MAX) : [];
+      G.setCounts = collectionModel.normalizeCollection(data.setCounts || {});
+      G.albums = normalizeAlbums(data.albums);
+      G.pennypedia = normalizePennypedia(data.pennypedia);
+      G.runTerms = normalizeRunTerms(data.runTerms);
+      G.packMastery = normalizePackMastery(data.packMastery);
+      G.packMasteryUpgrades = normalizePackMasteryUpgrades(data.packMasteryUpgrades);
+      G.packMasteryInvestments = normalizePackMasteryInvestments(data.packMasteryInvestments);
+      G.packMasteryPoints = data.packMasteryPoints == null
+        ? Object.values(G.packMastery).reduce((sum, opened) => sum + opened, 0)
+        : Math.max(0, Math.floor(Number(data.packMasteryPoints) || 0));
+      G.runPerks = normalizeRunPerks(data.runPerks);
+      G.draftOffers = normalizeDraftOffers(data.draftOffers);
+      G.draftPending = data.draftPending == null ? true : !!data.draftPending;
+      G.contracts = normalizeContracts(data.contracts);
+      G.contractStats = normalizeContractStats(data.contractStats);
+      G.achievements = normalizeAchievements(data.achievements);
+      G.stats = normalizeStats(data.stats);
+      G.charms = normalizeCharms(data.charms);
+      G.dollars = normalizeDollars(data.dollars);
+      G.wallet = normalizeWallet(data.wallet, G.dollars);
+      const itemSuffix = G.dollars.reduce((max, dollar) => {
+        const match = /(?:^|-)\s*(\d+)$/.exec(dollar.id);
+        return Math.max(max, match ? Number(match[1]) + 1 : 1);
+      }, 1);
+      G.nextItemId = Math.max(itemSuffix, Math.floor(Number(data.nextItemId) || 1));
+      G.dollarTree = normalizeDollarTree(data.dollarTree);
+      G.gumballRolls = Math.max(0, Math.floor(Number(data.gumballRolls) || 0));
+      G.gumballHistory = normalizeGumballHistory(data.gumballHistory);
+      G.gumballLastResult = data.gumballLastResult && typeof data.gumballLastResult === "object"
+        ? normalizeGumballHistory([data.gumballLastResult])[0] || null
+        : G.gumballHistory[0] || null;
+      G.dollarValueBonus = Number(data.dollarValueBonus) === 1.5 ? 1.5 : 1;
+      G.neverWorkLastGrant = Object.assign({ week: 0, day: 0 }, data.neverWorkLastGrant || {});
+      G.supplyUpgrades = normalizeSupplyUpgrades(data.supplyUpgrades);
+      G.industryUpgrades = normalizeIndustryUpgrades(data.industryUpgrades);
+      G.energyOverflow = Math.max(0, Math.floor(Number(data.energyOverflow) || 0));
+      G.supplyUses = normalizeSupplyUses(data.supplyUses);
+      G.noEnergyCapToday = !!data.noEnergyCapToday;
+      G.marketSeason = MARKET_SEASONS[data.marketSeason] ? data.marketSeason : "steady";
+      G.hype = Math.max(0.75, Number(data.hype) || 1);
+      G.hypeHistory = Array.isArray(data.hypeHistory) && data.hypeHistory.length
+        ? data.hypeHistory.slice(-24).map((value) => Math.max(0.75, Number(value) || 1))
+        : Array.from({ length: 24 }, () => G.hype);
+      while (G.hypeHistory.length < 24) G.hypeHistory.unshift(G.hypeHistory[0] || G.hype);
+      G.marketWeekStartHype = Math.max(0.75, Number(data.marketWeekStartHype) || ((Number(data.week) || 1) === 1 ? 1 : G.hype));
+      G.prestige = normalizePrestige(data.prestige);
+      G.upgrades = Object.assign({ magnifier: 0, gloves: 0, grader: 0, radar: 0 }, data.upgrades);
+      G.bestFind = Math.max(0, Math.round(finiteNumber(data.bestFind, 0)));
+      G.totalOpened = Math.max(0, Math.floor(finiteNumber(data.totalOpened, 0)));
+      G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
+      G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
+      G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week, G.cash)));
+      // Pre-crew saves have no flag. G.week is the week about to be played, so a
+      // save that banked the unlock week sits at unlockWeek + 1 or later.
+      if (!("crewUnlocked" in data) && G.week > crewUnlockWeek()) {
+        G.crewUnlocked = true;
+        if (G.pipes <= 0) G.pipes = CREW_UNLOCK_PIPE_GRANT;
+      }
+      G.day = Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(finiteNumber(data.day, 1))));
+      G.redPennies = Math.max(0, Math.floor(finiteNumber(data.redPennies, 0)));
+      // Old saves stored one capped "printer level" that drove both count and
+      // output. Carrying it over as the count keeps their pennies/day identical.
+      G.printers = Math.max(0, Math.floor(Number(data.printers) || 0));
+      G.printerTune = Math.max(0, Math.floor(Number(data.printerTune) || 0));
+      G.factories = Math.max(0, Math.floor(Number(data.factories) || 0));
+      G.factoryLevel = Math.max(0, Math.floor(Number(data.factoryLevel) || 0));
+      G.mines = Math.max(0, Math.floor(Number(data.mines) || 0));
+      G.mineLevel = Math.max(0, Math.floor(Number(data.mineLevel) || 0));
+      G.beddingLevel = Math.min(2, Math.max(0, Number(data.beddingLevel) || 0));
+      G.redPackDaily = !!data.redPackDaily;
+      G.redPackLastBought = Object.assign({ week: 0, day: 0 }, data.redPackLastBought || {});
+      G.redDrinkBonusLastGranted = Object.assign({ week: 0, day: 0 }, data.redDrinkBonusLastGranted || {});
+      G.freeCoffeeLastGranted = Object.assign({ week: 0, day: 0 }, data.freeCoffeeLastGranted || {});
+      G.smudgeLastSeen = Object.assign({ week: 0, day: 0 }, data.smudgeLastSeen || {});
+      G.glizzyCredits = Math.max(0, Math.floor(Number(data.glizzyCredits) || 0));
+      G.marketSupplyHidden = !!data.marketSupplyHidden;
+      G.marketDirectionBet = data.marketDirectionBet && typeof data.marketDirectionBet === "object" ? data.marketDirectionBet : null;
+      G.marketDayStartHype = data.marketDayStartHype == null ? G.hype : Math.max(0.75, Number(data.marketDayStartHype) || G.hype);
+      G.marketActionDiscountLast = Object.assign({ week: 0, day: 0 }, data.marketActionDiscountLast || {});
+      G.raymondDuelLastWeek = Math.max(0, Math.floor(Number(data.raymondDuelLastWeek) || 0));
+      G.raymondDuelGoalMultiplier = Math.max(1, Number(data.raymondDuelGoalMultiplier) || 1);
+      G.raymondDuelLastResult = data.raymondDuelLastResult && typeof data.raymondDuelLastResult === "object" ? data.raymondDuelLastResult : null;
+      G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
+      G.pressReleasesThisWeek = Math.max(0, Math.floor(Number(data.pressReleasesThisWeek) || 0));
+      G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
+      G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
+      G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
+      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
+      G.weekStats = normalizeWeekStats(data.weekStats);
+      return true;
+    } catch (_e) { return false; }
+  }
+
+  // -------------------------------------------------------------------------
+  // Audio: engine sound registry holds the synth patches, WebAudio plays them

@@ -1,0 +1,131 @@
+  // -------------------------------------------------------------------------
+  // Boot
+  // -------------------------------------------------------------------------
+  initBootSplash();
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "settings", "lost"];
+  for (const st of STATES) gsm.addState(st);
+  gsm.onChange((_from, to) => {
+    document.body.dataset.state = to;
+    screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
+    screensCtl.onStateChange(to);
+    renderTabs();
+  });
+
+  let hasSave = loadSave();
+  G.prestige = normalizePrestige(G.prestige);
+  G.albums = normalizeAlbums(G.albums);
+  G.pennypedia = normalizePennypedia(G.pennypedia);
+  G.runTerms = normalizeRunTerms(G.runTerms);
+  G.packMastery = normalizePackMastery(G.packMastery);
+  G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
+  G.packMasteryInvestments = normalizePackMasteryInvestments(G.packMasteryInvestments);
+  G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0));
+  G.runPerks = normalizeRunPerks(G.runPerks);
+  G.draftOffers = normalizeDraftOffers(G.draftOffers);
+  if (G.runTerms.length < 3) G.runTerms = rollRunTerms();
+  G.achievements = normalizeAchievements(G.achievements);
+  G.stats = normalizeStats(G.stats);
+  G.charms = normalizeCharms(G.charms);
+  G.dollars = normalizeDollars(G.dollars);
+  G.wallet = normalizeWallet(G.wallet, G.dollars);
+  G.dollarTree = normalizeDollarTree(G.dollarTree);
+  G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
+  colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
+  refreshAlbumCompletion(false);
+  checkAchievements(false);
+  ensureContracts(false);
+  applySettings();
+  gsm.setState("menu");
+  // Intro must remain a legal destination for first launch and every full restart.
+  // No normal navigation control targets it, so it is still effectively one-way.
+  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map(tabState), "lost") });
+  track("session_start", {
+    returning: !!hasSave,
+    week: G.week,
+    pwa: (new URLSearchParams(location.search).get("source") === "pwa") || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
+  });
+
+  // Dev/demo hook: index.html?demo=counter|open|collection|shop|market|debt
+  // jumps straight to a state with sample data. Never touches your save.
+  const demoState = new URLSearchParams(location.search).get("demo");
+  if (demoState && (STATES.includes(demoState) || demoState === "reveal")) {
+    saveDisabled = true;
+    tw.close();
+    G.cash = 2000; G.packs.standard = 3;
+    if (demoState === "crew") { G.crewUnlocked = true; G.pipes = 12; }
+    if (demoState === "collection" || demoState === "market") {
+      for (const p of generateRoll(424242, G.upgrades).slice(0, 12)) collectPenny(p);
+    }
+    if (demoState === "open") crackRoll();
+    else if (demoState === "reveal") {
+      crackRoll();
+      G.openRoll.phase = "reveal";
+      revealPenny(0);
+      renderOpen();
+    } else gsm.setState(demoState);
+    // tw.close() may have already landed on "counter" with pre-demo values;
+    // re-run the active screen's show() so it renders the demo state.
+    screensCtl.onStateChange(gsm.getState());
+  }
+
+  // ==== TEST HOOK ===========================================================
+  // The whole game is one IIFE, so nothing inside it is reachable from a test.
+  // When window.PQ_TEST is set (only ever by the Jest harness, never by
+  // index.html), publish the pure-logic surface and a handle on G so the suite
+  // can exercise the real shipped code instead of grepping this file for
+  // substrings. No-op in the browser.
+  if (window.PQ_TEST) {
+    window.PQ_TEST.core = {
+      // state handle
+      G,
+      // constants
+      GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
+      UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
+      ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
+      FIRST_WEEK_GOAL, WEEKLY_GOAL_BASE, WEEKLY_GOAL_PER_WEEK, WEEKLY_GOAL_RATE,
+      PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
+      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, WALLET_SIZE,
+      GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
+      // economy
+      upgradeCost, calculateWeeklyGoal, weeklyRent, redPenniesOnReset,
+      finalPennyValue, redPennyValueMult, redDollarGain, packCost, packUnlocked,
+      // rolls
+      generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
+      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget,
+      pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects,
+      // save/load
+      loadSave, saveNow, saveApi,
+      normalizeSavedPenny, normalizeContracts, normalizeContractStats,
+      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
+      normalizeAchievements, normalizePackInventory, normalizeWeekStats,
+      normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
+      finiteNumber, escapeHtml,
+      // progression
+      resetRun, startOverAfterLoss,
+      RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
+      // week / debt / economy actions
+      endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
+      collectPenny, buyPack, buyPackBox, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
+      pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
+      gsm, screensCtl, endDay, collectAllAndContinue, finishRoll, showRollSummary,
+      buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
+      packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
+      PACK_MASTERY_UPGRADES,
+      grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
+      walletDollars, walletDollarCount, hasWalletDollar,
+      gumballOdds, gumballOutcomeForRoll, rollGumball,
+      dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
+      processDollarTreeDaily, packBuyingLocked, applyPrincessDollarAuto, usePrincessDollarMark,
+      ensureContracts, contractProgress, grantDebtReliefPack,
+      albumProgress, albumBonuses, achievementProgress,
+      normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
+      CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
+    };
+  }
+  // ==== TEST HOOK END =======================================================
+
+  renderTopbar(); renderTabs();
+  finishBootSplash();
+  requestAnimationFrame(loop);
+})();

@@ -1,0 +1,208 @@
+  // ---- MAIN MENU screen ----
+  screensCtl.registerScreen("menu", {
+    validStates: ["menu"],
+    create() {
+      const s = makeScreen(screensRoot);
+      const title = currentMenuText().title;
+      let titleIndex = 0;
+      const titleLetters = title.split(" ").map((word) => {
+        const letters = [...word].map((ch) => {
+          const delay = (titleIndex * 0.075).toFixed(3);
+          titleIndex += 1;
+          return `<span style="--i:${titleIndex};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
+        }).join("");
+        return `<span class="main-menu-title-word">${letters}</span>`;
+      }).join("");
+      const rain = Array.from({ length: 54 }, (_, i) => {
+        const left = (i * 37) % 100;
+        const delay = -((i * 0.29) % 7.5).toFixed(2);
+        const duration = (5.5 + (i % 9) * 0.42).toFixed(2);
+        const size = (0.72 + (i % 5) * 0.13).toFixed(2);
+        const drift = ((i % 11) - 5) * 0.45;
+        return `<i style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;"></i>`;
+      }).join("");
+      s.el.innerHTML = `
+        <section class="main-menu" aria-label="Main menu">
+          <div class="penny-rain" aria-hidden="true">${rain}</div>
+          <div class="main-menu-card pixel-border">
+            <div class="main-menu-kicker" id="menu-kicker"></div>
+            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest">${titleLetters}</h1>
+            <div class="main-menu-subtitle" id="menu-subtitle"></div>
+            <nav class="main-menu-actions" aria-label="Main menu actions">
+              <button id="menu-continue" type="button"></button>
+              <button id="menu-restart" type="button"></button>
+              <button id="menu-credits" type="button"></button>
+              <button id="menu-translation" type="button"></button>
+              <button id="menu-settings" type="button"></button>
+            </nav>
+            <div id="menu-save-note" class="main-menu-note"></div>
+          </div>
+        </section>`;
+      s.el.querySelector("#menu-continue").addEventListener("click", continueFromMenu);
+      s.el.querySelector("#menu-restart").addEventListener("click", restartFromMenu);
+      s.el.querySelector("#menu-credits").addEventListener("click", showCreditsModal);
+      s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
+      s.el.querySelector("#menu-settings").addEventListener("click", () => { play("pop"); gsm.setState("settings"); });
+      return s;
+    },
+    show() { renderMenu(); },
+  });
+
+  function renderMenu() {
+    const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
+    const t = currentMenuText();
+    const el = scr.container.el;
+    el.querySelector("#menu-kicker").textContent = t.kicker;
+    el.querySelector("#menu-subtitle").textContent = t.subtitle;
+    el.querySelector("#menu-continue").textContent = hasSave ? t.continue : (t.start || t.continue);
+    el.querySelector("#menu-restart").textContent = t.restart;
+    el.querySelector("#menu-credits").textContent = t.credits;
+    el.querySelector("#menu-translation").textContent = t.translation;
+    el.querySelector("#menu-settings").textContent = t.settings;
+    const note = scr.container.el.querySelector("#menu-save-note");
+    if (note) {
+      note.textContent = hasSave
+        ? t.saveFound(G.week, G.day)
+        : t.noSave;
+    }
+  }
+
+  function continueFromMenu() {
+    play("pop");
+    if (G.lost) { gsm.setState("lost"); return; }
+    if (hasSave) { gsm.setState("counter"); return; }
+    gsm.setState("intro");
+    startIntro();
+  }
+
+  function restartFromMenu() {
+    play("pop");
+    if (!confirm("Restart from the beginning? This overwrites the current run. Settings are kept.")) return;
+    startOverAfterLoss();
+  }
+
+  function showCreditsModal() {
+    play("pop");
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border menu-modal-card">
+        <div class="menu-modal-head">
+          <div>
+            <div class="menu-modal-kicker">CREDITS</div>
+            <h2>RAYMOND'S PENNY QUEST</h2>
+          </div>
+          <button id="credits-close" type="button" aria-label="Close credits">×</button>
+        </div>
+        <div class="menu-modal-body">
+          <p> This game is based on a true story</p>
+          
+      <p> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
+</p>
+
+          <p> 
+                      Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
+
+          Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
+
+          Please be advised just by playing this game you edge everything closer to my death second by second as I age
+ </p>
+   <p> 
+          For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
+
+          Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
+
+          </p>
+
+          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
+          <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
+         
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector("#credits-close").addEventListener("click", () => wrap.remove());
+  }
+
+  function showTranslationModal() {
+    play("pop");
+    const t = currentMenuText();
+    const activeLang = MENU_TRANSLATIONS[G.settings.language] ? G.settings.language : "en";
+    const languages = Object.entries(MENU_TRANSLATIONS).map(([code, data]) => [code, data.name]);
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border menu-modal-card">
+        <div class="menu-modal-head">
+          <div>
+            <div class="menu-modal-kicker">${escapeHtml(t.translation)}</div>
+            <h2>${escapeHtml(t.selectLanguage)}</h2>
+          </div>
+          <button id="translation-close" type="button" aria-label="Close translation">×</button>
+        </div>
+        <div class="language-grid">
+          ${languages.map(([code, label]) => `
+            <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
+              <span>${label}</span>
+              <small>${code === activeLang ? escapeHtml(t.active) : code.toUpperCase()}</small>
+            </button>
+          `).join("")}
+        </div>
+        <p class="menu-modal-foot">${escapeHtml(t.foot)}</p>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector("#translation-close").addEventListener("click", () => wrap.remove());
+    wrap.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+      G.settings.language = MENU_TRANSLATIONS[b.dataset.lang] ? b.dataset.lang : "en";
+      applySettings();
+      scheduleSave();
+      renderMenu();
+      toast(`${MENU_TRANSLATIONS[G.settings.language].name} selected.`);
+      wrap.remove();
+    }));
+  }
+
+  // ---- TREE unlock screen ----
+  const TREE_CATEGORIES = [
+    ["draft", "COPPER DRAFT"],
+    ["supplies", "SUPPLY TREE"],
+    ["mastery", "PACK TREE"],
+    ["red", "RED PENNIES"],
+    ["dollars", "DOLLAR TREE"],
+    ["market", "MARKET"],
+    ["industry", "INDUSTRY"],
+    ["clauses", "RUN CLAUSES"],
+  ];
+  let treeCategory = "draft";
+
+  screensCtl.registerScreen("run", {
+    validStates: ["run"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div class="tree-screen">
+         
+          <div class="tree-workspace">
+            <aside class="tree-sidebar pixel-border"><div class="tree-sidebar-title">CATEGORIES</div><nav id="tree-category-tabs"></nav></aside>
+            <section id="tree-category-panel" class="tree-category-panel pixel-border"></section>
+          </div>
+        </div>`;
+      s.el.addEventListener("click", (event) => {
+        const categoryButton = event.target.closest("[data-tree-category]");
+        if (categoryButton) { treeCategory = categoryButton.dataset.treeCategory; play("pop"); renderTree(); return; }
+        if (event.target.closest("#btn-run-draft")) showCopperDraft();
+        const supplyButton = event.target.closest("[data-supply-upgrade]");
+        if (supplyButton) buySupplyUpgrade(supplyButton.dataset.supplyUpgrade);
+        const masteryButton = event.target.closest("[data-mastery-upgrade]");
+        if (masteryButton) buyPackMasteryUpgrade(masteryButton.dataset.masteryUpgrade);
+        const industryButton = event.target.closest("[data-industry-upgrade]");
+        if (industryButton) buyIndustryUpgrade(industryButton.dataset.industryUpgrade);
+        const dollarButton = event.target.closest("[data-dollar-upgrade]");
+        if (dollarButton) buyDollarTreeUpgrade(dollarButton.dataset.dollarUpgrade);
+      });
+      return s;
+    },
+    show() { renderTree(); },
+  });
+

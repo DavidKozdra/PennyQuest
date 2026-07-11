@@ -1,0 +1,56 @@
+  function renderTopbar() {
+    const brandText = "RAYMOND'S PENNY QUEST";
+    const brandWave = [...brandText].map((ch, i) => (
+      `<span style="animation-delay:${(i * 0.045).toFixed(3)}s;">${ch === " " ? "&nbsp;" : escapeHtml(ch)}</span>`
+    )).join("");
+    const goal = weeklyRent();
+    const goalPct = goal > 0 ? Math.min(100, (G.cash / goal) * 100) : 100;
+    const goalMet = G.cash >= goal;
+    topbar.innerHTML = `
+      <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
+      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly goal">
+        <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
+        <span class="goalbar${goalMet ? " met" : ""}">
+          <span class="goalbar-fill" style="width:${goalPct}%"></span>
+          <span class="goalbar-label">${icon("goal")} ${fmt$(goal)}</span>
+        </span>
+        <span class="chip-sep"></span>
+        <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
+      </div>
+      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
+        ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
+        <span class="chip-sep"></span>
+        MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
+      </div>
+      <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
+        <span class="chip-sep"></span>
+        ${icon("energy")} ${G.energy}/${currentEnergyMax()}
+        <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
+      </div>
+      ${G.crewUnlocked ? `<div class="chip">${icon("pipe")} Pipes: ${G.pipes}</div>` : ""}
+      ${G.crewUnlocked ? `<div class="chip">Crew: ${G.pennyWorkers.length}</div>` : ""}
+      ${G.dollars.length ? `<div class="chip chip-dollars" title="Dollars owned; place up to six in the Items wallet">$ Bills: ${G.dollars.length}<span class="chip-sep"></span>${walletDollarCount()}/${WALLET_SIZE} active</div>` : ""}
+      ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
+    paintIcons(topbar);
+  }
+
+  function renderTabs() {
+    tabrow.innerHTML = "";
+    tabrow.setAttribute("role", "tablist");
+    if (gsm.is("lost") || gsm.is("menu")) return;
+    for (const t of TABS) {
+      if (t === "CREW" && !G.crewUnlocked) continue;
+      const b = document.createElement("button");
+      const state = tabState(t);
+      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})`
+        : t === "ITEMS" && G.dollars.length ? `ITEMS (${G.dollars.length})` : t;
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", tabIsActive(state) ? "true" : "false");
+      b.setAttribute("aria-controls", "screens");
+      if (tabIsActive(state)) b.classList.add("active");
+      b.addEventListener("click", () => { play("pop"); gsm.setState(state); });
+      tabrow.appendChild(b);
+    }
+  }
+

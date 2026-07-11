@@ -5,11 +5,14 @@
   "description": "Browser incremental game test harness for Raymond's Penny Quest.",
   "type": "commonjs",
   "scripts": {
+    "build:game": "node tools/build-game.js",
+    "check:game": "node tools/build-game.js --check",
+    "pretest": "npm run build:game",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "precommit": "npm test && npm run build",
     "prepare": "node tools/install-git-hooks.js",
-    "build": "node tools/build-dist.js",
+    "build": "npm run build:game && node tools/build-dist.js",
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {

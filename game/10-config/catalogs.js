@@ -1,0 +1,300 @@
+  // ==== PENNY CORE BEGIN ====================================================
+  // Pure game logic — no DOM. Testable headless with the same engine modules.
+
+  const GRADES = [
+    { name: "Mint",      mult: 3,   color: "#00ff9d", flavor: "Perfect little copper angel." },
+    { name: "Mid",       mult: 1.4, color: "#7dd3a0", flavor: "Respectable pocket survivor." },
+    { name: "Meh",       mult: 1,   color: "#f4e4bc", flavor: "It is technically money." },
+    { name: "Mediocre",  mult: 0.7, color: "#c9a86a", flavor: "Seen things." },
+    { name: "GOD DAMN IT GOD DAMN IT", mult: 0.2, color: "#ff4444", flavor: "Might be worth less than a penny emotionally." },
+  ];
+  const AUTHS = [
+    { name: "Strayer Coins", mult: 1.4 },
+    { name: "RedCoins Inc.", mult: 1.2 },
+    { name: "BinThereDoneThat Cards & Coins", mult: 1.05 },
+    { name: "Raw / Unverified", mult: 1 },
+  ];
+  // "None" must stay the last entry: ERROR_NONE indexes off the end, and the
+  // weighted roll in generatePenny() only picks from the entries before it.
+  const ERRORS = [
+    { name: "Double Die Obverse", bonus: 2.8, rare: true },
+    { name: "Off-Center 25%",     bonus: 2.2 },
+    { name: "Repunched Mint Mark", bonus: 1.6 },
+    { name: "BIE Error",          bonus: 1.4 },
+    { name: "Zinc Bubbles",       bonus: 0.85, bad: true },
+    { name: "Mystery Goo",        bonus: 0.7,  bad: true },
+    // Character marks are real penny marks, but have no base payout by
+    // themselves. Charms, Dollars and the Dollar Tree decide what they do.
+    { name: "Raymond Mark",       bonus: 1, rare: true, raymond: true },
+    // Smudge Mark has no bonus of its own. Its value comes from
+    // SMUDGE_COMPANION_BONUS, applied per non-smudge penny sharing its pack.
+    { name: "Smudge Mark",        bonus: 1, rare: true, smudge: true },
+    { name: "None",               bonus: 1 },
+  ];
+  const ERROR_NONE = ERRORS[ERRORS.length - 1];
+  const ERROR_SMUDGE = ERRORS.find((e) => e.smudge);
+  const ERROR_RAYMOND = ERRORS.find((e) => e.raymond);
+  // Each non-smudge penny in the same pack lifts every smudge penny by 5%.
+  const SMUDGE_COMPANION_BONUS = 0.05;
+  const MINTS = ["D", "S", "P", ""];
+
+  // Key dates live in the engine item registry so byTag / lookup helpers work.
+  function PennyKeyDate(props) { Object.assign(this, props); }
+  const KEY_DATE_DEFS = {
+    "1909-S VDB":  { label: "1909-S VDB", year: 1909, baseValue: 120, rarity: 35, tags: ["key"] },
+    "1914-D":      { label: "1914-D",     year: 1914, baseValue: 90,  rarity: 18, tags: ["key"] },
+    "1922 No D":   { label: "1922 No D",  year: 1922, baseValue: 70,  rarity: 12, tags: ["key"] },
+    "1931-S":      { label: "1931-S",     year: 1931, baseValue: 40,  rarity: 8,  tags: ["key"] },
+    "1943 Copper": { label: "1943 Copper", year: 1943, baseValue: 200, rarity: 50, tags: ["key", "ultra"], ultra: true },
+    "1943 Steel":  { label: "1943 Steel", year: 1943, baseValue: 8,   rarity: 3,  tags: ["key"] },
+    "1955 DDO":    { label: "1955 DDO",   year: 1955, baseValue: 85,  rarity: 15, tags: ["key"] },
+    "1969-S DDO":  { label: "1969-S DDO", year: 1969, baseValue: 110, rarity: 20, tags: ["key"] },
+    "1972 DDO":    { label: "1972 DDO",   year: 1972, baseValue: 25,  rarity: 5,  tags: ["key"] },
+  };
+  const keyDateRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(KEY_DATE_DEFS, PennyKeyDate)
+  );
+
+  // Shop upgrades: engine registry for the defs, stagedAcquisition for the
+  // first five costs. Levels are endless; past the staged table the cost keeps
+  // compounding at UPGRADE_COST_RATIO so late levels stay a real decision.
+  const UPGRADE_LEVEL_SOFTCAP = 5;   // first tier that stagedAcquisition covers
+  const UPGRADE_COST_RATIO = 2.6;    // steeper than the old 2.2
+  const UPGRADE_EFFECTS = {
+    magnifier: 0.030,  // was 0.045 error chance/lvl
+    gloves:    0.055,  // was 0.08 grade roll/lvl
+    grader:    0.080,  // was 0.12 auth threshold/lvl
+    radar:     0.020,  // was 0.03 key chance/lvl (premium band)
+  };
+  function UpgradeDef(props) { Object.assign(this, props); }
+  const UPGRADE_DEFS = {
+    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +3% error chance/lvl",  icon: "magnifier" },
+    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +5.5% grade roll/lvl", icon: "gloves" },
+    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -8% auth threshold/lvl",        icon: "receipt" },
+    radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +2% key chance/lvl",             icon: "radar" },
+  };
+  const upgradeRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(UPGRADE_DEFS, UpgradeDef)
+  );
+  const UPGRADE_COSTS = computeStageCosts({
+    baseValue: 200,
+    stages: Array.from({ length: UPGRADE_LEVEL_SOFTCAP }, (_, i) => ({
+      key: String(i),
+      ratio: Math.pow(UPGRADE_COST_RATIO, i),
+    })),
+  });
+  function upgradeCost(level) {
+    const lvl = Math.max(0, Math.floor(level));
+    if (UPGRADE_COSTS[String(lvl)] != null) return UPGRADE_COSTS[String(lvl)];
+    const last = UPGRADE_COSTS[String(UPGRADE_LEVEL_SOFTCAP - 1)];
+    return Math.round(last * Math.pow(UPGRADE_COST_RATIO, lvl - (UPGRADE_LEVEL_SOFTCAP - 1)));
+  }
+
+  // Items are permanent collectibles won from the Gumball Machine. Charms are
+  // passive once owned. Dollars are individual objects (and can carry marks),
+  // but only the six placed in the wallet are active.
+  const WALLET_SIZE = 6;
+  const GUMBALL_COST_MP = 5;
+  const GUMBALL_PACK_BUNDLE_SIZE = 3;
+  const ENERGY_CHARM_CARRY_RATE = 0.75;
+  const SMUDGE_CHARM_MARK_CHANCE = 0.05;
+  const RAYMOND_MARK_CHANCE = 0.01;
+
+  function CharmItem(props) { Object.assign(this, props); }
+  const CHARM_DEFS = {
+    energyCharm: {
+      name: "ENERGY CHARM",
+      icon: "energy",
+      desc: "Carries 75% of energy above your maximum into the next day.",
+      tags: ["charm", "energy"],
+    },
+    smudgeCharm: {
+      name: "SMUDGE CHARM",
+      icon: "penny",
+      desc: "Adds a flat 5% Smudge Mark roll to every penny, in every week.",
+      tags: ["charm", "smudge", "mark"],
+    },
+  };
+  const charmRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(CHARM_DEFS, CharmItem)
+  );
+
+  function DollarItem(props) { Object.assign(this, props); }
+  const DOLLAR_DEFS = {
+    allWork: {
+      name: "ALL WORK AND NO PLAY DOLLAR",
+      quote: "Full battery. Empty calendar.",
+      desc: "End a day at full energy to make pennies worth 1.5x the next day.",
+      tags: ["dollar", "energy", "value"],
+    },
+    smudgeDollar: {
+      name: "DOLLAR OF SMUDGE",
+      quote: "Usually used to buy Churu.",
+      desc: "+1% copper price this week for every Smudge penny found this week.",
+      tags: ["dollar", "smudge", "market"],
+    },
+    plainSimple: {
+      name: "PLAIN AND SIMPLE",
+      quote: "One more mark cannot hurt.",
+      desc: "Pennies below Week - 3 marks have a 15% chance to gain a free mark.",
+      tags: ["dollar", "mark", "roll"],
+    },
+    princess: {
+      name: "PRINCESS DOLLAR",
+      quote: "Girl math money power",
+      desc: "Once per pack, choose one free mark for the penny currently on the table.",
+      tags: ["dollar", "choice", "mark"],
+    },
+  };
+  const dollarRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)
+  );
+
+  // The save only ever persists this many collection entries. The in-memory
+  // collection must honour the same cap, or the player sees pennies that quietly
+  // disappear on the next load: 20 batched packs left 1000 entries on screen and
+  // 400 in the save. Cash, setCounts, Pennypedia and album progress are all
+  // banked at collect time, so trimming the tail drops only the oldest display
+  // *records*, never earned value.
+  const COLLECTION_MAX = 400;
+  const ROLL_SIZE = 50;
+  const ROLL_COST = 50;
+  const LUCKY_COST = 25;
+  const DAYS_PER_WEEK = 7;
+  const ENERGY_MAX = 60;
+  const BEDDING_UPGRADES = [
+    { level: 1, name: "RAYMOND'S PILLOW", cost: 10000, unlockWeek: 3, energyMax: 95, desc: `Raymond sells you his pillow. Max energy becomes 95${icon("energy")}.` },
+    { level: 2, name: "BETTER BED", cost: 50000, unlockWeek: 4, energyMax: 120, desc: `A real bed for long penny nights. Max energy becomes 120${icon("energy")}.` },
+  ];
+  const CRACK_ENERGY = 20;
+  const COPPER_GOLD_ENERGY = 15;
+  const HALF_DRINK = { cost: 25, energy: 20 };
+  const FULL_DRINK = { cost: 200, energy: 35 };
+  const BASE_DAILY_CUPS = 2;
+  const BASE_DAILY_GLIZZIES = 1;
+  const GLIZZY_GOAL_RATE = 0.1;
+  const GLIZZY_ENERGY_RATE = 0.5;
+  // Printers scale on two endless axes: how many you own (count) and how hard
+  // each one runs (tune). Tuning MULTIPLIES output rather than adding to it —
+  // against a compounding cost curve a linear payout makes deep investment
+  // strictly worse forever. Tune cost (×3.1) still outruns tune output (×2.2),
+  // so maxing is never automatic, but payback stays in a sane band throughout.
+  const PRINTER_COST = 500;
+  const PRINTER_COST_RATIO = 2.35;    // cost of the next printer
+  const PRINTER_TUNE_COST = 1500;     // cost of the first effectiveness upgrade
+  const PRINTER_TUNE_RATIO = 3.1;     // cost growth per tune level
+  const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
+  const PRINTER_PENNIES_PER_DAY = 2;  // per printer, at tune level 0
+  const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
+  const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
+  const PREMIUM_ROLL_MIN = 200;
+  const PREMIUM_ROLL_MAX = 4000;
+  const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
+  // Per-penny red odds. Reds are prestige currency, not normal income.
+  const RED_CHANCE_STANDARD = 0.00045;
+  const RED_CHANCE_PREMIUM = 0.0014;
+  const RED_CHANCE_REDPACK = 0.008;
+  // Hard ceiling: Red Hunter stacks are endless, so the sum must be clamped.
+  const RED_CHANCE_MAX = 0.015;
+  const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
+  const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
+  const STARTING_CASH = 500;
+  // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
+  const FIRST_WEEK_GOAL = 5000;       // $50 in cents
+  const WEEKLY_GOAL_BASE = 10000;      // $100 in cents
+  const WEEKLY_GOAL_PER_WEEK = 1000;   // +$10 per week, in cents
+  const WEEKLY_GOAL_RATE = 0.15;       // 15% of cash at the start of the week
+  const RAYMOND_DUEL_INTERVAL = 9;
+  const RAYMOND_DUEL_PICK_COUNT = 3;
+  const RAYMOND_DUEL_TABLE_PACKS = 9;
+  const RED_PREMIUM_COST = 2; // premium pack for red pennies
+  const RED_RECHARGE_COST = 1; // full energy recharge for red pennies
+  const RED_PACK_DAILY_CASH_COST = 100000;
+  const RED_PACK_DAILY_RED_COST = 50;
+
+  // Press releases get more expensive the more you buy inside one week, and the
+  // counter resets every Monday. Base is $1000.
+  const PRESS_RELEASE_COST = 100000;
+  const PRESS_RELEASE_RATIO = 2.4;
+  // After the second press release of the week the market starts to notice.
+  const PRESS_RELEASE_RISK_AFTER = 2;
+
+  // Trump endorsement: week 4+, $5000 base, same per-week escalating scale.
+  const TRUMP_COST = 500000;
+  const TRUMP_RATIO = 2.4;
+  const TRUMP_UNLOCK_WEEK = 4; // "after week 3"
+
+  // Higher investor relations firm: big upside, catastrophic downside.
+  const IR_FIRM_COST = 250000;
+  const IR_FIRM_RATIO = 2.4;
+  const IR_FIRM_UNLOCK_WEEK = 4;
+
+  const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 4+
+  const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
+  const LAWSUIT_COST = 25000;
+  const LAWSUIT_ENERGY = 30;
+
+  // Smudge pack, week 10+: $1000 for 10 pennies, the first 5 of which are
+  // always Smudge Marks. The 5 normal pennies behind them are what make the
+  // smudges worth anything (SMUDGE_COMPANION_BONUS), so the split is the point.
+  const SMUDGE_COST = 100000;
+  const SMUDGE_ENERGY = 25;
+  const SMUDGE_PACK_SIZE = 10;
+  const SMUDGE_GUARANTEED = 5;
+
+  // Hype has no ceiling, so the drift is mean-reverting instead of an absolute
+  // reroll: it decays toward HYPE_BASELINE, which lets a bought spike ride for
+  // a while and bleed off, rather than being erased on the next tick.
+  const HYPE_BASELINE = 1.2;
+  const HYPE_REVERSION = 0.22; // fraction of the gap closed each tick
+  const HYPE_NOISE = 0.16;
+  // Crew opens when week 3 is banked, so the player starts week 4 with a crew.
+  // One full week is enough to learn the counter/pack loop, and pipes drip in
+  // too slowly (PIPE_FIND_CHANCE) to bootstrap a crew without the grant below.
+  const CREW_UNLOCK_AFTER_WEEK = 3;
+  const CREW_UNLOCK_MIN_WEEK = 1; // floor once crewUnion ranks pull the unlock earlier
+  // Exactly one hire (WORKER_HIRE_PIPE_COST), so the unlock cutscene's promise lands.
+  const CREW_UNLOCK_PIPE_GRANT = 8;
+  const WORKER_HIRE_PIPE_COST = 8;
+  const WORKER_MAX_ENERGY = 60;
+  const WORKER_DAILY_RECOVERY = 15;
+  const WORKER_DRINK_COST = 25;
+  const WORKER_DRINK_ENERGY = 20;
+  const PIPE_FIND_CHANCE = 0.018;
+  const FACTORY_UNLOCK_EARNED = 100000000; // $1,000,000 lifetime earned
+  const FACTORY_COST = 25000000;           // $250,000
+  const FACTORY_COST_RATIO = 2.45;
+  const FACTORY_UPGRADE_COST = 50000000;   // $500,000
+  const FACTORY_UPGRADE_RATIO = 3.2;
+  const FACTORY_BASE_OUTPUT = 180000;      // $1,800/day per factory before upgrades
+  const FACTORY_UPGRADE_OUTPUT = 2.15;
+  const MINE_UNLOCK_FACTORIES = 1;
+  const MINE_PIPE_COST = 80;
+  const MINE_PIPE_RATIO = 2.2;
+  const MINE_UPGRADE_PIPE_COST = 140;
+  const MINE_UPGRADE_RATIO = 2.7;
+  const MINE_BASE_PIPES = 2;
+  const MINE_UPGRADE_OUTPUT = 1.9;
+
+  const SUPPLY_UPGRADE_DEFS = {
+    koontzCups: { name: "KOONTZ CUPS", desc: "+20% drink size and energy. Drinks cost 2% more.", tag: "CUP", cost: 5000, max: 1 },
+    chenCup: { name: "CHEN CUP", desc: "+40% drink size and energy. Half the Koontz price.", tag: "CUP", cost: 2500, max: 1 },
+    cupPrinter: { name: "CUP PRINTER", desc: "+150% to total allowed energy drinks per day.", tag: "CAP", cost: 75000, max: 1, requires: ["koontzCups", "chenCup"] },
+    refillBottoms: { name: "LESS BOTTOMS ON REFILLS", desc: "+2 to the capped amount of cups per day.", tag: "CAP", cost: 20000, max: 1, requiresAny: ["koontzCups", "chenCup"] },
+    grizlyGrill: { name: "GRIZLY GLIZZIES GRILL", desc: "Unlock hot dogs. They cost 10% of goal, overfill energy today, and restore 50% max energy.", tag: "GLIZZY", cost: 100000, max: 1 },
+    glizzyUpdates: { name: "GLIZZY UPDATES", desc: "+5% max-energy restored and +1 glizzy per day per stack.", tag: "GLIZZY", cost: 250000, ratio: 2.2 },
+    gentryGoon: { name: "GENTRY GOON", desc: "Bullies the game dev into +1 of each cup type per day. This happens in real life so be careful.", tag: "GOON", cost: 5000000, max: 1, requires: ["koontzCups", "chenCup", "cupPrinter"] },
+    copperGrail: { name: "COPPER GRAIL", desc: "All cup upgrades get a 50% bonus per stack. Costs 1 billion pennies per stack.", tag: "GRAIL", cost: 1000000000, requires: ["koontzCups", "chenCup", "cupPrinter", "refillBottoms", "gentryGoon"] },
+  };
+
+  // Industry tree. Spends mastery points and only opens once the crew exists,
+  // so every node has monkeys or machines to act on.
+  const CREW_UNLOCK_MASTERY_GRANT = 3;
+  const INDUSTRY_UPGRADE_DEFS = {
+    printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
+    bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
+    industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
+    doctorGenius: { name: "DOCTOR GENIUS MONKEYS", tag: "APES", cost: 10, max: 1, requires: "bananas", desc: "Apes strong together. At day end the crew trades budget between each other so no monkey idles broke while another hoards." },
+    beerBoy: { name: "BEER BOY", tag: "DRINK", cost: 8, max: 1, requires: "bananas", desc: "DRINK DRINK DRINK — every monkey you hire pours you a free drink." },
+    superEnergyMan: { name: "SUPER ENERGY MAN", tag: "ENERGY", cost: 12, max: 1, requires: "beerBoy", desc: "Every point of energy you gain past your max gives your monkeys +2% max energy." },
+  };

@@ -1,0 +1,532 @@
+  function markDefinition(value) {
+    const name = typeof value === "string" ? value : value && value.name;
+    return ERRORS.find((entry) => entry.name === name) || null;
+  }
+  function normalizePennyMarks(value, fallbackError) {
+    const source = Array.isArray(value) ? value : [];
+    const marks = source.map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE);
+    if (!marks.length) {
+      const fallback = markDefinition(fallbackError);
+      if (fallback && fallback !== ERROR_NONE) marks.push(fallback);
+    }
+    return marks.map((mark) => Object.assign({}, mark));
+  }
+  function pennyMarks(penny) {
+    if (!penny || typeof penny !== "object") return [];
+    penny.marks = normalizePennyMarks(penny.marks, penny.error);
+    penny.error = penny.marks[0] || ERROR_NONE;
+    return penny.marks;
+  }
+  function pennyHasMark(penny, markOrPredicate) {
+    const marks = pennyMarks(penny);
+    if (typeof markOrPredicate === "function") return marks.some(markOrPredicate);
+    const def = markDefinition(markOrPredicate);
+    return !!def && marks.some((mark) => mark.name === def.name);
+  }
+  function pennyMarkCount(penny) {
+    return pennyMarks(penny).length;
+  }
+  function markNames(penny) {
+    return pennyMarks(penny).map((mark) => mark.name);
+  }
+  function bonusMarkPool() {
+    return ERRORS.filter((mark) => mark !== ERROR_NONE && !mark.bad);
+  }
+  function randomBonusMark(rng, penny) {
+    const pool = bonusMarkPool();
+    const unused = pool.filter((candidate) => !pennyHasMark(penny, candidate));
+    const choices = unused.length ? unused : pool;
+    if (!choices.length) return null;
+    const random = rng && typeof rng.random === "function" ? rng.random() : Math.random();
+    return choices[Math.min(choices.length - 1, Math.floor(random * choices.length))];
+  }
+  function addPennyMark(penny, markValue, options = {}) {
+    if (!penny || typeof penny !== "object") return false;
+    const mark = markDefinition(markValue);
+    if (!mark || mark === ERROR_NONE) return false;
+    const marks = pennyMarks(penny);
+    const copy = Object.assign({}, mark);
+    if (options.first) marks.unshift(copy);
+    else marks.push(copy);
+    penny.marks = marks;
+    penny.error = marks[0] || ERROR_NONE;
+
+    // markBaseValue is the value before the pack-level Smudge companion bonus.
+    // Keeping it makes balanceSmudgeRoll idempotent when Princess adds a mark
+    // halfway through a reveal and the companion count has to be recalculated.
+    if (!penny.fixedValue && !penny.isRed) {
+      const factor = Number(mark.bonus) || 1;
+      const base = Number(penny.markBaseValue != null ? penny.markBaseValue : penny.value) || 1;
+      const marked = Math.max(1, Math.round(base * factor));
+      if (pennyHasMark(penny, ERROR_SMUDGE)) penny.markBaseValue = marked;
+      else penny.value = marked;
+    }
+    return true;
+  }
+
+  function normalizeCharms(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(CHARM_DEFS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
+  }
+  function hasCharm(key) {
+    try { return !!CHARM_DEFS[key] && Math.max(0, Number(G.charms && G.charms[key]) || 0) > 0; }
+    catch (_error) { return false; }
+  }
+  function normalizeDollarMarks(value) {
+    return (Array.isArray(value) ? value : []).map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE).map((mark) => Object.assign({}, mark));
+  }
+  function normalizeDollars(value) {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    return value.map((raw, index) => {
+      if (!raw || typeof raw !== "object" || !DOLLAR_DEFS[raw.type]) return null;
+      let id = String(raw.id || `dollar-${index + 1}`);
+      while (seen.has(id)) id = `${id}-copy`;
+      seen.add(id);
+      return {
+        id,
+        type: raw.type,
+        marks: normalizeDollarMarks(raw.marks),
+        acquiredWeek: Math.max(1, Math.floor(Number(raw.acquiredWeek) || 1)),
+        acquiredDay: Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(raw.acquiredDay) || 1))),
+        value: 0,
+      };
+    }).filter(Boolean);
+  }
+  function normalizeWallet(value, dollars = G.dollars) {
+    const dollarList = Array.isArray(dollars) ? dollars : [];
+    const validIds = new Set(dollarList.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => String(dollar.id)));
+    const used = new Set();
+    const source = Array.isArray(value) ? value : [];
+    return Array.from({ length: WALLET_SIZE }, (_, index) => {
+      const id = source[index] == null ? "" : String(source[index]);
+      if (!id || !validIds.has(id) || used.has(id)) return null;
+      used.add(id);
+      return id;
+    });
+  }
+  function walletDollars() {
+    const dollars = Array.isArray(G.dollars) ? G.dollars : [];
+    G.wallet = normalizeWallet(G.wallet, dollars);
+    const byId = Object.fromEntries(dollars.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => [String(dollar.id), dollar]));
+    return G.wallet.map((id) => byId[id]).filter(Boolean);
+  }
+  function walletDollarCount() {
+    return walletDollars().length;
+  }
+  function hasWalletDollar(type) {
+    return walletDollars().some((dollar) => dollar.type === type);
+  }
+  function normalizeDollarTree(value) {
+    const source = value && typeof value === "object" ? value : {};
+    const normalized = Object.fromEntries(Object.entries(DOLLAR_TREE_DEFS).map(([key, def]) => {
+      const level = Math.max(0, Math.floor(Number(source[key]) || 0));
+      return [key, def.max ? Math.min(def.max, level) : level];
+    }));
+    const chosen = new Set();
+    for (const [key, def] of Object.entries(DOLLAR_TREE_DEFS)) {
+      if (!normalized[key] || !def.choiceGroup) continue;
+      if (chosen.has(def.choiceGroup)) normalized[key] = 0;
+      else chosen.add(def.choiceGroup);
+    }
+    for (const [key, def] of Object.entries(DOLLAR_TREE_DEFS)) {
+      if (!normalized[key]) continue;
+      if (def.requires && !normalized[def.requires]) normalized[key] = 0;
+      if (def.requiresAny && !def.requiresAny.some((needed) => normalized[needed] > 0)) normalized[key] = 0;
+      if (def.requiresAll && !def.requiresAll.every((needed) => normalized[needed] > 0)) normalized[key] = 0;
+    }
+    return normalized;
+  }
+  function dollarTreeLevel(key) {
+    try { return Math.max(0, Math.floor(Number(G.dollarTree && G.dollarTree[key]) || 0)); }
+    catch (_error) { return 0; }
+  }
+  function dollarTreeHas(key) {
+    return dollarTreeLevel(key) > 0;
+  }
+  function dollarTreeChoiceBlocked(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def || !def.choiceGroup || dollarTreeHas(key)) return false;
+    return Object.entries(DOLLAR_TREE_DEFS).some(([otherKey, other]) => otherKey !== key && other.choiceGroup === def.choiceGroup && dollarTreeHas(otherKey));
+  }
+  function dollarTreeUnlocked(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def || dollarTreeChoiceBlocked(key)) return false;
+    if (def.requiresAny && !def.requiresAny.some(dollarTreeHas)) return false;
+    if (def.requiresAll && !def.requiresAll.every(dollarTreeHas)) return false;
+    if (def.requires && !dollarTreeHas(def.requires)) return false;
+    return true;
+  }
+  function dollarTreeCost(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def) return 0;
+    if (key === "makeItRain") return 1 + dollarTreeLevel(key) * 5;
+    return Math.max(0, Math.floor(Number(def.cost) || 0));
+  }
+
+  function pennyStream(rollSeed, index) {
+    return new SeededStream(((rollSeed >>> 0) + index * 99991) ^ fnv1a("penny"));
+  }
+
+  /**
+   * Generate one penny deterministically from (rollSeed, index).
+   * Final value goes through the engine's itemFactory.calculateItemValue:
+   *   value = base × rarity × demandFactor × distanceFactor × holidayDemandBoost
+   * mapped as demand×auth → demandFactor, grade → distanceFactor, error → holidayDemandBoost.
+   */
+  function generatePenny(rollSeed, index, upgrades, forceKey, packKey) {
+    const up = upgrades || {};
+    const rng = pennyStream(rollSeed, index);
+    const r = () => rng.random();
+    const pk = packKey || "standard";
+
+    // Certified slabs get their exact pack value in balanceCertifiedRoll().
+    if (pk === "certified") {
+      const keys = keyDateRegistry.values().filter((k) => !k.ultra);
+      const def = keys[Math.floor(r() * keys.length)];
+      const grade = r() < 0.6 ? GRADES[0] : GRADES[1];
+      return {
+        id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
+        year: def.label, baseYear: def.year, mint: "S",
+        grade, error: ERROR_NONE, authenticator: AUTHS[0],
+        marks: [],
+        marketDemand: 1.2, rarityMod: def.rarity, base: def.baseValue,
+        value: 1, fixedValue: true, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
+      };
+    }
+
+    if (pk === "lawsuit") {
+      const target = lawsuitRollTarget(rollSeed);
+      return {
+        id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
+        year: "COURT", baseYear: 2026, mint: "NY",
+        grade: GRADES[4], error: ERROR_NONE, authenticator: AUTHS[3],
+        marks: [],
+        marketDemand: 1, rarityMod: 1, base: target,
+        value: target, fixedValue: true, isKey: false, isCopper: false, isRed: false, sourcePack: pk,
+      };
+    }
+
+    // Smudge rolls from the premium pool: at $1000 a pack it has to pull real
+    // copper, and the smudge multiplier needs a base above 1c to bite at all.
+    const premium = pk === "premium" || pk === "red" || pk === "auction" || pk === "smudge";
+    const albumBonus = albumBonuses();
+    const season = currentSeason();
+
+    // Basic packs are stingy (sim-tuned: avg roll ~$0.60-0.80, <0.2% of rolls
+    // beat $5); premium pulls richer but is damped+capped (avg ~$7.60/pack,
+    // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
+    const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
+    const masteryLevel = packMasteryLevel(pk);
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
+    const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
+    const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
+    let isKey = false, isCopper = false;
+    let label = "", baseYear = 0, base = 1, rarityMod = 1;
+
+    const tier = r();
+    if (tier < keyChance || forceKey) {
+      const keys = keyDateRegistry.values();
+      let pickDef = null;
+      if (r() < 0.06 && !forceKey && r() < 0.05) {
+        pickDef = keys.find((k) => k.ultra) || null;
+      }
+      if (!pickDef) {
+        const common = keys.filter((k) => !k.ultra);
+        pickDef = common[Math.floor(r() * common.length)];
+        if (!forceKey && r() < 0.004) pickDef = keys.find((k) => k.ultra) || pickDef;
+      }
+      label = pickDef.label; baseYear = pickDef.year;
+      base = pickDef.baseValue; rarityMod = pickDef.rarity;
+      isKey = true; isCopper = true;
+    } else if (tier < keyChance + oldBand) {
+      baseYear = 1930 + Math.floor(r() * 30); label = String(baseYear);
+      if (premium) { base = 12 + Math.floor(r() * 24); rarityMod = 1.6 + r() * 0.9; }
+      else { base = 4 + Math.floor(r() * 5); rarityMod = 1.1 + r() * 0.3; }
+      isCopper = true;
+    } else if (tier < keyChance + midBand) {
+      baseYear = 1960 + Math.floor(r() * 23); label = String(baseYear);
+      if (premium) { base = 4 + Math.floor(r() * 6); rarityMod = 1.1 + r() * 0.5; }
+      else { base = 2 + Math.floor(r() * 2); rarityMod = 1 + r() * 0.2; }
+      isCopper = true;
+    } else {
+      baseYear = 1983 + Math.floor(r() * 42); label = String(baseYear);
+      base = premium ? 1 + Math.floor(r() * 3) : 1; rarityMod = 1;
+      isCopper = baseYear < 1982 ? true : r() < 0.12;
+    }
+
+    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + masteryLevel * 0.008 + runPerkTotal("gradeRoll") + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
+    if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
+    if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
+    let grade;
+    if (gradeRoll < 0.1) grade = GRADES[4];
+    else if (gradeRoll < 0.4) grade = GRADES[3];
+    else if (gradeRoll < 0.85) grade = GRADES[2];
+    else if (gradeRoll < 0.97) grade = GRADES[1];
+    else grade = GRADES[0];
+
+    let error = ERROR_NONE;
+    const errorBoost = pk === "mold" ? 0.17 : pk === "auction" ? 0.06 : 0;
+    const termErrorBoost = runTermTotal("errorChance", 0);
+    if (r() < 0.09 + errorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
+      const e = r();
+      if (e < 0.12) error = ERRORS[0];
+      else if (e < 0.27) error = ERRORS[1];
+      else if (e < 0.52) error = ERRORS[2];
+      else if (e < 0.72) error = ERRORS[3];
+      else if (e < 0.87) error = ERRORS[4];
+      else error = ERRORS[5];
+    }
+    // Character marks are independent of the ordinary error roll, so a penny
+    // can carry several marks. Raymond has a tiny natural chance everywhere;
+    // owning the Smudge Charm adds a flat 5% Smudge chance in every week.
+    const marks = error === ERROR_NONE ? [] : [error];
+    if (r() < RAYMOND_MARK_CHANCE) marks.push(ERROR_RAYMOND);
+    if (hasCharm("smudgeCharm") && r() < SMUDGE_CHARM_MARK_CHANCE) marks.push(ERROR_SMUDGE);
+    // Smudge packs hand-place their guarantee first while preserving any normal
+    // error already rolled in that slot.
+    if (pk === "smudge" && index < SMUDGE_GUARANTEED) {
+      const withoutSmudge = marks.filter((mark) => !mark.smudge);
+      marks.splice(0, marks.length, ERROR_SMUDGE, ...withoutSmudge);
+    }
+    error = marks[0] || ERROR_NONE;
+
+    let auth = AUTHS[3];
+    if (r() > 0.75 - Math.min(0.55, (up.grader || 0) * UPGRADE_EFFECTS.grader)) {
+      const a = r();
+      if (a < 0.15) auth = AUTHS[0];
+      else if (a < 0.5) auth = AUTHS[1];
+      else auth = AUTHS[2];
+    }
+
+    const marketDemand = 0.85 + r() * 0.7 + (isKey ? 0.3 : 0);
+    let mint = MINTS[Math.floor(r() * MINTS.length)];
+    if (isKey && label.includes("-")) mint = label.includes("S") ? "S" : label.includes("D") ? "D" : mint;
+
+    let value = itemFactory.calculateItemValue(
+      { baseValue: base, rarity: rarityMod },
+      {
+        demandFactor: marketDemand * auth.mult * (forceKey ? 1.5 : 1),
+        distanceFactor: grade.mult,
+        holidayDemandBoost: marks.reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1),
+      }
+    );
+    // Basic packs are street copper: dampened and capped at $2.50 a penny.
+    // Premium starts rich, then the whole roll is balanced in generateRoll.
+    if (!forceKey) {
+      if (pk === "estate") value = Math.min(650, Math.max(1, Math.round(value * 0.72)));
+      else if (pk === "mold") value = Math.min(420, Math.max(1, Math.round(value * 0.52)));
+      else if (pk === "bankbox") value = Math.min(180, Math.max(1, Math.round(value * 0.5)));
+      else if (pk === "auction") value = Math.min(1800, Math.max(1, Math.round(value * 0.55)));
+      else if (premium) value = Math.min(120, Math.max(1, Math.round(value * 0.3)));
+      else value = Math.min(250, Math.max(1, Math.round(value * 0.6)));
+    }
+
+    // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
+    const redBase = pk === "red" ? RED_CHANCE_REDPACK * redPackChanceMult() : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
+    const redStacked = redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance");
+    const isRed = !forceKey && r() < Math.min(RED_CHANCE_MAX, redStacked);
+    const redValue = Math.max(1, RED_PENNY_VALUE + redPackBaseValueBonus());
+
+    return {
+      id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
+      year: label, baseYear, mint,
+      grade, error, marks: marks.map((mark) => Object.assign({}, mark)), authenticator: auth,
+      marketDemand, rarityMod, base,
+      value: isRed ? redValue : value,
+      isKey, isCopper, isRed,
+      sourcePack: pk,
+    };
+  }
+
+  // A smudge penny is only worth what it is standing next to: every non-smudge
+  // penny sharing the pack lifts it by SMUDGE_COMPANION_BONUS. Counted from the
+  // roll itself rather than assumed, so a stray Smudge Mark from any other
+  // source still prices correctly.
+  function balanceSmudgeRoll(pennies) {
+    const isSmudge = (p) => pennyHasMark(p, ERROR_SMUDGE);
+    const companions = pennies.filter((p) => !isSmudge(p)).length;
+    const mult = 1 + SMUDGE_COMPANION_BONUS * companions;
+    for (const penny of pennies) {
+      if (!isSmudge(penny)) continue;
+      // Tag every smudge so the reveal UI can explain the bonus, but leave
+      // flat-priced pennies alone: a red is worth its fixed dollar, not $1.25.
+      penny.smudgeCompanions = companions;
+      if (penny.fixedValue || penny.isRed) continue;
+      if (penny.markBaseValue == null) penny.markBaseValue = Number(penny.value) || 1;
+      penny.value = Math.max(1, Math.round(penny.markBaseValue * mult));
+    }
+    return pennies;
+  }
+
+  function applyDollarRollEffects(pennies, rollSeed) {
+    if (!Array.isArray(pennies) || !pennies.length) return pennies;
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("dollar-roll-effects"));
+    const dollars = walletDollars();
+    const dollarCount = dollars.length;
+
+    if (hasWalletDollar("plainSimple")) {
+      const threshold = Math.max(0, G.week - 3);
+      for (const penny of pennies) {
+        if (pennyMarkCount(penny) < threshold && rng.random() < 0.15) {
+          addPennyMark(penny, randomBonusMark(rng, penny));
+        }
+      }
+    }
+
+    if (dollarTreeHas("dollarsOverPennies")) {
+      for (let index = 0; index < dollarCount; index += 1) {
+        const penny = pennies[Math.floor(rng.random() * pennies.length)];
+        addPennyMark(penny, randomBonusMark(rng, penny));
+      }
+    }
+
+    if (dollarTreeHas("georgeWashington")) {
+      for (const penny of pennies) {
+        for (let index = 0; index < dollarCount; index += 1) {
+          addPennyMark(penny, randomBonusMark(rng, penny));
+        }
+      }
+    }
+
+    if (dollarTreeHas("oopsAllSmudge")) {
+      for (const penny of pennies) {
+        if (!pennyHasMark(penny, ERROR_SMUDGE)) addPennyMark(penny, ERROR_SMUDGE, { first: true });
+        else {
+          const marks = pennyMarks(penny);
+          const at = marks.findIndex((mark) => mark.smudge);
+          if (at > 0) marks.unshift(marks.splice(at, 1)[0]);
+          penny.error = marks[0] || ERROR_NONE;
+        }
+      }
+    }
+
+    if (dollarTreeHas("raymondSmudge")) {
+      for (const penny of pennies) {
+        const special = pennyHasMark(penny, (mark) => mark.raymond || mark.smudge);
+        if (!special) continue;
+        const extraMarks = Math.floor(pennyMarkCount(penny) / 4);
+        if (!penny.fixedValue && !penny.isRed) {
+          const base = Number(penny.markBaseValue != null ? penny.markBaseValue : penny.value) || 1;
+          const boosted = Math.max(1, Math.round(base * 1.2));
+          if (pennyHasMark(penny, ERROR_SMUDGE)) penny.markBaseValue = boosted;
+          else penny.value = boosted;
+        }
+        for (let index = 0; index < extraMarks; index += 1) {
+          addPennyMark(penny, randomBonusMark(rng, penny));
+        }
+      }
+    }
+
+    return balanceSmudgeRoll(pennies);
+  }
+
+  function generateRoll(rollSeed, upgrades, packKey) {
+    const size = (PACKS[packKey] || PACKS.standard).size;
+    const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey));
+    if (packKey === "premium") balancePremiumRoll(rollSeed, pennies);
+    if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    return applyDollarRollEffects(pennies, rollSeed);
+  }
+
+  // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
+  // contain one key date, so the opening session delivers a real "wow" instead of a
+  // stingy all-zinc roll. Everything else uses the normal seeded path — this only
+  // ever fires once per save (gated on totalOpened === 0 at the call site). The key
+  // is forced into a random slot so it doesn't always land in position 0.
+  function generateWelcomeRoll(rollSeed, upgrades, packKey) {
+    const key = PACKS[packKey] ? packKey : "standard";
+    const size = PACKS[key].size;
+    const luckySlot = new SeededStream((rollSeed >>> 0) ^ fnv1a("welcome-slot")).int(0, size - 1);
+    const pennies = Array.from({ length: size }, (_, i) =>
+      generatePenny(rollSeed, i, upgrades, i === luckySlot, key)
+    );
+    if (key === "premium") balancePremiumRoll(rollSeed, pennies);
+    if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    return applyDollarRollEffects(pennies, rollSeed);
+  }
+
+  function certifiedRollTarget(rollSeed) {
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("certified-distribution"));
+    const minimum = Math.min(2000, Math.max(10, Math.round(weeklyRent() * 0.01)));
+    // At the opening goal this power curve averages almost exactly 140 pennies,
+    // while retaining the requested long tail all the way to 2,000.
+    return Math.min(2000, minimum + Math.round((2000 - minimum) * Math.pow(rng.random(), 64)));
+  }
+
+  function balanceCertifiedRoll(rollSeed, pennies) {
+    let remaining = certifiedRollTarget(rollSeed);
+    pennies.forEach((p, index) => {
+      const slots = pennies.length - index;
+      p.value = index === pennies.length - 1 ? remaining : Math.max(1, Math.floor(remaining / slots));
+      p.fixedValue = true;
+      remaining -= p.value;
+    });
+    return pennies;
+  }
+
+  function lawsuitRollTarget(rollSeed) {
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("lawsuit-distribution"));
+    const goal = weeklyRent();
+    const minimum = -0.4 * goal;
+    const maximum = 5 * goal;
+    // E[min + range * U^13.2105] = -2% of goal.
+    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 13.210526));
+  }
+
+  function premiumRollTarget(rollSeed) {
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("premium-roll-target"));
+    const tier = rng.random();
+    if (tier < 0.75) return 200 + Math.floor(rng.random() * 550);       // $2.00-$7.49
+    if (tier < 0.96) return 750 + Math.floor(rng.random() * 750);       // $7.50-$14.99
+    return 1500 + Math.floor(rng.random() * 2501);                      // $15.00-$40.00
+  }
+
+  function balancePremiumRoll(rollSeed, pennies) {
+    const adjustable = pennies.filter((p) => !p.isRed);
+    const lockedTotal = pennies.reduce((sum, p) => sum + (p.isRed ? p.value : 0), 0);
+    if (!adjustable.length) return pennies;
+    const target = Math.min(PREMIUM_ROLL_MAX, Math.max(PREMIUM_ROLL_MIN, premiumRollTarget(rollSeed), lockedTotal + adjustable.length));
+    const rawTotal = adjustable.reduce((sum, p) => sum + p.value, 0);
+    const scale = (target - lockedTotal) / Math.max(1, rawTotal);
+    for (const p of adjustable) p.value = Math.max(1, Math.round(p.value * scale));
+    let delta = target - pennies.reduce((sum, p) => sum + p.value, 0);
+    for (let guard = 0; delta !== 0 && guard < 5000; guard += 1) {
+      const p = adjustable[guard % adjustable.length];
+      if (delta > 0) { p.value += 1; delta -= 1; }
+      else if (p.value > 1) { p.value -= 1; delta += 1; }
+    }
+    return pennies;
+  }
+
+  function computeBreakdown(pennies) {
+    const byGrade = {};
+    for (const g of GRADES) byGrade[g.name] = 0;
+    let errors = 0, total = 0, best = null;
+    const keys = [];
+    for (const p of pennies) {
+      byGrade[p.grade.name] = (byGrade[p.grade.name] || 0) + 1;
+      if (pennyMarkCount(p) > 0) errors++;
+      if (p.isKey) keys.push(p.year);
+      total += p.collectedValue != null ? p.collectedValue : p.value;
+      if (!best || (p.collectedValue ?? p.value) > (best.collectedValue ?? best.value)) best = p;
+    }
+    return { total, byGrade, errors, keys, best, count: pennies.length };
+  }
+
+  function rollTypeFor(totalCents) {
+    if (totalCents <= 49) return "Bad roll";
+    if (totalCents <= 65) return "Normal roll";
+    if (totalCents <= 125) return "Good roll";
+    return "Rare roll";
+  }
+
+  function setCardIdFor(penny) {
+    return penny.mint ? `${penny.year}-${penny.mint}` : String(penny.year);
+  }
+
+  function revealDelayMs() {
+    return 350; // snappy by default — speed is not an upgrade, it's a right
+  }
+
+  // ==== PENNY CORE END ======================================================
