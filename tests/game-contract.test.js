@@ -295,14 +295,63 @@ describe("game contract", () => {
     expect(counterMarkup).not.toContain('id="run-build"');
   });
 
-  test("the market manipulation branch gets its own tree tab", () => {
+  describe("mastery branches render as trees, not straight lines", () => {
     const source = readFileSync(gamePath, "utf8");
+    const block = source.slice(source.indexOf("const PACK_MASTERY_UPGRADES = {"));
+    const defs = [...block.slice(0, block.indexOf("\n  };")).matchAll(/^\s{4}(\w+): \{(.+)\},$/gm)]
+      .map(([, key, body]) => {
+        const pick = (re) => (body.match(re) || [])[1];
+        const all = pick(/requiresAll: \[([^\]]+)\]/);
+        return {
+          key,
+          tier: pick(/tier: "([^"]+)"/),
+          branch: pick(/branch: "([^"]+)"/) || "automation",
+          requires: all
+            ? all.split(",").map((s) => s.trim().replace(/"/g, ""))
+            : [pick(/requires: "([^"]+)"/)].filter(Boolean),
+        };
+      });
+    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]));
+    const lane = (tier) => tier[0];
+    const depth = (tier) => Number((tier.split(".")[1] || 1));
 
-    expect(source).toContain('["market", "MARKET"]');
-    expect(source).toContain('treeCategory === "market"');
-    // Every mastery branch must be reachable from some tab, or its nodes render nowhere.
-    const branches = [...source.matchAll(/branch: "(\w+)"/g)].map((m) => m[1]);
-    expect(new Set(branches)).toEqual(new Set(["automation", "red", "market"]));
+    test("every branch is reachable from a tree tab", () => {
+      // A branch with no tab renders nowhere — the bug that hid the market tree.
+      const tabbed = [...source.matchAll(/renderMasteryTree\(panel, \[([^\]]+)\]/g)]
+        .flatMap(([, list]) => list.split(",").map((s) => s.trim().replace(/"/g, "")));
+      expect(new Set(tabbed)).toEqual(new Set(defs.map((d) => d.branch)));
+    });
+
+    test("prerequisites never point at a missing or self node", () => {
+      for (const def of defs) {
+        expect(def.requires).not.toContain(def.key);
+        for (const req of def.requires) expect(byKey[req]).toBeDefined();
+      }
+    });
+
+    test("a single-prerequisite node stays in its own lane, one row up", () => {
+      // Zigzagging letters (A -> B -> A.2) is what collapsed these into a line.
+      for (const def of defs.filter((d) => d.requires.length === 1 && d.tier)) {
+        const parent = byKey[def.requires[0]];
+        if (!parent.tier || depth(def.tier) === 1) continue; // row-1 nodes fan out to open a lane
+        expect({ node: def.tier, parent: parent.tier, lane: lane(parent.tier) })
+          .toEqual({ node: def.tier, parent: parent.tier, lane: lane(def.tier) });
+      }
+    });
+
+    test("each branch forks instead of forming one chain", () => {
+      for (const branch of new Set(defs.map((d) => d.branch))) {
+        const nodes = defs.filter((d) => d.branch === branch);
+        if (nodes.length < 3) continue;
+        const kids = {};
+        for (const def of nodes) {
+          if (def.requires.length === 1) kids[def.requires[0]] = (kids[def.requires[0]] || 0) + 1;
+        }
+        const lanes = new Set(nodes.map((d) => d.tier && lane(d.tier)));
+        expect({ branch, forks: Object.values(kids).some((n) => n > 1) || lanes.size > 1 })
+          .toEqual({ branch, forks: true });
+      }
+    });
   });
 
   test("saved contracts are normalized and their strings are escaped at render", () => {

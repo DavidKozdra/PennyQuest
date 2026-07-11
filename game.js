@@ -266,8 +266,7 @@
   }
   function industryUpgradeUnlocked(key) {
     const def = INDUSTRY_UPGRADE_DEFS[key];
-    if (!def || !G.crewUnlocked) return false;
-    return !def.requires || industryUpgradeLevel(def.requires) > 0;
+    return !!G.crewUnlocked && treeRequirementsMet(def, industryUpgradeLevel);
   }
   function industryUpgradeCost(key) {
     const def = INDUSTRY_UPGRADE_DEFS[key];
@@ -652,11 +651,11 @@
     freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
     hideSupply: { name: "GENIUS MOVE", cost: 50, requires: "kuntsButton", desc: "Hide supply in the Market tab for 50% of your cash. While hidden, market activity rises 1% per 5,000 pennies opened.", branch: "market", tier: "A.2", marketHide: true, marketActivity: 0.01 },
     coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "freeCoffee", desc: "Every 6 pennies found in the same pack grants a free coffee.", branch: "market", tier: "B.2", coffeeOnSix: true },
-    smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100, requires: "coffeeRaymond6", desc: "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.", branch: "market", tier: "C.2", smudgeGlizzy: true },
+    smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100, requires: "coffeeRaymond6", desc: "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.", branch: "market", tier: "B.3", smudgeGlizzy: true },
     irFriends: { name: "I HAVE FRIENDS IN IR", cost: 250, requires: "hideSupply", desc: "Market actions are half off the first time you press them each day.", branch: "market", tier: "A.3", marketFirstDiscount: 0.5 },
-    marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "coffeeRaymond6", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "B.3", marketBet: true },
-    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "smudgeGlizzy", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a Smudge Mark penny.", branch: "market", tier: "C.3", glizzyPenalty: true, smudgeOnEnergy: true },
-    glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"], desc: "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.", branch: "market", tier: "C.4", glizzyChain: true },
+    marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "irFriends", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "A.4", marketBet: true },
+    suedForGlizzies: { name: "SUED FOR EVERY GLIZZY YOU HAVE", cost: 500, requires: "smudgeGlizzy", desc: "Instead of getting glizzies, you get 20% of your copper printers as pipes. Every energy gain also awards a Smudge Mark penny.", branch: "market", tier: "B.4", glizzyPenalty: true, smudgeOnEnergy: true },
+    glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"], desc: "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.", branch: "market", tier: "C.5", glizzyChain: true },
   };
 
   // One permit is drafted each week. Stacking is intentional: a run that
@@ -1909,32 +1908,44 @@
   function packMasteryUpgradeHas(key) {
     return packMasteryUpgradeLevel(key) > 0;
   }
-  function upgradeReqList(def) {
-    if (!def) return [];
-    if (Array.isArray(def.requiresAll)) return def.requiresAll.filter(Boolean);
-    if (Array.isArray(def.requires)) return def.requires.filter(Boolean);
-    return def.requires ? [def.requires] : [];
+  // Every purchasable tree uses the same prerequisite vocabulary and evaluator.
+  // `requires` and `requiresAll` mean every named node; `requiresAny` means at
+  // least one. A string or an array is accepted so old saves/content stay valid.
+  function treeRequirementList(value) {
+    if (Array.isArray(value)) return value.filter(Boolean);
+    return value ? [value] : [];
   }
-  function upgradeReqAnyList(def) {
-    if (!def || !Array.isArray(def.requiresAny)) return [];
-    return def.requiresAny.filter(Boolean);
+  function treeRequirements(def) {
+    const source = def || {};
+    return {
+      all: treeRequirementList(source.requiresAll !== undefined ? source.requiresAll : source.requires),
+      any: treeRequirementList(source.requiresAny),
+    };
   }
-  function upgradeReqText(def) {
-    const all = upgradeReqList(def).map((key) => PACK_MASTERY_UPGRADES[key] && PACK_MASTERY_UPGRADES[key].name).filter(Boolean);
-    const any = upgradeReqAnyList(def).map((key) => PACK_MASTERY_UPGRADES[key] && PACK_MASTERY_UPGRADES[key].name).filter(Boolean);
-    if (all.length && any.length) return `${all.join(" + ")} or ${any.join(" / ")}`;
+  function treeRequirementsMet(def, levelFor) {
+    if (!def || typeof levelFor !== "function") return false;
+    const requirements = treeRequirements(def);
+    return requirements.all.every((key) => levelFor(key) > 0)
+      && (!requirements.any.length || requirements.any.some((key) => levelFor(key) > 0));
+  }
+  function treeRequirementText(def, definitions, rootText = "Root node") {
+    const requirements = treeRequirements(def);
+    const nameFor = (key) => definitions[key] ? definitions[key].name : key;
+    const all = requirements.all.map(nameFor);
+    const any = requirements.any.map(nameFor);
+    if (all.length && any.length) return `${all.join(" + ")} + (${any.join(" / ")})`;
     if (all.length) return all.join(" + ");
     if (any.length) return any.join(" / ");
-    return "Root node";
+    return rootText;
+  }
+  function treeConnectionAttrs(key, def, extra = "") {
+    const requirements = treeRequirements(def);
+    const connections = [...requirements.all, ...requirements.any].join(",");
+    return `${extra} data-tree-key="${key}"${connections ? ` data-tree-requires="${connections}"` : ""}`;
   }
   function masteryUpgradeUnlocked(key) {
     const def = PACK_MASTERY_UPGRADES[key];
-    if (!def) return false;
-    const all = upgradeReqList(def);
-    if (all.length && !all.every((req) => packMasteryUpgradeLevel(req) > 0)) return false;
-    const any = upgradeReqAnyList(def);
-    if (any.length && !any.some((req) => packMasteryUpgradeLevel(req) > 0)) return false;
-    return true;
+    return treeRequirementsMet(def, packMasteryUpgradeLevel);
   }
   function masteryUpgradeRedCost(def) {
     if (!def) return 0;
@@ -2039,11 +2050,7 @@
   }
   function supplyUpgradeUnlocked(key) {
     const def = SUPPLY_UPGRADE_DEFS[key];
-    if (!def) return false;
-    const has = (req) => supplyUpgradeLevel(req) > 0;
-    if (def.requires && !def.requires.every(has)) return false;
-    if (def.requiresAny && !def.requiresAny.some(has)) return false;
-    return true;
+    return treeRequirementsMet(def, supplyUpgradeLevel);
   }
   function supplyUpgradeCost(key) {
     const def = SUPPLY_UPGRADE_DEFS[key];
@@ -3110,7 +3117,7 @@
       s.el.innerHTML = `
         <div class="tree-screen">
           <header class="tree-screen-head pixel-border">
-            <div><span>RAYMOND UNLOCK NETWORK</span><h1>TREE</h1><p>Trace every permit, supply, pack system, and clause in this run.</p></div>
+         
             <div id="tree-week-stamp"></div>
           </header>
           <div class="tree-workspace">
@@ -3187,12 +3194,13 @@
       const unlocked = supplyUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
-      const needs = def.requires ? def.requires.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" + ") : def.requiresAny ? def.requiresAny.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" or ") : "Starts at Raymond's counter";
+      const needs = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, "Starts at Raymond's counter");
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${maxed ? "OWNED" : fmt$(cost)}</button>`;
-      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${needs}`, action, `data-run-supply-key="${key}"`);
+      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${needs}`, action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
     }).join("");
-    root.innerHTML = `${treeHeader("CASH BRANCH", "SUPPLY UNLOCK TREE", "Follow prerequisite lines to expand cups, capacity, glizzies, and Raymond's industrial appetite.", fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid">${nodes}</div>`;
+    root.innerHTML = `${treeHeader("CASH BRANCH", "SUPPLY UNLOCK TREE", "Follow prerequisite lines to expand cups, capacity, glizzies, and Raymond's industrial appetite.", fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
+    drawTreeConnections(root);
   }
 
   function renderIndustryTree(root) {
@@ -3205,9 +3213,9 @@
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const need = !G.crewUnlocked
         ? `Bank week ${crewUnlockWeek()} to unlock the crew. `
-        : !unlocked && def.requires ? `Requires ${INDUSTRY_UPGRADE_DEFS[def.requires].name}. ` : "";
+        : !unlocked ? `Requires ${treeRequirementText(def, INDUSTRY_UPGRADE_DEFS)}. ` : "";
       const action = `<button data-industry-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < cost ? "disabled" : ""}>${maxed ? "OWNED" : `${cost} MP`}</button>`;
-      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, `${need}${def.desc}`, action, `data-industry-node="${key}"`);
+      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, `${need}${def.desc}`, action, treeConnectionAttrs(key, def, `data-industry-node="${key}"`));
     }).join("");
     root.innerHTML = `${treeHeader("CREW BRANCH", "INDUSTRY TREE", "Spend mastery points on the monkeys, the printers, and the machines that outlive any single run.", `${G.packMasteryPoints} MP`)}
       <div class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}">
@@ -3216,7 +3224,8 @@
           ? `${G.pennyWorkers.length} monkey${G.pennyWorkers.length === 1 ? "" : "s"} · ${workerMaxEnergy()} max energy each`
           : `Bank week ${crewUnlockWeek()} to hire monkeys and reveal the shop floor. Raymond includes ${CREW_UNLOCK_MASTERY_GRANT} starter MP.`}</span>
       </div>
-      <div class="industry-tree-map">${nodes}</div>`;
+      <div class="industry-tree-map" data-tree-connections>${nodes}</div>`;
+    drawTreeConnections(root);
   }
 
   // Tier codes carry the tree's shape: the letter is the lane (A/B/C run in
@@ -3230,6 +3239,37 @@
     const lane = MASTERY_LANES.indexOf(match[1]);
     if (lane < 0) return null;
     return { col: lane + 1, row: Number(match[2] || 1) };
+  }
+
+  function drawTreeConnections(root) {
+    root.querySelectorAll("[data-tree-connections]").forEach((tree) => {
+      tree.querySelector(".tree-connections")?.remove();
+      const nodes = Object.fromEntries([...tree.querySelectorAll("[data-tree-key]")]
+        .map((node) => [node.dataset.treeKey, node]));
+      const edges = [...tree.querySelectorAll("[data-tree-requires]")].flatMap((target) =>
+        target.dataset.treeRequires.split(",").filter(Boolean).map((key) => [nodes[key], target])
+      ).filter(([source]) => source);
+      if (!edges.length) return;
+
+      const bounds = tree.getBoundingClientRect();
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.classList.add("tree-connections");
+      svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+      svg.setAttribute("aria-hidden", "true");
+      edges.forEach(([source, target]) => {
+        const from = source.getBoundingClientRect();
+        const to = target.getBoundingClientRect();
+        const x1 = from.left - bounds.left + from.width / 2;
+        const y1 = from.bottom - bounds.top;
+        const x2 = to.left - bounds.left + to.width / 2;
+        const y2 = to.top - bounds.top;
+        const middle = y1 + (y2 - y1) / 2;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} V ${middle} H ${x2} V ${y2}`);
+        svg.appendChild(path);
+      });
+      tree.prepend(svg);
+    });
   }
 
   // `only` limits the render to a subset of branches so a branch can own its
@@ -3250,16 +3290,16 @@
         const unlocked = masteryUpgradeUnlocked(key);
         const maxed = !!def.max && level >= def.max;
         const state = level ? "owned" : unlocked ? "available" : "locked";
-        const reqText = upgradeReqText(def);
+        const reqText = treeRequirementText(def, PACK_MASTERY_UPGRADES);
         const redCost = masteryUpgradeRedCost(def);
         const buttonLabel = maxed
           ? "OWNED"
           : `${def.cost} MP${redCost ? ` + ${icon("redpenny2")} ${redCost}` : ""}`;
         const action = `<button data-mastery-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < def.cost || G.redPennies < redCost ? "disabled" : ""}>${buttonLabel}</button>`;
-        const code = def.tier || branch.toUpperCase();
         const at = masteryTierCoords(def.tier);
-        const place = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
-        return treeNode(state, `${code} ${def.branch ? def.branch.toUpperCase() : "SYSTEM"}`, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${reqText}.`, action, place);
+        const placement = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
+        const attrs = treeConnectionAttrs(key, def, placement);
+        return treeNode(state, def.branch ? def.branch.toUpperCase() : "SYSTEM", `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${reqText}.`, action, attrs);
       }).join("");
       // Lanes = how many letters this branch actually uses, so a 2-lane branch
       // doesn't render with a dead third column.
@@ -3271,11 +3311,12 @@
         <section class="pixel-border" style="background:#f4e4bc;padding:0.75rem;">
           <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#1a0f08;margin-bottom:0.625rem;">${meta.title}</div>
           <div style="font-family:'VT323';font-size:1rem;color:#5a2a0f;margin-bottom:0.75rem;">${meta.copy}</div>
-          <div class="unlock-tree-grid mastery-tree" style="--mastery-lanes:${lanes};">${nodes}</div>
+          <div class="unlock-tree-grid mastery-tree" data-tree-connections style="--mastery-lanes:${lanes};">${nodes}</div>
         </section>`;
     }).join("");
     const head = header || ["PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs to open more packs, faster."];
     root.innerHTML = `${treeHeader(head[0], head[1], head[2], `${G.packMasteryPoints} MP`)}<div style="display:grid;gap:0.75rem;">${sections}</div>`;
+    drawTreeConnections(root);
   }
 
   function renderClauseTree(root) {
@@ -4661,11 +4702,7 @@
       const owned = def.max && level >= def.max;
       const unlocked = supplyUpgradeUnlocked(key);
       const cost = supplyUpgradeCost(key);
-      const lockedText = def.requires
-        ? `Requires ${def.requires.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(", ")}`
-        : def.requiresAny
-          ? `Requires ${def.requiresAny.map((req) => SUPPLY_UPGRADE_DEFS[req].name).join(" or ")}`
-          : "Unlock this branch first.";
+      const lockedText = `Requires ${treeRequirementText(def, SUPPLY_UPGRADE_DEFS, "this branch")}`;
       const action = !unlocked
         ? `<button data-go-run-supplies="${key}" class="shop-unlock-pulse">UNLOCK</button>`
         : `<button data-shop-supply-upgrade="${key}" ${owned || G.cash < cost ? "disabled" : ""}>${owned ? "OWNED" : fmt$(cost)}</button>`;
