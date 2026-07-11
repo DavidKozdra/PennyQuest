@@ -2724,6 +2724,126 @@ button.copper-draft-card {
 .copper-draft-card em { align-self: end; color: #00ff9d; font-style: normal; font-size: 0.42rem; }
 .copper-draft-quote { margin-top: 0.75rem; text-align: center; color: #5a2a0f; font-size: 1.05rem; }
 
+/* ---- Items: six-slot Dollar wallet + passive charms ---- */
+.items-sidebar-head { background: linear-gradient(135deg, #315a2d, #173819); }
+.wallet-panel,
+.dollar-inventory,
+.items-panel-head { padding: 0.85rem; color: #1a0f08; background: #ead9ac; }
+.dollar-inventory { margin-top: 0.8rem; }
+.wallet-panel > header,
+.dollar-inventory > header,
+.items-panel-head { display: flex; justify-content: space-between; gap: 0.8rem; align-items: center; border-bottom: 0.15rem solid #8c5a34; padding-bottom: 0.7rem; }
+.wallet-panel header span,
+.dollar-inventory header span,
+.items-panel-head span { color: #765139; font-family: "Press Start 2P", monospace; font-size: 0.4rem; }
+.wallet-panel header h2,
+.dollar-inventory header h2,
+.items-panel-head h2 { margin: 0.3rem 0 0; font-family: "Press Start 2P", monospace; font-size: 0.75rem; line-height: 1.4; }
+.wallet-panel header p,
+.items-panel-head p { max-width: 36rem; margin: 0.35rem 0 0; color: #68442d; font-size: 1rem; line-height: 1.1; }
+.wallet-panel header strong,
+.dollar-inventory header strong,
+.items-panel-head strong { padding: 0.5rem; color: #00ff9d; border: 0.12rem solid #000; background: #1a0f08; font-family: "Press Start 2P", monospace; font-size: 0.55rem; }
+.wallet-status-row { display: flex; gap: 0.4rem; margin: 0.7rem 0; flex-wrap: wrap; }
+.wallet-status-row span { padding: 0.35rem 0.45rem; color: #f4e4bc; border: 0.1rem solid #000; background: #2a1a0f; font-size: 0.95rem; }
+.wallet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
+.wallet-grid.locked { opacity: 0.62; filter: grayscale(0.5); }
+button.wallet-slot { position: relative; display: flex; min-width: 0; min-height: 12rem; padding: 0.65rem; flex-direction: column; align-items: stretch; text-align: left; color: #f4e4bc; border-color: #000; background: #174a46; }
+button.wallet-slot.empty { justify-content: center; text-align: center; color: #6a5138; border: 0.18rem dashed #8c6b48; background: rgba(255,255,255,0.32); box-shadow: none; }
+.wallet-slot > span { color: #ffd166; font-family: "Press Start 2P", monospace; font-size: 0.34rem; line-height: 1.4; }
+.wallet-slot > b { margin-top: 0.35rem; overflow-wrap: anywhere; font-family: "Press Start 2P", monospace; font-size: 0.48rem; line-height: 1.4; }
+.wallet-slot > small { margin-top: 0.4rem; flex: 1; font-family: "VT323", monospace; font-size: 0.95rem; line-height: 1.05; }
+.wallet-slot > em { margin-top: 0.4rem; color: #8fffd2; font-family: "Press Start 2P", monospace; font-size: 0.32rem; font-style: normal; }
+.wallet-bill,
+.mini-dollar { display: grid; place-items: center; color: #173819; border: 0.12rem solid #173819; background: repeating-linear-gradient(45deg,#cfe3ad,#cfe3ad 0.25rem,#bdd39a 0.25rem,#bdd39a 0.5rem); font-family: "Press Start 2P", monospace; }
+.wallet-bill { width: 4.4rem; height: 2.05rem; margin: 0.55rem auto 0; font-size: 0.75rem; transform: rotate(-2deg); }
+.mini-dollar { width: 3.4rem; height: 1.7rem; flex: 0 0 auto; font-size: 0.55rem; }
+.item-marks { display: flex; gap: 0.25rem; margin-top: 0.4rem; flex-wrap: wrap; }
+.item-mark { padding: 0.18rem 0.25rem; color: #1a0f08; border: 0.08rem solid #000; background: #ffd166; font-family: "Press Start 2P", monospace; font-size: 0.28rem; line-height: 1.35; }
+.item-mark.smudge { color: #fff; background: #705777; }
+.item-mark.raymond { color: #f4e4bc; background: #5a2a0f; }
+.item-mark.clean { color: #5b4a38; background: #d8c8a4; }
+.wallet-locked-note,
+.items-empty { padding: 1rem; text-align: center; color: #68442d; font-size: 1.1rem; }
+.dollar-inventory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.55rem; margin-top: 0.7rem; }
+button.dollar-inventory-card { display: flex; min-width: 0; min-height: 13rem; padding: 0.65rem; flex-direction: column; text-align: left; color: #f4e4bc; background: #2a1a0f; }
+button.dollar-inventory-card.equipped { background: #174a46; }
+button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animation: masteryPulse 900ms ease-in-out infinite; }
+.dollar-inventory-card > span { color: #ffd166; font-size: 0.34rem; }
+.dollar-card-head { display: flex; gap: 0.55rem; align-items: center; margin-top: 0.45rem; }
+.dollar-card-head b { overflow-wrap: anywhere; font-size: 0.5rem; line-height: 1.45; }
+.dollar-inventory-card q { margin-top: 0.5rem; color: #ffb8dc; font-family: "VT323", monospace; font-size: 1rem; }
+.dollar-inventory-card p { margin: 0.35rem 0 0; flex: 1; color: #e7dcc4; font-family: "VT323", monospace; font-size: 1rem; line-height: 1.05; }
+.dollar-inventory-card > small { margin-top: 0.55rem; color: #c9b995; font-size: 0.8rem; }
+.charm-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(16rem,1fr)); gap: 0.7rem; margin-top: 0.8rem; }
+.charm-card { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 0.7rem; padding: 0.8rem; color: #f4e4bc; background: #4d3e31; }
+.charm-card.owned { background: #17645b; }
+.charm-card.locked { opacity: 0.7; filter: grayscale(0.5); }
+.charm-icon { display: grid; width: 3.5rem; height: 3.5rem; place-items: center; border: 0.12rem solid #000; background: #1a0f08; }
+.charm-card span { color: #ffd166; font-family: "Press Start 2P", monospace; font-size: 0.35rem; }
+.charm-card h2 { margin: 0.35rem 0 0; font-family: "Press Start 2P", monospace; font-size: 0.58rem; line-height: 1.4; }
+.charm-card p { margin: 0.4rem 0; font-size: 1.05rem; line-height: 1.05; }
+.charm-card small { color: #99f2d4; font-size: 0.85rem; }
+
+/* ---- Gumball shop ---- */
+.gumball-panel { display: grid; grid-template-columns: 12rem minmax(0,1fr); gap: 0.8rem; align-items: center; }
+.gumball-machine { position: relative; width: 11rem; margin: 0 auto; padding: 0.65rem; background: #b62f2f; }
+.gumball-globe { position: relative; width: 8rem; height: 8rem; margin: 0 auto; overflow: hidden; border: 0.25rem solid #1a0f08; border-radius: 50% 50% 42% 42%; background: rgba(190,230,255,0.82); box-shadow: inset -0.7rem -0.8rem 0 rgba(0,0,0,.12); }
+.gumball-globe i { position: absolute; width: 1.55rem; height: 1.55rem; border: 0.14rem solid #1a0f08; border-radius: 50%; background: #ffd166; }
+.gumball-globe i:nth-child(1) { left: .7rem; bottom: .65rem; background:#ff6b6b; }
+.gumball-globe i:nth-child(2) { left: 2.1rem; bottom: .35rem; background:#8fffd2; }
+.gumball-globe i:nth-child(3) { left: 3.7rem; bottom: .7rem; background:#c77dff; }
+.gumball-globe i:nth-child(4) { right: .65rem; bottom: .4rem; background:#ffd166; }
+.gumball-globe i:nth-child(5) { left: 1.5rem; bottom: 2rem; background:#79c7ff; }
+.gumball-globe i:nth-child(6) { right: 1.4rem; bottom: 2rem; background:#ff8fcb; }
+.gumball-globe span { position: absolute; top: 1.2rem; left: 50%; color: #5a2a0f; font-family: "Press Start 2P", monospace; font-size: .65rem; transform: translateX(-50%) rotate(-8deg); }
+.gumball-base { display: grid; min-height: 6.5rem; margin-top: -.5rem; padding: .8rem; place-items: center; color:#f4e4bc; border:.2rem solid #1a0f08; background:#b62f2f; text-align:center; }
+.gumball-base b,.gumball-base span { font-family:"Press Start 2P",monospace; font-size:.42rem; }
+.gumball-knob { display:grid; width:2rem; height:2rem; margin:.35rem; place-items:center; color:#1a0f08; border:.18rem solid #000; background:#ffd166; font-size:1.5rem; }
+.gumball-base small { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.46rem; }
+.gumball-copy { min-width:0; color:#1a0f08; }
+.gumball-head { display:flex; justify-content:space-between; gap:.7rem; align-items:center; }
+.gumball-head span { color:#765139; font-family:"Press Start 2P",monospace; font-size:.4rem; }
+.gumball-head h2 { margin:.3rem 0 0; font-family:"Press Start 2P",monospace; font-size:.72rem; }
+.gumball-head strong { padding:.5rem; color:#00ff9d; border:.12rem solid #000; background:#1a0f08; font-family:"Press Start 2P",monospace; font-size:.52rem; }
+.gumball-copy > p { margin:.6rem 0; color:#68442d; font-size:1.05rem; }
+.gumball-odds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.35rem; }
+.gumball-odds div { padding:.5rem .3rem; color:#f4e4bc; border:.1rem solid #000; background:#2a1a0f; text-align:center; }
+.gumball-odds b,.gumball-odds span { display:block; }
+.gumball-odds b { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.62rem; }
+.gumball-odds span { margin-top:.25rem; font-size:.75rem; }
+#shop-gumball-roll { width:100%; margin-top:.6rem; color:#1a0f08; background:#ffd166; }
+.gumball-result { margin-top:.55rem; padding:.55rem; color:#f4e4bc; border:.12rem solid #000; background:#174a46; }
+.gumball-result.nothing { background:#4d3e31; }
+.gumball-result span,.gumball-result b { display:block; }
+.gumball-result span { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.34rem; }
+.gumball-result b { margin-top:.3rem; font-size:.9rem; }
+.gumball-ledger { grid-column:1/-1; padding:.65rem; color:#f4e4bc; background:#1a0f08; }
+.gumball-ledger > span { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.38rem; }
+.gumball-ledger > div { display:grid; grid-template-columns:5rem minmax(0,1fr) auto; gap:.45rem; padding:.35rem 0; border-bottom:.08rem solid #5a4030; align-items:center; }
+.gumball-ledger b { color:#8fffd2; font-size:.42rem; }
+.gumball-ledger span { font-size:.9rem; }
+
+/* ---- Dollar mastery tree + Princess picker ---- */
+.dollar-tree-section { margin-top:.8rem; padding:.7rem; background:#d8c89e; }
+.dollar-tree-section > header { padding-bottom:.55rem; border-bottom:.12rem solid #8c5a34; }
+.dollar-tree-section > header span,.dollar-tree-section > header b { display:block; font-family:"Press Start 2P",monospace; }
+.dollar-tree-section > header span { color:#765139; font-size:.38rem; }
+.dollar-tree-section > header b { margin-top:.25rem; font-size:.55rem; }
+.dollar-tree-choice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin-top:.8rem; }
+.dollar-tree-choice .unlock-node::before { display:none; }
+.dollar-tree-tier-label { width:max-content; max-width:100%; margin:.9rem auto 0; padding:.35rem .5rem; color:#f4e4bc; border:.1rem solid #000; background:#5a2a0f; font-family:"Press Start 2P",monospace; font-size:.36rem; line-height:1.4; }
+.dollar-tree-choice.capstone { padding-top:.8rem; border-top:.16rem solid #5a2a0f; }
+.princess-mark-picker { width:min(34rem,calc(100vw - 1.5rem)); padding:.85rem; color:#1a0f08; }
+.princess-mark-head { display:flex; justify-content:space-between; gap:.6rem; align-items:center; border-bottom:.14rem solid #8c5a34; padding-bottom:.6rem; }
+.princess-mark-head span { color:#b63d7b; font-family:"Press Start 2P",monospace; font-size:.4rem; }
+.princess-mark-head h2 { margin:.3rem 0 0; font-family:"Press Start 2P",monospace; font-size:.7rem; }
+.princess-mark-picker > p { font-size:1.05rem; }
+.princess-mark-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+.princess-mark-grid button { display:flex; min-width:0; justify-content:space-between; gap:.4rem; align-items:center; text-align:left; color:#f4e4bc; background:#5a2a0f; }
+.princess-mark-grid b { overflow-wrap:anywhere; font-size:.42rem; line-height:1.35; }
+.princess-mark-grid small { color:#ffb8dc; font-size:.72rem; }
+
 @keyframes masteryPulse { 50% { filter: brightness(1.18); } }
 
 @media (max-width: 700px) {
@@ -2761,6 +2881,10 @@ button.copper-draft-card {
   .pack-training-effects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .copper-draft-grid { grid-template-columns: 1fr; }
   button.copper-draft-card { grid-template-rows: auto; min-height: 0; }
+  .wallet-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .gumball-panel { grid-template-columns:1fr; }
+  .gumball-ledger { grid-column:1; }
+  .dollar-tree-choice { grid-template-columns:1fr; }
 }
 
 /* Narrow phones: the side navs stack above their panel. A horizontal scroller
@@ -2791,4 +2915,10 @@ button.copper-draft-card {
   /* The ▶ marker points at the panel below, not to the right, once stacked. */
   .collection-side-tabs button.active::after { content: "▼"; }
   .collection-side-tabs button:hover { transform: none; }
+  .wallet-grid { grid-template-columns:1fr; }
+  .wallet-panel > header,.dollar-inventory > header,.items-panel-head,.gumball-head { align-items:flex-start; flex-direction:column; }
+  .gumball-odds { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .gumball-ledger > div { grid-template-columns:1fr auto; }
+  .gumball-ledger > div span { grid-column:1/-1; }
+  .princess-mark-grid { grid-template-columns:1fr; }
 }

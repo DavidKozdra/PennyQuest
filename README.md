@@ -2,7 +2,7 @@
 
 A browser incremental game about cracking rolls of pennies, grading the copper, and
 building an increasingly unhinged coin empire under the watchful eye of Raymond the bear.
-Buy $0.50 bank rolls, crack them for grades, errors, key dates, and the occasional red
+Buy $0.50 bank rolls, crack them for grades, marks, key dates, and the occasional red
 penny; sell into a drifting "copper hype" market; pay Raymond his weekly rent; and reinvest
 into printers, factories, mines, and a hired crew.
 
@@ -38,8 +38,13 @@ port will restore your run.
 
   ![Collection grid](docs/screenshots/collection.png)
 
+- **Items** — a six-slot editable Dollar wallet and a Charm collection. Wallet Dollars are
+  worthless to Raymond but modify pack values, marks, and rolls; the Energy and Smudge Charms
+  passively preserve excess energy and make Smudge Marks possible in every week.
+
 - **Shop** — upgrades (magnifier, gloves, grader contact, copper radar), energy drinks,
-  printers, and the higher-tier empire buildings as they unlock.
+  printers, and the higher-tier empire buildings as they unlock. Its **Gumball Machine** costs
+  5 MP per roll and can drop Charms, free pack bundles, Dollars, or nothing.
 
   ![Raymond's deals](docs/screenshots/shop.png)
 
@@ -60,6 +65,9 @@ port will restore your run.
 - **Pack Mastery** — every opened pack earns a permanent mastery point. Spend points on
   Rubber Bands, Boxes, Uber/Amazon automation, and the 10,000-point Copper God bulk opener;
   the original 10/50/250/1000 pack milestones still improve odds, value, and bank discounts.
+- **Dollar Tree** — permanent, mutually exclusive mastery branches that alter Gumball Dollar
+  odds, distribute free marks, specialize Raymond/Smudge pennies, or permanently trade pack
+  buying for five free triple-value CEO packs each day.
 
   ![Raymond's ledger](docs/screenshots/debt.png)
 

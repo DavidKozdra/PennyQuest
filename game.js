@@ -46,6 +46,9 @@
     { name: "BIE Error",          bonus: 1.4 },
     { name: "Zinc Bubbles",       bonus: 0.85, bad: true },
     { name: "Mystery Goo",        bonus: 0.7,  bad: true },
+    // Character marks are real penny marks, but have no base payout by
+    // themselves. Charms, Dollars and the Dollar Tree decide what they do.
+    { name: "Raymond Mark",       bonus: 1, rare: true, raymond: true },
     // Smudge Mark has no bonus of its own. Its value comes from
     // SMUDGE_COMPANION_BONUS, applied per non-smudge penny sharing its pack.
     { name: "Smudge Mark",        bonus: 1, rare: true, smudge: true },
@@ -53,6 +56,7 @@
   ];
   const ERROR_NONE = ERRORS[ERRORS.length - 1];
   const ERROR_SMUDGE = ERRORS.find((e) => e.smudge);
+  const ERROR_RAYMOND = ERRORS.find((e) => e.raymond);
   // Each non-smudge penny in the same pack lifts every smudge penny by 5%.
   const SMUDGE_COMPANION_BONUS = 0.05;
   const MINTS = ["D", "S", "P", ""];
@@ -108,6 +112,66 @@
     const last = UPGRADE_COSTS[String(UPGRADE_LEVEL_SOFTCAP - 1)];
     return Math.round(last * Math.pow(UPGRADE_COST_RATIO, lvl - (UPGRADE_LEVEL_SOFTCAP - 1)));
   }
+
+  // Items are permanent collectibles won from the Gumball Machine. Charms are
+  // passive once owned. Dollars are individual objects (and can carry marks),
+  // but only the six placed in the wallet are active.
+  const WALLET_SIZE = 6;
+  const GUMBALL_COST_MP = 5;
+  const GUMBALL_PACK_BUNDLE_SIZE = 3;
+  const ENERGY_CHARM_CARRY_RATE = 0.75;
+  const SMUDGE_CHARM_MARK_CHANCE = 0.05;
+  const RAYMOND_MARK_CHANCE = 0.01;
+
+  function CharmItem(props) { Object.assign(this, props); }
+  const CHARM_DEFS = {
+    energyCharm: {
+      name: "ENERGY CHARM",
+      icon: "energy",
+      desc: "Carries 75% of energy above your maximum into the next day.",
+      tags: ["charm", "energy"],
+    },
+    smudgeCharm: {
+      name: "SMUDGE CHARM",
+      icon: "penny",
+      desc: "Adds a flat 5% Smudge Mark roll to every penny, in every week.",
+      tags: ["charm", "smudge", "mark"],
+    },
+  };
+  const charmRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(CHARM_DEFS, CharmItem)
+  );
+
+  function DollarItem(props) { Object.assign(this, props); }
+  const DOLLAR_DEFS = {
+    allWork: {
+      name: "ALL WORK AND NO PLAY DOLLAR",
+      quote: "Full battery. Empty calendar.",
+      desc: "End a day at full energy to make pennies worth 1.5x the next day.",
+      tags: ["dollar", "energy", "value"],
+    },
+    smudgeDollar: {
+      name: "DOLLAR OF SMUDGE",
+      quote: "Usually used to buy Churu.",
+      desc: "+1% copper price this week for every Smudge penny found this week.",
+      tags: ["dollar", "smudge", "market"],
+    },
+    plainSimple: {
+      name: "PLAIN AND SIMPLE",
+      quote: "One more mark cannot hurt.",
+      desc: "Pennies below Week - 3 marks have a 15% chance to gain a free mark.",
+      tags: ["dollar", "mark", "roll"],
+    },
+    princess: {
+      name: "PRINCESS DOLLAR",
+      quote: "Girl math money power",
+      desc: "Once per pack, choose one free mark for the penny currently on the table.",
+      tags: ["dollar", "choice", "mark"],
+    },
+  };
+  const dollarRegistry = itemFactory.createRegistryFromLibrary(
+    itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)
+  );
 
   // The save only ever persists this many collection entries. The in-memory
   // collection must honour the same cap, or the player sees pennies that quietly
@@ -685,6 +749,63 @@
     glizzyGentry: { name: "GLIZZY GENTRY", cost: 1000, requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"], desc: "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.", branch: "market", tier: "C.5", glizzyChain: true },
   };
 
+  // The Dollar Tree spends the same permanent MP as pack mastery. Every OR is
+  // a real, irreversible choice for the save: buying one node blocks the other
+  // node in its choice group. Full restart clears it; prestige-style run resets
+  // keep it alongside the rest of permanent mastery.
+  const DOLLAR_TREE_DEFS = {
+    makeItRain: {
+      name: "MAKE IT RAIN",
+      branch: "A",
+      max: 5,
+      choiceGroup: "dollar-a",
+      desc: "+5 percentage points to the Gumball Machine's Dollar chance per stack (taken from the item chance).",
+    },
+    dollarsOverPennies: {
+      name: "DOLLARS > PENNIES",
+      branch: "A",
+      cost: 55,
+      max: 1,
+      choiceGroup: "dollar-a",
+      desc: "Every Dollar in your wallet gives one free mark to a random penny in every pack.",
+    },
+    raymondSmudge: {
+      name: "RAYMOND & SMUDGE",
+      branch: "B",
+      cost: 250,
+      max: 1,
+      choiceGroup: "dollar-b",
+      desc: "Raymond- and Smudge-marked pennies gain 20% value and one free mark for every four marks they carry.",
+    },
+    neverWorkAgain: {
+      name: "NEVER WORK AGAIN",
+      branch: "B",
+      quote: "I'll stop working when I am dead, or die from a work tantrum related stroke",
+      cost: 500,
+      max: 1,
+      choiceGroup: "dollar-b",
+      desc: "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly goals fall a flat 5%.",
+    },
+    georgeWashington: {
+      name: "GEORGE WASHINGTON OWNED PEOPLE TILL THE DAY HE DIED",
+      branch: "B.1",
+      cost: 1000,
+      max: 1,
+      choiceGroup: "dollar-b1",
+      requiresAny: ["raymondSmudge", "neverWorkAgain"],
+      desc: "Every Dollar in your wallet adds one free mark to every penny in every pack.",
+    },
+    oopsAllSmudge: {
+      name: "OOPS! ALL SMUDGE PENNIES",
+      branch: "B.1",
+      cost: 2000,
+      max: 1,
+      choiceGroup: "dollar-b1",
+      requiresAny: ["raymondSmudge", "neverWorkAgain"],
+      desc: "Every penny rolls a Smudge Mark first.",
+    },
+  };
+
   // One permit is drafted each week. Stacking is intentional: a run that
   // commits to errors or raw coins should play differently from a broad build.
   const COPPER_DRAFT_DEFS = {
@@ -701,7 +822,7 @@
 
   const PEDIA_CATALOG = [
     ...Object.keys(KEY_DATE_DEFS).map((name) => ({ id: `key:${name}`, name, group: "KEY DATES", match: (p) => p.isKey && p.year === name })),
-    ...ERRORS.filter((e) => e.name !== "None").map((e) => ({ id: `error:${e.name}`, name: e.name, group: "ERRORS", match: (p) => p.error && p.error.name === e.name })),
+    ...ERRORS.filter((e) => e.name !== "None").map((e) => ({ id: `error:${e.name}`, name: e.name, group: "MARKS", match: (p) => pennyHasMark(p, e) })),
     ...GRADES.map((g) => ({ id: `grade:${g.name}`, name: g.name, group: "GRADES", match: (p) => p.grade && p.grade.name === g.name })),
     ...MINTS.map((mint) => ({ id: `mint:${mint || "P"}`, name: `${mint || "P"} Mint`, group: "MINTS", match: (p) => (p.mint || "P") === (mint || "P") })),
     { id: "era:wheat", name: "Wheat Cent", group: "ERAS", match: (p) => p.baseYear <= 1958 },
@@ -711,6 +832,172 @@
     { id: "oddity:red", name: "Red Penny", group: "ODDITIES", match: (p) => p.isRed },
     ...AUTHS.map((a) => ({ id: `auth:${a.name}`, name: a.name, group: "GRADERS", match: (p) => p.authenticator && p.authenticator.name === a.name })),
   ];
+
+  function markDefinition(value) {
+    const name = typeof value === "string" ? value : value && value.name;
+    return ERRORS.find((entry) => entry.name === name) || null;
+  }
+  function normalizePennyMarks(value, fallbackError) {
+    const source = Array.isArray(value) ? value : [];
+    const marks = source.map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE);
+    if (!marks.length) {
+      const fallback = markDefinition(fallbackError);
+      if (fallback && fallback !== ERROR_NONE) marks.push(fallback);
+    }
+    return marks.map((mark) => Object.assign({}, mark));
+  }
+  function pennyMarks(penny) {
+    if (!penny || typeof penny !== "object") return [];
+    penny.marks = normalizePennyMarks(penny.marks, penny.error);
+    penny.error = penny.marks[0] || ERROR_NONE;
+    return penny.marks;
+  }
+  function pennyHasMark(penny, markOrPredicate) {
+    const marks = pennyMarks(penny);
+    if (typeof markOrPredicate === "function") return marks.some(markOrPredicate);
+    const def = markDefinition(markOrPredicate);
+    return !!def && marks.some((mark) => mark.name === def.name);
+  }
+  function pennyMarkCount(penny) {
+    return pennyMarks(penny).length;
+  }
+  function markNames(penny) {
+    return pennyMarks(penny).map((mark) => mark.name);
+  }
+  function bonusMarkPool() {
+    return ERRORS.filter((mark) => mark !== ERROR_NONE && !mark.bad);
+  }
+  function randomBonusMark(rng, penny) {
+    const pool = bonusMarkPool();
+    const unused = pool.filter((candidate) => !pennyHasMark(penny, candidate));
+    const choices = unused.length ? unused : pool;
+    if (!choices.length) return null;
+    const random = rng && typeof rng.random === "function" ? rng.random() : Math.random();
+    return choices[Math.min(choices.length - 1, Math.floor(random * choices.length))];
+  }
+  function addPennyMark(penny, markValue, options = {}) {
+    if (!penny || typeof penny !== "object") return false;
+    const mark = markDefinition(markValue);
+    if (!mark || mark === ERROR_NONE) return false;
+    const marks = pennyMarks(penny);
+    const copy = Object.assign({}, mark);
+    if (options.first) marks.unshift(copy);
+    else marks.push(copy);
+    penny.marks = marks;
+    penny.error = marks[0] || ERROR_NONE;
+
+    // markBaseValue is the value before the pack-level Smudge companion bonus.
+    // Keeping it makes balanceSmudgeRoll idempotent when Princess adds a mark
+    // halfway through a reveal and the companion count has to be recalculated.
+    if (!penny.fixedValue && !penny.isRed) {
+      const factor = Number(mark.bonus) || 1;
+      const base = Number(penny.markBaseValue != null ? penny.markBaseValue : penny.value) || 1;
+      const marked = Math.max(1, Math.round(base * factor));
+      if (pennyHasMark(penny, ERROR_SMUDGE)) penny.markBaseValue = marked;
+      else penny.value = marked;
+    }
+    return true;
+  }
+
+  function normalizeCharms(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return Object.fromEntries(Object.keys(CHARM_DEFS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
+  }
+  function hasCharm(key) {
+    try { return !!CHARM_DEFS[key] && Math.max(0, Number(G.charms && G.charms[key]) || 0) > 0; }
+    catch (_error) { return false; }
+  }
+  function normalizeDollarMarks(value) {
+    return (Array.isArray(value) ? value : []).map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE).map((mark) => Object.assign({}, mark));
+  }
+  function normalizeDollars(value) {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    return value.map((raw, index) => {
+      if (!raw || typeof raw !== "object" || !DOLLAR_DEFS[raw.type]) return null;
+      let id = String(raw.id || `dollar-${index + 1}`);
+      while (seen.has(id)) id = `${id}-copy`;
+      seen.add(id);
+      return {
+        id,
+        type: raw.type,
+        marks: normalizeDollarMarks(raw.marks),
+        acquiredWeek: Math.max(1, Math.floor(Number(raw.acquiredWeek) || 1)),
+        acquiredDay: Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(raw.acquiredDay) || 1))),
+        value: 0,
+      };
+    }).filter(Boolean);
+  }
+  function normalizeWallet(value, dollars = G.dollars) {
+    const dollarList = Array.isArray(dollars) ? dollars : [];
+    const validIds = new Set(dollarList.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => String(dollar.id)));
+    const used = new Set();
+    const source = Array.isArray(value) ? value : [];
+    return Array.from({ length: WALLET_SIZE }, (_, index) => {
+      const id = source[index] == null ? "" : String(source[index]);
+      if (!id || !validIds.has(id) || used.has(id)) return null;
+      used.add(id);
+      return id;
+    });
+  }
+  function walletDollars() {
+    const dollars = Array.isArray(G.dollars) ? G.dollars : [];
+    G.wallet = normalizeWallet(G.wallet, dollars);
+    const byId = Object.fromEntries(dollars.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => [String(dollar.id), dollar]));
+    return G.wallet.map((id) => byId[id]).filter(Boolean);
+  }
+  function walletDollarCount() {
+    return walletDollars().length;
+  }
+  function hasWalletDollar(type) {
+    return walletDollars().some((dollar) => dollar.type === type);
+  }
+  function normalizeDollarTree(value) {
+    const source = value && typeof value === "object" ? value : {};
+    const normalized = Object.fromEntries(Object.entries(DOLLAR_TREE_DEFS).map(([key, def]) => {
+      const level = Math.max(0, Math.floor(Number(source[key]) || 0));
+      return [key, def.max ? Math.min(def.max, level) : level];
+    }));
+    const chosen = new Set();
+    for (const [key, def] of Object.entries(DOLLAR_TREE_DEFS)) {
+      if (!normalized[key] || !def.choiceGroup) continue;
+      if (chosen.has(def.choiceGroup)) normalized[key] = 0;
+      else chosen.add(def.choiceGroup);
+    }
+    for (const [key, def] of Object.entries(DOLLAR_TREE_DEFS)) {
+      if (!normalized[key]) continue;
+      if (def.requires && !normalized[def.requires]) normalized[key] = 0;
+      if (def.requiresAny && !def.requiresAny.some((needed) => normalized[needed] > 0)) normalized[key] = 0;
+      if (def.requiresAll && !def.requiresAll.every((needed) => normalized[needed] > 0)) normalized[key] = 0;
+    }
+    return normalized;
+  }
+  function dollarTreeLevel(key) {
+    try { return Math.max(0, Math.floor(Number(G.dollarTree && G.dollarTree[key]) || 0)); }
+    catch (_error) { return 0; }
+  }
+  function dollarTreeHas(key) {
+    return dollarTreeLevel(key) > 0;
+  }
+  function dollarTreeChoiceBlocked(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def || !def.choiceGroup || dollarTreeHas(key)) return false;
+    return Object.entries(DOLLAR_TREE_DEFS).some(([otherKey, other]) => otherKey !== key && other.choiceGroup === def.choiceGroup && dollarTreeHas(otherKey));
+  }
+  function dollarTreeUnlocked(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def || dollarTreeChoiceBlocked(key)) return false;
+    if (def.requiresAny && !def.requiresAny.some(dollarTreeHas)) return false;
+    if (def.requiresAll && !def.requiresAll.every(dollarTreeHas)) return false;
+    if (def.requires && !dollarTreeHas(def.requires)) return false;
+    return true;
+  }
+  function dollarTreeCost(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def) return 0;
+    if (key === "makeItRain") return 1 + dollarTreeLevel(key) * 5;
+    return Math.max(0, Math.floor(Number(def.cost) || 0));
+  }
 
   function pennyStream(rollSeed, index) {
     return new SeededStream(((rollSeed >>> 0) + index * 99991) ^ fnv1a("penny"));
@@ -737,6 +1024,7 @@
         id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
         year: def.label, baseYear: def.year, mint: "S",
         grade, error: ERROR_NONE, authenticator: AUTHS[0],
+        marks: [],
         marketDemand: 1.2, rarityMod: def.rarity, base: def.baseValue,
         value: 1, fixedValue: true, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
       };
@@ -748,6 +1036,7 @@
         id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
         year: "COURT", baseYear: 2026, mint: "NY",
         grade: GRADES[4], error: ERROR_NONE, authenticator: AUTHS[3],
+        marks: [],
         marketDemand: 1, rarityMod: 1, base: target,
         value: target, fixedValue: true, isKey: false, isCopper: false, isRed: false, sourcePack: pk,
       };
@@ -823,10 +1112,19 @@
       else if (e < 0.87) error = ERRORS[4];
       else error = ERRORS[5];
     }
-    // Smudge packs hand-place their guarantee in the leading slots. This runs
-    // after the normal roll (not instead of it) so the RNG stream stays aligned
-    // with every other pack and the remaining slots roll their own errors.
-    if (pk === "smudge" && index < SMUDGE_GUARANTEED) error = ERROR_SMUDGE;
+    // Character marks are independent of the ordinary error roll, so a penny
+    // can carry several marks. Raymond has a tiny natural chance everywhere;
+    // owning the Smudge Charm adds a flat 5% Smudge chance in every week.
+    const marks = error === ERROR_NONE ? [] : [error];
+    if (r() < RAYMOND_MARK_CHANCE) marks.push(ERROR_RAYMOND);
+    if (hasCharm("smudgeCharm") && r() < SMUDGE_CHARM_MARK_CHANCE) marks.push(ERROR_SMUDGE);
+    // Smudge packs hand-place their guarantee first while preserving any normal
+    // error already rolled in that slot.
+    if (pk === "smudge" && index < SMUDGE_GUARANTEED) {
+      const withoutSmudge = marks.filter((mark) => !mark.smudge);
+      marks.splice(0, marks.length, ERROR_SMUDGE, ...withoutSmudge);
+    }
+    error = marks[0] || ERROR_NONE;
 
     let auth = AUTHS[3];
     if (r() > 0.75 - Math.min(0.55, (up.grader || 0) * UPGRADE_EFFECTS.grader)) {
@@ -845,7 +1143,7 @@
       {
         demandFactor: marketDemand * auth.mult * (forceKey ? 1.5 : 1),
         distanceFactor: grade.mult,
-        holidayDemandBoost: error.bonus,
+        holidayDemandBoost: marks.reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1),
       }
     );
     // Basic packs are street copper: dampened and capped at $2.50 a penny.
@@ -868,7 +1166,7 @@
     return {
       id: `${rollSeed}-${index}-${Math.floor(rng.random() * 1e9)}`,
       year: label, baseYear, mint,
-      grade, error, authenticator: auth,
+      grade, error, marks: marks.map((mark) => Object.assign({}, mark)), authenticator: auth,
       marketDemand, rarityMod, base,
       value: isRed ? redValue : value,
       isKey, isCopper, isRed,
@@ -881,9 +1179,8 @@
   // roll itself rather than assumed, so a stray Smudge Mark from any other
   // source still prices correctly.
   function balanceSmudgeRoll(pennies) {
-    const isSmudge = (p) => p.error && p.error.smudge;
+    const isSmudge = (p) => pennyHasMark(p, ERROR_SMUDGE);
     const companions = pennies.filter((p) => !isSmudge(p)).length;
-    if (!companions) return pennies;
     const mult = 1 + SMUDGE_COMPANION_BONUS * companions;
     for (const penny of pennies) {
       if (!isSmudge(penny)) continue;
@@ -891,18 +1188,80 @@
       // flat-priced pennies alone: a red is worth its fixed dollar, not $1.25.
       penny.smudgeCompanions = companions;
       if (penny.fixedValue || penny.isRed) continue;
-      penny.value = Math.max(1, Math.round(penny.value * mult));
+      if (penny.markBaseValue == null) penny.markBaseValue = Number(penny.value) || 1;
+      penny.value = Math.max(1, Math.round(penny.markBaseValue * mult));
     }
     return pennies;
+  }
+
+  function applyDollarRollEffects(pennies, rollSeed) {
+    if (!Array.isArray(pennies) || !pennies.length) return pennies;
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("dollar-roll-effects"));
+    const dollars = walletDollars();
+    const dollarCount = dollars.length;
+
+    if (hasWalletDollar("plainSimple")) {
+      const threshold = Math.max(0, G.week - 3);
+      for (const penny of pennies) {
+        if (pennyMarkCount(penny) < threshold && rng.random() < 0.15) {
+          addPennyMark(penny, randomBonusMark(rng, penny));
+        }
+      }
+    }
+
+    if (dollarTreeHas("dollarsOverPennies")) {
+      for (let index = 0; index < dollarCount; index += 1) {
+        const penny = pennies[Math.floor(rng.random() * pennies.length)];
+        addPennyMark(penny, randomBonusMark(rng, penny));
+      }
+    }
+
+    if (dollarTreeHas("georgeWashington")) {
+      for (const penny of pennies) {
+        for (let index = 0; index < dollarCount; index += 1) {
+          addPennyMark(penny, randomBonusMark(rng, penny));
+        }
+      }
+    }
+
+    if (dollarTreeHas("oopsAllSmudge")) {
+      for (const penny of pennies) {
+        if (!pennyHasMark(penny, ERROR_SMUDGE)) addPennyMark(penny, ERROR_SMUDGE, { first: true });
+        else {
+          const marks = pennyMarks(penny);
+          const at = marks.findIndex((mark) => mark.smudge);
+          if (at > 0) marks.unshift(marks.splice(at, 1)[0]);
+          penny.error = marks[0] || ERROR_NONE;
+        }
+      }
+    }
+
+    if (dollarTreeHas("raymondSmudge")) {
+      for (const penny of pennies) {
+        const special = pennyHasMark(penny, (mark) => mark.raymond || mark.smudge);
+        if (!special) continue;
+        const extraMarks = Math.floor(pennyMarkCount(penny) / 4);
+        if (!penny.fixedValue && !penny.isRed) {
+          const base = Number(penny.markBaseValue != null ? penny.markBaseValue : penny.value) || 1;
+          const boosted = Math.max(1, Math.round(base * 1.2));
+          if (pennyHasMark(penny, ERROR_SMUDGE)) penny.markBaseValue = boosted;
+          else penny.value = boosted;
+        }
+        for (let index = 0; index < extraMarks; index += 1) {
+          addPennyMark(penny, randomBonusMark(rng, penny));
+        }
+      }
+    }
+
+    return balanceSmudgeRoll(pennies);
   }
 
   function generateRoll(rollSeed, upgrades, packKey) {
     const size = (PACKS[packKey] || PACKS.standard).size;
     const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey));
-    if (packKey === "premium") return balancePremiumRoll(rollSeed, pennies);
-    if (packKey === "certified") return balanceCertifiedRoll(rollSeed, pennies);
-    if (packKey === "smudge") return balanceSmudgeRoll(pennies);
-    return pennies;
+    if (packKey === "premium") balancePremiumRoll(rollSeed, pennies);
+    if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    return applyDollarRollEffects(pennies, rollSeed);
   }
 
   // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
@@ -917,10 +1276,9 @@
     const pennies = Array.from({ length: size }, (_, i) =>
       generatePenny(rollSeed, i, upgrades, i === luckySlot, key)
     );
-    if (key === "premium") return balancePremiumRoll(rollSeed, pennies);
-    if (key === "certified") return balanceCertifiedRoll(rollSeed, pennies);
-    if (key === "smudge") return balanceSmudgeRoll(pennies);
-    return pennies;
+    if (key === "premium") balancePremiumRoll(rollSeed, pennies);
+    if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    return applyDollarRollEffects(pennies, rollSeed);
   }
 
   function certifiedRollTarget(rollSeed) {
@@ -983,7 +1341,7 @@
     const keys = [];
     for (const p of pennies) {
       byGrade[p.grade.name] = (byGrade[p.grade.name] || 0) + 1;
-      if (p.error.name !== "None") errors++;
+      if (pennyMarkCount(p) > 0) errors++;
       if (p.isKey) keys.push(p.year);
       total += p.collectedValue != null ? p.collectedValue : p.value;
       if (!best || (p.collectedValue ?? p.value) > (best.collectedValue ?? best.value)) best = p;
@@ -1031,6 +1389,16 @@
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
     achievements: {},
     stats: {},
+    charms: {},
+    dollars: [],
+    wallet: Array.from({ length: WALLET_SIZE }, () => null),
+    nextItemId: 1,
+    dollarTree: {},
+    gumballRolls: 0,
+    gumballHistory: [],
+    gumballLastResult: null,
+    dollarValueBonus: 1,
+    neverWorkLastGrant: { week: 0, day: 0 },
     supplyUpgrades: {},
     industryUpgrades: {},
     energyOverflow: 0,
@@ -1059,7 +1427,7 @@
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
     settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
-    weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 },
+    weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 },
     hype: 1,
     marketWeekStartHype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
@@ -1075,6 +1443,7 @@
   const rollRng = SeededRNG.stream("rolls");
   const marketRng = SeededRNG.stream("market");
   const pipeRng = SeededRNG.stream("pipes");
+  const itemRng = SeededRNG.stream("items");
 
   const saveApi = new SaveAPI({
     driver: createLocalStorageDriver(),
@@ -1115,6 +1484,16 @@
           contractStats: G.contractStats,
           achievements: G.achievements,
           stats: G.stats,
+          charms: G.charms,
+          dollars: G.dollars,
+          wallet: G.wallet,
+          nextItemId: G.nextItemId,
+          dollarTree: G.dollarTree,
+          gumballRolls: G.gumballRolls,
+          gumballHistory: G.gumballHistory,
+          gumballLastResult: G.gumballLastResult,
+          dollarValueBonus: G.dollarValueBonus,
+          neverWorkLastGrant: G.neverWorkLastGrant,
           supplyUpgrades: G.supplyUpgrades,
           industryUpgrades: G.industryUpgrades,
           energyOverflow: G.energyOverflow,
@@ -1176,8 +1555,22 @@
       rolls: Math.max(0, Math.floor(finiteNumber(source.rolls, 0))),
       keys: Math.max(0, Math.floor(finiteNumber(source.keys, 0))),
       errors: Math.max(0, Math.floor(finiteNumber(source.errors, 0))),
+      smudges: Math.max(0, Math.floor(finiteNumber(source.smudges, 0))),
       best: Math.max(0, Math.round(finiteNumber(source.best, 0))),
     };
+  }
+  function normalizeGumballHistory(value) {
+    if (!Array.isArray(value)) return [];
+    return value.map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const outcome = ["item", "bundle", "dollar", "nothing"].includes(entry.outcome) ? entry.outcome : "nothing";
+      return {
+        outcome,
+        label: String(entry.label || "Nothing"),
+        week: Math.max(1, Math.floor(Number(entry.week) || 1)),
+        day: Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(entry.day) || 1))),
+      };
+    }).filter(Boolean).slice(0, 10);
   }
   function normalizeContractReward(value) {
     const source = value && typeof value === "object" ? value : {};
@@ -1218,7 +1611,8 @@
   function normalizeSavedPenny(value, index) {
     if (!value || typeof value !== "object") return null;
     const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
-    const error = ERRORS.find((entry) => entry.name === (value.error && value.error.name)) || ERROR_NONE;
+    const marks = normalizePennyMarks(value.marks, value.error);
+    const error = marks[0] || ERROR_NONE;
     const authenticator = AUTHS.find((entry) => entry.name === (value.authenticator && value.authenticator.name)) || AUTHS[3];
     const pennyValue = Math.round(finiteNumber(value.collectedValue ?? value.value, 1));
     return Object.assign({}, value, {
@@ -1228,6 +1622,7 @@
       mint: String(value.mint || ""),
       grade: Object.assign({}, grade),
       error: Object.assign({}, error),
+      marks,
       authenticator: Object.assign({}, authenticator),
       marketDemand: Math.max(0, finiteNumber(value.marketDemand, 1)),
       rarityMod: Math.max(0, finiteNumber(value.rarityMod, 1)),
@@ -1239,6 +1634,7 @@
       isCopper: value.isCopper === true,
       isRed: value.isRed === true,
       fixedValue: value.fixedValue === true,
+      markBaseValue: value.markBaseValue == null ? undefined : Math.max(1, Math.round(finiteNumber(value.markBaseValue, pennyValue))),
     });
   }
 
@@ -1275,6 +1671,22 @@
       G.contractStats = normalizeContractStats(data.contractStats);
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
+      G.charms = normalizeCharms(data.charms);
+      G.dollars = normalizeDollars(data.dollars);
+      G.wallet = normalizeWallet(data.wallet, G.dollars);
+      const itemSuffix = G.dollars.reduce((max, dollar) => {
+        const match = /(?:^|-)\s*(\d+)$/.exec(dollar.id);
+        return Math.max(max, match ? Number(match[1]) + 1 : 1);
+      }, 1);
+      G.nextItemId = Math.max(itemSuffix, Math.floor(Number(data.nextItemId) || 1));
+      G.dollarTree = normalizeDollarTree(data.dollarTree);
+      G.gumballRolls = Math.max(0, Math.floor(Number(data.gumballRolls) || 0));
+      G.gumballHistory = normalizeGumballHistory(data.gumballHistory);
+      G.gumballLastResult = data.gumballLastResult && typeof data.gumballLastResult === "object"
+        ? normalizeGumballHistory([data.gumballLastResult])[0] || null
+        : G.gumballHistory[0] || null;
+      G.dollarValueBonus = Number(data.dollarValueBonus) === 1.5 ? 1.5 : 1;
+      G.neverWorkLastGrant = Object.assign({ week: 0, day: 0 }, data.neverWorkLastGrant || {});
       G.supplyUpgrades = normalizeSupplyUpgrades(data.supplyUpgrades);
       G.industryUpgrades = normalizeIndustryUpgrades(data.industryUpgrades);
       G.energyOverflow = Math.max(0, Math.floor(Number(data.energyOverflow) || 0));
@@ -2122,6 +2534,169 @@
     G.supplyUses = { cups: 0, glizzies: 0 };
     G.noEnergyCapToday = false;
   }
+
+  function nextDollarType() {
+    const keys = Object.keys(DOLLAR_DEFS);
+    return keys[Math.floor(itemRng.random() * keys.length)] || keys[0];
+  }
+  function rollDollarMarks() {
+    const roll = itemRng.random();
+    const count = roll < 0.25 ? 0 : roll < 0.85 ? 1 : 2;
+    const marks = [];
+    for (let index = 0; index < count; index += 1) {
+      const pool = bonusMarkPool();
+      const unused = pool.filter((mark) => !marks.some((owned) => owned.name === mark.name));
+      const choices = unused.length ? unused : pool;
+      const mark = choices[Math.floor(itemRng.random() * choices.length)];
+      if (mark) marks.push(Object.assign({}, mark));
+    }
+    return marks;
+  }
+  function createDollar(type = nextDollarType(), marks = null) {
+    const key = DOLLAR_DEFS[type] ? type : nextDollarType();
+    const id = `dollar-${Math.max(1, Math.floor(Number(G.nextItemId) || 1))}`;
+    G.nextItemId = Math.max(1, Math.floor(Number(G.nextItemId) || 1)) + 1;
+    return {
+      id,
+      type: key,
+      marks: marks == null ? rollDollarMarks() : normalizeDollarMarks(marks),
+      acquiredWeek: G.week,
+      acquiredDay: G.day,
+      value: 0,
+    };
+  }
+  function placeDollarInWallet(id, slot) {
+    G.dollars = normalizeDollars(G.dollars);
+    G.wallet = normalizeWallet(G.wallet, G.dollars);
+    const dollarId = String(id || "");
+    const index = Math.max(0, Math.min(WALLET_SIZE - 1, Math.floor(Number(slot) || 0)));
+    if (!G.dollars.some((dollar) => dollar.id === dollarId)) return false;
+    G.wallet = G.wallet.map((current) => current === dollarId ? null : current);
+    G.wallet[index] = dollarId;
+    scheduleSave();
+    return true;
+  }
+  function removeDollarFromWallet(slot) {
+    G.wallet = normalizeWallet(G.wallet, G.dollars);
+    const index = Math.max(0, Math.min(WALLET_SIZE - 1, Math.floor(Number(slot) || 0)));
+    if (!G.wallet[index]) return false;
+    G.wallet[index] = null;
+    scheduleSave();
+    return true;
+  }
+  function grantDollar(type, marks = null) {
+    G.dollars = normalizeDollars(G.dollars);
+    G.wallet = normalizeWallet(G.wallet, G.dollars);
+    const dollar = createDollar(type, marks);
+    G.dollars.push(dollar);
+    const empty = G.wallet.findIndex((id) => !id);
+    if (empty >= 0) G.wallet[empty] = dollar.id;
+    return dollar;
+  }
+  function grantCharm(key) {
+    if (!CHARM_DEFS[key]) return 0;
+    G.charms = normalizeCharms(G.charms);
+    G.charms[key] += 1;
+    return G.charms[key];
+  }
+  function gumballOdds() {
+    const rain = Math.min(5, dollarTreeLevel("makeItRain"));
+    return {
+      item: 0.50 - rain * 0.05,
+      bundle: 0.20,
+      dollar: 0.20 + rain * 0.05,
+      nothing: 0.10,
+    };
+  }
+  function gumballOutcomeForRoll(value) {
+    const roll = Math.max(0, Math.min(0.999999999, Number(value) || 0));
+    const odds = gumballOdds();
+    if (roll < odds.item) return "item";
+    if (roll < odds.item + odds.bundle) return "bundle";
+    if (roll < odds.item + odds.bundle + odds.dollar) return "dollar";
+    return "nothing";
+  }
+  function grantGumballPackBundle() {
+    const pool = Object.keys(PACKS).filter((key) => packCurrency(key) === "cash" && packUnlocked(key));
+    const choices = pool.length ? pool : ["standard"];
+    const granted = [];
+    for (let index = 0; index < GUMBALL_PACK_BUNDLE_SIZE; index += 1) {
+      const key = choices[Math.floor(itemRng.random() * choices.length)] || "standard";
+      G.packs[key] = (G.packs[key] || 0) + 1;
+      granted.push(key);
+    }
+    return granted;
+  }
+  function rollGumball(forcedRoll) {
+    if (G.packMasteryPoints < GUMBALL_COST_MP) return null;
+    G.packMasteryPoints -= GUMBALL_COST_MP;
+    G.gumballRolls = Math.max(0, Math.floor(Number(G.gumballRolls) || 0)) + 1;
+    const outcome = gumballOutcomeForRoll(forcedRoll == null ? itemRng.random() : forcedRoll);
+    let label = "Nothing. The machine keeps the MP.";
+    if (outcome === "item") {
+      const keys = Object.keys(CHARM_DEFS);
+      const key = keys[Math.floor(itemRng.random() * keys.length)] || keys[0];
+      const count = grantCharm(key);
+      label = `${CHARM_DEFS[key].name}${count > 1 ? ` ×${count}` : ""}`;
+    } else if (outcome === "bundle") {
+      const packs = grantGumballPackBundle();
+      const counts = packs.reduce((out, key) => Object.assign(out, { [key]: (out[key] || 0) + 1 }), {});
+      label = Object.entries(counts).map(([key, count]) => `${PACKS[key].name} ×${count}`).join(" · ");
+    } else if (outcome === "dollar") {
+      const dollar = grantDollar();
+      label = `${DOLLAR_DEFS[dollar.type].name}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
+    }
+    const result = { outcome, label, week: G.week, day: G.day };
+    G.gumballLastResult = result;
+    G.gumballHistory = normalizeGumballHistory([result, ...normalizeGumballHistory(G.gumballHistory)]);
+    play(outcome === "nothing" ? "thud" : outcome === "dollar" ? "jackpot" : "win");
+    if (outcome !== "nothing") moneyBurst();
+    toast(`Gumball: ${label}`);
+    scheduleSave();
+    refreshAll();
+    return result;
+  }
+  function buyDollarTreeUpgrade(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def) return false;
+    G.dollarTree = normalizeDollarTree(G.dollarTree);
+    const level = dollarTreeLevel(key);
+    if ((def.max && level >= def.max) || !dollarTreeUnlocked(key)) return false;
+    const cost = dollarTreeCost(key);
+    if (G.packMasteryPoints < cost) return false;
+    G.packMasteryPoints -= cost;
+    G.dollarTree[key] = level + 1;
+    if (key === "neverWorkAgain") {
+      // The current week's goal was priced from its starting cash already.
+      // Discount that established number instead of recalculating from whatever
+      // cash happens to be in the wallet at the moment this node is bought.
+      G.weeklyGoal = Math.max(1, Math.round(weeklyRent() * 0.95));
+      processDollarTreeDaily();
+    }
+    play("buy");
+    toast(`${def.name}${def.max === 1 ? " unlocked" : ` stack ${level + 1}`}.`);
+    scheduleSave();
+    refreshAll();
+    return true;
+  }
+  function processDollarTreeDaily() {
+    if (!dollarTreeHas("neverWorkAgain") || isToday(G.neverWorkLastGrant)) return false;
+    G.neverWorkLastGrant = { week: G.week, day: G.day };
+    G.packs.bankbox = (G.packs.bankbox || 0) + 5;
+    toast(`${icon("briefcase")} NEVER WORK AGAIN: five free CEO packs arrived.`, { html: true });
+    return true;
+  }
+  function packBuyingLocked() {
+    return dollarTreeHas("neverWorkAgain");
+  }
+  function applyPrincessDollarAuto(pennies, rollSeed) {
+    if (!hasWalletDollar("princess") || !Array.isArray(pennies) || !pennies.length) return false;
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("princess-dollar-auto"));
+    const penny = pennies[Math.floor(rng.random() * pennies.length)];
+    const added = addPennyMark(penny, randomBonusMark(rng, penny));
+    if (added) balanceSmudgeRoll(pennies);
+    return added;
+  }
   function normalizeDraftOffers(value) {
     return Array.isArray(value) ? [...new Set(value.filter((key) => COPPER_DRAFT_DEFS[key]))].slice(0, 3) : [];
   }
@@ -2191,9 +2766,9 @@
       bestGrade: old.bestGrade && oldGrade >= 0 && oldGrade <= newGrade ? old.bestGrade : penny.grade.name,
       bestValue: Math.max(Number(old.bestValue) || 0, penny.collectedValue || penny.value || 0),
       sourcePack: old.sourcePack || penny.sourcePack || "standard",
-      error: penny.error && penny.error.name || "None",
+      error: markNames(penny).join(", ") || "None",
       count: Math.max(0, Number(old.count) || 0) + 1,
-      lore: old.lore || (penny.isRed ? "Raymond refuses to explain why it is warm." : penny.isKey ? "A date Raymond circles in every auction catalog." : penny.error && penny.error.name !== "None" ? "The Mint calls it damage. Raymond calls it inventory." : "One cent, several opinions, no guarantees."),
+      lore: old.lore || (penny.isRed ? "Raymond refuses to explain why it is warm." : penny.isKey ? "A date Raymond circles in every auction catalog." : pennyMarkCount(penny) ? "The Mint calls it damage. Raymond calls it inventory." : "One cent, several opinions, no guarantees."),
     };
     for (const specimen of PEDIA_CATALOG) {
       if (specimen.match(penny)) G.pennypedia.catalog[specimen.id] = true;
@@ -2244,7 +2819,7 @@
       p.year || "",
       p.mint || "P",
       p.grade && p.grade.name || "",
-      p.error && p.error.name || "",
+      markNames(p).join("+") || "",
       p.authenticator && p.authenticator.name || "",
       p.isKey ? "key" : "common",
       p.isRed ? "red" : "normal",
@@ -2316,9 +2891,9 @@
     if (match.red && !p.isRed) return false;
     if (match.key && !p.isKey) return false;
     if (match.redOrKey && !p.isRed && !p.isKey) return false;
-    if (match.error && (!p.error || p.error.name === "None")) return false;
-    if (match.goodError && (!p.error || p.error.name === "None" || p.error.bad)) return false;
-    if (match.rareError && (!p.error || !p.error.rare)) return false;
+    if (match.error && pennyMarkCount(p) === 0) return false;
+    if (match.goodError && !pennyMarks(p).some((mark) => !mark.bad)) return false;
+    if (match.rareError && !pennyMarks(p).some((mark) => mark.rare)) return false;
     if (match.grade && (!p.grade || p.grade.name !== match.grade)) return false;
     if (match.minGradeIndex != null) {
       const idx = GRADES.findIndex((g) => g.name === (p.grade && p.grade.name));
@@ -2512,8 +3087,20 @@
     const debtSafe = packMasteryUpgradeHas("redGoalRisk") && G.debt <= 0 ? 0.10 : 0;
     return (1 + Math.min(0.35, red * 0.002) + Math.min(0.35, Math.log1p(red) * 0.025) + debtSafe) * redPackValueMult();
   }
+  function dollarPennyValueMultiplier(penny) {
+    let mult = Number(G.dollarValueBonus) === 1.5 ? 1.5 : 1;
+    if (hasWalletDollar("smudgeDollar") && penny && penny.isCopper) {
+      mult *= 1 + Math.max(0, Number(G.weekStats && G.weekStats.smudges) || 0) * 0.01;
+    }
+    if (dollarTreeHas("neverWorkAgain") && penny && penny.sourcePack === "bankbox") mult *= 3;
+    return mult;
+  }
   function finalPennyValue(penny) {
-    if (penny.fixedValue) return redPackDollarAdjust(Number(penny.value) || 0);
+    if (penny.fixedValue) {
+      const base = Number(penny.value) || 0;
+      const dollarAdjusted = base > 0 ? Math.round(base * dollarPennyValueMultiplier(penny)) : base;
+      return redPackDollarAdjust(dollarAdjusted);
+    }
     const season = currentSeason();
     const albums = albumBonuses();
     let mult = G.hype * redPennyValueMult() * season.value;
@@ -2521,16 +3108,17 @@
     if (!penny.isCopper && season.zincValue) mult *= season.zincValue;
     if (season.rawPenalty && penny.authenticator && penny.authenticator.name === "Raw / Unverified") mult *= season.rawPenalty;
     if (season.authBonus && penny.authenticator && penny.authenticator.name !== "Raw / Unverified") mult *= season.authBonus;
-    if (penny.error && penny.error.name !== "None") mult *= 1 + (albums.errorValue || 0);
-    if (penny.error && penny.error.name !== "None") mult *= 1 + runTermTotal("errorValue", 0);
+    if (pennyMarkCount(penny) > 0) mult *= 1 + (albums.errorValue || 0);
+    if (pennyMarkCount(penny) > 0) mult *= 1 + runTermTotal("errorValue", 0);
     mult *= penny.isCopper ? runTermTotal("copperValue", 1) : runTermTotal("zincValue", 1);
     const isRaw = penny.authenticator && penny.authenticator.name === "Raw / Unverified";
     mult *= isRaw ? runTermTotal("rawValue", 1) : runTermTotal("authValue", 1);
     if (isRaw) mult *= 1 + runPerkTotal("rawValue");
-    if (penny.error && penny.error.name !== "None") mult *= 1 + runPerkTotal("errorValue");
+    if (pennyMarkCount(penny) > 0) mult *= 1 + runPerkTotal("errorValue");
     mult *= 1 + runPerkTotal("value");
     const masteryPower = 1 + runPerkTotal("masteryPower");
     mult *= 1 + packMasteryLevel(penny.sourcePack || "standard") * 0.025 * masteryPower;
+    mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
   // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
@@ -2543,7 +3131,8 @@
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
     const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
-    return Math.max(1, Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost));
+    const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
+    return Math.max(1, Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -2595,7 +3184,10 @@
     const max = currentEnergyMax();
     const n = Number(value);
     const raw = Number.isFinite(n) ? n : max;
-    const cap = G.noEnergyCapToday ? Math.max(max, raw) : max;
+    // Carried energy may start a day above the normal cap. It can be spent, but
+    // it cannot be topped up further unless today's normal no-cap effect is on.
+    const carriedCap = hasCharm("energyCharm") && Number(G.energy) > max ? Number(G.energy) : max;
+    const cap = G.noEnergyCapToday ? Math.max(max, raw) : carriedCap;
     // SUPER ENERGY MAN feeds on the energy this clamp is about to throw away.
     // Banking it here catches every source: drinks, glizzies, coffee, beer.
     if (industryUpgradeHas("superEnergyMan") && raw > cap) {
@@ -2603,8 +3195,15 @@
     }
     return Math.max(0, Math.min(raw, cap));
   }
-  function refillEnergy() {
-    G.energy = currentEnergyMax();
+  function energyCharmCarryover(value = G.energy) {
+    if (!hasCharm("energyCharm")) return 0;
+    return Math.max(0, Math.floor((Number(value) - currentEnergyMax()) * ENERGY_CHARM_CARRY_RATE));
+  }
+  function refillEnergy(carryover = 0) {
+    G.energy = currentEnergyMax() + Math.max(0, Math.floor(Number(carryover) || 0));
+  }
+  function setNextDayDollarBonus(endedWithFullEnergy) {
+    G.dollarValueBonus = hasWalletDollar("allWork") && endedWithFullEnergy ? 1.5 : 1;
   }
   function redPackAvailable() {
     const last = G.redPackLastBought || { week: 0, day: 0 };
@@ -2836,6 +3435,7 @@
   const overlayRoot = document.getElementById("overlay-root");
 
   const TABS = ["OPEN PACKS", "TREE", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
+  TABS.splice(3, 0, "ITEMS");
   const tabState = (label) => label === "OPEN PACKS" ? "counter" : label === "TREE" ? "run" : label.toLowerCase();
   const tabIsActive = (state) => gsm.is(state) || (state === "counter" && gsm.is("open"));
   const MENU_TRANSLATIONS = {
@@ -2985,6 +3585,7 @@
       </div>
       ${G.crewUnlocked ? `<div class="chip">${icon("pipe")} Pipes: ${G.pipes}</div>` : ""}
       ${G.crewUnlocked ? `<div class="chip">Crew: ${G.pennyWorkers.length}</div>` : ""}
+      ${G.dollars.length ? `<div class="chip chip-dollars" title="Dollars owned; place up to six in the Items wallet">$ Bills: ${G.dollars.length}<span class="chip-sep"></span>${walletDollarCount()}/${WALLET_SIZE} active</div>` : ""}
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);
   }
@@ -2997,7 +3598,8 @@
       if (t === "CREW" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
       const state = tabState(t);
-      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})` : t;
+      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})`
+        : t === "ITEMS" && G.dollars.length ? `ITEMS (${G.dollars.length})` : t;
       b.type = "button";
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", tabIsActive(state) ? "true" : "false");
@@ -3179,6 +3781,7 @@
     ["supplies", "SUPPLY TREE"],
     ["mastery", "PACK TREE"],
     ["red", "RED PENNIES"],
+    ["dollars", "DOLLAR TREE"],
     ["market", "MARKET"],
     ["industry", "INDUSTRY"],
     ["clauses", "RUN CLAUSES"],
@@ -3207,6 +3810,8 @@
         if (masteryButton) buyPackMasteryUpgrade(masteryButton.dataset.masteryUpgrade);
         const industryButton = event.target.closest("[data-industry-upgrade]");
         if (industryButton) buyIndustryUpgrade(industryButton.dataset.industryUpgrade);
+        const dollarButton = event.target.closest("[data-dollar-upgrade]");
+        if (dollarButton) buyDollarTreeUpgrade(dollarButton.dataset.dollarUpgrade);
       });
       return s;
     },
@@ -3228,6 +3833,7 @@
       supplies: Object.values(normalizeSupplyUpgrades(G.supplyUpgrades)).filter((level) => level > 0).length,
       mastery: ownedInBranches(["automation"]),
       red: ownedInBranches(["red"]),
+      dollars: Object.values(normalizeDollarTree(G.dollarTree)).filter((level) => level > 0).length,
       market: ownedInBranches(["market"]),
       industry: Object.values(normalizeIndustryUpgrades(G.industryUpgrades)).filter((level) => level > 0).length,
       clauses: activeRunTerms().length,
@@ -3237,6 +3843,7 @@
     if (treeCategory === "supplies") renderSupplyTree(panel);
     else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation"]);
     else if (treeCategory === "red") renderMasteryTree(panel, ["red"], ["PERMANENT BRANCH", "RED PENNY TREE", "Expensive, and paid in red pennies. Grows red value and red supply until Raymond stops pretending this is a normal tree."]);
+    else if (treeCategory === "dollars") renderDollarTree(panel);
     else if (treeCategory === "market") renderMasteryTree(panel, ["market"], ["PERMANENT BRANCH", "MARKET MANIPULATION TREE", "Press releases, coffee leverage, the copper desk, and the glizzy economics that follow."]);
     else if (treeCategory === "industry") renderIndustryTree(panel);
     else if (treeCategory === "clauses") renderClauseTree(panel);
@@ -3297,6 +3904,38 @@
       </div>
       <div class="industry-tree-map" data-tree-connections>${nodes}</div>`;
     drawTreeConnections(root);
+  }
+
+  function dollarChoiceName(key) {
+    const def = DOLLAR_TREE_DEFS[key];
+    if (!def || !def.choiceGroup) return "";
+    const picked = Object.keys(DOLLAR_TREE_DEFS).find((candidate) => candidate !== key && DOLLAR_TREE_DEFS[candidate].choiceGroup === def.choiceGroup && dollarTreeHas(candidate));
+    return picked ? DOLLAR_TREE_DEFS[picked].name : "";
+  }
+
+  function renderDollarTree(root) {
+    G.dollarTree = normalizeDollarTree(G.dollarTree);
+    const renderNode = (key) => {
+      const def = DOLLAR_TREE_DEFS[key];
+      const level = dollarTreeLevel(key);
+      const blockedBy = dollarChoiceName(key);
+      const requirementsMet = dollarTreeUnlocked(key);
+      const maxed = !!def.max && level >= def.max;
+      const state = level ? "owned" : requirementsMet ? "available" : "locked";
+      const cost = dollarTreeCost(key);
+      let copy = def.desc;
+      if (blockedBy) copy = `OR choice locked by ${blockedBy}.`;
+      else if (def.requiresAny && !def.requiresAny.some(dollarTreeHas)) copy = `Requires either ${def.requiresAny.map((needed) => DOLLAR_TREE_DEFS[needed].name).join(" or ")}. ${copy}`;
+      if (def.quote) copy = `“${def.quote}” — ${copy}`;
+      const label = maxed ? (def.max > 1 ? "MAX 5" : "OWNED") : `${cost} MP`;
+      const action = `<button data-dollar-upgrade="${key}" ${maxed || !requirementsMet || G.packMasteryPoints < cost ? "disabled" : ""}>${label}</button>`;
+      return treeNode(state, `BRANCH ${def.branch}${def.choiceGroup ? " · OR" : ""}`, `${def.name}${level ? ` [${level}${def.max > 1 ? `/${def.max}` : ""}]` : ""}`, copy, action, `data-dollar-tree-node="${key}"`);
+    };
+    const odds = gumballOdds();
+    root.innerHTML = `${treeHeader("PERMANENT BRANCH", "DOLLAR TREE", "OR nodes are irreversible choices. Dollar effects count the six bills placed in your Items wallet.", `${G.packMasteryPoints} MP`)}
+      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><b>SIX-SLOT WALLET</b><span>${G.dollars.length} owned · ${walletDollarCount()} active · Gumball Dollar chance ${Math.round(odds.dollar * 100)}%</span></div>
+      <section class="dollar-tree-section pixel-border"><header><span>BRANCH A · PICK ONE</span><b>ACQUISITION OR MARKS</b></header><div class="dollar-tree-choice">${renderNode("makeItRain")}${renderNode("dollarsOverPennies")}</div></section>
+      <section class="dollar-tree-section pixel-border"><header><span>BRANCH B · PICK ONE</span><b>THE SPECIALISTS OR RETIREMENT</b></header><div class="dollar-tree-choice">${renderNode("raymondSmudge")}${renderNode("neverWorkAgain")}</div><div class="dollar-tree-tier-label">BRANCH B.1 · PICK ONE CAPSTONE</div><div class="dollar-tree-choice capstone">${renderNode("georgeWashington")}${renderNode("oopsAllSmudge")}</div></section>`;
   }
 
   // Tier codes carry the tree's shape: the letter is the lane (A/B/C run in
@@ -3456,8 +4095,8 @@
   const TUTORIAL_STEPS = [
     [`${icon("bear")} RAYMOND'S COPPER PLAY`, "The government stopped printing pennies, so Raymond is obsessed with copper cents. Banks still hand them out at face value. Old copper can sell for more than one cent."],
     [`${icon("pack")} BANK ROLLS`, `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}${icon("energy")}</b>. Other roll types show their own energy cost. When you're out of energy, END DAY and start fresh.`],
-    [`${icon("penny")} READING PENNIES`, "Every penny has a Year, Grade, Error, Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
-    [`${icon("cash")} COPPER SPREAD`, "You pay the bank one cent per penny. Raymond sells the copper, key dates, errors, and hype for more. Bad rolls can flop; hot copper turns trash into margin."],
+    [`${icon("penny")} READING PENNIES`, "Every penny has a Year, Grade, one or more Marks, an Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
+    [`${icon("cash")} COPPER SPREAD`, "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Bad rolls can flop; hot copper turns trash into margin."],
     [`${icon("house")} RAYMOND'S GOAL`, `Raymond sets a weekly copper haul goal, then takes his cut at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}.`],
     [`${icon("redpenny2")} RED PENNIES`, "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond says he can't take these. Mostly."],
   ];
@@ -3579,14 +4218,17 @@
       ? "FREE SAMPLE — ONE PER RUN, YOURS FOR UNLOCKING THIS PACK"
       : !unlocked ? `LOCKED — ${escapeHtml(packLockLabel(selPack))}` : "";
     lock.style.display = sample || !unlocked ? "" : "none";
-    const canBuy = unlocked && affordable && packAvailable;
+    const buyingLocked = packBuyingLocked();
+    const canBuy = unlocked && affordable && packAvailable && !buyingLocked;
     buy.innerHTML = sample
       ? `${icon("pack")} CLAIM FREE SAMPLE`
+      : buyingLocked ? "BUYING LOCKED — NEVER WORK AGAIN"
       : !unlocked ? "LOCKED"
       : selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}`
       : `BUY — ${priceLabel}`;
     buy.disabled = !sample && !canBuy;
-    buy.title = !sample && !unlocked ? packLockLabel(selPack) : "";
+    buy.title = !sample && buyingLocked ? "NEVER WORK AGAIN permanently locked pack buying. Free packs can still be opened."
+      : !sample && !unlocked ? packLockLabel(selPack) : "";
     buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
     buy.style.color = (sample || canBuy) ? "white" : "";
     const crack = el.querySelector("#btn-crack");
@@ -3601,7 +4243,7 @@
     crack.style.opacity = tooTired ? "0.85" : "1";
     const buyBox = el.querySelector("#btn-buy-box");
     const bulkQty = boxBulkSize();
-    const canBox = bulkQty > 0 && unlocked && !sample && packCurrency(selPack) === "cash";
+    const canBox = bulkQty > 0 && unlocked && !sample && !buyingLocked && packCurrency(selPack) === "cash";
     buyBox.style.display = canBox ? "" : "none";
     if (canBox) {
       const bulkPrice = boxBulkCost(selPack, bulkQty);
@@ -3610,7 +4252,7 @@
       buyBox.title = `${Math.round(BOX_BULK_DISCOUNT * 100)}% off vs ${fmt$(packCost(selPack) * bulkQty)}`;
     }
     const god = el.querySelector("#btn-copper-god");
-    god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && packCurrency(selPack) === "cash" ? "" : "none";
+    god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash" ? "" : "none";
     god.disabled = G.energy < packEnergyCost(selPack) || G.cash < cost;
     // Nudge the player toward END DAY whenever nothing they own is crackable OR
     // the selected pack is too pricey in energy to crack right now.
@@ -3684,7 +4326,7 @@
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">COIN ERROR</div>
+                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">COIN MARKS</div>
                       <div id="p-error" style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;"></div>
                     </div>
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
@@ -3706,6 +4348,7 @@
                       <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
                     </div>
                     <div style="display:flex;gap:0.5rem;">
+                      <button id="btn-princess-mark" style="display:none;background:#ff8fcb;color:#1a0f08;">PRINCESS MARK</button>
                       <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">Next ▶</button>
                       <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
                       <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
@@ -3720,6 +4363,7 @@
       s.el.querySelector("#btn-go-counter").addEventListener("click", () => gsm.setState("counter"));
       s.el.querySelector("#btn-keep").addEventListener("click", keepCurrent);
       s.el.querySelector("#btn-collect-all").addEventListener("click", collectAllAndContinue);
+      s.el.querySelector("#btn-princess-mark").addEventListener("click", showPrincessMarkPicker);
       // Collect the rest of the roll, skip the summary modal entirely, end the day.
       s.el.querySelector("#btn-open-endday").addEventListener("click", () => {
         if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false);
@@ -3806,6 +4450,40 @@
     renderCurrentPenny();
   }
 
+  function usePrincessDollarMark(markValue) {
+    const roll = G.openRoll;
+    if (!roll || roll.phase !== "reveal" || !G.current || roll.princessUsed || !hasWalletDollar("princess")) return false;
+    if (!addPennyMark(G.current, markValue)) return false;
+    roll.princessUsed = true;
+    balanceSmudgeRoll(roll.pennies);
+    play("win");
+    toast(`Princess Dollar added ${markDefinition(markValue).name}.`);
+    scheduleSave();
+    renderCurrentPenny();
+    return true;
+  }
+
+  function showPrincessMarkPicker() {
+    const roll = G.openRoll;
+    if (!roll || roll.princessUsed || !G.current || !hasWalletDollar("princess")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap princess-mark-modal";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border princess-mark-picker">
+        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE ONE FREE MARK</h2></div><button data-princess-close>×</button></div>
+        <p>This mark goes on the penny currently on Raymond's table. One choice per pack.</p>
+        <div class="princess-mark-grid">${bonusMarkPool().map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    wrap.querySelector("[data-princess-close]").addEventListener("click", () => wrap.remove());
+    wrap.addEventListener("click", (event) => {
+      if (event.target === wrap) { wrap.remove(); return; }
+      const button = event.target.closest("[data-princess-mark]");
+      if (!button) return;
+      if (usePrincessDollarMark(button.dataset.princessMark)) wrap.remove();
+    });
+  }
+
   function renderCurrentPenny() {
     const p = G.current, roll = G.openRoll;
     if (!p || !roll) return;
@@ -3845,9 +4523,10 @@
     el.querySelector("#p-gradename").textContent = p.grade.name;
     el.querySelector("#p-gradeflavor").textContent = p.grade.flavor;
     const err = el.querySelector("#p-error");
-    err.textContent = `${p.error.name} ${p.error.bonus !== 1 ? `(${p.error.bonus}x)` : ""}`;
-    err.style.color = p.error.bad ? "#a05a00" : p.error.rare ? "#7a00ff" : "#1a0f08";
-    err.style.animation = (p.error.name !== "None" && !p.error.bad) ? "glitch 0.4s steps(2) infinite" : "";
+    const marks = pennyMarks(p);
+    err.textContent = marks.length ? marks.map((mark) => `${mark.name}${mark.bonus !== 1 ? ` (${mark.bonus}x)` : ""}`).join(" · ") : "None";
+    err.style.color = marks.some((mark) => mark.bad) ? "#a05a00" : marks.some((mark) => mark.rare) ? "#7a00ff" : "#1a0f08";
+    err.style.animation = (marks.length && marks.some((mark) => !mark.bad)) ? "glitch 0.4s steps(2) infinite" : "";
     el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
     el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${redPennyValueMult().toFixed(2)}x`;
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
@@ -3878,6 +4557,12 @@
     })(t0);
 
     el.querySelector("#btn-keep").disabled = false;
+    const princess = el.querySelector("#btn-princess-mark");
+    if (princess) {
+      const available = hasWalletDollar("princess") && !roll.princessUsed;
+      princess.style.display = available ? "inline-block" : "none";
+      princess.disabled = !available;
+    }
     // When the player is out of energy to crack any owned pack, surface an END DAY
     // button on the card itself (to the right of collect) instead of routing them
     // through the TOO TIRED modal afterward. Collecting the current roll stays
@@ -3897,7 +4582,7 @@
     for (const g of GRADES) {
       if (b.byGrade[g.name]) parts.push(`<span class="t" style="border-color:${g.color}">${g.name === "GOD DAMN IT GOD DAMN IT" ? "CURSED" : g.name.toUpperCase()} ×${b.byGrade[g.name]}</span>`);
     }
-    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">COIN ERRORS ×${b.errors}</span>`);
+    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">MARKED PENNIES ×${b.errors}</span>`);
     if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">KEYS ×${b.keys.length}</span>`);
     box.innerHTML = parts.join("");
   }
@@ -3923,7 +4608,8 @@
       track("first_big_find", { cents: v, year: p.year || "", key: !!p.isKey, red: !!p.isRed });
     }
     G.totalOpened += 1;
-    if (p.error && (p.error.name === "Mystery Goo" || p.error.name === "Zinc Bubbles")) {
+    const foundSmudge = pennyHasMark(p, ERROR_SMUDGE);
+    if (foundSmudge) {
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
     if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
@@ -3943,7 +4629,8 @@
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
     if (p.isKey) G.weekStats.keys += 1;
-    if (p.error.name !== "None") G.weekStats.errors += 1;
+    if (pennyMarkCount(p) > 0) G.weekStats.errors += 1;
+    if (foundSmudge) G.weekStats.smudges = Math.max(0, Number(G.weekStats.smudges) || 0) + 1;
     if (v > G.weekStats.best) G.weekStats.best = v;
     if (G.crewUnlocked && pipeRng.random() < PIPE_FIND_CHANCE * (p.isCopper ? 1.35 : 1) * (p.isKey ? 2 : 1)) {
       G.pipes += 1;
@@ -4033,7 +4720,7 @@
         <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
         <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
         <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
-          Errors found: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+          Marked pennies: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
         ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
@@ -4094,6 +4781,10 @@
       renderTopbar(); renderCounter(); scheduleSave();
       return;
     }
+    if (packBuyingLocked()) {
+      toast("NEVER WORK AGAIN locked pack buying forever. Free packs still arrive.");
+      return;
+    }
     if (key === "red" && !redPackAvailable()) {
       toast(`${icon("redpenny2")} Red Pack is ${escapeHtml(redPackLimitLabel())}; ${escapeHtml(redPackCooldownLabel())}.`, { html: true });
       return;
@@ -4126,6 +4817,7 @@
     const pk = PACKS[key];
     const qty = boxBulkSize();
     if (!pk || !qty) return;
+    if (packBuyingLocked()) { toast("NEVER WORK AGAIN locked pack buying forever."); return; }
     // Bulk buying is a cash-counter convenience; sample claims, red-penny packs
     // and the red cooldown all keep their one-at-a-time rules.
     if (!packUnlocked(key) || packCurrency(key) !== "cash") {
@@ -4182,7 +4874,9 @@
       G.stats.packTypesOpenedThisRun[key] = true;
       recordPackOpen(key, false);
       const seed = rollRng.int(1, 2 ** 31 - 1);
-      for (const penny of generateRoll(seed, G.upgrades, key)) total += collectPenny(penny, batch).value;
+      const pennies = generateRoll(seed, G.upgrades, key);
+      applyPrincessDollarAuto(pennies, seed);
+      for (const penny of pennies) total += collectPenny(penny, batch).value;
     }
     // Apply collection-wide work once per batch. Reversing preserves the same
     // newest-first order produced by repeated unshift calls in manual opening.
@@ -4204,6 +4898,7 @@
 
   function copperGodOpen(key) {
     const pk = PACKS[key];
+    if (packBuyingLocked()) return;
     if (!pk || packCurrency(key) !== "cash" || !packUnlocked(key)) return;
     if (G.openRoll && G.openRoll.phase !== "done") return;
     const cost = packCost(key);
@@ -4248,7 +4943,7 @@
         grantAndOpen(pick, anyStacks * (PACK_MASTERY_UPGRADES.anyPackOpen.freeRandomPerStack || 0));
       }
     }
-    if (packMasteryUpgradeLevel("amazon") <= 0) return;
+    if (packMasteryUpgradeLevel("amazon") <= 0 || packBuyingLocked()) return;
     for (const key of Object.keys(PACKS)) {
       const pk = PACKS[key];
       if (packCurrency(key) !== "cash" || !packUnlocked(key) || G.energy < packEnergyCost(key)) continue;
@@ -4289,7 +4984,7 @@
         ? generateWelcomeRoll(seed, G.upgrades, key)
         : generateRoll(seed, G.upgrades, key),
       index: 0, collected: [], collectedCents: 0,
-      phase: "crack",
+      phase: "crack", princessUsed: false,
     };
     play("buy");
     if (saved) toast(`${icon("pack")} RUBBER BANDS held — free ${escapeHtml(pk.name)} pack.`, { html: true });
@@ -4324,7 +5019,11 @@
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
     if (p.isKey) G.weekStats.keys += 1;
-    if (p.error.name !== "None") G.weekStats.errors += 1;
+    if (pennyMarkCount(p) > 0) G.weekStats.errors += 1;
+    if (pennyHasMark(p, ERROR_SMUDGE)) {
+      G.weekStats.smudges = Math.max(0, Number(G.weekStats.smudges) || 0) + 1;
+      G.smudgeLastSeen = { week: G.week, day: G.day };
+    }
     if (v > G.weekStats.best) G.weekStats.best = v;
     if (pipeRng.random() < (up.pipeBonus || 0) * (p.isCopper ? 1.35 : 1)) G.pipes += 1;
     G.collection.unshift(kept);
@@ -4339,6 +5038,7 @@
 
   function processPennyCrew() {
     if (!G.crewUnlocked || !G.pennyWorkers.length) return null;
+    if (packBuyingLocked()) return null;
     // Apes strong together: pool budgets before anyone shops, so the evening's
     // packs get bought instead of stranded in one monkey's pocket.
     balanceCrewBudgets();
@@ -4360,7 +5060,9 @@
       G.weekStats.rolls += 1;
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
-      for (const penny of generateRoll(seed, effectiveWorkerUpgrades(worker), worker.packKey)) {
+      const pennies = generateRoll(seed, effectiveWorkerUpgrades(worker), worker.packKey);
+      applyPrincessDollarAuto(pennies, seed);
+      for (const penny of pennies) {
         const kept = collectWorkerPenny(penny, worker);
         report.opened += 1;
         report.earned += kept.value;
@@ -4441,7 +5143,7 @@
     panel.innerHTML = `<div id="col-filters" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div><div id="col-grid" class="cards-3d"></div>`;
     const filtered = G.collection.filter((p) => {
       if (G.filter === "KEY") return p.isKey;
-      if (G.filter === "ERROR") return p.error.name !== "None";
+      if (G.filter === "ERROR") return pennyMarkCount(p) > 0;
       if (G.filter === "MINT") return p.grade.name === "Mint";
       return true;
     });
@@ -4485,7 +5187,7 @@
           ${dupes > 1 ? `<span style="position:absolute;right:0.25rem;bottom:0;font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.25rem;">×${dupes}</span>` : ""}
         </div>
         <div style="font-family:'Press Start 2P';font-size:0.5625rem;text-align:center;">${fmt$(p.value)}</div>
-        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.error.name !== "None" ? p.error.name : p.grade.name)}</div>`;
+        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pennyMarkCount(p) ? markNames(p).join(" · ") : p.grade.name)}</div>`;
       attachTilt(card, 16, 12);
       card.addEventListener("click", () => showPennyDetail(p));
       grid.appendChild(card);
@@ -4553,7 +5255,7 @@
           <div class="penny-circle" style="width:6.875rem;height:6.875rem;">${escapeHtml(p.year)}</div>
           <div style="flex:1;min-width:12.5rem;font-family:'VT323';font-size:1.125rem;color:#1a0f08;">
             <div>Grade: <b>${escapeHtml(p.grade.name)}</b> (${p.grade.mult}x) — ${escapeHtml(p.grade.flavor)}</div>
-            <div>Error: <b>${escapeHtml(p.error.name)}</b> (${p.error.bonus}x)</div>
+            <div>Marks: <b>${escapeHtml(markNames(p).join(", ") || "None")}</b>${pennyMarkCount(p) ? ` (${pennyMarks(p).reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1).toFixed(2)}x)` : ""}</div>
             <div>Auth: ${escapeHtml(p.authenticator.name)} (${p.authenticator.mult}x)</div>
             <div>Market: ${p.marketDemand.toFixed(2)}x • Rarity ${p.rarityMod.toFixed(1)}x</div>
             <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">Value ${fmt$(p.value)}</div>
@@ -4563,6 +5265,159 @@
     wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
     wrap.querySelector("#pd-x").addEventListener("click", () => wrap.remove());
     overlayRoot.appendChild(wrap);
+  }
+
+  // ---- ITEMS screen ----
+  screensCtl.registerScreen("items", {
+    validStates: ["items"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `
+        <div class="table-bg collection-screen items-screen">
+          <div class="collection-workspace">
+            <aside class="collection-sidebar pixel-border" aria-label="Item sections">
+              <div class="collection-sidebar-head items-sidebar-head"><span>PERMANENT</span><b>ITEMS</b></div>
+              <nav id="items-tabs" class="collection-side-tabs" aria-label="Item sections"></nav>
+            </aside>
+            <div id="items-panel" class="collection-panel"></div>
+          </div>
+        </div>`;
+      return s;
+    },
+    show() { renderItems(); },
+  });
+
+  let itemsTab = "wallet";
+  let selectedDollarId = "";
+
+  function itemMarkBadges(marks) {
+    const list = normalizeDollarMarks(marks);
+    return list.length
+      ? list.map((mark) => `<span class="item-mark ${mark.smudge ? "smudge" : mark.raymond ? "raymond" : ""}">${escapeHtml(mark.name)}</span>`).join("")
+      : `<span class="item-mark clean">CLEAN</span>`;
+  }
+
+  function renderItems() {
+    const scr = screensCtl.screens.items; if (!scr || !scr.container) return;
+    G.charms = normalizeCharms(G.charms);
+    G.dollars = normalizeDollars(G.dollars);
+    G.wallet = normalizeWallet(G.wallet, G.dollars);
+    if (selectedDollarId && !G.dollars.some((dollar) => dollar.id === selectedDollarId && !G.wallet.includes(dollar.id))) selectedDollarId = "";
+    const el = scr.container.el;
+    const charmCount = Object.values(G.charms).reduce((sum, count) => sum + count, 0);
+    const tabs = [
+      ["wallet", `WALLET (${walletDollarCount()}/${WALLET_SIZE})`],
+      ["charms", `CHARMS (${charmCount})`],
+    ];
+    el.querySelector("#items-tabs").innerHTML = tabs.map(([key, label]) => `<button data-items-tab="${key}" class="${itemsTab === key ? "active" : ""}" aria-current="${itemsTab === key ? "page" : "false"}">${label}</button>`).join("");
+    el.querySelectorAll("[data-items-tab]").forEach((button) => button.addEventListener("click", () => {
+      itemsTab = button.dataset.itemsTab;
+      selectedDollarId = "";
+      play("pop");
+      renderItems();
+    }));
+    const panel = el.querySelector("#items-panel");
+    if (itemsTab === "charms") renderCharmsInto(panel);
+    else renderWalletInto(panel);
+    paintIcons(el);
+  }
+
+  function renderWalletInto(root) {
+    if (!root) return;
+    const dollars = normalizeDollars(G.dollars);
+    const byId = Object.fromEntries(dollars.map((dollar) => [dollar.id, dollar]));
+    const wallet = normalizeWallet(G.wallet, dollars);
+    const unlocked = dollars.length > 0;
+    const slots = wallet.map((id, index) => {
+      const dollar = id && byId[id];
+      if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>SLOT ${index + 1}</span><b>${selectedDollarId ? "PLACE HERE" : "EMPTY"}</b><small>${selectedDollarId ? "Click to equip selected Dollar" : "Win a Dollar from the Gumball Machine"}</small></button>`;
+      const def = DOLLAR_DEFS[dollar.type];
+      return `<button class="wallet-slot filled" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
+        <span>SLOT ${index + 1} · ACTIVE</span><b>${escapeHtml(def.name)}</b><div class="wallet-bill">$1</div><small>${escapeHtml(def.desc)}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${selectedDollarId ? "Click to replace" : "Click to remove"}</em>
+      </button>`;
+    }).join("");
+    const inventory = dollars.map((dollar) => {
+      const def = DOLLAR_DEFS[dollar.type];
+      const slot = wallet.indexOf(dollar.id);
+      const selected = selectedDollarId === dollar.id;
+      return `<button class="dollar-inventory-card ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
+        <span>${slot >= 0 ? `ACTIVE · SLOT ${slot + 1}` : selected ? "SELECT A SLOT" : "INVENTORY"}</span>
+        <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(def.name)}</b></div>
+        <q>${escapeHtml(def.quote)}</q><p>${escapeHtml(def.desc)}</p>
+        <div class="item-marks">${itemMarkBadges(dollar.marks)}</div>
+        <small>Raymond value: $0.00 · ${slot >= 0 ? "click to unequip" : selected ? "click a wallet slot" : "click to place"}</small>
+      </button>`;
+    }).join("");
+    const smudgeBoost = hasWalletDollar("smudgeDollar") ? Math.max(0, Number(G.weekStats.smudges) || 0) : 0;
+    root.innerHTML = `
+      <section class="wallet-panel pixel-border">
+        <header><div><span>SIX ACTIVE SLOTS</span><h2>DOLLAR WALLET</h2><p>Dollars are worthless to Raymond, but their effects are active while placed here. Click or drag to edit the grid.</p></div><strong>${wallet.filter(Boolean).length}/${WALLET_SIZE}</strong></header>
+        <div class="wallet-status-row">
+          <span>Next-day value: <b>${Number(G.dollarValueBonus) === 1.5 ? "1.5x ACTIVE" : "1.0x"}</b></span>
+          <span>Smudge copper boost: <b>+${smudgeBoost}%</b></span>
+          <span>Dollar marks: <b>Raymond pays $0</b></span>
+        </div>
+        <div class="wallet-grid ${unlocked ? "" : "locked"}">${slots}</div>
+        ${unlocked ? "" : `<div class="wallet-locked-note">The wallet becomes editable after your first Dollar drops from Raymond's Gumball Machine.</div>`}
+      </section>
+      <section class="dollar-inventory pixel-border" data-wallet-inventory-drop>
+        <header><div><span>OWNED DOLLARS</span><h2>WALLET INVENTORY</h2></div><strong>${dollars.length}</strong></header>
+        <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">No Dollars yet. Each Gumball roll has a 20% base chance.</div>`}</div>
+      </section>`;
+
+    const finishEdit = () => { selectedDollarId = ""; play("pop"); scheduleSave(); renderItems(); renderTopbar(); };
+    root.querySelectorAll("[data-dollar-pick]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const id = button.dataset.dollarPick;
+        const at = G.wallet.indexOf(id);
+        if (at >= 0) { removeDollarFromWallet(at); finishEdit(); return; }
+        const empty = G.wallet.findIndex((current) => !current);
+        if (empty >= 0) { placeDollarInWallet(id, empty); finishEdit(); return; }
+        selectedDollarId = selectedDollarId === id ? "" : id;
+        play("pop"); renderItems();
+      });
+      button.addEventListener("dragstart", (event) => event.dataTransfer && event.dataTransfer.setData("text/plain", button.dataset.dollarPick));
+    });
+    root.querySelectorAll("[data-wallet-slot]").forEach((button) => {
+      const slot = Number(button.dataset.walletSlot);
+      button.addEventListener("dragover", (event) => event.preventDefault());
+      button.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const id = event.dataTransfer && event.dataTransfer.getData("text/plain");
+        if (id && placeDollarInWallet(id, slot)) finishEdit();
+      });
+      button.addEventListener("dragstart", (event) => {
+        const id = button.dataset.walletDollar;
+        if (id && event.dataTransfer) event.dataTransfer.setData("text/plain", id);
+      });
+      button.addEventListener("click", () => {
+        if (selectedDollarId) { placeDollarInWallet(selectedDollarId, slot); finishEdit(); }
+        else if (G.wallet[slot]) { removeDollarFromWallet(slot); finishEdit(); }
+      });
+    });
+    const inventoryDrop = root.querySelector("[data-wallet-inventory-drop]");
+    inventoryDrop.addEventListener("dragover", (event) => event.preventDefault());
+    inventoryDrop.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const id = event.dataTransfer && event.dataTransfer.getData("text/plain");
+      const slot = G.wallet.indexOf(id);
+      if (slot >= 0) { removeDollarFromWallet(slot); finishEdit(); }
+    });
+  }
+
+  function renderCharmsInto(root) {
+    if (!root) return;
+    const cards = charmRegistry.entries().map(([key, def]) => {
+      const count = Math.max(0, Number(G.charms[key]) || 0);
+      const owned = count > 0;
+      const live = key === "energyCharm"
+        ? `${energyCharmCarryover()} energy would carry tonight`
+        : owned ? "5% Smudge Mark chance is live on every penny" : "Smudge cannot roll from this charm yet";
+      return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
+        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${owned ? `OWNED${count > 1 ? ` ×${count}` : ""}` : "NOT FOUND"}</span><h2>${escapeHtml(def.name)}</h2><p>${escapeHtml(def.desc)}</p><small>${escapeHtml(live)}</small></div>
+      </article>`;
+    }).join("");
+    root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>GUMBALL ITEMS</span><h2>CHARMS</h2><p>Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
   }
 
   function renderAlbumsInto(root) {
@@ -4714,6 +5569,7 @@
   const SHOP_TABS = [
     ["upgrades", "TOOLS"],
     ["supplies", "SUPPLIES"],
+    ["gumball", "GUMBALL"],
     ["red", "RED CORNER"],
     ["comfort", "COMFORT"],
     ["market", "MARKET"],
@@ -4846,10 +5702,10 @@
     const redPackCurrency = packCurrency("red");
     const redPackBuyCost = packCost("red");
     const redPackBuyLabel = redPackCurrency === "red" ? `${icon("redpenny2")} ${redPackBuyCost}` : fmt$(redPackBuyCost);
-    const redPackDisabled = !redPackAvailable() || (redPackCurrency === "red" ? G.redPennies < redPackBuyCost : G.cash < redPackBuyCost);
+    const redPackDisabled = packBuyingLocked() || !redPackAvailable() || (redPackCurrency === "red" ? G.redPennies < redPackBuyCost : G.cash < redPackBuyCost);
     const redPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">RED PACK — ${redPackBuyLabel} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}</button>
+        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? "PACK BUYING LOCKED — NEVER WORK AGAIN" : `RED PACK — ${redPackBuyLabel} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}`}</button>
         ${G.redPackDaily
           ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} Daily Red Pack access owned.</div>`
           : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">DAILY RED PACK ACCESS — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
@@ -4863,9 +5719,32 @@
         <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} Max energy: <b>${currentEnergyMax()}${icon("energy")}</b></div>
         ${beddingRows}
       </div>`;
+    const gumball = gumballOdds();
+    const gumballHistory = normalizeGumballHistory(G.gumballHistory);
+    const gumballPanel = `
+      <section class="gumball-panel">
+        <div class="gumball-machine pixel-border" aria-label="Raymond's mastery point gumball machine">
+          <div class="gumball-globe"><i></i><i></i><i></i><i></i><i></i><i></i><span>MP</span></div>
+          <div class="gumball-base"><b>RAYMOND'S</b><span>ITEM MACHINE</span><div class="gumball-knob">↻</div><small>5 MP</small></div>
+        </div>
+        <div class="gumball-copy">
+          <div class="gumball-head"><div><span>SHOP ROLL</span><h2>GUMBALL MACHINE</h2></div><strong>${G.packMasteryPoints} MP</strong></div>
+          <p>Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${GUMBALL_PACK_BUNDLE_SIZE} unlocked cash packs.</p>
+          <div class="gumball-odds">
+            <div><b>${Math.round(gumball.item * 100)}%</b><span>CHARM ITEM</span></div>
+            <div><b>${Math.round(gumball.bundle * 100)}%</b><span>FREE PACK BUNDLE</span></div>
+            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>DOLLAR</span></div>
+            <div><b>${Math.round(gumball.nothing * 100)}%</b><span>NOTHING</span></div>
+          </div>
+          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>ROLL THE MACHINE · ${GUMBALL_COST_MP} MP</button>
+          ${G.gumballLastResult ? `<div class="gumball-result ${G.gumballLastResult.outcome}"><span>LAST DROP</span><b>${escapeHtml(G.gumballLastResult.label)}</b></div>` : ""}
+        </div>
+        <div class="gumball-ledger pixel-border"><span>RECENT DROPS · ${G.gumballRolls} TOTAL</span>${gumballHistory.map((entry) => `<div><b>${escapeHtml(entry.outcome.toUpperCase())}</b><span>${escapeHtml(entry.label)}</span><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>No rolls yet.</p>`}</div>
+      </section>`;
     const marketPanel = marketPanelHtml("shop");
     const panelByTab = {
       supplies: suppliesPanel,
+      gumball: gumballPanel,
       red: redPanel,
       upgrades: `<div style="display:grid;gap:0.625rem;">${printerRow}${upgradeRows}</div>`,
       comfort: comfortPanel,
@@ -4891,6 +5770,7 @@
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
     const gz = body.querySelector("#shop-glizzy"); if (gz) gz.addEventListener("click", buyGlizzy);
+    const gb = body.querySelector("#shop-gumball-roll"); if (gb) gb.addEventListener("click", () => rollGumball());
     body.querySelectorAll("[data-go-run-supplies]").forEach((b) => b.addEventListener("click", () => goToSupplyUpgrade(b.dataset.goRunSupplies)));
     body.querySelectorAll("[data-shop-supply-upgrade]").forEach((b) => b.addEventListener("click", () => buySupplyUpgrade(b.dataset.shopSupplyUpgrade)));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
@@ -5716,6 +6596,7 @@
     if (gsm.is("run")) renderTree();
     if (gsm.is("open")) renderOpen();
     if (gsm.is("collection")) renderCollection();
+    if (gsm.is("items")) renderItems();
     if (gsm.is("shop")) renderShop();
     if (gsm.is("crew")) renderCrew();
     if (gsm.is("debt")) renderDebt();
@@ -5907,8 +6788,12 @@
     });
   }
 
+  let pendingWeekCarryover = null;
+  let pendingWeekFullEnergy = null;
   function endDay() {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    const carryover = energyCharmCarryover();
+    const endedWithFullEnergy = G.energy >= currentEnergyMax();
     const dayStartHype = Math.max(0.75, Number(G.marketDayStartHype) || G.hype);
     let dayIncome = 0;
     if (G.printers > 0) {
@@ -5956,6 +6841,8 @@
     }
     play("thud");
     if (G.day >= DAYS_PER_WEEK) {
+      pendingWeekCarryover = carryover;
+      pendingWeekFullEnergy = endedWithFullEnergy;
       if (shouldRunRaymondDuel()) showRaymondDuel(endWeek);
       else endWeek();
       return;
@@ -5963,18 +6850,20 @@
     track("day_end", { week: G.week, day: G.day, cash: G.cash });
     G.day += 1;
     resetDailySupplies();
-    refillEnergy();
+    setNextDayDollarBonus(endedWithFullEnergy);
+    refillEnergy(carryover);
     if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgePenny("sleep");
     if (packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()) {
       G.glizzyCredits += 1;
       toast(`${icon("drink")} Smudge Glizzy: +1 free glizzy credit today.`, { html: true });
     }
     recoverPennyWorkers();
+    processDollarTreeDaily();
     processPackMasteryDaily();
     ensureContracts(true);
     G.marketDayStartHype = G.hype;
     if (G.day === 3 && G.week === 1) toast(`${icon("drink")} FULL ENERGY DRINKS now in the shop!`, { html: true });
-    toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}.`, { html: true });
+    toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
     scheduleSave();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
     // TOO TIRED modal or the Ledger while gsm is still on the open/debt screen;
@@ -5987,6 +6876,10 @@
   function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week, G.cash); }
 
   function endWeek() {
+    const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
+    const endedWithFullEnergy = pendingWeekFullEnergy == null ? G.energy >= currentEnergyMax() : pendingWeekFullEnergy;
+    pendingWeekCarryover = null;
+    pendingWeekFullEnergy = null;
     const s = G.weekStats;
     G.stats = normalizeStats(G.stats);
     // Law Suit losses may push cash below zero. Convert that overdraft into
@@ -6058,9 +6951,11 @@
     G.irFirmsThisWeek = 0;
     G.marketSeason = rollMarketSeason();
     ensureContracts(true);
-    refillEnergy();
+    setNextDayDollarBonus(endedWithFullEnergy);
+    refillEnergy(carryover);
     recoverPennyWorkers();
-    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
+    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
+    processDollarTreeDaily();
     processPackMasteryDaily();
     if (shortfall <= 0 && packMasteryUpgradeHas("glizzyGentry")) {
       G.glizzyCredits += 2;
@@ -6106,7 +7001,7 @@
         <div class="week-stat-grid">
           <div class="week-stat pixel-border">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b>${s.opened}</b><small>${s.rolls} rolls</small></div></div>
           <div class="week-stat pixel-border">${icon("cash", "spr-lg")}<div><span>EARNED</span><b>${fmt$(s.earned)}</b><small>this week</small></div></div>
-          <div class="week-stat pixel-border">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b>${s.keys}</b><small>${s.errors} errors</small></div></div>
+          <div class="week-stat pixel-border">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b>${s.keys}</b><small>${s.errors} marked · ${s.smudges || 0} Smudge</small></div></div>
           <div class="week-stat pixel-border">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b>${fmt$(s.best)}</b><small>single penny</small></div></div>
         </div>
 
@@ -6512,7 +7407,7 @@
       return;
     }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
+    if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
@@ -6545,6 +7440,8 @@
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
     G.smudgeLastSeen = { week: 0, day: 0 };
+    G.dollarValueBonus = 1;
+    G.neverWorkLastGrant = { week: 0, day: 0 };
     G.glizzyCredits = 0;
     G.marketSupplyHidden = false;
     G.marketDirectionBet = null;
@@ -6556,10 +7453,11 @@
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     ensureContracts(true);
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
-    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
+    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
     G.openRoll = null; G.current = null;
+    processDollarTreeDaily();
     play("thud"); flash(); shake();
-    toast(`${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Pennypedia and album tiers retained.`, { html: true });
+    toast(`${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Items, Dollar Tree, Pennypedia and album tiers retained.`, { html: true });
     scheduleSave();
     gsm.setState("counter");
     refreshAll();
@@ -6582,6 +7480,16 @@
     G.packMasteryInvestments = normalizePackMasteryInvestments({});
     G.industryUpgrades = normalizeIndustryUpgrades({});
     G.energyOverflow = 0;
+    G.charms = normalizeCharms({});
+    G.dollars = [];
+    G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
+    G.nextItemId = 1;
+    G.dollarTree = normalizeDollarTree({});
+    G.gumballRolls = 0;
+    G.gumballHistory = [];
+    G.gumballLastResult = null;
+    G.dollarValueBonus = 1;
+    G.neverWorkLastGrant = { week: 0, day: 0 };
     G.runPerks = normalizeRunPerks({});
     G.supplyUpgrades = normalizeSupplyUpgrades({});
     resetDailySupplies();
@@ -6615,7 +7523,7 @@
     G.achievements = normalizeAchievements({});
     G.stats = normalizeStats({});
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
-    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
+    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
     G.openRoll = null; G.current = null;
     G.settings = settings;
     G.settings.tutorialSeen = false;
@@ -6692,7 +7600,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -6715,6 +7623,11 @@
   if (G.runTerms.length < 3) G.runTerms = rollRunTerms();
   G.achievements = normalizeAchievements(G.achievements);
   G.stats = normalizeStats(G.stats);
+  G.charms = normalizeCharms(G.charms);
+  G.dollars = normalizeDollars(G.dollars);
+  G.wallet = normalizeWallet(G.wallet, G.dollars);
+  G.dollarTree = normalizeDollarTree(G.dollarTree);
+  G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
   colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
   refreshAlbumCompletion(false);
   checkAchievements(false);
@@ -6769,32 +7682,41 @@
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
       FIRST_WEEK_GOAL, WEEKLY_GOAL_BASE, WEEKLY_GOAL_PER_WEEK, WEEKLY_GOAL_RATE,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
+      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, WALLET_SIZE,
+      GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarGain, packCost, packUnlocked,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
       certifiedRollTarget, lawsuitRollTarget, premiumRollTarget,
+      pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects,
       // save/load
       loadSave, saveNow, saveApi,
       normalizeSavedPenny, normalizeContracts, normalizeContractStats,
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
+      normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
       finiteNumber, escapeHtml,
       // progression
       resetRun, startOverAfterLoss,
       RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
+      collectPenny, buyPack, buyPackBox, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       gsm, screensCtl, endDay, collectAllAndContinue, finishRoll, showRollSummary,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,
+      grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
+      walletDollars, walletDollarCount, hasWalletDollar,
+      gumballOdds, gumballOutcomeForRoll, rollGumball,
+      dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
+      processDollarTreeDaily, packBuyingLocked, applyPrincessDollarAuto, usePrincessDollarMark,
       ensureContracts, contractProgress, grantDebtReliefPack,
       albumProgress, albumBonuses, achievementProgress,
-      normalizeEnergy, refillEnergy, endDay,
+      normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
       CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
     };

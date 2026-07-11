@@ -1,0 +1,205 @@
+/**
+ * Charms, Dollars, the wallet, Gumball Machine and Dollar Tree.
+ *
+ * @jest-environment jsdom
+ */
+"use strict";
+
+const { bootGame } = require("./helpers/boot-game");
+
+let core;
+beforeEach(() => {
+  core = bootGame();
+  window.confirm = () => true;
+});
+
+describe("Gumball Machine", () => {
+  test("uses the requested 50/20/20/10 base table and charges 5 MP", () => {
+    expect(core.gumballOdds()).toEqual({ item: 0.5, bundle: 0.2, dollar: 0.2, nothing: 0.1 });
+    expect(core.gumballOutcomeForRoll(0.49)).toBe("item");
+    expect(core.gumballOutcomeForRoll(0.50)).toBe("bundle");
+    expect(core.gumballOutcomeForRoll(0.70)).toBe("dollar");
+    expect(core.gumballOutcomeForRoll(0.90)).toBe("nothing");
+
+    core.G.packMasteryPoints = 5;
+    expect(core.rollGumball(0.75).outcome).toBe("dollar");
+    expect(core.G.packMasteryPoints).toBe(0);
+    expect(core.G.dollars).toHaveLength(1);
+    expect(core.walletDollarCount()).toBe(1);
+  });
+
+  test("Make It Rain shifts five points per stack from items to Dollars", () => {
+    core.G.dollarTree.makeItRain = 5;
+    expect(core.gumballOdds()).toEqual({ item: 0.25, bundle: 0.2, dollar: 0.45, nothing: 0.1 });
+  });
+
+  test("renders as a Shop side tab with the four advertised outcomes", () => {
+    core.gsm.setState("shop");
+    document.querySelector('[data-shop-tab="gumball"]').click();
+    expect(document.querySelector("#shop-gumball-roll")).not.toBeNull();
+    const odds = document.querySelector(".gumball-odds").textContent;
+    expect(odds).toContain("CHARM ITEM");
+    expect(odds).toContain("FREE PACK BUNDLE");
+    expect(odds).toContain("DOLLAR");
+    expect(odds).toContain("NOTHING");
+  });
+});
+
+describe("wallet and Charms", () => {
+  test("auto-places only six Dollars and supports remove/place editing", () => {
+    const dollars = Array.from({ length: 7 }, () => core.grantDollar("plainSimple", []));
+    expect(core.walletDollarCount()).toBe(6);
+    expect(core.G.wallet).toHaveLength(6);
+    expect(core.G.wallet).not.toContain(dollars[6].id);
+
+    expect(core.removeDollarFromWallet(0)).toBe(true);
+    expect(core.placeDollarInWallet(dollars[6].id, 0)).toBe(true);
+    expect(core.G.wallet[0]).toBe(dollars[6].id);
+    expect(new Set(core.G.wallet).size).toBe(6);
+  });
+
+  test("Energy Charm carries 75% of above-cap energy into tomorrow", () => {
+    core.grantCharm("energyCharm");
+    core.G.energy = 100;
+    expect(core.energyCharmCarryover()).toBe(30);
+    core.endDay();
+    expect(core.G.day).toBe(2);
+    expect(core.G.energy).toBe(90);
+  });
+
+  test("Smudge Charm makes Smudge Marks possible in week one", () => {
+    core.grantCharm("smudgeCharm");
+    core.G.week = 1;
+    let smudges = 0;
+    for (let seed = 1; seed <= 30; seed += 1) {
+      smudges += core.generateRoll(seed, core.G.upgrades, "standard")
+        .filter((penny) => core.pennyHasMark(penny, "Smudge Mark")).length;
+    }
+    expect(smudges).toBeGreaterThan(0);
+  });
+
+  test("Items is a routed screen with Wallet and Charms side tabs", () => {
+    core.gsm.setState("items");
+    expect(core.gsm.is("items")).toBe(true);
+    expect(document.querySelector("#items-tabs").textContent).toContain("WALLET");
+    expect(document.querySelector("#items-tabs").textContent).toContain("CHARMS");
+    expect(document.querySelectorAll("[data-wallet-slot]")).toHaveLength(6);
+  });
+
+  test("Charms, marked Dollars, wallet placement and Dollar Tree survive reload", () => {
+    core.grantCharm("smudgeCharm");
+    const dollar = core.grantDollar("princess", ["Smudge Mark", "Raymond Mark"]);
+    core.G.dollarTree.raymondSmudge = 1;
+    core.saveNow();
+    const payload = window.localStorage.getItem("raymond-quest-koz-v1");
+    const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": payload } });
+
+    expect(reloaded.G.charms.smudgeCharm).toBe(1);
+    expect(reloaded.G.dollars).toHaveLength(1);
+    expect(reloaded.G.dollars[0].marks.map((mark) => mark.name)).toEqual(["Smudge Mark", "Raymond Mark"]);
+    expect(reloaded.G.wallet).toContain(dollar.id);
+    expect(reloaded.G.dollarTree.raymondSmudge).toBe(1);
+  });
+});
+
+describe("Dollar effects", () => {
+  test("All Work and No Play primes the next day's 1.5 value bonus", () => {
+    core.grantDollar("allWork", []);
+    core.setNextDayDollarBonus(true);
+    expect(core.G.dollarValueBonus).toBe(1.5);
+    expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "standard" })).toBe(150);
+    core.setNextDayDollarBonus(false);
+    expect(core.G.dollarValueBonus).toBe(1);
+  });
+
+  test("Dollar of Smudge adds one percent of copper price per weekly find", () => {
+    core.grantDollar("smudgeDollar", []);
+    core.G.weekStats.smudges = 7;
+    expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "standard" })).toBe(107);
+  });
+
+  test("Princess adds one chosen mark only once in a manual pack", () => {
+    core.grantDollar("princess", []);
+    core.G.packs.standard += 1;
+    core.G.energy = 100;
+    core.crackRoll("standard");
+    core.G.openRoll.phase = "reveal";
+    core.G.current = core.G.openRoll.pennies[0];
+    const before = core.pennyMarkCount(core.G.current);
+    expect(core.usePrincessDollarMark("Double Die Obverse")).toBe(true);
+    expect(core.pennyMarkCount(core.G.current)).toBe(before + 1);
+    expect(core.usePrincessDollarMark("Smudge Mark")).toBe(false);
+  });
+
+  test("OOPS makes Smudge the first mark on every penny", () => {
+    core.G.dollarTree.oopsAllSmudge = 1;
+    const roll = core.generateRoll(4242, core.G.upgrades, "standard");
+    expect(roll.every((penny) => penny.error.name === "Smudge Mark")).toBe(true);
+  });
+
+  test("George Washington adds one mark per wallet Dollar to every penny", () => {
+    core.grantDollar("plainSimple", []);
+    core.grantDollar("smudgeDollar", []);
+    core.G.dollarTree.georgeWashington = 1;
+    const roll = core.generateRoll(88, core.G.upgrades, "lucky");
+    expect(roll.every((penny) => core.pennyMarkCount(penny) >= 2)).toBe(true);
+  });
+
+  test("Raymond & Smudge adds 20% and a free mark at four carried marks", () => {
+    const penny = core.generatePenny(101, 0, core.G.upgrades, false, "standard");
+    penny.marks = [];
+    penny.error = core.ERRORS[core.ERRORS.length - 1];
+    core.addPennyMark(penny, "Raymond Mark");
+    core.addPennyMark(penny, "Double Die Obverse");
+    core.addPennyMark(penny, "Off-Center 25%");
+    core.addPennyMark(penny, "Repunched Mint Mark");
+    const marksBefore = core.pennyMarkCount(penny);
+    const valueBefore = penny.value;
+    core.G.dollarTree.raymondSmudge = 1;
+    core.applyDollarRollEffects([penny], 101);
+    expect(core.pennyMarkCount(penny)).toBe(marksBefore + 1);
+    expect(penny.value).toBeGreaterThanOrEqual(Math.round(valueBefore * 1.2));
+  });
+});
+
+describe("Dollar Tree", () => {
+  test("Make It Rain costs 1 then +5 per stack and locks its OR choice", () => {
+    core.G.packMasteryPoints = 100;
+    const costs = [];
+    for (let level = 0; level < 5; level += 1) {
+      costs.push(core.dollarTreeCost("makeItRain"));
+      expect(core.buyDollarTreeUpgrade("makeItRain")).toBe(true);
+    }
+    expect(costs).toEqual([1, 6, 11, 16, 21]);
+    expect(core.dollarTreeUnlocked("dollarsOverPennies")).toBe(false);
+    expect(core.buyDollarTreeUpgrade("dollarsOverPennies")).toBe(false);
+  });
+
+  test("Never Work Again grants five CEO packs once daily and reduces goals 5%", () => {
+    core.G.week = 4;
+    core.G.day = 2;
+    core.G.weeklyGoal = 20_000;
+    const ordinaryGoal = core.calculateWeeklyGoal(4, 10_000);
+    core.G.packMasteryPoints = 500;
+    expect(core.buyDollarTreeUpgrade("neverWorkAgain")).toBe(true);
+    expect(core.packBuyingLocked()).toBe(true);
+    expect(core.G.packs.bankbox).toBe(5);
+    expect(core.processDollarTreeDaily()).toBe(false);
+    expect(core.G.weeklyGoal).toBe(19_000);
+    expect(core.calculateWeeklyGoal(4, 10_000)).toBe(Math.round(ordinaryGoal * 0.95));
+    expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "bankbox" })).toBe(300);
+
+    core.G.stats.packSamplesClaimedThisRun.standard = true;
+    core.G.cash = 1_000_000;
+    const before = core.G.packs.standard;
+    core.buyPack("standard");
+    expect(core.G.packs.standard).toBe(before);
+  });
+
+  test("renders all six nodes in its own Tree category", () => {
+    core.gsm.setState("run");
+    document.querySelector('[data-tree-category="dollars"]').click();
+    expect(document.querySelectorAll("[data-dollar-tree-node]")).toHaveLength(6);
+    expect(document.querySelector("#tree-category-panel").textContent).toContain("OOPS! ALL SMUDGE PENNIES");
+  });
+});

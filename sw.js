@@ -15,7 +15,7 @@
  * Note: /sw.js and /index.html must be served no-cache at the edge (see _headers),
  * or the browser can keep handing back this very file's old version for ~24h.
  */
-const CACHE_VERSION = "pq-v2";
+const CACHE_VERSION = "pq-v3";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
