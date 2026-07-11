@@ -102,10 +102,16 @@ describe("game contract", () => {
     expect(source).toContain("if (G.week < 5) G.stats.packTypesOpenedThisRun[key] = true;");
   });
 
-  test("pre-commit hook is project-owned and runs the Jest suite", () => {
+  test("pre-commit hook is project-owned and runs tests plus the dist build", () => {
     const hook = readFileSync(join(root, ".githooks/pre-commit"), "utf8");
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-    expect(hook).toContain("npm test");
+    // The hook delegates to the `precommit` script so the enforced checks live
+    // in one place (package.json), and that script must run both the Jest suite
+    // and the static bundle build.
+    expect(hook).toContain("npm run precommit");
+    expect(pkg.scripts.precommit).toContain("npm test");
+    expect(pkg.scripts.precommit).toContain("npm run build");
   });
 
   test("Pennypedia discoveries are recorded, saved, loaded, and retained on reset", () => {

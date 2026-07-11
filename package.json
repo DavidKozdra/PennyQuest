@@ -7,7 +7,7 @@
   "scripts": {
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
-    "precommit": "npm test",
+    "precommit": "npm test && npm run build",
     "prepare": "node tools/install-git-hooks.js",
     "build": "node tools/build-dist.js",
     "deploy": "npm run build && wrangler deploy"

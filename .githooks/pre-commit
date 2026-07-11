@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
 set -eu
 
-npm test
+# Run tests, then verify the static bundle still builds (tools/build-dist.js).
+# Keeps a broken dist/ from ever reaching a commit; the build needs no deps.
+npm run precommit

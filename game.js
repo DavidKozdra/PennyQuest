@@ -3357,7 +3357,7 @@
 
   function copperGodOpen(key) {
     const pk = PACKS[key];
-    if (!pk || pk.currency !== "cash") return;
+    if (!pk || pk.currency !== "cash" || !packUnlocked(key)) return;
     const cost = packCost(key);
     const count = Math.min(Math.floor(G.cash / cost), Math.floor(G.energy / pk.energy));
     if (count <= 0) return;
@@ -3422,7 +3422,8 @@
 
   function collectWorkerPenny(p, worker) {
     const up = effectiveWorkerUpgrades(worker);
-    const v = Math.max(1, Math.round(finalPennyValue(p) * (1 + (up.workerValue || 0))));
+    const baseValue = finalPennyValue(p);
+    const v = p.fixedValue ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -3459,7 +3460,7 @@
     const report = { packs: 0, opened: 0, earned: 0, red: 0 };
     for (const worker of G.pennyWorkers) {
       if (!worker.enabled) continue;
-      if (!PACKS[worker.packKey] || PACKS[worker.packKey].currency !== "cash" || G.week < PACKS[worker.packKey].unlockWeek) {
+      if (!PACKS[worker.packKey] || PACKS[worker.packKey].currency !== "cash" || !packUnlocked(worker.packKey)) {
         worker.packKey = "standard";
       }
       const pk = PACKS[worker.packKey];
@@ -4355,7 +4356,7 @@
 
   function setWorkerPack(id, packKey) {
     const worker = findPennyWorker(id); if (!worker) return;
-    if (!PACKS[packKey] || PACKS[packKey].currency !== "cash") return;
+    if (!PACKS[packKey] || PACKS[packKey].currency !== "cash" || !packUnlocked(packKey)) return;
     worker.packKey = packKey;
     play("pop");
     scheduleSave(); renderCrew();
@@ -4685,6 +4686,7 @@
       onComplete() {
         play("win"); flash(); shake();
         hasSave = true;
+        scheduleSave();
         gsm.setState("counter");
       },
     });
@@ -5547,10 +5549,13 @@
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();
-    G.albums = normalizeAlbums(G.albums);
-    G.pennypedia = normalizePennypedia(G.pennypedia);
+    G.albums = normalizeAlbums({});
+    G.pennypedia = normalizePennypedia({});
     G.runTerms = rollRunTerms();
-    G.packMastery = normalizePackMastery(G.packMastery);
+    G.packMastery = normalizePackMastery({});
+    G.packMasteryPoints = 0;
+    G.packMasteryUpgrades = normalizePackMasteryUpgrades({});
+    G.packMasteryInvestments = normalizePackMasteryInvestments({});
     G.runPerks = normalizeRunPerks({});
     G.supplyUpgrades = normalizeSupplyUpgrades({});
     resetDailySupplies();
@@ -5567,8 +5572,9 @@
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
-    G.prestige = {};
-    G.stats = resetRunStats(G.stats);
+    G.prestige = normalizePrestige({});
+    G.achievements = normalizeAchievements({});
+    G.stats = normalizeStats({});
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
     G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, best: 0 };
     G.openRoll = null; G.current = null;
