@@ -2632,7 +2632,27 @@
           <button id="credits-close" type="button" aria-label="Close credits">×</button>
         </div>
         <div class="menu-modal-body">
-          <p>Design, game logic, penny economy, and Koz Engine integration by David Kozdra.</p>
+          <p> This game is based on a true story</p>
+          
+      <p> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
+</p>
+
+          <p> 
+                      Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
+
+          An off duty police officer working as a task rabbit brought a gun to my house and made it clear … 
+
+          Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
+
+          Please be advised just by playing this game you edge everything closer to my death second by second as I age
+
+          For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
+
+          Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
+
+          </p>
+
+          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text">Redacted</span></p>
           <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
           <p>Built with the local Koz Engine modules, pixel UI sprites, and a procedurally animated penny-roll system.</p>
         </div>
