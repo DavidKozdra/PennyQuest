@@ -15,25 +15,29 @@ let core;
 beforeEach(() => { core = bootGame(); });
 
 describe("weekly goal", () => {
-  test("week 1 is the fixed opening goal, independent of cash", () => {
-    expect(core.calculateWeeklyGoal(1, 0)).toBe(core.FIRST_WEEK_GOAL);
-    expect(core.calculateWeeklyGoal(1, 999999)).toBe(core.FIRST_WEEK_GOAL);
+  test("week 1 is the fixed opening goal", () => {
+    expect(core.calculateWeeklyGoal(1)).toBe(core.FIRST_WEEK_GOAL);
   });
 
-  test("later weeks charge the flat base plus a share of cash on hand", () => {
-    const { WEEKLY_GOAL_BASE, WEEKLY_GOAL_PER_WEEK, WEEKLY_GOAL_RATE } = core;
-    // No discounts/terms are active on a fresh save, so the raw formula applies.
-    const expected = WEEKLY_GOAL_BASE + WEEKLY_GOAL_PER_WEEK * 2 + 10000 * WEEKLY_GOAL_RATE;
-    expect(core.calculateWeeklyGoal(2, 10000)).toBe(Math.round(expected));
+  test("week 6 has a $2,000 minimum, even with goal discounts", () => {
+    expect(core.weeklyGoalForWeek(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
+    expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
+    core.G.prestige.raymondCredit = 10;
+    expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
+  });
+
+  test("the target uses a fixed per-week increment", () => {
+    expect(core.weeklyGoalForWeek(4)).toBe(core.FIRST_WEEK_GOAL + 3 * core.WEEKLY_GOAL_WEEK_INCREMENT);
+    expect(core.weeklyGoalForWeek(7)).toBe(core.FIRST_WEEK_GOAL + 6 * core.WEEKLY_GOAL_WEEK_INCREMENT);
   });
 
   test("the goal rises with the week number", () => {
-    const goals = [2, 3, 4, 5, 10, 20].map((w) => core.calculateWeeklyGoal(w, 0));
+    const goals = [2, 3, 4, 5, 10, 20].map((w) => core.calculateWeeklyGoal(w));
     for (let i = 1; i < goals.length; i += 1) expect(goals[i]).toBeGreaterThan(goals[i - 1]);
   });
 
-  test("more cash on hand means a bigger cut for Raymond", () => {
-    expect(core.calculateWeeklyGoal(5, 100000)).toBeGreaterThan(core.calculateWeeklyGoal(5, 0));
+  test("cash on hand does not affect the weekly target", () => {
+    expect(core.calculateWeeklyGoal(5, 100000)).toBe(core.calculateWeeklyGoal(5, 0));
   });
 
   test("goal is a positive integer across the range the game can reach", () => {
@@ -47,15 +51,8 @@ describe("weekly goal", () => {
     }
   });
 
-  test("a NaN week yields a NaN goal — callers must clamp before calling", () => {
-    // Documents a real sharp edge: Math.max(1, Math.floor(NaN)) is NaN, so the
-    // week is *not* self-guarding the way cash is. Nothing in the game hits this
-    // today because loadSave() runs week through finiteNumber() first (game.js
-    // line ~1284). If that guard is ever dropped, this test flips and tells you
-    // exactly why the goal went NaN.
-    expect(Number.isNaN(core.calculateWeeklyGoal(NaN, 0))).toBe(true);
-    // Cash, by contrast, is clamped internally and stays safe.
-    expect(Number.isFinite(core.calculateWeeklyGoal(1, NaN))).toBe(true);
+  test("invalid week and cash inputs fall back to a finite opening goal", () => {
+    expect(core.calculateWeeklyGoal(NaN)).toBe(core.FIRST_WEEK_GOAL);
   });
 });
 

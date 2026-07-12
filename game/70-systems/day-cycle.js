@@ -189,7 +189,7 @@
         G.draftOffers = [];
         const energyGain = currentEnergyMax() - energyBefore;
         if (energyGain > 0) G.energy = normalizeEnergy(G.energy + energyGain);
-        G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+        G.weeklyGoal = calculateWeeklyGoal(G.week);
         play("win"); moneyBurst();
         wrap.remove();
         toast(`${COPPER_DRAFT_DEFS[key].name} added to the run. Stack ${G.runPerks[key]}.`);
@@ -285,7 +285,7 @@
     else gsm.setState("counter");
   }
 
-  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week, G.cash); }
+  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week); }
 
   function endWeek() {
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
@@ -334,7 +334,7 @@
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
-      G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+      G.weeklyGoal = calculateWeeklyGoal(G.week);
       toast(`${icon("redpenny2")} Debt knocked RED DOLLAR SAFETY CLAUSE off the table. Rebuy it if you want the bonus back.`, { html: true });
     }
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
@@ -352,10 +352,10 @@
     resetDailySupplies();
     G.draftPending = true;
     G.draftOffers = [];
-    // Goal is 15% of the cash you START the week with, so this must run after
-    // debt and Raymond's cut have already come out of G.cash.
+    // The target is derived only from the week, so debt and wallet balance
+    // cannot be used to manipulate the next week's requirement.
     const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
-    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week, G.cash) * duelGoalMultiplier));
+    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week) * duelGoalMultiplier));
     G.raymondDuelGoalMultiplier = 1;
     // Marketing prices reset every Monday.
     G.pressReleasesThisWeek = 0;
@@ -484,4 +484,3 @@
     scheduleSave();
     renderTopbar();
   }
-

@@ -20,7 +20,7 @@
                 <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
                 <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;align-items:center;width:100%;">
                   <div id="intro-actions" style="display:flex;gap:0.625rem;flex-wrap:wrap;align-items:center;"></div>
-                  <button id="intro-skip" type="button" aria-label="Skip Raymond's opening cutscene" style="margin-left:auto;background:#1a0f08;color:#f4e4bc;">SKIP CUTSCENE ⏭</button>
+                  <button id="intro-skip" type="button" aria-label="Skip Raymond's opening cutscene" style="margin-left:auto;background:#1a0f08;color:#f4e4bc;">SKIP CUTSCENE</button>
                 </div>
                 <div style="margin-top:0.625rem;font-size:0.875rem;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
               </div>
@@ -127,7 +127,7 @@
               <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;margin-top:0.875rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.65;">${step + 1} / ${CREW_UNLOCK_CUTSCENE.length}</div>
                 <div style="display:flex;gap:0.5rem;align-items:center;">
-                  ${last ? "" : `<button id="crew-cutscene-skip" style="background:#ccc;color:#1a0f08;">SKIP ⏭</button>`}
+                  ${last ? "" : `<button id="crew-cutscene-skip" style="background:#ccc;color:#1a0f08;">SKIP</button>`}
                   <button id="crew-cutscene-next" style="background:${last ? "var(--accent)" : "var(--mint)"};color:${last ? "white" : "#1a0f08"};">${last ? "OPEN CREW ▶" : "NEXT ▶"}</button>
                 </div>
               </div>

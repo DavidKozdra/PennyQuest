@@ -63,6 +63,12 @@ describe("round trip", () => {
     window.localStorage.clear();
     expect(core.loadSave()).toBe(false);
   });
+
+  test("week-6 saves are raised to the current weekly-goal floor", () => {
+    const core = bootWithSave({ v: 1, week: 6, cash: 0, weeklyGoal: 16_000 });
+
+    expect(core.G.weeklyGoal).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
+  });
 });
 
 describe("hostile and malformed saves", () => {

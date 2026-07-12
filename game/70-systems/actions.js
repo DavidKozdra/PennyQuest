@@ -303,7 +303,7 @@
     if (G.redPennies < cost) return;
     G.redPennies -= cost;
     G.prestige[key] = lvl + 1;
-    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week);
     play("buy"); moneyBurst();
     toast(`${perk.name} level ${G.prestige[key]}.`);
     scheduleSave();
@@ -335,7 +335,7 @@
     if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
-    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     const packMemory = prestigeLevel("packMemory");
     G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
@@ -360,7 +360,7 @@
     // After the week reset — see the same note in startOverAfterLoss(). A prestige
     // reset always happens late in a run, so computing this first would give every
     // fresh run a goal inflated by the terms the player just walked away from.
-    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.weeklyGoal = calculateWeeklyGoal(1);
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
@@ -390,7 +390,7 @@
 
   function startOverAfterLoss() {
     const settings = Object.assign({}, G.settings);
-    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
@@ -428,7 +428,7 @@
     // activeRunTerms(). Computed any earlier, a player who lost on week 3+ would
     // start the new run with the old run's terms still active and a 25% harder
     // week-1 goal than someone who lost on week 2.
-    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.weeklyGoal = calculateWeeklyGoal(1);
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };

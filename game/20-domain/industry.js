@@ -44,6 +44,12 @@
   function industryOutputMult() {
     return 1 + industryUpgradeLevel("industrialist") * 0.2;
   }
+  function monkeyLuckMarkChance() {
+    return Math.min(1, industryUpgradeLevel("monkeyLuck") * 0.05);
+  }
+  function monkeyLuckWorkerValueMult() {
+    return 1 + industryUpgradeLevel("monkeyLuck") * 0.05;
+  }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a
   // long overflow streak can't run away.

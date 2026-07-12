@@ -2509,6 +2509,7 @@ body.large-text {
 .industry-tree-map::before { position: absolute; top: 0; right: 8%; left: 8%; height: 0.18rem; content: ""; background: #5a2a0f; }
 .industry-tree-map .unlock-node::before { position: absolute; right: 50%; bottom: 100%; width: 0.18rem; height: 0.9rem; content: ""; background: #5a2a0f; }
 .industry-tree-map [data-industry-node="doctorGenius"] { grid-column: 1; grid-row: 2; }
+.industry-tree-map [data-industry-node="monkeyLuck"] { grid-column: 2; grid-row: 2; }
 .industry-tree-map [data-industry-node="beerBoy"] { grid-column: 3; grid-row: 2; }
 .industry-tree-map [data-industry-node="superEnergyMan"] { grid-column: 3; grid-row: 3; }
 .clause-tree-grid .unlock-node.owned { background: #17645b; }

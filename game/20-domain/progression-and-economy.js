@@ -345,18 +345,22 @@
     mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
-  // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
-  function calculateWeeklyGoal(week, currentCash) {
-    const w = Math.max(1, Math.floor(week));
-    const flat = WEEKLY_GOAL_BASE + WEEKLY_GOAL_PER_WEEK * w;
-    const share = Math.max(0, currentCash) * WEEKLY_GOAL_RATE;
-    const baseGoal = w === 1 ? FIRST_WEEK_GOAL : flat + share;
+  // The target is intentionally legible: start with the opening target and add
+  // the same fixed amount per week. $50 + (5 × $390) = $2,000 in week 6.
+  function weeklyGoalForWeek(week) {
+    const w = Math.max(1, Math.floor(Number(week) || 1));
+    return Math.min(Number.MAX_SAFE_INTEGER, FIRST_WEEK_GOAL + (w - 1) * WEEKLY_GOAL_WEEK_INCREMENT);
+  }
+  function calculateWeeklyGoal(week) {
+    const w = Math.max(1, Math.floor(Number(week) || 1));
+    const baseGoal = weeklyGoalForWeek(w);
     let albumDiscount = 0;
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
     const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
     const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
-    return Math.max(1, Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult));
+    const adjusted = Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult);
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -649,4 +653,3 @@
       splash.remove();
     }, 1200);
   }
-

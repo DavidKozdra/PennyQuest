@@ -224,11 +224,10 @@
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
-  // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
+  // A transparent linear target: opening goal + a fixed amount for each week.
   const FIRST_WEEK_GOAL = 5000;       // $50 in cents
-  const WEEKLY_GOAL_BASE = 10000;      // $100 in cents
-  const WEEKLY_GOAL_PER_WEEK = 1000;   // +$10 per week, in cents
-  const WEEKLY_GOAL_RATE = 0.15;       // 15% of cash at the start of the week
+  const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 200000; // $2,000 in cents
+  const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // +$390 for every week after week 1
   const RAYMOND_DUEL_INTERVAL = 9;
   const RAYMOND_DUEL_PICK_COUNT = 3;
   const RAYMOND_DUEL_TABLE_PACKS = 9;
@@ -318,6 +317,7 @@
   const INDUSTRY_UPGRADE_DEFS = {
     printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
     bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
+    monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance and +5% value for crew pennies per stack." },
     industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
     doctorGenius: { name: "DOCTOR GENIUS MONKEYS", tag: "APES", cost: 10, max: 1, requires: "bananas", desc: "Apes strong together. At day end the crew trades budget between each other so no monkey idles broke while another hoards." },
     beerBoy: { name: "BEER BOY", tag: "DRINK", cost: 8, max: 1, requires: "bananas", desc: "DRINK DRINK DRINK — every monkey you hire pours you a free drink." },
@@ -368,6 +368,12 @@
   }
   function industryOutputMult() {
     return 1 + industryUpgradeLevel("industrialist") * 0.2;
+  }
+  function monkeyLuckMarkChance() {
+    return Math.min(1, industryUpgradeLevel("monkeyLuck") * 0.05);
+  }
+  function monkeyLuckWorkerValueMult() {
+    return 1 + industryUpgradeLevel("monkeyLuck") * 0.05;
   }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a
@@ -517,7 +523,7 @@
       desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
     },
     red: {
-      name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: CRACK_ENERGY, unlockWeek: 2,
+      name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: 5, unlockWeek: 2,
       colors: ["#7a1010", "#ff6b6b"],
       desc: "Premium pool, 5× red penny odds. Paid in red.",
     },
@@ -1466,7 +1472,7 @@
     openRoll: null,   // { seed, pennies, index, collected: [], phase: "crack"|"reveal"|"done" }
     current: null,    // penny being read
   };
-  G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+  G.weeklyGoal = calculateWeeklyGoal(G.week);
 
   SeededRNG.startRun(Date.now(), { installGlobalMathRandom: false });
   const rollRng = SeededRNG.stream("rolls");
@@ -1734,7 +1740,10 @@
       G.totalOpened = Math.max(0, Math.floor(finiteNumber(data.totalOpened, 0)));
       G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
       G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
-      G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week, G.cash)));
+      G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week)));
+      // Existing saves retain their stored goal. Raise late-run saves onto the
+      // new week-scaled floor immediately rather than waiting for next Monday.
+      if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
       // Pre-crew saves have no flag. G.week is the week about to be played, so a
       // save that banked the unlock week sits at unlockWeek + 1 or later.
       if (!("crewUnlocked" in data) && G.week > crewUnlockWeek()) {
@@ -2349,6 +2358,9 @@
       "industry.bananas.name": "BANANAS",
       "industry.bananas.tag": "CREW",
       "industry.bananas.desc": "+50% max energy for every monkey per stack.",
+      "industry.monkeyLuck.name": "MONKEY LUCK",
+      "industry.monkeyLuck.tag": "MARKS",
+      "industry.monkeyLuck.desc": "+5% beneficial mark chance and +5% value for crew pennies per stack.",
       "industry.industrialist.name": "MINES AND FACTORIES",
       "industry.industrialist.tag": "INDUSTRY",
       "industry.industrialist.desc": "+20% factory income and mine pipes per stack.",
@@ -2980,6 +2992,9 @@
       "industry.bananas.name": "PLÁTANOS",
       "industry.bananas.tag": "EQUIPO",
       "industry.bananas.desc": "+50% de energía máxima para cada mono por acumulación.",
+      "industry.monkeyLuck.name": "SUERTE DE MONO",
+      "industry.monkeyLuck.tag": "MARCAS",
+      "industry.monkeyLuck.desc": "+5% de prob. de marca beneficiosa y +5% de valor para los centavos del equipo por acumulación.",
       "industry.industrialist.name": "MINAS Y FÁBRICAS",
       "industry.industrialist.tag": "INDUSTRIA",
       "industry.industrialist.desc": "+20% de ingresos de fábrica y tuberías de mina por acumulación.",
@@ -3611,6 +3626,9 @@
       "industry.bananas.name": "BANANES",
       "industry.bananas.tag": "ÉQUIPE",
       "industry.bananas.desc": "+50 % d'énergie max pour chaque singe par cumul.",
+      "industry.monkeyLuck.name": "CHANCE DE SINGE",
+      "industry.monkeyLuck.tag": "MARQUES",
+      "industry.monkeyLuck.desc": "+5 % de chance de marque avantageuse et +5 % de valeur pour les centimes de l'équipe par cumul.",
       "industry.industrialist.name": "MINES ET USINES",
       "industry.industrialist.tag": "INDUSTRIE",
       "industry.industrialist.desc": "+20 % de revenus d'usine et de tuyaux de mine par cumul.",
@@ -4242,6 +4260,9 @@
       "industry.bananas.name": "BANANEN",
       "industry.bananas.tag": "TEAM",
       "industry.bananas.desc": "+50 % maximale Energie für jeden Affen je Stapel.",
+      "industry.monkeyLuck.name": "AFFENGLÜCK",
+      "industry.monkeyLuck.tag": "MARKEN",
+      "industry.monkeyLuck.desc": "+5 % Chance auf eine vorteilhafte Marke und +5 % Wert für Team-Pennys je Stapel.",
       "industry.industrialist.name": "MINEN UND FABRIKEN",
       "industry.industrialist.tag": "INDUSTRIE",
       "industry.industrialist.desc": "+20 % Fabrikeinkommen und Minenrohre je Stapel.",
@@ -4873,6 +4894,9 @@
       "industry.bananas.name": "バナナ",
       "industry.bananas.tag": "クルー",
       "industry.bananas.desc": "スタックごとに全ての猿の最大エネルギー +50%。",
+      "industry.monkeyLuck.name": "モンキーラック",
+      "industry.monkeyLuck.tag": "刻印",
+      "industry.monkeyLuck.desc": "スタックごとにクルーのペニーに有利な刻印の確率 +5%、価値 +5%。",
       "industry.industrialist.name": "鉱山と工場",
       "industry.industrialist.tag": "産業",
       "industry.industrialist.desc": "スタックごとに工場収入と鉱山パイプ +20%。",
@@ -5733,7 +5757,7 @@
     G.packMasteryPoints -= mpCost;
     G.redPennies -= redCost;
     G.packMasteryUpgrades[key] = level + 1;
-    if (key === "redGoalRisk") G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+    if (key === "redGoalRisk") G.weeklyGoal = calculateWeeklyGoal(G.week);
     play("buy");
     if (redCost > 0) moneyBurst();
     toast(`${def.name} ${def.max ? "unlocked" : `stack ${level + 1}`}.`);
@@ -6396,18 +6420,22 @@
     mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
-  // (100 + week*10) dollars, plus 15% of the cash on hand when the week starts.
-  function calculateWeeklyGoal(week, currentCash) {
-    const w = Math.max(1, Math.floor(week));
-    const flat = WEEKLY_GOAL_BASE + WEEKLY_GOAL_PER_WEEK * w;
-    const share = Math.max(0, currentCash) * WEEKLY_GOAL_RATE;
-    const baseGoal = w === 1 ? FIRST_WEEK_GOAL : flat + share;
+  // The target is intentionally legible: start with the opening target and add
+  // the same fixed amount per week. $50 + (5 × $390) = $2,000 in week 6.
+  function weeklyGoalForWeek(week) {
+    const w = Math.max(1, Math.floor(Number(week) || 1));
+    return Math.min(Number.MAX_SAFE_INTEGER, FIRST_WEEK_GOAL + (w - 1) * WEEKLY_GOAL_WEEK_INCREMENT);
+  }
+  function calculateWeeklyGoal(week) {
+    const w = Math.max(1, Math.floor(Number(week) || 1));
+    const baseGoal = weeklyGoalForWeek(w);
     let albumDiscount = 0;
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
     const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
     const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
-    return Math.max(1, Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult));
+    const adjusted = Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult);
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -6700,7 +6728,6 @@
       splash.remove();
     }, 1200);
   }
-
   // -------------------------------------------------------------------------
   // State machine + screens
   // -------------------------------------------------------------------------
@@ -8212,7 +8239,7 @@
     const baseValue = finalPennyValue(p);
     // Red pennies scale with the market like a player-collected red, but the
     // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
-    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -8274,6 +8301,14 @@
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
       const pennies = generateRoll(seed, effectiveWorkerUpgrades(worker), worker.packKey);
+      const monkeyLuckChance = monkeyLuckMarkChance();
+      if (monkeyLuckChance > 0) {
+        const monkeyLuckRng = new SeededStream((seed >>> 0) ^ fnv1a("monkey-luck"));
+        for (const penny of pennies) {
+          if (monkeyLuckRng.random() < monkeyLuckChance) addPennyMark(penny, randomBonusMark(monkeyLuckRng, penny));
+        }
+        balanceSmudgeRoll(pennies);
+      }
       applyPrincessDollarAuto(pennies, seed);
       for (const penny of pennies) {
         const kept = collectWorkerPenny(penny, worker);
@@ -8301,7 +8336,6 @@
     play("buy"); moneyBurst();
     renderTopbar(); renderShop(); scheduleSave();
   }
-
   // ---- COLLECTION screen ----
   screensCtl.registerScreen("collection", {
     validStates: ["collection"],
@@ -9707,7 +9741,7 @@
                 <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
                 <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;align-items:center;width:100%;">
                   <div id="intro-actions" style="display:flex;gap:0.625rem;flex-wrap:wrap;align-items:center;"></div>
-                  <button id="intro-skip" type="button" aria-label="Skip Raymond's opening cutscene" style="margin-left:auto;background:#1a0f08;color:#f4e4bc;">SKIP CUTSCENE ⏭</button>
+                  <button id="intro-skip" type="button" aria-label="Skip Raymond's opening cutscene" style="margin-left:auto;background:#1a0f08;color:#f4e4bc;">SKIP CUTSCENE</button>
                 </div>
                 <div style="margin-top:0.625rem;font-size:0.875rem;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
               </div>
@@ -9814,7 +9848,7 @@
               <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;margin-top:0.875rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.65;">${step + 1} / ${CREW_UNLOCK_CUTSCENE.length}</div>
                 <div style="display:flex;gap:0.5rem;align-items:center;">
-                  ${last ? "" : `<button id="crew-cutscene-skip" style="background:#ccc;color:#1a0f08;">SKIP ⏭</button>`}
+                  ${last ? "" : `<button id="crew-cutscene-skip" style="background:#ccc;color:#1a0f08;">SKIP</button>`}
                   <button id="crew-cutscene-next" style="background:${last ? "var(--accent)" : "var(--mint)"};color:${last ? "white" : "#1a0f08"};">${last ? "OPEN CREW ▶" : "NEXT ▶"}</button>
                 </div>
               </div>
@@ -10028,7 +10062,7 @@
         G.draftOffers = [];
         const energyGain = currentEnergyMax() - energyBefore;
         if (energyGain > 0) G.energy = normalizeEnergy(G.energy + energyGain);
-        G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+        G.weeklyGoal = calculateWeeklyGoal(G.week);
         play("win"); moneyBurst();
         wrap.remove();
         toast(`${COPPER_DRAFT_DEFS[key].name} added to the run. Stack ${G.runPerks[key]}.`);
@@ -10124,7 +10158,7 @@
     else gsm.setState("counter");
   }
 
-  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week, G.cash); }
+  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week); }
 
   function endWeek() {
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
@@ -10173,7 +10207,7 @@
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
-      G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+      G.weeklyGoal = calculateWeeklyGoal(G.week);
       toast(`${icon("redpenny2")} Debt knocked RED DOLLAR SAFETY CLAUSE off the table. Rebuy it if you want the bonus back.`, { html: true });
     }
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
@@ -10191,10 +10225,10 @@
     resetDailySupplies();
     G.draftPending = true;
     G.draftOffers = [];
-    // Goal is 15% of the cash you START the week with, so this must run after
-    // debt and Raymond's cut have already come out of G.cash.
+    // The target is derived only from the week, so debt and wallet balance
+    // cannot be used to manipulate the next week's requirement.
     const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
-    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week, G.cash) * duelGoalMultiplier));
+    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week) * duelGoalMultiplier));
     G.raymondDuelGoalMultiplier = 1;
     // Marketing prices reset every Monday.
     G.pressReleasesThisWeek = 0;
@@ -10323,7 +10357,6 @@
     scheduleSave();
     renderTopbar();
   }
-
   function buyDrink(full) {
     const d = full ? FULL_DRINK : HALF_DRINK;
     const cost = drinkCost(d);
@@ -10629,7 +10662,7 @@
     if (G.redPennies < cost) return;
     G.redPennies -= cost;
     G.prestige[key] = lvl + 1;
-    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week);
     play("buy"); moneyBurst();
     toast(`${perk.name} level ${G.prestige[key]}.`);
     scheduleSave();
@@ -10661,7 +10694,7 @@
     if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
-    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     const packMemory = prestigeLevel("packMemory");
     G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
@@ -10686,7 +10719,7 @@
     // After the week reset — see the same note in startOverAfterLoss(). A prestige
     // reset always happens late in a run, so computing this first would give every
     // fresh run a goal inflated by the terms the player just walked away from.
-    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.weeklyGoal = calculateWeeklyGoal(1);
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
@@ -10716,7 +10749,7 @@
 
   function startOverAfterLoss() {
     const settings = Object.assign({}, G.settings);
-    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
@@ -10754,7 +10787,7 @@
     // activeRunTerms(). Computed any earlier, a player who lost on week 3+ would
     // start the new run with the old run's terms still active and a 25% harder
     // week-1 goal than someone who lost on week 2.
-    G.weeklyGoal = calculateWeeklyGoal(1, STARTING_CASH);
+    G.weeklyGoal = calculateWeeklyGoal(1);
     G.redPackDaily = false; G.redPackLastBought = { week: 0, day: 0 };
     G.redDrinkBonusLastGranted = { week: 0, day: 0 };
     G.freeCoffeeLastGranted = { week: 0, day: 0 };
@@ -10921,12 +10954,12 @@
       GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
       UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
-      FIRST_WEEK_GOAL, WEEKLY_GOAL_BASE, WEEKLY_GOAL_PER_WEEK, WEEKLY_GOAL_RATE,
+      FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, WALLET_SIZE,
       GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
-      upgradeCost, calculateWeeklyGoal, weeklyRent, redPenniesOnReset,
+      upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarGain, packCost, packUnlocked,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,

@@ -45,7 +45,7 @@
       desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
     },
     red: {
-      name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: CRACK_ENERGY, unlockWeek: 2,
+      name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: 5, unlockWeek: 2,
       colors: ["#7a1010", "#ff6b6b"],
       desc: "Premium pool, 5× red penny odds. Paid in red.",
     },

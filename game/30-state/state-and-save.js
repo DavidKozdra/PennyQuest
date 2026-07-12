@@ -70,7 +70,7 @@
     openRoll: null,   // { seed, pennies, index, collected: [], phase: "crack"|"reveal"|"done" }
     current: null,    // penny being read
   };
-  G.weeklyGoal = calculateWeeklyGoal(G.week, G.cash);
+  G.weeklyGoal = calculateWeeklyGoal(G.week);
 
   SeededRNG.startRun(Date.now(), { installGlobalMathRandom: false });
   const rollRng = SeededRNG.stream("rolls");
@@ -338,7 +338,10 @@
       G.totalOpened = Math.max(0, Math.floor(finiteNumber(data.totalOpened, 0)));
       G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
       G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
-      G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week, G.cash)));
+      G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week)));
+      // Existing saves retain their stored goal. Raise late-run saves onto the
+      // new week-scaled floor immediately rather than waiting for next Monday.
+      if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
       // Pre-crew saves have no flag. G.week is the week about to be played, so a
       // save that banked the unlock week sits at unlockWeek + 1 or later.
       if (!("crewUnlocked" in data) && G.week > crewUnlockWeek()) {

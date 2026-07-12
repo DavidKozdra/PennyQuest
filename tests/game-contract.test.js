@@ -106,7 +106,7 @@ describe("game contract", () => {
   test("Raymond duel applies a one-week goal multiplier and then clears it", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toMatch(/calculateWeeklyGoal\(G\.week, G\.cash\) \* duelGoalMultiplier/);
+    expect(source).toMatch(/calculateWeeklyGoal\(G\.week\) \* duelGoalMultiplier/);
     expect(source).toContain("G.raymondDuelGoalMultiplier = 1;");
     expect(source).toContain("raymondDuelLastWeek: G.raymondDuelLastWeek");
     expect(source).toContain("raymondDuelLastResult: G.raymondDuelLastResult");
@@ -446,7 +446,7 @@ describe("game contract", () => {
     // Toast advertises the real (scaled) value, not a flat $1.
     expect(source).toContain("RED PENNY! Worth ${fmt$(v)} — and Raymond can't take these.");
     // Crew reds scale like a hand-collected red without the worker bonus stacked on.
-    expect(source).toContain('const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));');
+    expect(source).toContain('const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));');
   });
 
   test("lawsuit losses cannot drag lifetime totals below crossed thresholds", () => {

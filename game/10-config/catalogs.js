@@ -199,11 +199,10 @@
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
-  // Goal = (100 + week*10) dollars + 15% of the cash you start the week with.
+  // A transparent linear target: opening goal + a fixed amount for each week.
   const FIRST_WEEK_GOAL = 5000;       // $50 in cents
-  const WEEKLY_GOAL_BASE = 10000;      // $100 in cents
-  const WEEKLY_GOAL_PER_WEEK = 1000;   // +$10 per week, in cents
-  const WEEKLY_GOAL_RATE = 0.15;       // 15% of cash at the start of the week
+  const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 200000; // $2,000 in cents
+  const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // +$390 for every week after week 1
   const RAYMOND_DUEL_INTERVAL = 9;
   const RAYMOND_DUEL_PICK_COUNT = 3;
   const RAYMOND_DUEL_TABLE_PACKS = 9;
@@ -293,6 +292,7 @@
   const INDUSTRY_UPGRADE_DEFS = {
     printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
     bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
+    monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance and +5% value for crew pennies per stack." },
     industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
     doctorGenius: { name: "DOCTOR GENIUS MONKEYS", tag: "APES", cost: 10, max: 1, requires: "bananas", desc: "Apes strong together. At day end the crew trades budget between each other so no monkey idles broke while another hoards." },
     beerBoy: { name: "BEER BOY", tag: "DRINK", cost: 8, max: 1, requires: "bananas", desc: "DRINK DRINK DRINK — every monkey you hire pours you a free drink." },

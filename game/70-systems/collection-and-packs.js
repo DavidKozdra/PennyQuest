@@ -419,7 +419,7 @@
     const baseValue = finalPennyValue(p);
     // Red pennies scale with the market like a player-collected red, but the
     // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
-    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0))));
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -481,6 +481,14 @@
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
       const pennies = generateRoll(seed, effectiveWorkerUpgrades(worker), worker.packKey);
+      const monkeyLuckChance = monkeyLuckMarkChance();
+      if (monkeyLuckChance > 0) {
+        const monkeyLuckRng = new SeededStream((seed >>> 0) ^ fnv1a("monkey-luck"));
+        for (const penny of pennies) {
+          if (monkeyLuckRng.random() < monkeyLuckChance) addPennyMark(penny, randomBonusMark(monkeyLuckRng, penny));
+        }
+        balanceSmudgeRoll(pennies);
+      }
       applyPrincessDollarAuto(pennies, seed);
       for (const penny of pennies) {
         const kept = collectWorkerPenny(penny, worker);
@@ -508,4 +516,3 @@
     play("buy"); moneyBurst();
     renderTopbar(); renderShop(); scheduleSave();
   }
-
