@@ -212,9 +212,10 @@
   const RED_PACK_DAILY_RED_COST = 50;
 
   // Press releases get more expensive the more you buy inside one week, and the
-  // counter resets every Monday. Base is $1000.
-  const PRESS_RELEASE_COST = 100000;
-  const PRESS_RELEASE_RATIO = 2.4;
+  // counter resets every Monday. Base is $100, and each one already bought this
+  // week multiplies the next by 10: $100, $1000, $10,000, $100,000.
+  const PRESS_RELEASE_COST = 10000;
+  const PRESS_RELEASE_RATIO = 10;
   // After the second press release of the week the market starts to notice.
   const PRESS_RELEASE_RISK_AFTER = 2;
 
