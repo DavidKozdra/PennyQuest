@@ -318,9 +318,21 @@
     openPackBatch(key, count);
   }
 
+  // Energy the day-start auto-opens must leave behind: enough to still crack the
+  // cheapest pack the player owns, so a fresh day is never handed over unplayable.
+  function dailyAutoOpenReserve() {
+    return minimumOwnedPackEnergy();
+  }
+
   function processPackMasteryDaily() {
     if (G.openRoll && G.openRoll.phase !== "done") return;
-    if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= packEnergyCost("standard")) {
+    // These auto-opens fire the instant the day rolls over, so they spend the
+    // energy END DAY just handed back. Left uncapped they can eat the whole
+    // refill (PRE OPEN x3 wants 6 packs = 90 energy against a 60 max), and the
+    // player lands on a brand-new day already at 0 — reading as "END DAY didn't
+    // refresh my energy". Keep them to the surplus above a playable reserve.
+    const spendable = () => Math.max(0, G.energy - dailyAutoOpenReserve());
+    if (packMasteryUpgradeLevel("uber") > 0 && spendable() >= packEnergyCost("standard")) {
       G.packs.standard = (G.packs.standard || 0) + 1;
       openPackBatch("standard", 1);
     }
@@ -330,7 +342,7 @@
     // cash-free stockpile the player never bought.
     const grantAndOpen = (key, wanted) => {
       const perPack = packEnergyCost(key);
-      const affordable = perPack > 0 ? Math.floor(G.energy / perPack) : 0;
+      const affordable = perPack > 0 ? Math.floor(spendable() / perPack) : 0;
       const count = Math.max(0, Math.min(wanted, affordable));
       if (count <= 0) return;
       G.packs[key] = (G.packs[key] || 0) + count;
@@ -354,7 +366,7 @@
     if (packMasteryUpgradeLevel("amazon") <= 0 || packBuyingLocked()) return;
     for (const key of Object.keys(PACKS)) {
       const pk = PACKS[key];
-      if (packCurrency(key) !== "cash" || !packUnlocked(key) || G.energy < packEnergyCost(key)) continue;
+      if (packCurrency(key) !== "cash" || !packUnlocked(key) || spendable() < packEnergyCost(key)) continue;
       const cost = packCost(key);
       if (G.cash < cost) continue;
       G.cash -= cost;

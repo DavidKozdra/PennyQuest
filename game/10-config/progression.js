@@ -17,7 +17,7 @@
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
       colors: ["#005f46", "#00ff9d"],
-      desc: "Wild certified distribution: 1% of the goal to 2,000 pennies; about 140 pennies on average early on.",
+      desc: "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
     },
     lawsuit: {
       name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 8,

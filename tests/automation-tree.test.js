@@ -105,6 +105,10 @@ describe("daily pre-opening", () => {
   test("PRE OPEN grants 2 packs per stack on top of UBER's one", () => {
     core.G.packMasteryUpgrades.uber = 1;
     core.G.packMasteryUpgrades.preOpen = 2; // 4 extra + 1 from uber = 5
+    // Energy must not be the constraint under test. A big G.energy alone will not
+    // do it — every open re-runs normalizeEnergy, which clamps back to the bedding
+    // cap. noEnergyCapToday is the game's own "raw value stands" switch.
+    core.G.noEnergyCapToday = true;
     core.G.energy = 10000;
     core.G.collection = [];
 
@@ -128,6 +132,7 @@ describe("daily pre-opening", () => {
   test("SUPPLIER grants 4 packs of one unlocked cash type per stack", () => {
     core.G.week = 10;
     core.G.packMasteryUpgrades.anyPackOpen = 1;
+    core.G.noEnergyCapToday = true;
     core.G.energy = 100000;
     core.G.collection = [];
     core.G.packs = Object.fromEntries(Object.keys(core.PACKS).map((k) => [k, 0]));

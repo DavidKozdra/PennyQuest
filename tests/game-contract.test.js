@@ -235,7 +235,11 @@ describe("game contract", () => {
 
     expect(source).toContain('name: "LAW SUIT PACK"');
     expect(source).toContain("function certifiedRollTarget(rollSeed)");
-    expect(source).toContain("Math.round(weeklyRent() * 0.01)");
+    // Certified scales off the goal at both ends, like LAW SUIT. An absolute
+    // ceiling made the pack unwinnable and then perfectly flat late-game.
+    expect(source).toContain("const CERTIFIED_GOAL_MIN");
+    expect(source).toContain("const CERTIFIED_GOAL_MAX");
+    expect(source).toContain("CERTIFIED_GOAL_MAX * goal");
     expect(source).toContain("function lawsuitRollTarget(rollSeed)");
     expect(source).toContain("const minimum = -0.4 * goal;");
     expect(source).toContain("const maximum = 5 * goal;");

@@ -50,20 +50,19 @@
 
   function renderMenu() {
     const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
-    const t = currentMenuText();
     const el = scr.container.el;
-    el.querySelector("#menu-kicker").textContent = t.kicker;
-    el.querySelector("#menu-subtitle").textContent = t.subtitle;
-    el.querySelector("#menu-continue").textContent = hasSave ? t.continue : (t.start || t.continue);
-    el.querySelector("#menu-restart").textContent = t.restart;
-    el.querySelector("#menu-credits").textContent = t.credits;
-    el.querySelector("#menu-translation").textContent = t.translation;
-    el.querySelector("#menu-settings").textContent = t.settings;
+    el.querySelector("#menu-kicker").textContent = t("menu.kicker");
+    el.querySelector("#menu-subtitle").textContent = t("menu.subtitle");
+    el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
+    el.querySelector("#menu-restart").textContent = t("menu.restart");
+    el.querySelector("#menu-credits").textContent = t("menu.credits");
+    el.querySelector("#menu-translation").textContent = t("menu.translation");
+    el.querySelector("#menu-settings").textContent = t("menu.settings");
     const note = scr.container.el.querySelector("#menu-save-note");
     if (note) {
       note.textContent = hasSave
-        ? t.saveFound(G.week, G.day)
-        : t.noSave;
+        ? t("menu.saveFound", { week: G.week, day: G.day })
+        : t("menu.noSave");
     }
   }
 

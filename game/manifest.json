@@ -7,6 +7,7 @@
     { "path": "10-config/progression.js", "role": "Pack, achievement, mastery, and progression definitions" },
     { "path": "20-domain/pennies.js", "role": "Penny marks, roll generation, and roll analysis" },
     { "path": "30-state/state-and-save.js", "role": "Mutable game state, save scheduling, loading, and normalization" },
+    { "path": "10-config/i18n.js", "role": "Locale table, string catalog, and the t() lookup" },
     { "path": "40-runtime/audio-and-analytics.js", "role": "Audio playback and privacy-preserving analytics" },
     { "path": "50-visuals/particles.js", "role": "Particle effects" },
     { "path": "50-visuals/icons.js", "role": "Pixel icon rendering" },

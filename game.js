@@ -489,7 +489,7 @@
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
       colors: ["#005f46", "#00ff9d"],
-      desc: "Wild certified distribution: 1% of the goal to 2,000 pennies; about 140 pennies on average early on.",
+      desc: "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
     },
     lawsuit: {
       name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 8,
@@ -1028,7 +1028,12 @@
         grade, error: ERROR_NONE, authenticator: AUTHS[0],
         marks: [],
         marketDemand: 1.2, rarityMod: def.rarity, base: def.baseValue,
-        value: 1, fixedValue: true, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
+        // Seed a real relative value from this slab's own key date and grade.
+        // balanceCertifiedRoll() rescales the pack onto its target, so what
+        // matters here is the spread between coins — a flat 1 made every slab
+        // in the pack come out identical no matter how it graded.
+        value: Math.max(1, Math.round(def.baseValue * def.rarity * grade.mult)),
+        fixedValue: true, isKey: true, isCopper: true, isRed: false, sourcePack: pk,
       };
     }
 
@@ -1283,22 +1288,44 @@
     return applyDollarRollEffects(pennies, rollSeed);
   }
 
+  // Both ends scale with the goal, the way LAW SUIT does. An absolute ceiling
+  // cannot work here: penny `value` is cents, so a fixed 2,000 capped the whole
+  // pack at $20 against its $150 cost (unwinnable), and once the goal passed
+  // $2,000 the floor met the ceiling and every roll paid out the same.
+  // E[lo + (hi - lo) * U^k] = lo + (hi - lo) / (k + 1), so k = 2.353 puts the
+  // mean on ~1x the goal: usually worth the buy, still a real loss ~29% of the time.
+  const CERTIFIED_GOAL_MIN = 0.15;
+  const CERTIFIED_GOAL_MAX = 3;
+  const CERTIFIED_CURVE = 2.353;
+
   function certifiedRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("certified-distribution"));
-    const minimum = Math.min(2000, Math.max(10, Math.round(weeklyRent() * 0.01)));
-    // At the opening goal this power curve averages almost exactly 140 pennies,
-    // while retaining the requested long tail all the way to 2,000.
-    return Math.min(2000, minimum + Math.round((2000 - minimum) * Math.pow(rng.random(), 64)));
+    const goal = weeklyRent();
+    const minimum = CERTIFIED_GOAL_MIN * goal;
+    const maximum = CERTIFIED_GOAL_MAX * goal;
+    const span = maximum - minimum;
+    return Math.max(1, Math.round(minimum + span * Math.pow(rng.random(), CERTIFIED_CURVE)));
   }
 
+  // Scale the rolled pennies onto the target instead of flattening them. The old
+  // even-split-plus-remainder handed back nine identical coins and one lump; this
+  // keeps each slab's own grade/error/key rarity visible in its value.
   function balanceCertifiedRoll(rollSeed, pennies) {
-    let remaining = certifiedRollTarget(rollSeed);
-    pennies.forEach((p, index) => {
-      const slots = pennies.length - index;
-      p.value = index === pennies.length - 1 ? remaining : Math.max(1, Math.floor(remaining / slots));
-      p.fixedValue = true;
-      remaining -= p.value;
-    });
+    const target = certifiedRollTarget(rollSeed);
+    const adjustable = pennies.filter((p) => !p.isRed);
+    const lockedTotal = pennies.reduce((sum, p) => sum + (p.isRed ? p.value : 0), 0);
+    if (!adjustable.length) return pennies;
+    const want = Math.max(target, lockedTotal + adjustable.length);
+    const rawTotal = adjustable.reduce((sum, p) => sum + p.value, 0);
+    const scale = (want - lockedTotal) / Math.max(1, rawTotal);
+    for (const p of adjustable) p.value = Math.max(1, Math.round(p.value * scale));
+    let delta = want - pennies.reduce((sum, p) => sum + p.value, 0);
+    for (let guard = 0; delta !== 0 && guard < 5000; guard += 1) {
+      const p = adjustable[guard % adjustable.length];
+      const step = delta > 0 ? 1 : -1;
+      if (p.value + step >= 1) { p.value += step; delta -= step; }
+    }
+    for (const p of pennies) p.fixedValue = true;
     return pennies;
   }
 
@@ -4911,9 +4938,21 @@
     openPackBatch(key, count);
   }
 
+  // Energy the day-start auto-opens must leave behind: enough to still crack the
+  // cheapest pack the player owns, so a fresh day is never handed over unplayable.
+  function dailyAutoOpenReserve() {
+    return minimumOwnedPackEnergy();
+  }
+
   function processPackMasteryDaily() {
     if (G.openRoll && G.openRoll.phase !== "done") return;
-    if (packMasteryUpgradeLevel("uber") > 0 && G.energy >= packEnergyCost("standard")) {
+    // These auto-opens fire the instant the day rolls over, so they spend the
+    // energy END DAY just handed back. Left uncapped they can eat the whole
+    // refill (PRE OPEN x3 wants 6 packs = 90 energy against a 60 max), and the
+    // player lands on a brand-new day already at 0 — reading as "END DAY didn't
+    // refresh my energy". Keep them to the surplus above a playable reserve.
+    const spendable = () => Math.max(0, G.energy - dailyAutoOpenReserve());
+    if (packMasteryUpgradeLevel("uber") > 0 && spendable() >= packEnergyCost("standard")) {
       G.packs.standard = (G.packs.standard || 0) + 1;
       openPackBatch("standard", 1);
     }
@@ -4923,7 +4962,7 @@
     // cash-free stockpile the player never bought.
     const grantAndOpen = (key, wanted) => {
       const perPack = packEnergyCost(key);
-      const affordable = perPack > 0 ? Math.floor(G.energy / perPack) : 0;
+      const affordable = perPack > 0 ? Math.floor(spendable() / perPack) : 0;
       const count = Math.max(0, Math.min(wanted, affordable));
       if (count <= 0) return;
       G.packs[key] = (G.packs[key] || 0) + count;
@@ -4947,7 +4986,7 @@
     if (packMasteryUpgradeLevel("amazon") <= 0 || packBuyingLocked()) return;
     for (const key of Object.keys(PACKS)) {
       const pk = PACKS[key];
-      if (packCurrency(key) !== "cash" || !packUnlocked(key) || G.energy < packEnergyCost(key)) continue;
+      if (packCurrency(key) !== "cash" || !packUnlocked(key) || spendable() < packEnergyCost(key)) continue;
       const cost = packCost(key);
       if (G.cash < cost) continue;
       G.cash -= cost;

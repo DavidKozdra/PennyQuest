@@ -87,12 +87,31 @@ describe("shape and bounds", () => {
     }
   });
 
-  test("certified rolls are capped at 2000 and never below their floor", () => {
-    for (let seed = 1; seed <= 200; seed += 1) {
-      const target = core.certifiedRollTarget(seed);
-      expect(target).toBeGreaterThanOrEqual(10);
-      expect(target).toBeLessThanOrEqual(2000);
+  // A fixed ceiling is what broke this pack: penny value is cents, so an absolute
+  // 2000 capped it at $20 against a $150 cost, and once the goal passed $2,000 the
+  // floor met the ceiling and every roll paid the same. Both ends track the goal now.
+  test("certified rolls stay inside their goal-relative band at any goal", () => {
+    for (const goal of [15000, 50000, 200000, 1000000]) {
+      core.G.weeklyGoal = goal;
+      for (let seed = 1; seed <= 200; seed += 1) {
+        const target = core.certifiedRollTarget(seed);
+        expect(target).toBeGreaterThanOrEqual(1);
+        expect(target).toBeLessThanOrEqual(3 * goal);
+      }
     }
+  });
+
+  test("certified rolls never go flat as the goal grows", () => {
+    core.G.weeklyGoal = 1000000; // the goal that used to pin every roll to the cap
+    const targets = new Set();
+    for (let seed = 1; seed <= 200; seed += 1) targets.add(core.certifiedRollTarget(seed));
+    expect(targets.size).toBeGreaterThan(50);
+  });
+
+  test("a certified pack's slabs are not all the same value", () => {
+    core.G.weeklyGoal = 50000;
+    const roll = core.generateRoll(1234, core.G.upgrades, "certified");
+    expect(new Set(roll.map((p) => p.value)).size).toBeGreaterThan(5);
   });
 
   test("a certified roll's pennies sum to exactly its target", () => {
