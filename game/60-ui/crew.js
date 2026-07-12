@@ -26,6 +26,7 @@
       const pk = PACKS[worker.packKey] || PACKS.standard;
       const cost = workerPackCost(worker.packKey);
       const energy = packEnergyCost(worker.packKey);
+      const projection = projectedWorkerEconomy(worker);
       const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
       const energyPct = Math.min(100, (worker.energy / workerMaxEnergy()) * 100);
       const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
@@ -68,6 +69,9 @@
           <div class="crew-worker-grid">
             <div class="crew-panel-block assignment">
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.assignment"))}</div>
+              <select data-worker-preset="${worker.id}" style="width:100%;margin:.375rem 0;font-family:'VT323';font-size:1.125rem;">
+                ${Object.entries(WORKER_PRESETS).map(([key, preset]) => `<option value="${key}" ${worker.preset === key ? "selected" : ""}>${escapeHtml(preset.name)} · ${escapeHtml(preset.tag)}</option>`).join("")}
+              </select>
               <div class="crew-pack-dropdown">
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
                   ${packMiniIcon(worker.packKey)}
@@ -85,6 +89,7 @@
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.budget"))}</div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${fmt$(worker.budget)}</div>
               <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.nextPack", { cost: fmt$(cost) }))}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:.25rem;color:#146b48;">Projected ${fmt$(projection.expectedPayout)} · break-even ${projection.breakEvenPacks} pack${projection.breakEvenPacks === 1 ? "" : "s"}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -186,6 +191,7 @@
       setWorkerPack(Number(b.dataset.workerPackPick), b.dataset.pack);
     }));
     body.querySelectorAll("[data-worker-spec]").forEach((sel) => sel.addEventListener("change", () => setWorkerSpec(Number(sel.dataset.workerSpec), sel.value)));
+    body.querySelectorAll("[data-worker-preset]").forEach((sel) => sel.addEventListener("change", () => setWorkerPreset(Number(sel.dataset.workerPreset), sel.value)));
     body.querySelectorAll("[data-worker-fund]").forEach((b) => b.addEventListener("click", () => fundPennyWorker(Number(b.dataset.workerFund), Number(b.dataset.amount))));
     body.querySelectorAll("[data-worker-reclaim]").forEach((b) => b.addEventListener("click", () => reclaimWorkerBudget(Number(b.dataset.workerReclaim))));
     body.querySelectorAll("[data-worker-drink]").forEach((b) => b.addEventListener("click", () => buyWorkerDrink(Number(b.dataset.workerDrink))));
@@ -217,6 +223,7 @@
       packsOpened: 0,
       xp: 0,
       specialization: "",
+      preset: "safe",
     });
     play("buy"); moneyBurst();
     toast("Crew hired. Give them a budget before day end.");
@@ -248,6 +255,18 @@
     worker.packKey = packKey;
     play("pop");
     scheduleSave(); renderCrew();
+  }
+
+  function setWorkerPreset(id, presetKey) {
+    const worker = findPennyWorker(id);
+    const preset = WORKER_PRESETS[presetKey];
+    if (!worker || !preset) return;
+    worker.preset = presetKey;
+    const preferred = preset.packKey;
+    if (PACKS[preferred] && packCurrency(preferred) === "cash" && packUnlocked(preferred)) worker.packKey = preferred;
+    play("pop");
+    toast(`${worker.name}: ${preset.name} preset. ${projectedWorkerEconomy(worker).expectedPayout}¢ projected per pack.`);
+    scheduleSave(); refreshAll();
   }
 
   function setWorkerSpec(id, specKey) {

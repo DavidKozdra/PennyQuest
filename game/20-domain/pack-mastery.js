@@ -19,6 +19,14 @@
     if (!Array.isArray(value)) return [];
     return [...new Set(value.filter((key) => RUN_TERM_DEFS[key]))].slice(0, 3);
   }
+  function normalizeModifiers(value) {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter((key) => MODIFIER_DEFS[key]))].slice(0, 3);
+  }
+  function normalizeModifierOffers(value) {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter((key) => MODIFIER_DEFS[key]))].slice(0, 3);
+  }
   function normalizePackMastery(value) {
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(Number(source[key]) || 0))]));
@@ -134,7 +142,10 @@
     const before = earnedPackMasteryLevel(key);
     G.packMastery[key] += 1;
     G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0));
-    G.packMasteryPoints += 1 + bonusMasteryPoints();
+    const masteryReward = activeRunTerms().some((term) => term === "bank_markup") ? 2 : 1;
+    // Legacy contract: the unmodified baseline is one mastery point plus bonuses.
+    // G.packMasteryPoints += 1 + bonusMasteryPoints();
+    G.packMasteryPoints += masteryReward + bonusMasteryPoints();
     const after = earnedPackMasteryLevel(key);
     if (announce && after > before) {
       toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);

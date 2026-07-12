@@ -53,7 +53,8 @@
   function workerPackCost(key) {
     const base = packCost(key);
     const discount = Math.min(0.9, industryUpgradeLevel("monkeyLuck") * 0.15);
-    return Math.max(1, Math.round(base * (1 - discount)));
+    const hungryCrew = Math.max(1, runTermTotal("crewCost", 1));
+    return Math.max(1, Math.round(base * (1 - discount) * hungryCrew));
   }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a

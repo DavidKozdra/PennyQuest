@@ -1,56 +1,67 @@
   const PACKS = {
     standard: {
       name: "COPPER GOLD", cost: ROLL_COST, currency: "cash", size: 50, energy: COPPER_GOLD_ENERGY, unlockWeek: 1,
+      role: "reliable baseline", expectedReturnRatio: 0.98, variance: 0.12,
       colors: ["#8d5a2b", "#e8c07a"],
       desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
     },
     lucky: {
       name: "LUCKY STARS", cost: LUCKY_COST, currency: "cash", size: 5, energy: 5, unlockWeek: 3,
+      role: "cheap key-date variance", expectedReturnRatio: 1.02, variance: 0.42,
       colors: ["#2a1a0f", "#c9a86a"],
       desc: "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
     },
     premium: {
       name: "PREMIUM", cost: PREMIUM_COST, currency: "cash", size: 50, energy: CRACK_ENERGY, unlockWeek: 1,
+      role: "expensive quality route", expectedReturnRatio: 1.08, variance: 0.34,
       colors: ["#4b0082", "#c77dff"],
       desc: "Hand-picked mints. Good, not great.",
     },
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
+      role: "goal-scaled controlled risk", expectedReturnRatio: 1.02, variance: 0.88,
       colors: ["#005f46", "#00ff9d"],
       desc: "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
     },
     lawsuit: {
       name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 8,
+      role: "positive-edge true gamble", expectedReturnRatio: 1.2, variance: 2.4,
       colors: ["#561515", "#ffcf4a"],
-      desc: "Crazy distribution: lose 40% of the goal or win up to 5× it. Average outcome: −2% of the goal.",
+      desc: "True gamble: lose 40% of the goal or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
     },
     estate: {
       name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
+      role: "old-copper key hunt", expectedReturnRatio: 1.03, variance: 0.68,
       colors: ["#3d2f1f", "#d6b26a"],
       desc: "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
     },
     bankbox: {
       name: "CEO PACK", cost: 7500, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
+      role: "safe automation volume", expectedReturnRatio: 0.94, variance: 0.18,
       colors: ["#1f4c5c", "#8bd3e6"],
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
       name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 20, unlockWeek: 3,
+      role: "error-focused route", expectedReturnRatio: 1.01, variance: 0.76,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
     },
     auction: {
       name: "AUCTION LOT", cost: 30000, currency: "cash", size: 30, energy: 28, unlockWeek: 7,
+      role: "seed-dependent jackpot", expectedReturnRatio: 1.05, variance: 1.9,
       colors: ["#512c63", "#ffd166"],
       desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
     },
     red: {
       name: "RED PACK", cost: RED_PREMIUM_COST, currency: "red", size: 50, energy: 5, unlockWeek: 2,
+      role: "red currency supply", expectedReturnRatio: 1.0, variance: 1.25,
       colors: ["#7a1010", "#ff6b6b"],
       desc: "Premium pool, 5× red penny odds. Paid in red.",
     },
     smudge: {
       name: "SMUDGE PACK", cost: SMUDGE_COST, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
+      role: "mark synergy", expectedReturnRatio: 1.06, variance: 0.9,
       colors: ["#3a2f3a", "#b8a1c9"],
       desc: "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
     },
@@ -123,6 +134,13 @@
     scrapper: { name: "Scrapper", desc: "+pipe finds", apply(up) { up.pipeBonus = (up.pipeBonus || 0) + 0.02; } },
     hype: { name: "Hype Rat", desc: "+worker sale value", apply(up) { up.workerValue = (up.workerValue || 0) + 0.08; } },
     red: { name: "Red Hunter", desc: "+red penny odds", apply(up) { up.redBonus = (up.redBonus || 0) + 0.0006; } },
+  };
+  const WORKER_PRESETS = {
+    safe: { name: "Safe", packKey: "standard", tag: "reliable cash", expectedValueMult: 1 },
+    profit: { name: "Profit", packKey: "premium", tag: "quality route", expectedValueMult: 1.05 },
+    keyHunt: { name: "Key Hunt", packKey: "lucky", tag: "key dates", expectedValueMult: 1.12, radar: 2 },
+    errorHunt: { name: "Error Hunt", packKey: "mold", tag: "errors", expectedValueMult: 1.1, magnifier: 2 },
+    redHunt: { name: "Red Hunt", packKey: "premium", tag: "red pennies", expectedValueMult: 1, redBonus: 0.0012 },
   };
 
   const MARKET_SEASONS = {
@@ -213,6 +231,60 @@
     raw_deal: { name: "RAW DEAL", desc: "Raw coins gain 30%; authenticated coins lose 10%.", rawValue: 1.3, authValue: 0.9 },
   };
 
+  // Modifier cards turn run difficulty into a build choice. `runTerms` remains
+  // valid for old saves; new choices are persisted in `G.modifiers`.
+  const MODIFIER_DEFS = {
+    bank_markup: {
+      id: "bank_markup", name: "BANK MARKUP", description: "Cash packs cost more, but pack mastery rewards are doubled.",
+      affectedSystems: ["packs", "mastery"], penalty: { packCost: 1.25 }, reward: { masteryPoints: 2 },
+      minimumViableStrategyTags: ["standard", "automation", "cash"], unlockWeek: 2, difficultyRating: 2,
+      desc: "Cash packs cost 25% more; pack mastery rewards are doubled.", packCost: 1.25,
+    },
+    sealed_premium: {
+      id: "sealed_premium", name: "SEALED PREMIUM", description: "Premium is blocked, but Certified unlocks one week early and gains a bonus floor.",
+      affectedSystems: ["packs", "certified"], penalty: { blocks: ["premium"] }, reward: { certifiedUnlockWeeks: 1, certifiedFloor: 0.2 },
+      minimumViableStrategyTags: ["standard", "lucky", "mold", "estate"], unlockWeek: 2, difficultyRating: 3,
+      desc: "Premium is blocked; Certified unlocks early and gains a bonus floor.", blocks: ["premium"],
+    },
+    zinc_panic: {
+      id: "zinc_panic", name: "ZINC PANIC", description: "Zinc pennies gain value, copper loses value, and Mold packs are discounted.",
+      affectedSystems: ["market", "packs"], penalty: { copperValue: 0.85 }, reward: { zincValue: 1.8, moldPackCost: 0.7 },
+      minimumViableStrategyTags: ["mold", "error", "market"], unlockWeek: 2, difficultyRating: 2,
+      desc: "Zinc is collectible; copper loses 15%; Mold packs are 30% cheaper.", copperValue: 0.85, zincValue: 1.8, moldPackCost: 0.7,
+    },
+    hungry_crew: {
+      id: "hungry_crew", name: "HUNGRY CREW", description: "Workers cost more to fund, but crew earnings gain a multiplier.",
+      affectedSystems: ["crew"], penalty: { crewCost: 1.35 }, reward: { crewIncome: 1.5 },
+      minimumViableStrategyTags: ["crew", "automation"], unlockWeek: 4, difficultyRating: 3,
+      desc: "Crew funding costs 35% more; crew earnings are multiplied by 1.5.", crewCost: 1.35, crewIncome: 1.5,
+    },
+    raymonds_share: {
+      id: "raymonds_share", name: "RAYMOND'S SHARE", description: "The goal increases, but contracts pay more.",
+      affectedSystems: ["goal", "contracts"], penalty: { goal: 1.15 }, reward: { contract: 1.5 },
+      minimumViableStrategyTags: ["contracts", "value", "standard"], unlockWeek: 3, difficultyRating: 3,
+      desc: "Weekly goals are 15% higher; contracts pay 50% more.", goal: 1.15, contract: 1.5,
+    },
+    energy_crunch: {
+      id: "energy_crunch", name: "ENERGY CRUNCH", description: "Daily energy is lower, but energy upgrades and drinks are stronger.",
+      affectedSystems: ["energy", "supplies"], penalty: { energyMax: 0.8 }, reward: { energyUpgrade: 1.35, drinkEnergy: 1.4 },
+      minimumViableStrategyTags: ["energy", "automation", "cheap-packs"], unlockWeek: 3, difficultyRating: 3,
+      desc: "Daily energy is 20% lower; energy upgrades and drinks are 35% stronger.", energyMax: 0.8, drinkEnergy: 1.4,
+    },
+    red_weather: {
+      id: "red_weather", name: "RED WEATHER", description: "Red pennies are more common, but ordinary cash pack value is reduced.",
+      affectedSystems: ["red", "packs"], penalty: { value: 0.9 }, reward: { redChance: 2 },
+      minimumViableStrategyTags: ["red", "lucky", "standard"], unlockWeek: 5, difficultyRating: 4,
+      desc: "Red odds double; ordinary pack value is reduced by 10%.", value: 0.9, redChance: 0.001,
+    },
+    auction_heat: {
+      id: "auction_heat", name: "AUCTION HEAT", description: "Auction becomes available early with a wider jackpot spread.",
+      affectedSystems: ["auction", "variance"], penalty: { auctionVariance: 1.5 }, reward: { auctionUnlockWeek: 1, jackpot: 1.75 },
+      minimumViableStrategyTags: ["auction", "cash", "jackpot"], unlockWeek: 6, difficultyRating: 5,
+      desc: "Auction unlocks early; its jackpot range is wider and its top end is higher.", unlocks: ["auction"],
+    },
+  };
+  const RUN_MODIFIER_DEFS = MODIFIER_DEFS;
+
   const PACK_MASTERY_THRESHOLDS = [10, 50, 250, 1000];
   const PACK_MASTERY_NAMES = ["Familiar", "Specialist", "Expert", "Raymond Certified"];
   const PACK_TRAINING_BASE_COSTS = [5, 15, 50, 150];
@@ -255,7 +327,7 @@
     box: { name: "BOX", cost: 10, max: BOX_MAX_STACKS, requires: "rubberBands", desc: "After each week summary, every pack you own has a 5% chance per stack to duplicate.", branch: "automation", tier: "B", duplicateChance: BOX_DUPLICATE_CHANCE },
     uber: { name: "UBER FOR COPPER", cost: 100, max: 1, requires: "box", desc: "A free Copper Gold pack arrives pre-opened every day.", branch: "automation", tier: "C" },
     amazon: { name: "AMAZON FOR COPPER", cost: 1000, max: 1, requires: "uber", desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford.", branch: "automation", tier: "D" },
-    copperGod: { name: "COPPER IS HIS GOD !!!", cost: 10000, max: 1, requires: "amazon", desc: "Buy and open every selected pack you can afford at once, capped by energy.", branch: "automation", tier: "E" },
+    copperGod: { name: "COPPER IS HIS GOD !!!", cost: 10000, max: 1, requires: "amazon", desc: "Buy and open every selected pack you can afford at once, capped by energy. Also grants a 5% pack-cost rebate.", branch: "automation", tier: "E" },
     electricBands: { name: "ELECTRIC RUBBER BANDS", cost: 50, costRatio: 2, requires: "rubberBands", desc: "Opening a pack costs 15% less energy per stack, down to a 1 energy floor. Cost doubles each stack.", branch: "automation", tier: "A.2", bandEnergyDiscount: 0.15 },
     studentBands: { name: "STUDENT BANDS", cost: 10, costRatio: 5, requires: "electricBands", desc: "+20% chance per stack to earn a bonus MP whenever you earn one. Cost x5 each stack.", branch: "automation", tier: "A.3", bonusMpChance: 0.20 },
     preOpen: { name: "PRE OPEN", cost: 15, costRatio: 2, requires: "uber", desc: "2 extra free Copper Gold packs arrive pre-opened each day, per stack. Cost doubles each stack.", branch: "automation", tier: "C.2", freeStandardPerStack: 2 },

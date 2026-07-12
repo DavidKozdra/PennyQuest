@@ -24,10 +24,12 @@
     return 1 + supplyUpgradeLevel("koontzCups") * 0.2 * bonus + supplyUpgradeLevel("chenCup") * 0.4 * bonus;
   }
   function cupPriceMult() {
-    return 1 + supplyUpgradeLevel("koontzCups") * 0.02 * cupUpgradeBonus();
+    const koontz = 1 + supplyUpgradeLevel("koontzCups") * 0.02 * cupUpgradeBonus();
+    const chenDiscount = supplyUpgradeLevel("chenCup") > 0 ? 0.5 : 1;
+    return koontz * chenDiscount;
   }
   function drinkEnergy(drink) {
-    return Math.max(1, Math.round(drink.energy * cupEnergyMult()));
+    return Math.max(1, Math.round(drink.energy * cupEnergyMult() * runTermTotal("drinkEnergy", 1)));
   }
   function drinkCost(drink) {
     return Math.max(1, Math.round(drink.cost * cupPriceMult()));
@@ -35,6 +37,7 @@
   function dailyCupLimit() {
     const bonus = cupUpgradeBonus();
     let limit = BASE_DAILY_CUPS;
+    limit += supplyUpgradeLevel("koontzCups") * 1;
     limit += supplyUpgradeLevel("refillBottoms") * 2 * bonus;
     limit += supplyUpgradeLevel("gentryGoon") * 2 * bonus;
     if (supplyUpgradeLevel("cupPrinter") > 0) limit *= 1 + 1.5 * bonus;
@@ -255,12 +258,52 @@
     }
     return G.draftOffers;
   }
+  function modifierDef(key) {
+    return MODIFIER_DEFS[key] || RUN_TERM_DEFS[key] || null;
+  }
+  function activeTermDef(key) {
+    return activeModifiers().includes(key) ? (MODIFIER_DEFS[key] || RUN_TERM_DEFS[key]) : (RUN_TERM_DEFS[key] || MODIFIER_DEFS[key]);
+  }
+  function modifierCardsForWeek(week = G.week) {
+    const w = Math.max(1, Math.floor(Number(week) || 1));
+    return Object.keys(MODIFIER_DEFS).filter((key) => MODIFIER_DEFS[key].unlockWeek <= w);
+  }
+  function modifierViability(modifiers, economy = {}) {
+    const keys = normalizeModifiers(modifiers);
+    const blocked = new Set(keys.flatMap((key) => modifierDef(key)?.blocks || modifierDef(key)?.penalty?.blocks || []));
+    const cashPacks = Object.keys(PACKS).filter((key) => PACKS[key].currency === "cash" && !blocked.has(key));
+    const goalMult = keys.reduce((n, key) => n * (Number(modifierDef(key)?.goal || modifierDef(key)?.penalty?.goal || 1)), 1);
+    const packMult = keys.reduce((n, key) => n * (Number(modifierDef(key)?.packCost || modifierDef(key)?.penalty?.packCost || 1)), 1);
+    const cash = Number(economy.cash == null ? (typeof G === "undefined" ? STARTING_CASH : G.cash) : economy.cash) || 0;
+    const goal = Number(economy.goal == null ? (typeof G === "undefined" ? FIRST_WEEK_GOAL : weeklyGoalForWeek(G.week)) : economy.goal) || FIRST_WEEK_GOAL;
+    const week = Math.max(1, Number(economy.week || (typeof G === "undefined" ? 1 : G.week)));
+    const hasBaseline = cashPacks.some((key) => PACKS[key].unlockWeek <= Math.max(2, week));
+    const runway = cash + Math.max(0, Number(economy.startingPacks == null ? 3 : economy.startingPacks)) * (PACKS.standard.cost || ROLL_COST);
+    const minimumCash = Math.min(500, Math.max(50, Math.round(goal * 0.05)));
+    return { viable: hasBaseline && goalMult <= 1.6 && packMult <= 1.75 && runway >= minimumCash, reasons: [!hasBaseline ? "keeps a cash baseline pack" : "cash baseline available", goalMult > 1.6 ? "goal pressure is too high" : `goal ×${goalMult.toFixed(2)}`, packMult > 1.75 ? "pack costs are too high" : `pack costs ×${packMult.toFixed(2)}`, runway < minimumCash ? "current economy has no viable runway" : "income runway exists"], goalMultiplier: goalMult, packCostMultiplier: packMult, minimumCash };
+  }
+  function ensureModifierOffers(week = G.week) {
+    G.modifierOffers = normalizeModifierOffers(G.modifierOffers);
+    if (G.modifierOffers.length === 3) return G.modifierOffers;
+    const pool = modifierCardsForWeek(week).filter((key) => modifierViability([key], { week }).viable);
+    G.modifierOffers = [];
+    while (G.modifierOffers.length < 3 && pool.length) {
+      const index = Math.floor(marketRng.random() * pool.length);
+      G.modifierOffers.push(pool.splice(index, 1)[0]);
+    }
+    return G.modifierOffers;
+  }
+  function activeModifiers() {
+    try { return G.modifiers && G.modifiers.length ? normalizeModifiers(G.modifiers) : []; }
+    catch (_error) { return []; }
+  }
   // Raymond doesn't spring his clauses until week 3 — the early game stays clean.
   function activeRunTerms() {
     let week = 1;
     try { week = G.week; } catch (_error) { return []; }
     if (!(week >= TERMS_START_WEEK)) return [];
-    return normalizeRunTerms(G.runTerms);
+    const drafted = activeModifiers();
+    return drafted.length ? drafted : normalizeRunTerms(G.runTerms);
   }
   function rollRunTerms() {
     const pool = Object.keys(RUN_TERM_DEFS);
@@ -276,7 +319,7 @@
     // calculateWeeklyGoal is used while the initial G object is being built.
     // During that one call G is still in its temporal dead zone.
     try { activeTerms = activeRunTerms(); } catch (_error) { return fallback; }
-    const values = activeTerms.map((key) => RUN_TERM_DEFS[key][property]).filter((value) => typeof value === "number");
+    const values = activeTerms.map((key) => activeTermDef(key)?.[property]).filter((value) => typeof value === "number");
     if (!values.length) return fallback;
     if (property === "goal" || property.endsWith("Value") || property === "packCost" || property === "volatility") {
       return values.reduce((product, value) => product * value, 1);
@@ -284,7 +327,10 @@
     return values.reduce((sum, value) => sum + value, 0);
   }
   function runTermBlocksPack(key) {
-    return activeRunTerms().some((termKey) => (RUN_TERM_DEFS[termKey].blocks || []).includes(key));
+    return activeRunTerms().some((termKey) => {
+      const def = activeTermDef(termKey) || {};
+      return [...(def.blocks || []), ...(def.penalty?.blocks || [])].includes(key);
+    });
   }
   function recordPennypedia(penny) {
     G.pennypedia = normalizePennypedia(G.pennypedia);

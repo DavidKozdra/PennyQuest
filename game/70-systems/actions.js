@@ -345,6 +345,13 @@
     G.albums = normalizeAlbums(G.albums);
     G.pennypedia = normalizePennypedia(G.pennypedia);
     G.runTerms = rollRunTerms();
+    G.modifiers = [];
+    G.modifierOffers = [];
+    G.modifierDraftPending = false;
+    G.runVictory = false;
+    G.overdrive = false;
+    G.prestigeEligible = false;
+    G.lastWeeklySummary = null;
     G.packMastery = normalizePackMastery(G.packMastery);
     G.runPerks = normalizeRunPerks({});
     G.supplyUpgrades = normalizeSupplyUpgrades({});
@@ -378,7 +385,7 @@
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     ensureContracts(true);
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
-    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
+    G.weekStats = { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" };
     G.openRoll = null; G.current = null;
     processDollarTreeDaily();
     play("thud"); flash(); shake();
@@ -399,6 +406,13 @@
     G.albums = normalizeAlbums({});
     G.pennypedia = normalizePennypedia({});
     G.runTerms = rollRunTerms();
+    G.modifiers = [];
+    G.modifierOffers = [];
+    G.modifierDraftPending = false;
+    G.runVictory = false;
+    G.overdrive = false;
+    G.prestigeEligible = false;
+    G.lastWeeklySummary = null;
     G.packMastery = normalizePackMastery({});
     G.packMasteryPoints = 0;
     G.packMasteryUpgrades = normalizePackMasteryUpgrades({});
@@ -448,7 +462,7 @@
     G.achievements = normalizeAchievements({});
     G.stats = normalizeStats({});
     G.pressReleasesThisWeek = 0; G.trumpsThisWeek = 0; G.irFirmsThisWeek = 0;
-    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
+    G.weekStats = { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" };
     G.openRoll = null; G.current = null;
     G.settings = settings;
     G.settings.tutorialSeen = false;

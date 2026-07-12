@@ -60,6 +60,18 @@
     [`${icon("redpenny2")} RED PENNIES`, "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond says he can't take these. Mostly."],
   ];
 
+  let activeTutorialWrap = null;
+  function dismissTutorialForProgression() {
+    if (!activeTutorialWrap) return false;
+    activeTutorialWrap.remove();
+    activeTutorialWrap = null;
+    // Reaching a weekly progression beat is enough context that the opening
+    // tutorial no longer needs to reclaim the counter on the next transition.
+    G.settings.tutorialSeen = true;
+    scheduleSave();
+    return true;
+  }
+
   function showTiredModal(packKey) {
     if (document.querySelector(".modal-wrap")) return;
     play("thud");
@@ -98,10 +110,11 @@
   }
 
   function showTutorial() {
-    if (document.querySelector(".modal-wrap")) return;
+    if (activeTutorialWrap || document.querySelector(".modal-wrap")) return;
     let step = 0;
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
+    activeTutorialWrap = wrap;
     const render = () => {
       const [title, body] = TUTORIAL_STEPS[step];
       const last = step === TUTORIAL_STEPS.length - 1;
@@ -123,6 +136,7 @@
     };
     const done = () => {
       wrap.remove();
+      if (activeTutorialWrap === wrap) activeTutorialWrap = null;
       G.stats = normalizeStats(G.stats);
       G.stats.tutorialCompletionsThisRun += 1;
       G.settings.tutorialSeen = true;

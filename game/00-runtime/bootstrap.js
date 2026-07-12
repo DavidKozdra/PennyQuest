@@ -16,6 +16,8 @@
   G.albums = normalizeAlbums(G.albums);
   G.pennypedia = normalizePennypedia(G.pennypedia);
   G.runTerms = normalizeRunTerms(G.runTerms);
+  G.modifiers = normalizeModifiers(G.modifiers);
+  G.modifierOffers = normalizeModifierOffers(G.modifierOffers);
   G.packMastery = normalizePackMastery(G.packMastery);
   G.packMasteryUpgrades = normalizePackMasteryUpgrades(G.packMasteryUpgrades);
   G.packMasteryInvestments = normalizePackMasteryInvestments(G.packMasteryInvestments);
@@ -102,12 +104,15 @@
       finiteNumber, escapeHtml,
       // progression
       resetRun, startOverAfterLoss,
-      RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
+      RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
+      normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, ensureModifierOffers,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
       collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
+      WORKER_PRESETS, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
+      showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, workerPackCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,
@@ -121,6 +126,7 @@
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
       CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
+      packEconomyReport, simulateHeadlessBalance,
       // localization
       t, setLanguage, currentLocale, LOCALES, STRINGS, TABS,
     };

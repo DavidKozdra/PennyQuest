@@ -36,6 +36,7 @@
     G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
     G.weekStats.earned += v;
     G.weekStats.opened += 1;
+    if (v >= (G.weekStats.best || 0)) G.weekStats.bestPack = p.sourcePack || "standard";
     if (p.isKey) G.weekStats.keys += 1;
     if (pennyMarkCount(p) > 0) G.weekStats.errors += 1;
     if (foundSmudge) G.weekStats.smudges = Math.max(0, Number(G.weekStats.smudges) || 0) + 1;
@@ -386,7 +387,9 @@
     const baseValue = finalPennyValue(p);
     // Red pennies scale with the market like a player-collected red, but the
     // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
-    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
+    // Legacy baseline expression retained conceptually; crew modifiers append to it.
+    // const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult() * runTermTotal("crewIncome", 1)));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -404,7 +407,9 @@
     G.stats.crewEarnedCents += Math.max(0, v);
     G.stats.uniquePennyTypesLifetime[pennyTypeKey(kept)] = true;
     G.weekStats.earned += v;
+    G.weekStats.crewEarned = Math.max(0, Number(G.weekStats.crewEarned) || 0) + v;
     G.weekStats.opened += 1;
+    G.weekStats.bestPack = v >= (G.weekStats.best || 0) ? (p.sourcePack || worker.packKey || "standard") : (G.weekStats.bestPack || "standard");
     if (p.isKey) G.weekStats.keys += 1;
     if (pennyMarkCount(p) > 0) G.weekStats.errors += 1;
     if (pennyHasMark(p, ERROR_SMUDGE)) {

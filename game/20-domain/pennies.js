@@ -464,7 +464,8 @@
   function certifiedRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("certified-distribution"));
     const goal = weeklyRent();
-    const minimum = CERTIFIED_GOAL_MIN * goal;
+    const bonusFloor = activeRunTerms().reduce((floor, term) => Math.max(floor, Number(modifierDef(term)?.reward?.certifiedFloor) || 0), CERTIFIED_GOAL_MIN);
+    const minimum = bonusFloor * goal;
     const maximum = CERTIFIED_GOAL_MAX * goal;
     const span = maximum - minimum;
     return Math.max(1, Math.round(minimum + span * Math.pow(rng.random(), CERTIFIED_CURVE)));
@@ -497,8 +498,9 @@
     const goal = weeklyRent();
     const minimum = -0.4 * goal;
     const maximum = 5 * goal;
-    // E[min + range * U^13.2105] = -2% of goal.
-    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 13.210526));
+    // E[min + range * U^8] is about +20% of goal: a positive long-term
+    // edge that still leaves real losses and a rare jackpot.
+    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 8));
   }
 
   function premiumRollTarget(rollSeed) {

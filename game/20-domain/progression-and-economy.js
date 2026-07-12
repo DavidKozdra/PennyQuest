@@ -220,7 +220,8 @@
   function packUnlocked(key) {
     const pk = PACKS[key];
     if (runTermBlocksPack(key)) return false;
-    const weekNeed = Math.max(1, pk ? pk.unlockWeek - prestigeLevel("packMemory") : 1);
+    const earlyCertified = key === "certified" && activeRunTerms().some((term) => modifierDef(term)?.reward?.certifiedUnlockWeeks);
+    const weekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
     if (!pk || G.week < weekNeed) return false;
     if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
     if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
@@ -247,14 +248,47 @@
     if (pk.currency !== "cash") return pk.cost;
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return Math.max(1, Math.round(RED_PREMIUM_COST * 500000));
     const seasonMult = currentSeason().packCost || 1;
+    // Certified is a goal tool, not an unconditional money printer. Its ticket
+    // tracks the current target so its payout and downside stay legible in both
+    // early runs and overdrive.
+    const goalScaledBase = key === "certified" ? Math.max(pk.cost, Math.round(weeklyRent() * 0.12)) : pk.cost;
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
     const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
-    return Math.max(1, Math.round(pk.cost * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * runTermTotal("packCost", 1)));
+    const moldDiscount = key === "mold" ? activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.moldPackCost) || 1), 1) : 1;
+    const copperGodDiscount = packMasteryUpgradeHas("copperGod") ? 0.95 : 1;
+    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * runTermTotal("packCost", 1)));
   }
   function packCurrency(key) {
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
     return (PACKS[key] || PACKS.standard).currency;
+  }
+  function packEconomyReport(key, context = {}) {
+    const pack = PACKS[key] || PACKS.standard;
+    const week = Math.max(1, Math.floor(Number(context.week) || (typeof G === "undefined" ? 1 : G.week)));
+    const goal = Math.max(1, Number(context.goal) || weeklyGoalForWeek(week));
+    const modifierPackCost = Number(context.modifierPackCost) || 1;
+    const baseCost = key === "certified" ? Math.max(pack.cost, Math.round(goal * 0.12)) : pack.cost;
+    const cost = Math.max(1, Math.round(baseCost * modifierPackCost));
+    const ratio = Number(pack.expectedReturnRatio) || 1;
+    return {
+      id: key, role: pack.role || "route", cost, expectedValue: Math.round(cost * ratio), returnRatio: ratio,
+      variance: Number(pack.variance) || 0, energyCost: Number(pack.energy) || 0,
+      dailyOpeningLimit: Math.max(1, Math.floor((Number(context.energy) || ENERGY_MAX) / Math.max(1, Number(pack.energy) || 1))),
+      weeklyGoal: goal,
+    };
+  }
+  function simulateHeadlessBalance(options = {}) {
+    const week = Math.max(1, Math.floor(Number(options.week) || 3));
+    const energy = Math.max(1, Number(options.energy) || ENERGY_MAX);
+    const modifierPackCost = Number(options.modifierPackCost) || 1;
+    const packs = Object.keys(PACKS).map((key) => packEconomyReport(key, { week, energy, modifierPackCost }));
+    const normal = packs.filter((pack) => ["standard", "premium", "lucky", "mold", "estate", "bankbox"].includes(pack.id));
+    const median = normal.length ? normal.reduce((sum, pack) => sum + pack.returnRatio, 0) / normal.length : 1;
+    const weeklyOpenings = Math.max(1, Math.floor((energy * DAYS_PER_WEEK) / Math.max(1, PACKS.standard.energy)));
+    const weeklyIncome = Math.round(STARTING_CASH + 3 * PACKS.standard.cost + weeklyOpenings * PACKS.standard.cost * median);
+    const goalPayment = calculateWeeklyGoal(week);
+    return { week, packs, weeklyOpenings, weeklyIncome, goalPayment, medianReturnRatio: Number(median.toFixed(3)), reachable: weeklyIncome >= goalPayment * 0.85 };
   }
   // The real energy price of cracking a pack. ELECTRIC RUBBER BANDS shaves 15%
   // per stack off it, floored at 1 so a pack is never literally free to open.
@@ -335,6 +369,7 @@
     if (pennyMarkCount(penny) > 0) mult *= 1 + (albums.errorValue || 0);
     if (pennyMarkCount(penny) > 0) mult *= 1 + runTermTotal("errorValue", 0);
     mult *= penny.isCopper ? runTermTotal("copperValue", 1) : runTermTotal("zincValue", 1);
+    mult *= runTermTotal("value", 1);
     const isRaw = penny.authenticator && penny.authenticator.name === "Raw / Unverified";
     mult *= isRaw ? runTermTotal("rawValue", 1) : runTermTotal("authValue", 1);
     if (isRaw) mult *= 1 + runPerkTotal("rawValue");
@@ -353,7 +388,9 @@
   }
   function calculateWeeklyGoal(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
-    const baseGoal = weeklyGoalForWeek(w);
+    const baseGoal = w <= 3
+      ? FIRST_WEEK_GOAL + (w - 1) * EARLY_GOAL_WEEK_INCREMENT
+      : weeklyGoalForWeek(w);
     let albumDiscount = 0;
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
     const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
@@ -395,18 +432,36 @@
         packsOpened: Math.max(0, Math.floor(Number(raw && raw.packsOpened) || 0)),
         xp: Math.max(0, Math.floor(Number(raw && raw.xp) || 0)),
         specialization: WORKER_SPECS[raw && raw.specialization] ? raw.specialization : "",
+        preset: WORKER_PRESETS[raw && raw.preset] ? raw.preset : "safe",
       };
     });
   }
   function effectiveWorkerUpgrades(worker) {
     const up = Object.assign({ pipeBonus: 0, workerValue: 0, redBonus: 0 }, G.upgrades);
+    const preset = WORKER_PRESETS[worker && worker.preset];
+    if (preset) {
+      up.radar += preset.radar || 0;
+      up.magnifier += preset.magnifier || 0;
+      up.redBonus = (up.redBonus || 0) + (preset.redBonus || 0);
+    }
     const spec = WORKER_SPECS[worker && worker.specialization];
     if (spec && spec.apply) spec.apply(up, worker);
     return up;
   }
+  function projectedWorkerEconomy(worker) {
+    const source = worker || {};
+    const key = PACKS[source.packKey] ? source.packKey : "standard";
+    const cost = workerPackCost(key);
+    const energy = packEnergyCost(key);
+    const profile = PACKS[key] || PACKS.standard;
+    const preset = WORKER_PRESETS[source.preset] || WORKER_PRESETS.safe;
+    const expectedPayout = Math.max(1, Math.round(cost * (Number(profile.expectedReturnRatio) || 1) * (Number(preset.expectedValueMult) || 1) * runTermTotal("crewIncome", 1)));
+    return { packKey: key, dailyCost: cost, energyUse: energy, expectedPayout, breakEvenPacks: Math.max(1, Math.ceil(cost / expectedPayout)), netPerPack: expectedPayout - cost };
+  }
   function currentEnergyMax() {
     const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
-    return (upgrade ? upgrade.energyMax : ENERGY_MAX) + runPerkTotal("energy");
+    const base = (upgrade ? upgrade.energyMax : ENERGY_MAX) + runPerkTotal("energy");
+    return Math.max(1, Math.round(base * runTermTotal("energyMax", 1)));
   }
   function normalizeEnergy(value = G.energy) {
     const max = currentEnergyMax();
@@ -504,6 +559,17 @@
     for (const worker of crew) {
       worker.budget = share + (remainder-- > 0 ? 1 : 0);
     }
+    // Doctor Genius keeps the team liquid without asking the player to babysit
+    // idle cash. Anything above two projected pack costs is reclaimed to the
+    // main wallet after the minimum operating float has been reserved.
+    let reclaimed = 0;
+    for (const worker of crew) {
+      const reserve = projectedWorkerEconomy(worker).dailyCost * 2;
+      const excess = Math.max(0, worker.budget - reserve);
+      worker.budget -= excess;
+      reclaimed += excess;
+    }
+    if (reclaimed > 0) G.cash += reclaimed;
     return true;
   }
   // A smudge award is a real Smudge Mark penny, not a separate currency: it goes

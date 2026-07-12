@@ -8,6 +8,7 @@
     "build:game": "node tools/build-game.js",
     "check:game": "node tools/build-game.js --check",
     "check:i18n": "node tools/check-i18n.js",
+    "balance": "node tools/balance-simulator.js",
     "pretest": "npm run build:game",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",

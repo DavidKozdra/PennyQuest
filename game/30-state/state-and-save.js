@@ -10,7 +10,8 @@
     setCounts: collectionModel.normalizeCollection({}),
     albums: {},
     pennypedia: { entries: {}, catalog: {} },
-    runTerms: [],
+    runTerms: [], modifiers: [], modifierOffers: [], modifierDraftPending: false,
+    runVictory: false, overdrive: false, prestigeEligible: false, lastWeeklySummary: null,
     packMastery: {},
     packMasteryPoints: 0,
     packMasteryUpgrades: {},
@@ -60,7 +61,7 @@
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
     settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
-    weekStats: { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 },
+    weekStats: { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" },
     hype: 1,
     marketWeekStartHype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
@@ -106,6 +107,9 @@
           albums: G.albums,
           pennypedia: G.pennypedia,
           runTerms: G.runTerms,
+          modifiers: G.modifiers, modifierOffers: G.modifierOffers, modifierDraftPending: G.modifierDraftPending,
+          runVictory: G.runVictory, overdrive: G.overdrive, prestigeEligible: G.prestigeEligible,
+          lastWeeklySummary: G.lastWeeklySummary,
           packMastery: G.packMastery,
           packMasteryPoints: G.packMasteryPoints,
           packMasteryUpgrades: G.packMasteryUpgrades,
@@ -184,12 +188,14 @@
     const source = value && typeof value === "object" ? value : {};
     return {
       earned: Math.round(finiteNumber(source.earned, 0)),
+      crewEarned: Math.round(finiteNumber(source.crewEarned, 0)),
       opened: Math.max(0, Math.floor(finiteNumber(source.opened, 0))),
       rolls: Math.max(0, Math.floor(finiteNumber(source.rolls, 0))),
       keys: Math.max(0, Math.floor(finiteNumber(source.keys, 0))),
       errors: Math.max(0, Math.floor(finiteNumber(source.errors, 0))),
       smudges: Math.max(0, Math.floor(finiteNumber(source.smudges, 0))),
       best: Math.max(0, Math.round(finiteNumber(source.best, 0))),
+      bestPack: String(source.bestPack || "standard"),
     };
   }
   function normalizeGumballHistory(value) {
@@ -291,6 +297,13 @@
       G.albums = normalizeAlbums(data.albums);
       G.pennypedia = normalizePennypedia(data.pennypedia);
       G.runTerms = normalizeRunTerms(data.runTerms);
+      G.modifiers = normalizeModifiers(data.modifiers);
+      G.modifierOffers = normalizeModifierOffers(data.modifierOffers);
+      G.modifierDraftPending = data.modifierDraftPending == null ? false : !!data.modifierDraftPending;
+      G.runVictory = !!data.runVictory;
+      G.overdrive = !!data.overdrive;
+      G.prestigeEligible = !!data.prestigeEligible;
+      G.lastWeeklySummary = data.lastWeeklySummary && typeof data.lastWeeklySummary === "object" ? data.lastWeeklySummary : null;
       G.packMastery = normalizePackMastery(data.packMastery);
       G.packMasteryUpgrades = normalizePackMasteryUpgrades(data.packMasteryUpgrades);
       G.packMasteryInvestments = normalizePackMasteryInvestments(data.packMasteryInvestments);

@@ -27,6 +27,17 @@ function crackAndReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
+  test("progression cutscenes replace the tutorial instead of stacking behind it", () => {
+    core.gsm.setState("counter");
+    expect(document.querySelector("#tut-next")).not.toBeNull();
+
+    core.showCrewUnlockCutscene(() => {});
+
+    expect(document.querySelector("#tut-next")).toBeNull();
+    expect(document.querySelectorAll(".modal-wrap")).toHaveLength(1);
+    expect(document.querySelector(".crew-unlock-cutscene")).not.toBeNull();
+  });
+
   test("finishing a roll shows the summary, and CONTINUE returns to the counter", () => {
     crackAndReveal();
     expect(core.gsm.is("open")).toBe(true);

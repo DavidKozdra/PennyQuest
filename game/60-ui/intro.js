@@ -112,8 +112,14 @@
   ];
 
   function showCrewUnlockCutscene(onDone) {
+    // Progression cutscenes own the overlay layer. If a counter transition
+    // opened the tutorial at the same time, dismiss it before mounting this
+    // cutscene so neither dialog can swallow the other's buttons.
+    if (typeof tw !== "undefined" && tw.isOpen()) tw.close();
+    dismissTutorialForProgression();
+    if (overlayRoot.querySelector(".crew-unlock-cutscene")) return;
     const wrap = document.createElement("div");
-    wrap.className = "modal-wrap";
+    wrap.className = "modal-wrap crew-unlock-cutscene";
     let step = 0;
     const render = () => {
       const last = step === CREW_UNLOCK_CUTSCENE.length - 1;

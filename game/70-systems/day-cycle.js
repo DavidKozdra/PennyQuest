@@ -155,6 +155,7 @@
   function showCopperDraft(onDone) {
     if (!G.draftPending) { if (onDone) onDone(); return; }
     if (document.querySelector(".copper-draft-wrap")) return;
+    dismissTutorialForProgression();
     const offers = ensureDraftOffers();
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap copper-draft-wrap";
@@ -198,6 +199,49 @@
         if (onDone) onDone();
       });
     });
+  }
+
+  function showModifierDraft(onDone) {
+    if (!G.modifierDraftPending || G.week < 2) { if (onDone) onDone(); return; }
+    if (document.querySelector(".modifier-draft-wrap")) return;
+    dismissTutorialForProgression();
+    const offers = ensureModifierOffers(G.week);
+    if (!offers.length) { G.modifierDraftPending = false; if (onDone) onDone(); return; }
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap modifier-draft-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="width:min(54rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+        <div style="font-family:'Press Start 2P';font-size:.75rem;">WEEK ${G.week} MODIFIER DRAFT</div>
+        <p style="font-family:'VT323';font-size:1.2rem;margin:.5rem 0 1rem;">Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;">
+          ${offers.map((key) => {
+            const def = modifierDef(key);
+            const check = modifierViability([key], { week: G.week, cash: G.cash, goal: G.weeklyGoal });
+            return `<button data-modifier-pick="${key}" ${check.viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
+              <span style="font-family:'Press Start 2P';font-size:.5rem;color:#7a1010;">DIFFICULTY ${def.difficultyRating}/5</span>
+              <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${escapeHtml(def.name)}</b>
+              <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.description)}</span>
+              <small style="display:block;margin-top:.5rem;font-family:'VT323';">Tags: ${escapeHtml(def.minimumViableStrategyTags.join(" · "))}</small>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    // The modifier is an overlay on the new week; the underlying destination is
+    // still the counter, which keeps keyboard/navigation flows consistent.
+    if (!gsm.is("counter")) gsm.setState("counter");
+    wrap.querySelectorAll("[data-modifier-pick]").forEach((button) => button.addEventListener("click", () => {
+      const key = button.dataset.modifierPick;
+      if (!MODIFIER_DEFS[key] || !modifierViability([key], { week: G.week, cash: G.cash, goal: G.weeklyGoal }).viable) return;
+      G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
+      G.modifierOffers = [];
+      G.modifierDraftPending = false;
+      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      wrap.remove();
+      toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, { html: true });
+      play("win"); moneyBurst(); scheduleSave(); refreshAll();
+      if (onDone) onDone();
+    }));
   }
 
   let pendingWeekCarryover = null;
@@ -374,11 +418,35 @@
       // crew exists, instead of making the player grind MP before it does anything.
       G.packMasteryPoints += CREW_UNLOCK_MASTERY_GRANT;
     }
+    G.runVictory = !!G.runVictory || (finishedWeek >= 6 && shortfall <= 0 && G.debt <= 0);
+    G.prestigeEligible = !!G.runVictory;
+    const chosenTree = [
+      ...Object.entries(G.runPerks || {}),
+      ...Object.entries(G.packMasteryUpgrades || {}),
+      ...Object.entries(G.supplyUpgrades || {}),
+      ...Object.entries(G.industryUpgrades || {}),
+    ].filter(([, level]) => level > 0).map(([key, level]) => `${key} ×${level}`);
+    const modifierChoice = (G.modifierDraftPending || (finishedWeek + 1 >= 2 && !G.modifiers.length))
+      ? ["Draft available next"]
+      : activeRunTerms().map((key) => modifierDef(key)?.name || key);
+    G.lastWeeklySummary = {
+      finishedWeek,
+      goalAchieved: shortfall <= 0,
+      debtState: G.debt > 0 ? "debt" : "clear",
+      modifierChoice,
+      treeChoices: chosenTree,
+      crewContribution: { earned: Math.max(0, Number(s.crewEarned) || 0), workers: G.pennyWorkers.length },
+      bestPack: s.bestPack || "standard",
+      bestFind: Math.max(0, s.best || 0),
+      nextObjective: finishedWeek < 6 ? `Reach week ${finishedWeek + 1} with a clear debt ledger.` : finishedWeek === 6 ? "Choose overdrive or prestige from your next build." : `Survive overdrive week ${Math.min(10, finishedWeek + 1)}.`,
+    };
     track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
     G.week += 1; G.day = 1;
+    G.overdrive = G.overdrive || G.week >= 7;
     G.marketWeekStartHype = G.hype;
     resetDailySupplies();
     G.draftPending = true;
+    G.modifierDraftPending = G.week >= 2;
     G.draftOffers = [];
     // The target is derived only from the week, so debt and wallet balance
     // cannot be used to manipulate the next week's requirement.
@@ -394,7 +462,7 @@
     setNextDayDollarBonus(endedWithFullEnergy);
     refillEnergy(carryover);
     recoverPennyWorkers();
-    G.weekStats = { earned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0 };
+    G.weekStats = { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" };
     processDollarTreeDaily();
     processPackMasteryDaily();
     if (shortfall <= 0 && packMasteryUpgradeHas("glizzyGentry")) {
@@ -404,7 +472,7 @@
     play("win"); shake(); flash();
 
     const goalPct = Math.min(100, Math.max(0, owed > 0 ? (cut / owed) * 100 : 100));
-    const resultState = shortfall > 0 ? "IN DEBT" : "GOAL HIT";
+    const resultState = shortfall > 0 ? "IN DEBT" : G.runVictory && finishedWeek >= 6 ? "RUN VICTORY" : "GOAL HIT";
     const resultClass = shortfall > 0 ? "debt" : "success";
     const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
     const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
@@ -433,7 +501,7 @@
         <div class="week-summary-hero">
           <div class="week-raymond">${pixelIcon("raymond", 4)}</div>
           <div class="week-summary-title">
-            <div class="week-kicker">WEEK ${finishedWeek} COMPLETE</div>
+        <div class="week-kicker">WEEK ${finishedWeek} COMPLETE${G.overdrive ? " · OVERDRIVE" : ""}</div>
             <div class="week-status ${resultClass}">${resultState}</div>
           </div>
         </div>
@@ -481,15 +549,22 @@
           </div>
         </div>
 
+        <div class="week-next pixel-border" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem;">
+          <div><span>MODIFIER</span><b>${escapeHtml((G.lastWeeklySummary.modifierChoice || []).join(" · ") || "None")}</b></div>
+          <div><span>TREE ROUTE</span><b>${escapeHtml((G.lastWeeklySummary.treeChoices || []).slice(-2).join(" · ") || "Choose a branch")}</b></div>
+          <div><span>CREW</span><b>${G.lastWeeklySummary.crewContribution.workers ? `${G.lastWeeklySummary.crewContribution.workers} workers · ${fmt$(G.lastWeeklySummary.crewContribution.earned)}` : "No crew yet"}</b></div>
+          <div><span>BEST PACK</span><b>${escapeHtml(packName(G.lastWeeklySummary.bestPack))} · ${fmt$(G.lastWeeklySummary.bestFind)}</b></div>
+        </div>
+
         ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
 
         <div class="week-next pixel-border">
           <div><span>NEXT GOAL</span><b>${fmt$(G.weeklyGoal)}</b></div>
-          <div><span>MARKET</span><b>${currentSeason().name}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
+          <div><span>NEXT OBJECTIVE</span><b>${escapeHtml(G.lastWeeklySummary.nextObjective)}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
         </div>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
-        <button id="week-continue" class="week-continue">${crewUnlockedNow ? "HEAR RAYMOND OUT" : `START WEEK ${G.week}`}</button>
+        <button id="week-continue" class="week-continue">${crewUnlockedNow ? "HEAR RAYMOND OUT" : G.runVictory && finishedWeek === 6 ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
       </div>`;
     overlayRoot.appendChild(wrap);
     paintIcons(wrap);
@@ -498,7 +573,8 @@
       play("pop");
       duplicateWeeklyBoxPacks();
       if (crewUnlockedNow) {
-        showCopperDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }));
+        // Legacy flow marker: showCopperDraft(() => showCrewUnlockCutscene
+        showCopperDraft(() => showModifierDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); })));
         return;
       }
       // Land on the counter, exactly like endDay() does. END WEEK can be pressed
@@ -506,8 +582,10 @@
       // already cleared G.openRoll — staying put would drop the player on the open
       // screen's "NO ROLL CRACKED" empty state instead of the new week's table.
       showCopperDraft(() => {
+        showModifierDraft(() => {
         if (gsm.is("counter")) refreshAll();
         else gsm.setState("counter");
+        });
       });
     });
     scheduleSave();
