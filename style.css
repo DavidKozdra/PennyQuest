@@ -968,6 +968,32 @@ body[data-state="menu"] .tabrow {
     var(--paper);
   color: var(--dark);
 }
+.main-menu-translate {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  z-index: 3;
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  width: 4.1rem;
+  height: 2.35rem;
+  padding: 0 0.5rem;
+  background: #1a0f08;
+  color: var(--paper);
+}
+.main-menu-translate span {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.main-menu-translate small {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.46rem;
+  line-height: 1;
+  color: var(--mint);
+}
 .main-menu-card::before,
 .main-menu-card::after {
   content: "";
@@ -1157,12 +1183,17 @@ body[data-state="menu"] .tabrow {
   line-height: 1.5;
 }
 .table-bg {
+  position: relative;
   background: var(--table);
   background-image: radial-gradient(
     rgba(0, 0, 0, 0.15) 0.0625rem,
     transparent 0.0625rem
   );
   background-size: 0.75rem 0.75rem;
+}
+.settings-translate {
+  top: 0.75rem;
+  right: 0.75rem;
 }
 .paper-bg {
   background: var(--paper);

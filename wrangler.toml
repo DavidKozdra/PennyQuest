@@ -1,15 +1,14 @@
 # Cloudflare Workers deploy config for Raymond's Penny Quest.
 #
-# The game is a static site (no server code). We serve the ./dist directory,
-# which `tools/build-dist.js` stages from an explicit allowlist — so the deploy
-# is deterministic and never picks up node_modules, the unused content
-# editor/pipeline (data/, editor/, tools/), tests, or docs. This is an
-# "assets-only" Worker (no `main` script).
+# The Worker serves the staged static game from ./dist and exposes a small
+# /api/leaderboard service. Bind a KV namespace named LEADERBOARD to persist
+# scores in Cloudflare; without it the API still runs but reports writable:false.
 #
 # Deploy:  npm run deploy             (builds dist/ then wrangler deploy)
 #          needs `wrangler login` or a CLOUDFLARE_API_TOKEN env var.
 # Preview: npm run build && npx wrangler dev
 name = "pennyquest"
+main = "worker/index.js"
 compatibility_date = "2026-07-10"
 
 [assets]

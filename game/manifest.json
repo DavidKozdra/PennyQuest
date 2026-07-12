@@ -29,6 +29,7 @@
     { "path": "60-ui/market.js", "role": "Market screen and controls" },
     { "path": "60-ui/crew.js", "role": "Crew screen and worker controls" },
     { "path": "60-ui/debt.js", "role": "Debt screen" },
+    { "path": "60-ui/leaderboard.js", "role": "Leaderboard screen and Cloudflare Worker API client" },
     { "path": "60-ui/lost.js", "role": "Loss screen" },
     { "path": "60-ui/settings.js", "role": "Settings screen" },
     { "path": "60-ui/intro.js", "role": "Intro and crew-unlock overlays" },

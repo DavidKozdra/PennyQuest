@@ -16,10 +16,19 @@
   // -------------------------------------------------------------------------
   const LOCALES = {
     en: { name: "English" },
+    "en-US": { name: "English (US)" },
+    "en-GB": { name: "English (UK)" },
     es: { name: "Español" },
+    "es-MX": { name: "Español (MX)" },
+    "es-ES": { name: "Español (ES)" },
     fr: { name: "Français" },
+    "fr-CA": { name: "Français (CA)" },
     de: { name: "Deutsch" },
+    "de-AT": { name: "Deutsch (AT)" },
+    pt: { name: "Português" },
+    zh: { name: "中文" },
     ja: { name: "日本語" },
+    ko: { name: "한국어" },
   };
 
   const STRINGS = {
@@ -51,6 +60,7 @@
       "tab.shop": "SHOP",
       "tab.crew": "CREW",
       "tab.debt": "DEBT",
+      "tab.leaderboard": "LEADERBOARD",
       "tab.settings": "SETTINGS",
 
       // ---- Settings ----
@@ -698,6 +708,7 @@
       "tab.shop": "TIENDA",
       "tab.crew": "EQUIPO",
       "tab.debt": "DEUDA",
+      "tab.leaderboard": "CLASIFICACIÓN",
       "tab.settings": "AJUSTES",
 
       "settings.options": "OPCIONES",
@@ -1332,6 +1343,7 @@
       "tab.shop": "BOUTIQUE",
       "tab.crew": "ÉQUIPE",
       "tab.debt": "DETTE",
+      "tab.leaderboard": "CLASSEMENT",
       "tab.settings": "RÉGLAGES",
 
       "settings.options": "OPTIONS",
@@ -1966,6 +1978,7 @@
       "tab.shop": "LADEN",
       "tab.crew": "TEAM",
       "tab.debt": "SCHULDEN",
+      "tab.leaderboard": "BESTENLISTE",
       "tab.settings": "OPTIONEN",
 
       "settings.options": "OPTIONEN",
@@ -2600,6 +2613,7 @@
       "tab.shop": "ショップ",
       "tab.crew": "クルー",
       "tab.debt": "借金",
+      "tab.leaderboard": "ランキング",
       "tab.settings": "設定",
 
       "settings.options": "オプション",
@@ -3208,6 +3222,38 @@
       "tree.categories": "カテゴリ",
     },
   };
+
+  Object.assign(STRINGS, {
+    "en-US": STRINGS.en,
+    "en-GB": STRINGS.en,
+    "es-MX": STRINGS.es,
+    "es-ES": STRINGS.es,
+    "fr-CA": STRINGS.fr,
+    "de-AT": STRINGS.de,
+    pt: STRINGS.en,
+    zh: STRINGS.en,
+    ko: STRINGS.en,
+  });
+
+  function normalizeLocaleCode(code) {
+    const parts = String(code || "").trim().split(/[-_]/).filter(Boolean);
+    if (!parts.length) return "";
+    return [parts[0].toLowerCase(), ...parts.slice(1).map((part) => part.toUpperCase())].join("-");
+  }
+
+  function preferredLocale() {
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language];
+
+    for (const raw of candidates) {
+      const exact = normalizeLocaleCode(raw);
+      if (LOCALES[exact]) return exact;
+      const base = exact.split("-")[0];
+      if (LOCALES[base]) return base;
+    }
+    return "en";
+  }
 
   function currentLocale() {
     return STRINGS[G.settings.language] ? G.settings.language : "en";

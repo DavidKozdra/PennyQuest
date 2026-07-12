@@ -11,7 +11,11 @@
     validStates: ["settings"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg settings-screen" style="padding:1rem;min-height:70vh;">
+        <button id="settings-translation" class="main-menu-translate settings-translate" type="button" aria-label=""></button>
+        <div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div>
+      </div>`;
+      s.el.querySelector("#settings-translation").addEventListener("click", showTranslationModal);
       return s;
     },
     show() { renderSettings(); },
@@ -32,6 +36,7 @@
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
+    renderTranslationButton(scr.container.el.querySelector("#settings-translation"));
     const visualFilter = VISUAL_FILTERS.includes(G.settings.visualFilter) ? G.settings.visualFilter : "film";
 
     const gamePanel = `
@@ -180,4 +185,3 @@
     const analyticsOptOut = body.querySelector("#set-analytics-optout");
     if (analyticsOptOut) analyticsOptOut.addEventListener("change", (e) => { G.settings.analyticsOptOut = e.target.checked; scheduleSave(); });
   }
-

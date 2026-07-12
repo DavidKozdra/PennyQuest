@@ -2,7 +2,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -12,6 +12,7 @@
   });
 
   let hasSave = loadSave();
+  if (!hasSave) G.settings.language = preferredLocale();
   G.prestige = normalizePrestige(G.prestige);
   G.albums = normalizeAlbums(G.albums);
   G.pennypedia = normalizePennypedia(G.pennypedia);
@@ -128,7 +129,7 @@
       CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization
-      t, setLanguage, currentLocale, LOCALES, STRINGS, TABS,
+      t, setLanguage, currentLocale, preferredLocale, LOCALES, STRINGS, TABS,
     };
   }
   // ==== TEST HOOK END =======================================================

@@ -16,6 +16,7 @@
     { id: "shop", state: "shop", key: "tab.shop" },
     { id: "crew", state: "crew", key: "tab.crew" },
     { id: "debt", state: "debt", key: "tab.debt" },
+    { id: "leaderboard", state: "leaderboard", key: "tab.leaderboard" },
     { id: "settings", state: "settings", key: "tab.settings" },
   ];
   const tabIsActive = (state) => gsm.is(state) || (state === "counter" && gsm.is("open"));
@@ -42,4 +43,3 @@
   // ---- Topbar / tabs ----
   const topbar = document.getElementById("topbar");
   const tabrow = document.getElementById("tabrow");
-

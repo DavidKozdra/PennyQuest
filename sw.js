@@ -84,6 +84,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/")) return;
 
   // Navigations: network-first so new deploys show up, cached shell offline.
   if (request.mode === "navigate") {

@@ -1899,10 +1899,19 @@
   // -------------------------------------------------------------------------
   const LOCALES = {
     en: { name: "English" },
+    "en-US": { name: "English (US)" },
+    "en-GB": { name: "English (UK)" },
     es: { name: "Español" },
+    "es-MX": { name: "Español (MX)" },
+    "es-ES": { name: "Español (ES)" },
     fr: { name: "Français" },
+    "fr-CA": { name: "Français (CA)" },
     de: { name: "Deutsch" },
+    "de-AT": { name: "Deutsch (AT)" },
+    pt: { name: "Português" },
+    zh: { name: "中文" },
     ja: { name: "日本語" },
+    ko: { name: "한국어" },
   };
 
   const STRINGS = {
@@ -1934,6 +1943,7 @@
       "tab.shop": "SHOP",
       "tab.crew": "CREW",
       "tab.debt": "DEBT",
+      "tab.leaderboard": "LEADERBOARD",
       "tab.settings": "SETTINGS",
 
       // ---- Settings ----
@@ -2581,6 +2591,7 @@
       "tab.shop": "TIENDA",
       "tab.crew": "EQUIPO",
       "tab.debt": "DEUDA",
+      "tab.leaderboard": "CLASIFICACIÓN",
       "tab.settings": "AJUSTES",
 
       "settings.options": "OPCIONES",
@@ -3215,6 +3226,7 @@
       "tab.shop": "BOUTIQUE",
       "tab.crew": "ÉQUIPE",
       "tab.debt": "DETTE",
+      "tab.leaderboard": "CLASSEMENT",
       "tab.settings": "RÉGLAGES",
 
       "settings.options": "OPTIONS",
@@ -3849,6 +3861,7 @@
       "tab.shop": "LADEN",
       "tab.crew": "TEAM",
       "tab.debt": "SCHULDEN",
+      "tab.leaderboard": "BESTENLISTE",
       "tab.settings": "OPTIONEN",
 
       "settings.options": "OPTIONEN",
@@ -4483,6 +4496,7 @@
       "tab.shop": "ショップ",
       "tab.crew": "クルー",
       "tab.debt": "借金",
+      "tab.leaderboard": "ランキング",
       "tab.settings": "設定",
 
       "settings.options": "オプション",
@@ -5091,6 +5105,38 @@
       "tree.categories": "カテゴリ",
     },
   };
+
+  Object.assign(STRINGS, {
+    "en-US": STRINGS.en,
+    "en-GB": STRINGS.en,
+    "es-MX": STRINGS.es,
+    "es-ES": STRINGS.es,
+    "fr-CA": STRINGS.fr,
+    "de-AT": STRINGS.de,
+    pt: STRINGS.en,
+    zh: STRINGS.en,
+    ko: STRINGS.en,
+  });
+
+  function normalizeLocaleCode(code) {
+    const parts = String(code || "").trim().split(/[-_]/).filter(Boolean);
+    if (!parts.length) return "";
+    return [parts[0].toLowerCase(), ...parts.slice(1).map((part) => part.toUpperCase())].join("-");
+  }
+
+  function preferredLocale() {
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language];
+
+    for (const raw of candidates) {
+      const exact = normalizeLocaleCode(raw);
+      if (LOCALES[exact]) return exact;
+      const base = exact.split("-")[0];
+      if (LOCALES[base]) return base;
+    }
+    return "en";
+  }
 
   function currentLocale() {
     return STRINGS[G.settings.language] ? G.settings.language : "en";
@@ -6963,6 +7009,7 @@
     { id: "shop", state: "shop", key: "tab.shop" },
     { id: "crew", state: "crew", key: "tab.crew" },
     { id: "debt", state: "debt", key: "tab.debt" },
+    { id: "leaderboard", state: "leaderboard", key: "tab.leaderboard" },
     { id: "settings", state: "settings", key: "tab.settings" },
   ];
   const tabIsActive = (state) => gsm.is(state) || (state === "counter" && gsm.is("open"));
@@ -6989,7 +7036,6 @@
   // ---- Topbar / tabs ----
   const topbar = document.getElementById("topbar");
   const tabrow = document.getElementById("tabrow");
-
   function renderTopbar() {
     const brandText = "RAYMOND'S PENNY QUEST";
     const brandWave = [...brandText].map((ch, i) => (
@@ -7062,6 +7108,7 @@
       s.el.innerHTML = `
         <section class="main-menu" aria-label="Main menu">
           <div class="penny-rain" aria-hidden="true">${rain}</div>
+          <button id="menu-translation" class="main-menu-translate" type="button" aria-label=""></button>
           <div class="main-menu-card pixel-border">
             <div class="main-menu-kicker" id="menu-kicker"></div>
             <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
@@ -7070,7 +7117,6 @@
               <button id="menu-continue" type="button"></button>
               <button id="menu-restart" type="button"></button>
               <button id="menu-credits" type="button"></button>
-              <button id="menu-translation" type="button"></button>
               <button id="menu-settings" type="button"></button>
             </nav>
             <div id="menu-save-note" class="main-menu-note"></div>
@@ -7108,7 +7154,7 @@
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
     el.querySelector("#menu-restart").textContent = t("menu.restart");
     el.querySelector("#menu-credits").textContent = t("menu.credits");
-    el.querySelector("#menu-translation").textContent = t("menu.translation");
+    renderTranslationButton(el.querySelector("#menu-translation"));
     el.querySelector("#menu-settings").textContent = t("menu.settings");
     const note = scr.container.el.querySelector("#menu-save-note");
     if (note) {
@@ -7207,6 +7253,13 @@
       toast(t("menu.languageSelected", { language: LOCALES[currentLocale()].name }));
       wrap.remove();
     }));
+  }
+
+  function renderTranslationButton(button) {
+    if (!button) return;
+    button.innerHTML = `<span aria-hidden="true">🌐</span><small>${escapeHtml(currentLocale().split("-")[0].toUpperCase())}</small>`;
+    button.setAttribute("aria-label", t("menu.translation"));
+    button.title = t("menu.translation");
   }
 
   // ---- TREE unlock screen ----
@@ -9719,6 +9772,192 @@
     const bo = scr.container.el.querySelector("#btn-bailout"); if (bo) bo.addEventListener("click", bailOut);
   }
 
+  // ---- LEADERBOARD screen ----
+  const LEADERBOARD_API = "/api/leaderboard";
+  const LEADERBOARD_PAGE_SIZE = 10;
+  const LEADERBOARD_OBJECTS = ["Tree", "Coin", "Roll", "Cottage", "Bank", "Pocket", "Copper", "Album", "Table", "Ledger", "Gumball", "Factory"];
+  const LEADERBOARD_ADJECTIVES = ["Lover", "Hunter", "Wizard", "Captain", "Friend", "Bandit", "Scholar", "Keeper", "Dreamer", "Fan"];
+  let leaderboardState = {
+    status: "idle",
+    scores: [],
+    writable: false,
+    error: "",
+    page: 1,
+    totalPages: 1,
+    total: 0,
+    playerRank: null,
+  };
+
+  function randomLeaderboardName() {
+    const object = LEADERBOARD_OBJECTS[Math.floor(Math.random() * LEADERBOARD_OBJECTS.length)];
+    const adjective = LEADERBOARD_ADJECTIVES[Math.floor(Math.random() * LEADERBOARD_ADJECTIVES.length)];
+    const number = Math.floor(1000 + Math.random() * 9000);
+    return `${object} ${adjective} ${number}`;
+  }
+
+  function leaderboardIdentity() {
+    let playerId = localStorage.getItem("pq-leaderboard-player-id") || "";
+    if (!playerId) {
+      const bytes = new Uint8Array(12);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+      else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      playerId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("pq-leaderboard-player-id", playerId);
+    }
+    let name = localStorage.getItem("pq-leaderboard-name") || "";
+    if (!name) {
+      name = randomLeaderboardName();
+      localStorage.setItem("pq-leaderboard-name", name);
+    }
+    return { playerId, name };
+  }
+
+  function leaderboardApiUrl(params) {
+    const localStatic = ["localhost", "127.0.0.1"].includes(location.hostname) && location.port && location.port !== "8787";
+    const base = localStatic ? `${location.protocol}//${location.hostname}:8787${LEADERBOARD_API}` : LEADERBOARD_API;
+    return `${base}?${params}`;
+  }
+
+  screensCtl.registerScreen("leaderboard", {
+    validStates: ["leaderboard"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="leaderboard-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      return s;
+    },
+    show() {
+      renderLeaderboard();
+      loadLeaderboard(leaderboardState.page || 1);
+    },
+  });
+
+  function currentLeaderboardScore() {
+    return Math.max(0, Math.floor(Math.max(Number(G.lifetimeEarned) || 0, Number(G.stats && G.stats.totalEarnedCents) || 0, Number(G.cash) || 0)));
+  }
+
+  function applyLeaderboardPayload(data, status) {
+    leaderboardState = {
+      status,
+      scores: Array.isArray(data.scores) ? data.scores : [],
+      writable: Boolean(data.writable),
+      error: "",
+      page: Math.max(1, Math.floor(Number(data.page) || 1)),
+      totalPages: Math.max(1, Math.floor(Number(data.totalPages) || 1)),
+      total: Math.max(0, Math.floor(Number(data.total) || 0)),
+      playerRank: data.playerRank == null ? null : Math.max(1, Math.floor(Number(data.playerRank) || 1)),
+    };
+  }
+
+  function leaderboardSkeletonRows() {
+    return Array.from({ length: 6 }, (_, index) => `
+      <div class="pixel-border" style="display:grid;grid-template-columns:3rem minmax(0,1fr) 8rem 5rem 6rem;gap:0.5rem;align-items:center;background:#fff;padding:0.625rem;color:#1a0f08;opacity:${0.8 - index * 0.07};">
+        <span style="height:0.875rem;background:#d8b06d;"></span>
+        <span style="height:0.875rem;background:#d8b06d;"></span>
+        <span style="height:0.875rem;background:#d8b06d;"></span>
+        <span style="height:0.875rem;background:#d8b06d;"></span>
+        <span style="height:0.875rem;background:#d8b06d;"></span>
+      </div>
+    `).join("");
+  }
+
+  function leaderboardRows(scores) {
+    if (leaderboardState.status === "loading") return leaderboardSkeletonRows();
+    if (!scores.length) {
+      return `<div class="pixel-border" style="background:#fff;padding:0.75rem;font-family:'VT323';font-size:1.25rem;color:#5a2a0f;">No scores posted yet.</div>`;
+    }
+    const offset = (Math.max(1, leaderboardState.page) - 1) * LEADERBOARD_PAGE_SIZE;
+    return scores.map((entry, index) => `
+      <div class="pixel-border leaderboard-row" style="display:grid;grid-template-columns:3rem minmax(0,1fr) 8rem 5rem 6rem;gap:0.5rem;align-items:center;background:#fff;padding:0.625rem;color:#1a0f08;">
+        <b style="font-family:'Press Start 2P';font-size:0.625rem;">#${offset + index + 1}</b>
+        <span style="font-family:'Press Start 2P';font-size:0.625rem;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.name || "Tree Lover 2000")}</span>
+        <span style="font-family:'VT323';font-size:1.25rem;text-align:right;">${fmt$(Number(entry.score) || 0)}</span>
+        <span style="font-family:'VT323';font-size:1.1rem;text-align:right;">Wk ${Math.max(1, Math.floor(Number(entry.week) || 1))}</span>
+        <span style="font-family:'VT323';font-size:1.1rem;text-align:right;">${Math.max(0, Math.floor(Number(entry.opened) || 0))} opened</span>
+      </div>
+    `).join("");
+  }
+
+  function renderLeaderboard() {
+    const scr = screensCtl.screens.leaderboard; if (!scr || !scr.container) return;
+    const body = scr.container.el.querySelector("#leaderboard-body");
+    const score = currentLeaderboardScore();
+    const busy = leaderboardState.status === "loading" || leaderboardState.status === "submitting";
+    const disabled = leaderboardState.status === "submitting" || score <= 0;
+    const rankText = leaderboardState.playerRank ? `Current standing: #${leaderboardState.playerRank}` : "Current standing: unranked";
+    const identity = leaderboardIdentity();
+    body.innerHTML = `
+      <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
+        <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
+          <div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.5rem;">${icon("trophy")} LEADERBOARD</div>
+            <div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;">Best run score: <b>${fmt$(score)}</b> · ${rankText} · ${leaderboardState.total} posted</div>
+          </div>
+          <button id="leaderboard-refresh" type="button" ${busy ? "disabled" : ""}>${icon("book")} ${leaderboardState.status === "loading" ? "LOADING" : "REFRESH"}</button>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(12rem,1fr) auto;gap:0.5rem;margin-top:0.875rem;">
+          <input id="leaderboard-name" maxlength="20" placeholder="Tree Lover 2000" autocomplete="nickname" style="min-width:0;font-family:'VT323';font-size:1.25rem;padding:0.5rem;border:0.1875rem solid #000;background:#fff;color:#1a0f08;">
+          <button id="leaderboard-submit" type="button" ${disabled ? "disabled" : ""}>${leaderboardState.status === "submitting" ? "POSTING..." : "POST SCORE"}</button>
+        </div>
+        <div style="font-family:'VT323';font-size:1.05rem;color:#5a2a0f;margin-top:0.375rem;">Player key: ${escapeHtml(identity.playerId.slice(0, 8))} · This browser updates one leaderboard slot.</div>
+        ${leaderboardState.error ? `<div style="font-family:'VT323';font-size:1.1rem;color:#7a1010;margin-top:0.5rem;">${escapeHtml(leaderboardState.error)}</div>` : ""}
+        ${!leaderboardState.writable && leaderboardState.status !== "loading" ? `<div style="font-family:'VT323';font-size:1.05rem;color:#5a2a0f;margin-top:0.5rem;">Server connection is live. Scores are temporary until Cloudflare KV is bound.</div>` : ""}
+        <div style="display:grid;gap:0.5rem;margin-top:0.875rem;">${leaderboardRows(leaderboardState.scores)}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-top:0.875rem;flex-wrap:wrap;">
+          <button id="leaderboard-prev" type="button" ${busy || leaderboardState.page <= 1 ? "disabled" : ""}>PREV</button>
+          <span style="font-family:'Press Start 2P';font-size:0.625rem;color:#1a0f08;">PAGE ${leaderboardState.page} / ${leaderboardState.totalPages}</span>
+          <button id="leaderboard-next" type="button" ${busy || leaderboardState.page >= leaderboardState.totalPages ? "disabled" : ""}>NEXT</button>
+        </div>
+      </div>`;
+    paintIcons(body);
+    const name = body.querySelector("#leaderboard-name");
+    if (name) name.value = identity.name;
+    const refresh = body.querySelector("#leaderboard-refresh");
+    if (refresh) refresh.addEventListener("click", () => { play("pop"); loadLeaderboard(leaderboardState.page); });
+    const prev = body.querySelector("#leaderboard-prev");
+    if (prev) prev.addEventListener("click", () => { play("pop"); loadLeaderboard(Math.max(1, leaderboardState.page - 1)); });
+    const next = body.querySelector("#leaderboard-next");
+    if (next) next.addEventListener("click", () => { play("pop"); loadLeaderboard(Math.min(leaderboardState.totalPages, leaderboardState.page + 1)); });
+    const submit = body.querySelector("#leaderboard-submit");
+    if (submit) submit.addEventListener("click", () => submitLeaderboardScore(name && name.value));
+  }
+
+  async function loadLeaderboard(page) {
+    leaderboardState = { ...leaderboardState, status: "loading", error: "", page: Math.max(1, Math.floor(Number(page) || 1)) };
+    renderLeaderboard();
+    try {
+      const identity = leaderboardIdentity();
+      const params = new URLSearchParams({ page: String(leaderboardState.page), pageSize: String(LEADERBOARD_PAGE_SIZE), score: String(currentLeaderboardScore()), playerId: identity.playerId });
+      const res = await fetch(leaderboardApiUrl(params), { headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error("Leaderboard request failed.");
+      applyLeaderboardPayload(await res.json(), "ready");
+    } catch (_error) {
+      leaderboardState = { ...leaderboardState, status: "error", scores: [], writable: false, error: "Leaderboard server connection failed." };
+    }
+    renderLeaderboard();
+  }
+
+  async function submitLeaderboardScore(name) {
+    const identity = leaderboardIdentity();
+    const clean = String(name || identity.name).trim().slice(0, 20) || randomLeaderboardName();
+    localStorage.setItem("pq-leaderboard-name", clean);
+    leaderboardState = { ...leaderboardState, status: "submitting", error: "" };
+    renderLeaderboard();
+    try {
+      const params = new URLSearchParams({ page: String(leaderboardState.page), pageSize: String(LEADERBOARD_PAGE_SIZE), score: String(currentLeaderboardScore()), playerId: identity.playerId });
+      const res = await fetch(leaderboardApiUrl(params), {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ playerId: identity.playerId, name: clean, score: currentLeaderboardScore(), week: G.week, opened: G.totalOpened }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Score was not accepted.");
+      applyLeaderboardPayload(data, "ready");
+      play("cash");
+    } catch (error) {
+      leaderboardState = { ...leaderboardState, status: "error", error: error.message || "Score was not posted." };
+    }
+    renderLeaderboard();
+  }
   // ---- LOSS screen ----
   screensCtl.registerScreen("lost", {
     validStates: ["lost"],
@@ -9759,7 +9998,11 @@
     validStates: ["settings"],
     create() {
       const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+      s.el.innerHTML = `<div class="table-bg settings-screen" style="padding:1rem;min-height:70vh;">
+        <button id="settings-translation" class="main-menu-translate settings-translate" type="button" aria-label=""></button>
+        <div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div>
+      </div>`;
+      s.el.querySelector("#settings-translation").addEventListener("click", showTranslationModal);
       return s;
     },
     show() { renderSettings(); },
@@ -9780,6 +10023,7 @@
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
+    renderTranslationButton(scr.container.el.querySelector("#settings-translation"));
     const visualFilter = VISUAL_FILTERS.includes(G.settings.visualFilter) ? G.settings.visualFilter : "film";
 
     const gamePanel = `
@@ -9928,7 +10172,6 @@
     const analyticsOptOut = body.querySelector("#set-analytics-optout");
     if (analyticsOptOut) analyticsOptOut.addEventListener("change", (e) => { G.settings.analyticsOptOut = e.target.checked; scheduleSave(); });
   }
-
   // ---- INTRO overlay (engine typewriter dialogue) ----
   const tw = new TypewriterDialogueManager({
     defaultSpeaker: "RAYMOND THE BEAR",
@@ -11211,7 +11454,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "settings", "lost"];
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
   gsm.onChange((_from, to) => {
     document.body.dataset.state = to;
@@ -11221,6 +11464,7 @@
   });
 
   let hasSave = loadSave();
+  if (!hasSave) G.settings.language = preferredLocale();
   G.prestige = normalizePrestige(G.prestige);
   G.albums = normalizeAlbums(G.albums);
   G.pennypedia = normalizePennypedia(G.pennypedia);
@@ -11337,7 +11581,7 @@
       CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization
-      t, setLanguage, currentLocale, LOCALES, STRINGS, TABS,
+      t, setLanguage, currentLocale, preferredLocale, LOCALES, STRINGS, TABS,
     };
   }
   // ==== TEST HOOK END =======================================================

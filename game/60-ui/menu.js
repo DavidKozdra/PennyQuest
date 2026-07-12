@@ -14,6 +14,7 @@
       s.el.innerHTML = `
         <section class="main-menu" aria-label="Main menu">
           <div class="penny-rain" aria-hidden="true">${rain}</div>
+          <button id="menu-translation" class="main-menu-translate" type="button" aria-label=""></button>
           <div class="main-menu-card pixel-border">
             <div class="main-menu-kicker" id="menu-kicker"></div>
             <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
@@ -22,7 +23,6 @@
               <button id="menu-continue" type="button"></button>
               <button id="menu-restart" type="button"></button>
               <button id="menu-credits" type="button"></button>
-              <button id="menu-translation" type="button"></button>
               <button id="menu-settings" type="button"></button>
             </nav>
             <div id="menu-save-note" class="main-menu-note"></div>
@@ -60,7 +60,7 @@
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
     el.querySelector("#menu-restart").textContent = t("menu.restart");
     el.querySelector("#menu-credits").textContent = t("menu.credits");
-    el.querySelector("#menu-translation").textContent = t("menu.translation");
+    renderTranslationButton(el.querySelector("#menu-translation"));
     el.querySelector("#menu-settings").textContent = t("menu.settings");
     const note = scr.container.el.querySelector("#menu-save-note");
     if (note) {
@@ -159,6 +159,13 @@
       toast(t("menu.languageSelected", { language: LOCALES[currentLocale()].name }));
       wrap.remove();
     }));
+  }
+
+  function renderTranslationButton(button) {
+    if (!button) return;
+    button.innerHTML = `<span aria-hidden="true">🌐</span><small>${escapeHtml(currentLocale().split("-")[0].toUpperCase())}</small>`;
+    button.setAttribute("aria-label", t("menu.translation"));
+    button.title = t("menu.translation");
   }
 
   // ---- TREE unlock screen ----
