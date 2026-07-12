@@ -2,7 +2,7 @@
   function shake() { if (G.settings.reduceFlash) return; scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
   function flash() { if (G.settings.reduceFlash) return; document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
   function applySettings() {
-    if (!MENU_TRANSLATIONS[G.settings.language]) G.settings.language = "en";
+    if (!LOCALES[G.settings.language]) G.settings.language = "en";
     document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion);
     document.body.classList.toggle("high-contrast", !!G.settings.highContrast);
     document.body.classList.toggle("large-text", !!G.settings.largeText);

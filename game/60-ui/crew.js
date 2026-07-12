@@ -33,16 +33,16 @@
         const pack = PACKS[key];
         const selected = worker.packKey === key;
         return `
-          <button class="crew-pack-tile ${selected ? "selected" : ""}" data-worker-pack-pick="${worker.id}" data-pack="${key}" title="${pack.desc}">
+          <button class="crew-pack-tile ${selected ? "selected" : ""}" data-worker-pack-pick="${worker.id}" data-pack="${key}" title="${escapeHtml(packDesc(key))}">
             ${packMiniIcon(key)}
             <span class="crew-pack-copy">
-              <b>${pack.name}</b>
+              <b>${escapeHtml(packName(key))}</b>
               <small>${fmt$(packCost(key))} · ${pack.energy}${icon("energy")}</small>
             </span>
           </button>`;
       }).join("");
-      const specOptions = [`<option value="">Pick at 50 XP</option>`].concat(Object.entries(WORKER_SPECS).map(([key, spec]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${spec.name} · ${spec.desc}</option>`)).join("");
-      const status = !worker.enabled ? "PAUSED" : canWork ? "READY" : worker.budget < cost ? "NEEDS BUDGET" : "NEEDS ENERGY";
+      const specOptions = [`<option value="">${escapeHtml(t("crew.pickAt50"))}</option>`].concat(Object.entries(WORKER_SPECS).map(([key]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${escapeHtml(t(`spec.${key}.name`))} · ${escapeHtml(t(`spec.${key}.desc`))}</option>`)).join("");
+      const status = !worker.enabled ? t("crew.paused") : canWork ? t("crew.ready") : worker.budget < cost ? t("crew.needsBudget") : t("crew.needsEnergy");
       const statusBg = !worker.enabled ? "#5a2a0f" : canWork ? "var(--mint)" : "#ffb000";
       const spriteFrame = (worker.id + G.day) % 3;
       return `
@@ -55,23 +55,23 @@
             <div class="crew-worker-info">
               <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                 <div style="font-family:'Press Start 2P';font-size:0.6875rem;">${escapeHtml(worker.name)}</div>
-                <span style="font-family:'Press Start 2P';font-size:0.5rem;background:${statusBg};color:#1a0f08;padding:0.25rem 0.375rem;border:0.125rem solid #000;">${status}</span>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;background:${statusBg};color:#1a0f08;padding:0.25rem 0.375rem;border:0.125rem solid #000;">${escapeHtml(status)}</span>
               </div>
-              <div style="font-family:'VT323';font-size:1rem;opacity:.82;margin-top:0.25rem;">${worker.specialization ? WORKER_SPECS[worker.specialization].name : "No specialty"} · ${worker.packsOpened} packs · ${worker.opened} pennies · ${fmt$(worker.earned)} earned</div>
+              <div style="font-family:'VT323';font-size:1rem;opacity:.82;margin-top:0.25rem;">${escapeHtml(worker.specialization ? t(`spec.${worker.specialization}.name`) : t("crew.noSpecialty"))} · ${escapeHtml(t("crew.metaLine", { packs: worker.packsOpened, pennies: worker.opened, earned: fmt$(worker.earned) }))}</div>
             </div>
             <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
-              <button class="crew-action-btn ${worker.enabled ? "good" : "dark"}" data-worker-toggle="${worker.id}">${worker.enabled ? "ON" : "OFF"}</button>
-              <button class="crew-action-btn" data-worker-rename="${worker.id}">NAME</button>
+              <button class="crew-action-btn ${worker.enabled ? "good" : "dark"}" data-worker-toggle="${worker.id}">${escapeHtml(worker.enabled ? t("crew.on") : t("crew.off"))}</button>
+              <button class="crew-action-btn" data-worker-rename="${worker.id}">${escapeHtml(t("crew.name"))}</button>
             </div>
           </div>
           <div class="crew-worker-grid">
             <div class="crew-panel-block assignment">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">ASSIGNMENT</div>
+              <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.assignment"))}</div>
               <div class="crew-pack-dropdown">
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
                   ${packMiniIcon(worker.packKey)}
                   <span class="crew-pack-copy">
-                    <b>${selectedPack.name}</b>
+                    <b>${escapeHtml(packName(worker.packKey))}</b>
                     <small>${fmt$(cost)} · ${selectedPack.energy}${icon("energy")}</small>
                   </span>
                   <span class="crew-pack-arrow">${openWorkerPackMenu === worker.id ? "▲" : "▼"}</span>
@@ -81,17 +81,17 @@
               <select data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"} style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${specOptions}</select>
             </div>
             <div class="crew-panel-block">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">BUDGET</div>
+              <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.budget"))}</div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${fmt$(worker.budget)}</div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Next pack: ${fmt$(cost)}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.nextPack", { cost: fmt$(cost) }))}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
-                <span style="font-family:'Press Start 2P';font-size:0.5rem;">ENERGY</span>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.energy"))}</span>
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${workerMaxEnergy()}${icon("energy")}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < pk.energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Needs ${pk.energy}${icon("energy")}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${pk.energy}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -99,69 +99,69 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.xp || 0}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${xpPct}%;background:${worker.xp >= 50 ? "var(--mint)" : "var(--accent)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${worker.specialization ? "Specialized" : worker.xp >= 50 ? "Ready to specialize" : `${50 - (worker.xp || 0)} XP to specialty`}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(worker.specialization ? t("crew.specialized") : worker.xp >= 50 ? t("crew.readyToSpec") : t("crew.xpToSpec", { xp: 50 - (worker.xp || 0) }))}</div>
             </div>
           </div>
           <div class="crew-budget-row">
-            <span style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.75;margin-right:0.25rem;">BUDGET</span>
+            <span style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.75;margin-right:0.25rem;">${escapeHtml(t("crew.budget"))}</span>
             <button class="crew-action-btn" data-worker-fund="${worker.id}" data-amount="50" ${G.cash < 50 ? "disabled" : ""}>+50¢</button>
             <button class="crew-action-btn" data-worker-fund="${worker.id}" data-amount="500" ${G.cash < 500 ? "disabled" : ""}>+$5</button>
-            <button class="crew-action-btn warn" data-worker-reclaim="${worker.id}" ${worker.budget <= 0 ? "disabled" : ""}>RECLAIM</button>
-            <button class="crew-action-btn" data-worker-drink="${worker.id}" ${worker.budget < WORKER_DRINK_COST || worker.energy >= workerMaxEnergy() ? "disabled" : ""}>DRINK ${fmt$(WORKER_DRINK_COST)}</button>
+            <button class="crew-action-btn warn" data-worker-reclaim="${worker.id}" ${worker.budget <= 0 ? "disabled" : ""}>${escapeHtml(t("crew.reclaim"))}</button>
+            <button class="crew-action-btn" data-worker-drink="${worker.id}" ${worker.budget < WORKER_DRINK_COST || worker.energy >= workerMaxEnergy() ? "disabled" : ""}>${escapeHtml(t("crew.drink"))} ${fmt$(WORKER_DRINK_COST)}</button>
           </div>
         </div>`;
     }).join("");
     const crewNav = [
-      ["workers", "WORKERS"],
-      ["factories", factoryUnlocked() ? "FACTORIES" : "FACTORIES LOCKED"],
-      ["mines", mineUnlocked() ? "MINES" : "MINES LOCKED"],
-    ].map(([key, label]) => `<button class="crew-side-btn ${crewTab === key ? "active" : ""}" data-crew-tab="${key}">${label}</button>`).join("");
+      ["workers", t("crew.workers")],
+      ["factories", factoryUnlocked() ? t("crew.factories") : t("crew.factoriesLocked")],
+      ["mines", mineUnlocked() ? t("crew.mines") : t("crew.minesLocked")],
+    ].map(([key, label]) => `<button class="crew-side-btn ${crewTab === key ? "active" : ""}" data-crew-tab="${key}">${escapeHtml(label)}</button>`).join("");
     const factoriesPanel = `
       <div class="paper-bg pixel-border crew-scale-panel">
-        <div class="crew-scale-title">COPPER FACTORIES</div>
-        <div class="crew-scale-copy">${factoryUnlocked() ? "Factories turn Raymond's operation into an industrial pipeline. They pay cash every night before crew opens packs." : `Unlocks after ${fmt$(FACTORY_UNLOCK_EARNED)} lifetime earned.`}</div>
+        <div class="crew-scale-title">${escapeHtml(t("crew.copperFactories"))}</div>
+        <div class="crew-scale-copy">${escapeHtml(factoryUnlocked() ? t("crew.factoryBlurb") : t("crew.factoryLocked", { amount: fmt$(FACTORY_UNLOCK_EARNED) }))}</div>
         <div class="crew-scale-stats">
-          <div class="crew-panel-block"><b>OWNED</b><span>${G.factories}</span></div>
-          <div class="crew-panel-block"><b>UPGRADE</b><span>Lvl ${G.factoryLevel}</span></div>
-          <div class="crew-panel-block"><b>DAILY</b><span>${fmt$(factoryDailyIncome())}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.owned"))}</b><span>${G.factories}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.upgrade"))}</b><span>${escapeHtml(t("crew.lvl"))} ${G.factoryLevel}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.daily"))}</b><span>${fmt$(factoryDailyIncome())}</span></div>
         </div>
         <div class="crew-scale-actions">
-          <button class="crew-action-btn big" data-buy-factory ${!factoryUnlocked() || G.cash < factoryCost() ? "disabled" : ""}>BUY FACTORY ${fmt$(factoryCost())}</button>
-          <button class="crew-action-btn big" data-upgrade-factory ${G.factories <= 0 || G.cash < factoryUpgradeCost() ? "disabled" : ""}>UPGRADE ${fmt$(factoryUpgradeCost())}</button>
+          <button class="crew-action-btn big" data-buy-factory ${!factoryUnlocked() || G.cash < factoryCost() ? "disabled" : ""}>${escapeHtml(t("crew.buyFactory"))} ${fmt$(factoryCost())}</button>
+          <button class="crew-action-btn big" data-upgrade-factory ${G.factories <= 0 || G.cash < factoryUpgradeCost() ? "disabled" : ""}>${escapeHtml(t("crew.upgrade"))} ${fmt$(factoryUpgradeCost())}</button>
         </div>
       </div>`;
     const minesPanel = `
       <div class="paper-bg pixel-border crew-scale-panel">
-        <div class="crew-scale-title">COPPER MINES</div>
-        <div class="crew-scale-copy">${mineUnlocked() ? "Mines produce pipes every night. Pipes hire workers, open mines, and feed the late-game operation." : "Unlocks after your first factory."}</div>
+        <div class="crew-scale-title">${escapeHtml(t("crew.copperMines"))}</div>
+        <div class="crew-scale-copy">${escapeHtml(mineUnlocked() ? t("crew.mineBlurb") : t("crew.mineLocked"))}</div>
         <div class="crew-scale-stats">
-          <div class="crew-panel-block"><b>OPEN</b><span>${G.mines}</span></div>
-          <div class="crew-panel-block"><b>UPGRADE</b><span>Lvl ${G.mineLevel}</span></div>
-          <div class="crew-panel-block"><b>DAILY</b><span>${icon("pipe")} ${mineDailyPipes()}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.open"))}</b><span>${G.mines}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.upgrade"))}</b><span>${escapeHtml(t("crew.lvl"))} ${G.mineLevel}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.daily"))}</b><span>${icon("pipe")} ${mineDailyPipes()}</span></div>
         </div>
         <div class="crew-scale-actions">
-          <button class="crew-action-btn big" data-buy-mine ${!mineUnlocked() || G.pipes < mineCost() ? "disabled" : ""}>OPEN MINE ${icon("pipe")} ${mineCost()}</button>
-          <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>UPGRADE ${icon("pipe")} ${mineUpgradeCost()}</button>
+          <button class="crew-action-btn big" data-buy-mine ${!mineUnlocked() || G.pipes < mineCost() ? "disabled" : ""}>${escapeHtml(t("crew.openMine"))} ${icon("pipe")} ${mineCost()}</button>
+          <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>${escapeHtml(t("crew.upgrade"))} ${icon("pipe")} ${mineUpgradeCost()}</button>
         </div>
       </div>`;
     const activePanel = crewTab === "factories" ? factoriesPanel : crewTab === "mines" ? minesPanel : `
       <div style="display:grid;gap:0.75rem;">
-        ${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No crew yet. Bring Raymond enough pipes and hire your first penny monkey.</div>`}
+        ${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">${escapeHtml(t("crew.noCrew"))}</div>`}
       </div>`;
 
     body.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
-            <div style="font-family:'Press Start 2P';font-size:0.75rem;">PENNY CREW</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">They open assigned packs at day end. Fund budgets now; tired workers recover overnight.</div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(t("crew.pennyCrew"))}</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${escapeHtml(t("crew.crewBlurb"))}</div>
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <div class="chip">${icon("pipe")} ${G.pipes}</div>
-            <div class="chip">READY ${readyCount}/${G.pennyWorkers.length}</div>
-            <div class="chip">BUDGET ${fmt$(totalBudget)}</div>
-            <button class="crew-action-btn" id="crew-explain">RAYMOND EXPLAINS</button>
-            <button class="crew-action-btn big" id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""}>HIRE · ${icon("pipe")} ${WORKER_HIRE_PIPE_COST}</button>
+            <div class="chip">${escapeHtml(t("crew.ready"))} ${readyCount}/${G.pennyWorkers.length}</div>
+            <div class="chip">${escapeHtml(t("crew.budget"))} ${fmt$(totalBudget)}</div>
+            <button class="crew-action-btn" id="crew-explain">${escapeHtml(t("crew.raymondExplains"))}</button>
+            <button class="crew-action-btn big" id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""}>${escapeHtml(t("crew.hire"))} · ${icon("pipe")} ${WORKER_HIRE_PIPE_COST}</button>
           </div>
         </div>
       </div>

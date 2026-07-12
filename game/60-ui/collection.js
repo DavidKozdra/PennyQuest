@@ -7,7 +7,7 @@
         <div class="table-bg collection-screen">
           <div class="collection-workspace">
             <aside class="collection-sidebar pixel-border" aria-label="Collection sections">
-              <div class="collection-sidebar-head"><span>RAYMOND'S</span><b>COLLECTION</b></div>
+              <div class="collection-sidebar-head"><span id="collection-head-kicker"></span><b id="collection-head-title"></b></div>
               <nav id="collection-tabs" class="collection-side-tabs" aria-label="Collection sections"></nav>
             </aside>
             <div id="collection-panel" class="collection-panel"></div>
@@ -24,13 +24,15 @@
   function renderCollection() {
     const scr = screensCtl.screens.collection; if (!scr || !scr.container) return;
     const el = scr.container.el;
+    el.querySelector("#collection-head-kicker").textContent = t("col.headKicker");
+    el.querySelector("#collection-head-title").textContent = t("col.headTitle");
     const tabs = [
-      ["pennies", `PENNIES (${G.collection.length})`],
-      ["albums", "ALBUMS"],
-      ["pack-mastery", `PACK MASTERY (${G.packMasteryPoints} MP)`],
-      ["pennypedia", `PENNYPEDIA (${Object.keys(normalizePennypedia(G.pennypedia).entries).length})`],
-      ["achievements", `ACHIEVEMENTS (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
-      ["contracts", `CONTRACTS (${G.contracts.length})`],
+      ["pennies", `${t("col.pennies")} (${G.collection.length})`],
+      ["albums", t("col.albums")],
+      ["pack-mastery", `${t("col.packMastery")} (${G.packMasteryPoints} MP)`],
+      ["pennypedia", `${t("col.pennypedia")} (${Object.keys(normalizePennypedia(G.pennypedia).entries).length})`],
+      ["achievements", `${t("col.achievements")} (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
+      ["contracts", `${t("col.contracts")} (${G.contracts.length})`],
     ];
     const tabRoot = el.querySelector("#collection-tabs");
     tabRoot.innerHTML = "";
@@ -58,10 +60,10 @@
     });
     const uniqueSets = Object.keys(G.setCounts.cards).length;
     panel.querySelector("#col-filters").innerHTML = "";
-    const filterLabels = { ERROR: "COIN ERROR" };
+    // G.filter persists these ids; only their labels localize.
     for (const f of ["ALL", "KEY", "ERROR", "MINT"]) {
       const b = document.createElement("button");
-      b.textContent = filterLabels[f] || f;
+      b.textContent = t(`col.filter.${f}`);
       b.style.background = G.filter === f ? "var(--copper)" : "var(--paper)";
       b.style.color = G.filter === f ? "white" : "#1a0f08";
       b.addEventListener("click", () => { G.filter = f; play("pop"); renderCollection(); });
@@ -69,12 +71,12 @@
     }
     const chip = document.createElement("div");
     chip.className = "chip";
-    chip.textContent = `${filtered.length} pennies • ${uniqueSets} unique year-mints`;
+    chip.textContent = t("col.summary", { pennies: filtered.length, sets: uniqueSets });
     panel.querySelector("#col-filters").appendChild(chip);
 
     const grid = panel.querySelector("#col-grid");
     if (!filtered.length) {
-      grid.innerHTML = `<div style="text-align:center;padding:2.5rem;font-family:'Press Start 2P';font-size:0.75rem;opacity:.7;">No pennies match. Go crack some rolls, kid.</div>`;
+      grid.innerHTML = `<div style="text-align:center;padding:2.5rem;font-family:'Press Start 2P';font-size:0.75rem;opacity:.7;">${escapeHtml(t("col.noMatch"))}</div>`;
       return;
     }
     grid.style.display = "grid";
@@ -96,7 +98,7 @@
           ${dupes > 1 ? `<span style="position:absolute;right:0.25rem;bottom:0;font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.25rem;">×${dupes}</span>` : ""}
         </div>
         <div style="font-family:'Press Start 2P';font-size:0.5625rem;text-align:center;">${fmt$(p.value)}</div>
-        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pennyMarkCount(p) ? markNames(p).join(" · ") : p.grade.name)}</div>`;
+        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pennyMarkCount(p) ? markDisplayNames(p).join(" · ") : gradeName(p.grade))}</div>`;
       attachTilt(card, 16, 12);
       card.addEventListener("click", () => showPennyDetail(p));
       grid.appendChild(card);
@@ -163,11 +165,11 @@
         <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
           <div class="penny-circle" style="width:6.875rem;height:6.875rem;">${escapeHtml(p.year)}</div>
           <div style="flex:1;min-width:12.5rem;font-family:'VT323';font-size:1.125rem;color:#1a0f08;">
-            <div>Grade: <b>${escapeHtml(p.grade.name)}</b> (${p.grade.mult}x) — ${escapeHtml(p.grade.flavor)}</div>
-            <div>Marks: <b>${escapeHtml(markNames(p).join(", ") || "None")}</b>${pennyMarkCount(p) ? ` (${pennyMarks(p).reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1).toFixed(2)}x)` : ""}</div>
-            <div>Auth: ${escapeHtml(p.authenticator.name)} (${p.authenticator.mult}x)</div>
-            <div>Market: ${p.marketDemand.toFixed(2)}x • Rarity ${p.rarityMod.toFixed(1)}x</div>
-            <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">Value ${fmt$(p.value)}</div>
+            <div>${escapeHtml(t("penny.grade"))}: <b>${escapeHtml(gradeName(p.grade))}</b> (${p.grade.mult}x) — ${escapeHtml(gradeFlavor(p.grade))}</div>
+            <div>${escapeHtml(t("penny.marks"))}: <b>${escapeHtml(markDisplayNames(p).join(", ") || t("error.None"))}</b>${pennyMarkCount(p) ? ` (${pennyMarks(p).reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1).toFixed(2)}x)` : ""}</div>
+            <div>${escapeHtml(t("penny.auth"))}: ${escapeHtml(authName(p.authenticator))} (${p.authenticator.mult}x)</div>
+            <div>${escapeHtml(t("penny.market"))}: ${p.marketDemand.toFixed(2)}x • ${escapeHtml(t("penny.rarity"))} ${p.rarityMod.toFixed(1)}x</div>
+            <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">${escapeHtml(t("penny.value"))} ${fmt$(p.value)}</div>
           </div>
         </div>
       </div>`;

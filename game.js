@@ -1779,6 +1779,2206 @@
   // -------------------------------------------------------------------------
   // Audio: engine sound registry holds the synth patches, WebAudio plays them
   // -------------------------------------------------------------------------
+  // Localization core
+  //
+  // STRINGS holds one entry per user-facing string, keyed by a dotted id.
+  // English is the source of truth and the fallback: any key missing from a
+  // locale falls back to en, so a partially translated locale renders a
+  // coherent screen instead of blanks.
+  //
+  // Values are either a plain string or a function taking an argument object.
+  // Call sites always go through t():
+  //     t("shop.buy")                    -> "BUY"
+  //     t("shop.cost", { amount: "$3" }) -> "Cost: $3"
+  //
+  // t() returns plain text; callers embedding it in HTML must run it through
+  // escapeHtml() exactly as they would any other dynamic value.
+  // -------------------------------------------------------------------------
+  const LOCALES = {
+    en: { name: "English" },
+    es: { name: "Español" },
+    fr: { name: "Français" },
+    de: { name: "Deutsch" },
+    ja: { name: "日本語" },
+  };
+
+  const STRINGS = {
+    en: {
+      // ---- Main menu ----
+      "menu.kicker": "RAYMOND PRESENTS",
+      "menu.title": "PENNY QUEST",
+      "menu.subtitle": "COPPER IS LIFE // BANK ROLLS ARE OPEN // RAYMOND IS WATCHING",
+      "menu.continue": "CONTINUE",
+      "menu.start": "START",
+      "menu.restart": "RESTART",
+      "menu.credits": "CREDITS",
+      "menu.translation": "TRANSLATION",
+      "menu.settings": "SETTINGS",
+      "menu.active": "Active",
+      "menu.selectLanguage": "LANGUAGE SELECT",
+      "menu.languageFoot": "Language selection applies across the whole game.",
+      "menu.languageSelected": ({ language }) => `${language} selected.`,
+      "menu.noSave": "No save found. Continue starts Raymond's intro.",
+      "menu.saveFound": ({ week, day }) => `Save found: Week ${week}, Day ${day}. Continue returns to the counter.`,
+      "menu.closeCredits": "Close credits",
+      "menu.closeTranslation": "Close translation",
+
+      // ---- Tabs / navigation ----
+      "tab.openPacks": "OPEN PACKS",
+      "tab.tree": "TREE",
+      "tab.collection": "COLLECTION",
+      "tab.items": "ITEMS",
+      "tab.shop": "SHOP",
+      "tab.crew": "CREW",
+      "tab.debt": "DEBT",
+      "tab.settings": "SETTINGS",
+
+      // ---- Settings ----
+      "settings.options": "OPTIONS",
+      "settings.tab.game": "GAME",
+      "settings.tab.sound": "SOUND",
+      "settings.tab.visuals": "VISUALS",
+      "settings.tab.access": "ACCESSIBILITY",
+      "settings.tab.language": "LANGUAGE",
+      "settings.redPennies": "Red Pennies:",
+      "settings.redPenniesNote": ({ mult }) => `(${mult}x penny value, kept through resets)`,
+      "settings.resetBonus": "Reset bonus:",
+      "settings.clearDebtFirst": ({ amount }) => ` — clear ${amount} debt first`,
+      "settings.resetRun": "RESET RUN",
+      "settings.playTutorial": "PLAY TUTORIAL",
+      "settings.redPerks": "RED PERKS",
+      "settings.max": "MAX",
+      "settings.volume": "VOLUME",
+      "settings.muteSfx": "Mute all sound effects",
+      "settings.muteSfxHint": "Silences every click, crack and cash chime.",
+      "settings.soundTest": "SOUND TEST",
+      "settings.soundClick": "CLICK",
+      "settings.soundCash": "CASH",
+      "settings.soundWin": "WIN",
+      "settings.uiScale": "UI SCALE",
+      "settings.visualFilter": "VISUAL FILTER",
+      "settings.reduceFlash": "Reduce flashing & screen shake",
+      "settings.reduceMotion": "Reduce motion",
+      "settings.reduceMotionHint": "Calm background, no holo shimmer.",
+      "settings.reduceParticles": "Reduce particles",
+      "settings.reduceParticlesHint": "Skips coin bursts and confetti effects.",
+      "settings.highContrast": "High contrast",
+      "settings.highContrastHint": "Darker text and heavier borders for readability.",
+      "settings.largeText": "Larger text",
+      "settings.largeTextHint": "Bumps up interface text size across the game.",
+      "settings.analyticsOptOut": "Opt out of anonymous analytics",
+      "settings.analyticsOptOutHint": "No cookies or personal data are ever collected; this turns off the anonymous play-count pings entirely.",
+
+      // ---- Visual filters ----
+      "filter.film": "Film grain + pixel dither",
+      "filter.film.desc": "Default arcade texture with light grain and copper tint.",
+      "filter.crt": "CRT scanlines",
+      "filter.crt.desc": "Classic scanlines with heavier edge darkening.",
+      "filter.pixel": "Pixel grid",
+      "filter.pixel.desc": "Visible pixel-grid overlay for a chunkier screen.",
+      "filter.dither": "Dither only",
+      "filter.dither.desc": "Patterned dither without scanline bands.",
+      "filter.loupe": "Jeweler's Loupe",
+      "filter.loupe.desc": "Sharp detail, subtle edge darkening, metallic highlights, shallow depth of field.",
+      "filter.museum": "Museum Display",
+      "filter.museum.desc": "Neutral lighting with soft bloom on reflective surfaces.",
+      "filter.auction": "Auction House",
+      "filter.auction.desc": "Rich contrast, warm copper color grading, crisp details.",
+      "filter.macro": "Macro Photography",
+      "filter.macro.desc": "Tiny depth of field, specular highlights, high realism.",
+      "filter.collector": "Coin Collector",
+      "filter.collector.desc": "Slight paper texture, warm tones, very high sharpness, minimal post-processing.",
+      "filter.off": "Off",
+      "filter.off.desc": "No overlay filter.",
+
+      // ---- Prestige perks ----
+      "perk.copperBlood.name": "Copper Blood",
+      "perk.copperBlood.desc": "+5% penny value per level.",
+      "perk.raymondCredit.name": "Raymond Credit",
+      "perk.raymondCredit.desc": "-3% weekly goals per level.",
+      "perk.packMemory.name": "Pack Memory",
+      "perk.packMemory.desc": "Start with better packs and unlock pack tiers earlier.",
+      "perk.crewUnion.name": "Crew Union",
+      "perk.crewUnion.desc": "+1 worker XP per pack per level. Rank 1 also unlocks crew a week early.",
+      "perk.marketLies.name": "Market Lies",
+      "perk.marketLies.desc": "Marketing actions hit harder.",
+      "perk.albumMemory.name": "Album Memory",
+      "perk.albumMemory.desc": "Album bonuses count stronger.",
+
+      // ---- Penny grades ----
+      // GRADES/AUTHS/ERRORS .name fields are persisted identity (saves look
+      // pennies back up by name, albums match on them). They must stay English.
+      // These keys are the display layer keyed off that stable id.
+      "grade.Mint": "Mint",
+      "grade.Mint.flavor": "Perfect little copper angel.",
+      "grade.Mid": "Mid",
+      "grade.Mid.flavor": "Respectable pocket survivor.",
+      "grade.Meh": "Meh",
+      "grade.Meh.flavor": "It is technically money.",
+      "grade.Mediocre": "Mediocre",
+      "grade.Mediocre.flavor": "Seen things.",
+      "grade.GOD DAMN IT GOD DAMN IT": "GOD DAMN IT GOD DAMN IT",
+      "grade.GOD DAMN IT GOD DAMN IT.flavor": "Might be worth less than a penny emotionally.",
+      "grade.cursed.short": "CURSED",
+
+      // ---- Authenticators ----
+      "auth.Strayer Coins": "Strayer Coins",
+      "auth.RedCoins Inc.": "RedCoins Inc.",
+      "auth.BinThereDoneThat Cards & Coins": "BinThereDoneThat Cards & Coins",
+      "auth.Raw / Unverified": "Raw / Unverified",
+
+      // ---- Errors and marks ----
+      "error.Double Die Obverse": "Double Die Obverse",
+      "error.Off-Center 25%": "Off-Center 25%",
+      "error.Repunched Mint Mark": "Repunched Mint Mark",
+      "error.BIE Error": "BIE Error",
+      "error.Zinc Bubbles": "Zinc Bubbles",
+      "error.Mystery Goo": "Mystery Goo",
+      "error.Raymond Mark": "Raymond Mark",
+      "error.Smudge Mark": "Smudge Mark",
+      "error.None": "None",
+
+      // ---- Penny detail / tally ----
+      "penny.grade": "Grade",
+      "penny.marks": "Marks",
+      "penny.auth": "Auth",
+      "penny.market": "Market",
+      "penny.rarity": "Rarity",
+      "penny.value": "Value",
+      "tally.markedPennies": "MARKED PENNIES",
+      "tally.keys": "KEYS",
+
+      // ---- Packs ----
+      "pack.standard.name": "COPPER GOLD",
+      "pack.standard.desc": "50 bank pennies at face value. Raymond hunts copper for the spread.",
+      "pack.lucky.name": "LUCKY STARS",
+      "pack.lucky.desc": "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
+      "pack.premium.name": "PREMIUM",
+      "pack.premium.desc": "Hand-picked mints. Good, not great.",
+      "pack.certified.name": "CHIPPEDCOINS CERTIFIED",
+      "pack.certified.desc": "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
+      "pack.lawsuit.name": "LAW SUIT PACK",
+      "pack.lawsuit.desc": "Crazy distribution: lose 40% of the goal or win up to 5× it. Average outcome: −2% of the goal.",
+      "pack.estate.name": "ESTATE JAR",
+      "pack.estate.desc": "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
+      "pack.bankbox.name": "CEO PACK",
+      "pack.bankbox.desc": "A brick straight from the bank counter. Face value in, copper value out.",
+      "pack.mold.name": "BASKET OF MOLDY OLD PENNIES",
+      "pack.mold.desc": "Cheap old rolls. High error stink, worse condition.",
+      "pack.auction.name": "AUCTION LOT",
+      "pack.auction.desc": "Big promises in a velvet bag. Jackpot profile changes by seed.",
+      "pack.red.name": "RED PACK",
+      "pack.red.desc": "Premium pool, 5× red penny odds. Paid in red.",
+      "pack.smudge.name": "SMUDGE PACK",
+      "pack.smudge.desc": "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
+
+      // ---- Pack mastery ranks ----
+      "mastery.0": "Familiar",
+      "mastery.1": "Specialist",
+      "mastery.2": "Expert",
+      "mastery.3": "Raymond Certified",
+
+      // ---- Counter ----
+      "counter.table": "RAYMOND'S FOLDING TABLE",
+      "counter.stats": ({ opened, avg }) => `Total Opened: ${opened} • Avg Roll: ${avg}`,
+      "counter.packCount": ({ size }) => `${size} pennies • `,
+      "counter.toCrack": "to crack",
+      "counter.mastery": "MASTERY",
+      "counter.trained": "TRAINED",
+      "counter.opened": "OPENED",
+      "counter.freeSample": "FREE SAMPLE — ONE PER RUN, YOURS FOR UNLOCKING THIS PACK",
+      "counter.locked": ({ reason }) => `LOCKED — ${reason}`,
+      "counter.claimSample": "CLAIM FREE SAMPLE",
+      "counter.buyingLocked": "BUYING LOCKED — NEVER WORK AGAIN",
+      "counter.lockedShort": "LOCKED",
+      "counter.buy": ({ price }) => `BUY — ${price}`,
+      "counter.buyingLockedTitle": "NEVER WORK AGAIN permanently locked pack buying. Free packs can still be opened.",
+      "counter.tooTired": ({ energy }) => `TOO TIRED — needs ${energy}`,
+      "counter.tooTiredTitle": "Out of energy — END DAY to refill, or grab a drink.",
+      "counter.crack": ({ owned }) => `CRACK (${owned})`,
+    
+      "counter.copperGod": "COPPER IS HIS GOD !!!",
+      "counter.endDay": "END DAY",
+    
+      "debt.ledger": "RAYMOND'S LEDGER",
+      "debt.weekDay": ({ week, day, days }) => `Week <b>${week}</b> — Day <b>${day} / ${days}</b> •`,
+      "debt.energyLeft": "Energy left:",
+      "debt.earned": ({ amount, pennies, rolls }) => `Earned this week: ${amount} (${pennies} pennies, ${rolls} rolls)`,
+      "debt.goal": ({ amount }) => `Raymond's goal is ${amount} when the week ends.`,
+      "debt.cash": ({ amount }) => `Current cash: ${amount}`,
+      "debt.owed": ({ amount, streak }) => `Debt owed: ${amount} — debt streak ${streak}/2.`,
+      "debt.redBoost": ({ mult }) => `— current value boost ${mult}x, kept through resets.`,
+      "debt.payWithCash": ({ amount }) => `PAY ${amount} DEBT WITH CASH`,
+      "debt.tradeToClear": "TRADE TO CLEAR DEBT",
+      "debt.backToTable": "BACK TO TABLE",
+      "debt.raymondQuote": "“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond",
+    
+      "col.headKicker": "RAYMOND'S",
+      "col.headTitle": "COLLECTION",
+      "col.pennies": "PENNIES",
+      "col.albums": "ALBUMS",
+      "col.packMastery": "PACK MASTERY",
+      "col.pennypedia": "PENNYPEDIA",
+      "col.achievements": "ACHIEVEMENTS",
+      "col.contracts": "CONTRACTS",
+      "col.filter.ALL": "ALL",
+      "col.filter.KEY": "KEY",
+      "col.filter.ERROR": "COIN ERROR",
+      "col.filter.MINT": "MINT",
+      "col.summary": ({ pennies, sets }) => `${pennies} pennies • ${sets} unique year-mints`,
+      "col.noMatch": "No pennies match. Go crack some rolls, kid.",
+    
+      "items.headKicker": "PERMANENT",
+      "items.headTitle": "ITEMS",
+      "items.wallet": "WALLET",
+      "items.charms": "CHARMS",
+      "items.clean": "CLEAN",
+      "items.slot": ({ n }) => `SLOT ${n}`,
+      "items.slotActive": ({ n }) => `SLOT ${n} · ACTIVE`,
+      "items.activeSlot": ({ n }) => `ACTIVE · SLOT ${n}`,
+      "items.placeHere": "PLACE HERE",
+      "items.empty": "EMPTY",
+      "items.clickToEquip": "Click to equip selected Dollar",
+      "items.winFromGumball": "Win a Dollar from the Gumball Machine",
+      "items.clickToReplace": "Click to replace",
+      "items.clickToRemove": "Click to remove",
+      "items.selectASlot": "SELECT A SLOT",
+      "items.inventory": "INVENTORY",
+      "items.clickToUnequip": "click to unequip",
+      "items.clickAWalletSlot": "click a wallet slot",
+      "items.clickToPlace": "click to place",
+      "items.raymondValue": "Raymond value: $0.00",
+      "items.sixSlots": "SIX ACTIVE SLOTS",
+      "items.dollarWallet": "DOLLAR WALLET",
+      "items.walletBlurb": "Dollars are worthless to Raymond, but their effects are active while placed here. Click or drag to edit the grid.",
+      "items.nextDayValue": "Next-day value:",
+      "items.bonusActive": "1.5x ACTIVE",
+      "items.smudgeBoost": "Smudge copper boost:",
+      "items.dollarMarks": "Dollar marks:",
+      "items.raymondPaysZero": "Raymond pays $0",
+      "items.walletLocked": "The wallet becomes editable after your first Dollar drops from Raymond's Gumball Machine.",
+      "items.ownedDollars": "OWNED DOLLARS",
+      "items.walletInventory": "WALLET INVENTORY",
+      "items.noDollars": "No Dollars yet. Each Gumball roll has a 20% base chance.",
+      "dollar.allWork.name": "ALL WORK AND NO PLAY DOLLAR",
+      "dollar.allWork.quote": "Full battery. Empty calendar.",
+      "dollar.allWork.desc": "End a day at full energy to make pennies worth 1.5x the next day.",
+      "dollar.smudgeDollar.name": "DOLLAR OF SMUDGE",
+      "dollar.smudgeDollar.quote": "Usually used to buy Churu.",
+      "dollar.smudgeDollar.desc": "+1% copper price this week for every Smudge penny found this week.",
+      "dollar.plainSimple.name": "PLAIN AND SIMPLE",
+      "dollar.plainSimple.quote": "One more mark cannot hurt.",
+      "dollar.plainSimple.desc": "Pennies below Week - 3 marks have a 15% chance to gain a free mark.",
+      "dollar.princess.name": "PRINCESS DOLLAR",
+      "dollar.princess.quote": "Girl math money power",
+      "dollar.princess.desc": "Once per pack, choose one free mark for the penny currently on the table.",
+      "charm.energyCharm.name": "ENERGY CHARM",
+      "charm.energyCharm.desc": "Carries 75% of energy above your maximum into the next day.",
+      "charm.smudgeCharm.name": "SMUDGE CHARM",
+      "charm.smudgeCharm.desc": "Adds a flat 5% Smudge Mark roll to every penny, in every week.",
+    
+      "charm.owned": "OWNED",
+      "charm.notFound": "NOT FOUND",
+      "charm.energyLive": ({ energy }) => `${energy} energy would carry tonight`,
+      "charm.smudgeLive": "5% Smudge Mark chance is live on every penny",
+      "charm.smudgeDormant": "Smudge cannot roll from this charm yet",
+      "charm.gumballItems": "GUMBALL ITEMS",
+      "charm.blurb": "Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.",
+    
+      "crew.pennyCrew": "PENNY CREW",
+      "crew.crewBlurb": "They open assigned packs at day end. Fund budgets now; tired workers recover overnight.",
+      "crew.workers": "WORKERS",
+      "crew.factories": "FACTORIES",
+      "crew.factoriesLocked": "FACTORIES LOCKED",
+      "crew.mines": "MINES",
+      "crew.minesLocked": "MINES LOCKED",
+      "crew.paused": "PAUSED",
+      "crew.ready": "READY",
+      "crew.needsBudget": "NEEDS BUDGET",
+      "crew.needsEnergy": "NEEDS ENERGY",
+      "crew.noSpecialty": "No specialty",
+      "crew.metaLine": ({ packs, pennies, earned }) => `${packs} packs · ${pennies} pennies · ${earned} earned`,
+      "crew.on": "ON",
+      "crew.off": "OFF",
+      "crew.name": "NAME",
+      "crew.assignment": "ASSIGNMENT",
+      "crew.budget": "BUDGET",
+      "crew.nextPack": ({ cost }) => `Next pack: ${cost}`,
+      "crew.energy": "ENERGY",
+      "crew.needs": "Needs",
+      "crew.specialized": "Specialized",
+      "crew.readyToSpec": "Ready to specialize",
+      "crew.xpToSpec": ({ xp }) => `${xp} XP to specialty`,
+      "crew.pickAt50": "Pick at 50 XP",
+      "crew.reclaim": "RECLAIM",
+      "crew.drink": "DRINK",
+      "crew.hire": "HIRE",
+      "crew.raymondExplains": "RAYMOND EXPLAINS",
+      "crew.noCrew": "No crew yet. Bring Raymond enough pipes and hire your first penny monkey.",
+      "crew.copperFactories": "COPPER FACTORIES",
+      "crew.factoryBlurb": "Factories turn Raymond's operation into an industrial pipeline. They pay cash every night before crew opens packs.",
+      "crew.factoryLocked": ({ amount }) => `Unlocks after ${amount} lifetime earned.`,
+      "crew.copperMines": "COPPER MINES",
+      "crew.mineBlurb": "Mines produce pipes every night. Pipes hire workers, open mines, and feed the late-game operation.",
+      "crew.mineLocked": "Unlocks after your first factory.",
+      "crew.owned": "OWNED",
+      "crew.open": "OPEN",
+      "crew.upgrade": "UPGRADE",
+      "crew.lvl": "Lvl",
+      "crew.daily": "DAILY",
+      "crew.buyFactory": "BUY FACTORY",
+      "crew.openMine": "OPEN MINE",
+      "spec.sorter.name": "Sorter",
+      "spec.sorter.desc": "+grade odds",
+      "spec.historian.name": "Historian",
+      "spec.historian.desc": "+old/key odds",
+      "spec.scrapper.name": "Scrapper",
+      "spec.scrapper.desc": "+pipe finds",
+      "spec.hype.name": "Hype Rat",
+      "spec.hype.desc": "+worker sale value",
+      "spec.red.name": "Red Hunter",
+      "spec.red.desc": "+red penny odds",
+    
+      "shop.deals": "RAYMOND'S DEALS",
+      "shop.tab.upgrades": "TOOLS",
+      "shop.tab.supplies": "SUPPLIES",
+      "shop.tab.gumball": "GUMBALL",
+      "shop.tab.red": "RED CORNER",
+      "shop.tab.comfort": "COMFORT",
+      "shop.tab.market": "MARKET",
+      "shop.lvl": "lvl",
+      "shop.owned": "OWNED",
+      "shop.unlock": "UNLOCK",
+      "shop.week": ({ n }) => `WEEK ${n}`,
+      "shop.week2": "WEEK 2",
+      "shop.buyFor": ({ price }) => `BUY ${price}`,
+      "shop.tuneFor": ({ price }) => `TUNE ${price}`,
+      "shop.pennyPrinters": ({ n }) => `Penny Printers ×${n}`,
+      "shop.penniesPerDay": ({ n }) => `${n} pennies/day`,
+      "shop.buyFirstPrinter": "Buy your first printer.",
+      "shop.raymondPaysEach": ({ cents }) => `Raymond pays ${cents}¢ each.`,
+      "shop.printerTuning": "Printer Tuning",
+      "shop.tuningDesc": ({ per, next }) => `${per} pennies per printer per night. Next level: ${next}.`,
+      "shop.buyPrinterFirst": "Buy a printer first.",
+      "shop.requires": ({ req }) => `Requires ${req}`,
+      "shop.thisBranch": "this branch",
+      "shop.rollsOnCounter": "Bank rolls live on the <b>COUNTER</b> now — flip through them at Raymond's table.",
+      "shop.cupsToday": "Cups today:",
+      "shop.drinkEnergy": ({ mult }) => `drink energy ×${mult}`,
+      "shop.startWith": "start with",
+      "shop.halfDrink": "HALF AN ENERGY DRINK",
+      "shop.fullDrink": "FULL ENERGY DRINK",
+      "shop.today": "today",
+      "shop.fullDrinkUnlocks": "Full energy drink unlocks <b>Day 3</b>",
+      "shop.cupCapHit": "Daily cup cap hit — unlock refill upgrades",
+      "shop.glizzy": "GRIZLY GLIZZY",
+      "shop.left": ({ have, max }) => `${have}/${max} left`,
+      "shop.unlockGrill": "Unlock Grizly Glizzes Grill",
+      "shop.packBuyingLocked": "PACK BUYING LOCKED — NEVER WORK AGAIN",
+      "shop.dailyRedOwned": "Daily Red Pack access owned.",
+      "shop.dailyRedAccess": "DAILY RED PACK ACCESS",
+      "shop.fullRecharge": "FULL RECHARGE",
+      "shop.energyBackTo": "energy back to",
+      "shop.clearDebt": ({ amount }) => `CLEAR ${amount} DEBT`,
+      "shop.forgivesHalf": "Raymond forgives half",
+      "shop.maxEnergy": "Max energy:",
+      "gumball.raymonds": "RAYMOND'S",
+      "gumball.itemMachine": "ITEM MACHINE",
+      "gumball.shopRoll": "SHOP ROLL",
+      "gumball.machine": "GUMBALL MACHINE",
+      "gumball.blurb": ({ n }) => `Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${n} unlocked cash packs.`,
+      "gumball.charmItem": "CHARM ITEM",
+      "gumball.dollar": "DOLLAR",
+      "gumball.nothing": "NOTHING",
+      "gumball.roll": "ROLL THE MACHINE",
+      "gumball.lastDrop": "LAST DROP",
+      "gumball.recentDrops": ({ n }) => `RECENT DROPS · ${n} TOTAL`,
+      "gumball.noRolls": "No rolls yet.",
+      "gumball.title.item": "CHARM DROP",
+      "gumball.title.bundle": "FREE PACK BUNDLE",
+      "gumball.title.dollar": "DOLLAR DROP",
+      "gumball.title.nothing": "EMPTY DROP",
+      "gumball.hint.dollar": "Placed in the first open wallet slot.",
+      "gumball.hint.bundle": ({ n }) => `${n} unlocked cash packs added to your counter.`,
+      "gumball.hint.item": "Charm effects are active as soon as you own it.",
+      "gumball.hint.nothing": "The machine kept the mastery points.",
+      "tool.magnifier.name": "Better Magnifier",
+      "tool.magnifier.desc": "+error detection & value. +3% error chance/lvl",
+      "tool.gloves.name": "Cheap Coin Gloves",
+      "tool.gloves.desc": "Slightly improves condition. +5.5% grade roll/lvl",
+      "tool.grader.name": "Suspicious Grader Contact",
+      "tool.grader.desc": "Better auth odds. -8% auth threshold/lvl",
+      "tool.radar.name": "Raymond's Copper Radar",
+      "tool.radar.desc": "+old penny odds. +2% key chance/lvl",
+      "supply.koontzCups.name": "KOONTZ CUPS",
+      "supply.koontzCups.tag": "CUP",
+      "supply.koontzCups.desc": "+20% drink size and energy. Drinks cost 2% more.",
+      "supply.chenCup.name": "CHEN CUP",
+      "supply.chenCup.tag": "CUP",
+      "supply.chenCup.desc": "+40% drink size and energy. Half the Koontz price.",
+      "supply.cupPrinter.name": "CUP PRINTER",
+      "supply.cupPrinter.tag": "CAP",
+      "supply.cupPrinter.desc": "+150% to total allowed energy drinks per day.",
+      "supply.refillBottoms.name": "LESS BOTTOMS ON REFILLS",
+      "supply.refillBottoms.tag": "CAP",
+      "supply.refillBottoms.desc": "+2 to the capped amount of cups per day.",
+      "supply.grizlyGrill.name": "GRIZLY GLIZZIES GRILL",
+      "supply.grizlyGrill.tag": "GLIZZY",
+      "supply.grizlyGrill.desc": "Unlock hot dogs. They cost 10% of goal, overfill energy today, and restore 50% max energy.",
+      "supply.glizzyUpdates.name": "GLIZZY UPDATES",
+      "supply.glizzyUpdates.tag": "GLIZZY",
+      "supply.glizzyUpdates.desc": "+5% max-energy restored and +1 glizzy per day per stack.",
+      "supply.gentryGoon.name": "GENTRY GOON",
+      "supply.gentryGoon.tag": "GOON",
+      "supply.gentryGoon.desc": "Bullies the game dev into +1 of each cup type per day. This happens in real life so be careful.",
+      "supply.copperGrail.name": "COPPER GRAIL",
+      "supply.copperGrail.tag": "GRAIL",
+      "supply.copperGrail.desc": "All cup upgrades get a 50% bonus per stack. Costs 1 billion pennies per stack.",
+      "bedding.1.name": "RAYMOND'S PILLOW",
+      "bedding.1.desc": ({ energy }) => `Raymond sells you his pillow. Max energy becomes ${energy}.`,
+      "bedding.2.name": "BETTER BED",
+      "bedding.2.desc": ({ energy }) => `A real bed for long penny nights. Max energy becomes ${energy}.`,
+    },
+
+    es: {
+      "menu.kicker": "RAYMOND PRESENTA",
+      "menu.title": "PENNY QUEST",
+      "menu.subtitle": "EL COBRE ES VIDA // LOS ROLLOS ESTÁN ABIERTOS // RAYMOND VIGILA",
+      "menu.continue": "CONTINUAR",
+      "menu.start": "EMPEZAR",
+      "menu.restart": "REINICIAR",
+      "menu.credits": "CRÉDITOS",
+      "menu.translation": "IDIOMA",
+      "menu.settings": "AJUSTES",
+      "menu.active": "Activo",
+      "menu.selectLanguage": "SELECCIONAR IDIOMA",
+      "menu.languageFoot": "La selección de idioma se aplica a todo el juego.",
+      "menu.languageSelected": ({ language }) => `${language} seleccionado.`,
+      "menu.noSave": "No hay partida guardada. Continuar inicia la introducción de Raymond.",
+      "menu.saveFound": ({ week, day }) => `Partida encontrada: Semana ${week}, Día ${day}. Continuar vuelve al mostrador.`,
+      "menu.closeCredits": "Cerrar créditos",
+      "menu.closeTranslation": "Cerrar idioma",
+
+      "tab.openPacks": "ABRIR ROLLOS",
+      "tab.tree": "ÁRBOL",
+      "tab.collection": "COLECCIÓN",
+      "tab.items": "OBJETOS",
+      "tab.shop": "TIENDA",
+      "tab.crew": "EQUIPO",
+      "tab.debt": "DEUDA",
+      "tab.settings": "AJUSTES",
+
+      "settings.options": "OPCIONES",
+      "settings.tab.game": "JUEGO",
+      "settings.tab.sound": "SONIDO",
+      "settings.tab.visuals": "VISUALES",
+      "settings.tab.access": "ACCESIBILIDAD",
+      "settings.tab.language": "IDIOMA",
+      "settings.redPennies": "Centavos Rojos:",
+      "settings.redPenniesNote": ({ mult }) => `(${mult}x valor de centavo, se conserva tras reiniciar)`,
+      "settings.resetBonus": "Bono de reinicio:",
+      "settings.clearDebtFirst": ({ amount }) => ` — primero salda ${amount} de deuda`,
+      "settings.resetRun": "REINICIAR PARTIDA",
+      "settings.playTutorial": "VER TUTORIAL",
+      "settings.redPerks": "VENTAJAS ROJAS",
+      "settings.max": "MÁX",
+      "settings.volume": "VOLUMEN",
+      "settings.muteSfx": "Silenciar todos los efectos de sonido",
+      "settings.muteSfxHint": "Silencia cada clic, crujido y tintineo de caja.",
+      "settings.soundTest": "PRUEBA DE SONIDO",
+      "settings.soundClick": "CLIC",
+      "settings.soundCash": "CAJA",
+      "settings.soundWin": "VICTORIA",
+      "settings.uiScale": "ESCALA DE INTERFAZ",
+      "settings.visualFilter": "FILTRO VISUAL",
+      "settings.reduceFlash": "Reducir destellos y sacudidas de pantalla",
+      "settings.reduceMotion": "Reducir movimiento",
+      "settings.reduceMotionHint": "Fondo calmado, sin brillo holográfico.",
+      "settings.reduceParticles": "Reducir partículas",
+      "settings.reduceParticlesHint": "Omite estallidos de monedas y confeti.",
+      "settings.highContrast": "Alto contraste",
+      "settings.highContrastHint": "Texto más oscuro y bordes más gruesos para mejor lectura.",
+      "settings.largeText": "Texto más grande",
+      "settings.largeTextHint": "Aumenta el tamaño del texto en todo el juego.",
+      "settings.analyticsOptOut": "Rechazar analíticas anónimas",
+      "settings.analyticsOptOutHint": "Nunca se recopilan cookies ni datos personales; esto desactiva por completo los envíos anónimos de conteo de partidas.",
+
+      "filter.film": "Grano de película + tramado",
+      "filter.film.desc": "Textura arcade por defecto con grano ligero y tinte cobrizo.",
+      "filter.crt": "Líneas de CRT",
+      "filter.crt.desc": "Líneas clásicas con bordes más oscuros.",
+      "filter.pixel": "Rejilla de píxeles",
+      "filter.pixel.desc": "Rejilla de píxeles visible para una pantalla más tosca.",
+      "filter.dither": "Solo tramado",
+      "filter.dither.desc": "Tramado con patrón sin bandas de barrido.",
+      "filter.loupe": "Lupa de joyero",
+      "filter.loupe.desc": "Detalle nítido, bordes sutilmente oscuros, brillos metálicos y poca profundidad de campo.",
+      "filter.museum": "Vitrina de museo",
+      "filter.museum.desc": "Iluminación neutra con brillo suave en superficies reflectantes.",
+      "filter.auction": "Casa de subastas",
+      "filter.auction.desc": "Contraste intenso, gradación cobriza cálida y detalles nítidos.",
+      "filter.macro": "Fotografía macro",
+      "filter.macro.desc": "Profundidad de campo mínima, brillos especulares y gran realismo.",
+      "filter.collector": "Coleccionista",
+      "filter.collector.desc": "Ligera textura de papel, tonos cálidos, mucha nitidez y poco posprocesado.",
+      "filter.off": "Desactivado",
+      "filter.off.desc": "Sin filtro superpuesto.",
+
+      "perk.copperBlood.name": "Sangre de Cobre",
+      "perk.copperBlood.desc": "+5% de valor de centavo por nivel.",
+      "perk.raymondCredit.name": "Crédito de Raymond",
+      "perk.raymondCredit.desc": "-3% en los objetivos semanales por nivel.",
+      "perk.packMemory.name": "Memoria de Rollos",
+      "perk.packMemory.desc": "Empiezas con mejores rollos y desbloqueas niveles antes.",
+      "perk.crewUnion.name": "Sindicato del Equipo",
+      "perk.crewUnion.desc": "+1 XP por trabajador y rollo por nivel. El rango 1 también desbloquea el equipo una semana antes.",
+      "perk.marketLies.name": "Mentiras del Mercado",
+      "perk.marketLies.desc": "Las acciones de marketing golpean más fuerte.",
+      "perk.albumMemory.name": "Memoria de Álbum",
+      "perk.albumMemory.desc": "Las bonificaciones de álbum cuentan más.",
+
+      "grade.Mint": "Impecable",
+      "grade.Mint.flavor": "Un angelito de cobre perfecto.",
+      "grade.Mid": "Decente",
+      "grade.Mid.flavor": "Un superviviente de bolsillo respetable.",
+      "grade.Meh": "Meh",
+      "grade.Meh.flavor": "Técnicamente es dinero.",
+      "grade.Mediocre": "Mediocre",
+      "grade.Mediocre.flavor": "Ha visto cosas.",
+      "grade.GOD DAMN IT GOD DAMN IT": "MALDITA SEA MALDITA SEA",
+      "grade.GOD DAMN IT GOD DAMN IT.flavor": "Puede que valga menos que un centavo, emocionalmente.",
+      "grade.cursed.short": "MALDITO",
+
+      "auth.Strayer Coins": "Strayer Coins",
+      "auth.RedCoins Inc.": "RedCoins Inc.",
+      "auth.BinThereDoneThat Cards & Coins": "BinThereDoneThat Cards & Coins",
+      "auth.Raw / Unverified": "Sin verificar",
+
+      "error.Double Die Obverse": "Doble troquel en anverso",
+      "error.Off-Center 25%": "Descentrado 25%",
+      "error.Repunched Mint Mark": "Marca de ceca reacuñada",
+      "error.BIE Error": "Error BIE",
+      "error.Zinc Bubbles": "Burbujas de zinc",
+      "error.Mystery Goo": "Baba misteriosa",
+      "error.Raymond Mark": "Marca de Raymond",
+      "error.Smudge Mark": "Marca de Smudge",
+      "error.None": "Ninguno",
+
+      "penny.grade": "Grado",
+      "penny.marks": "Marcas",
+      "penny.auth": "Verificación",
+      "penny.market": "Mercado",
+      "penny.rarity": "Rareza",
+      "penny.value": "Valor",
+      "tally.markedPennies": "CENTAVOS MARCADOS",
+      "tally.keys": "CLAVES",
+
+      "pack.standard.name": "ORO DE COBRE",
+      "pack.standard.desc": "50 centavos de banco a valor nominal. Raymond caza cobre por el margen.",
+      "pack.lucky.name": "ESTRELLAS DE SUERTE",
+      "pack.lucky.desc": "5 centavos preseleccionados por Raymond. Es perezoso: a veces se le escapa uno bueno.",
+      "pack.premium.name": "PREMIUM",
+      "pack.premium.desc": "Cecas escogidas a mano. Buenas, no geniales.",
+      "pack.certified.name": "CHIPPEDCOINS CERTIFICADO",
+      "pack.certified.desc": "Distribución certificada salvaje: del 15% del objetivo hasta 3x. Promedia el objetivo, pero un tercio de las cápsulas se queda corto.",
+      "pack.lawsuit.name": "PAQUETE DEMANDA",
+      "pack.lawsuit.desc": "Distribución loca: pierde el 40% del objetivo o gana hasta 5×. Resultado medio: −2% del objetivo.",
+      "pack.estate.name": "TARRO DE HERENCIA",
+      "pack.estate.desc": "Cobre de la abuela. Nada como el olor a cobre para disfrutar el duelo.",
+      "pack.bankbox.name": "PAQUETE CEO",
+      "pack.bankbox.desc": "Un ladrillo directo del mostrador del banco. Entra a valor nominal, sale a valor de cobre.",
+      "pack.mold.name": "CESTA DE CENTAVOS MOHOSOS",
+      "pack.mold.desc": "Rollos viejos y baratos. Mucho error apestoso, peor estado.",
+      "pack.auction.name": "LOTE DE SUBASTA",
+      "pack.auction.desc": "Grandes promesas en bolsa de terciopelo. El perfil del premio cambia según la semilla.",
+      "pack.red.name": "PAQUETE ROJO",
+      "pack.red.desc": "Fondo premium, 5× de probabilidad de centavo rojo. Se paga en rojo.",
+      "pack.smudge.name": "PAQUETE SMUDGE",
+      "pack.smudge.desc": "5 Marcas de Smudge garantizadas y 5 centavos limpios. Cada centavo limpio del paquete hace que cada smudge valga un 5% más.",
+
+      "mastery.0": "Familiarizado",
+      "mastery.1": "Especialista",
+      "mastery.2": "Experto",
+      "mastery.3": "Certificado por Raymond",
+
+      "counter.table": "LA MESA PLEGABLE DE RAYMOND",
+      "counter.stats": ({ opened, avg }) => `Total abiertos: ${opened} • Rollo medio: ${avg}`,
+      "counter.packCount": ({ size }) => `${size} centavos • `,
+      "counter.toCrack": "para abrir",
+      "counter.mastery": "MAESTRÍA",
+      "counter.trained": "ENTRENADO",
+      "counter.opened": "ABIERTOS",
+      "counter.freeSample": "MUESTRA GRATIS — UNA POR PARTIDA, TUYA POR DESBLOQUEAR ESTE PAQUETE",
+      "counter.locked": ({ reason }) => `BLOQUEADO — ${reason}`,
+      "counter.claimSample": "RECLAMAR MUESTRA GRATIS",
+      "counter.buyingLocked": "COMPRA BLOQUEADA — NO TRABAJAR NUNCA MÁS",
+      "counter.lockedShort": "BLOQUEADO",
+      "counter.buy": ({ price }) => `COMPRAR — ${price}`,
+      "counter.buyingLockedTitle": "NO TRABAJAR NUNCA MÁS bloqueó permanentemente la compra de paquetes. Los paquetes gratis aún se pueden abrir.",
+      "counter.tooTired": ({ energy }) => `DEMASIADO CANSADO — necesita ${energy}`,
+      "counter.tooTiredTitle": "Sin energía: TERMINA EL DÍA para recargar, o toma una bebida.",
+      "counter.crack": ({ owned }) => `ABRIR (${owned})`,
+    
+      "counter.copperGod": "¡¡¡EL COBRE ES SU DIOS !!!",
+      "counter.endDay": "TERMINAR DÍA",
+    
+      "debt.ledger": "EL LIBRO DE RAYMOND",
+      "debt.weekDay": ({ week, day, days }) => `Semana <b>${week}</b> — Día <b>${day} / ${days}</b> •`,
+      "debt.energyLeft": "Energía restante:",
+      "debt.earned": ({ amount, pennies, rolls }) => `Ganado esta semana: ${amount} (${pennies} centavos, ${rolls} rollos)`,
+      "debt.goal": ({ amount }) => `El objetivo de Raymond es ${amount} al terminar la semana.`,
+      "debt.cash": ({ amount }) => `Efectivo actual: ${amount}`,
+      "debt.owed": ({ amount, streak }) => `Deuda pendiente: ${amount} — racha de deuda ${streak}/2.`,
+      "debt.redBoost": ({ mult }) => `— bono de valor actual ${mult}x, se conserva tras reiniciar.`,
+      "debt.payWithCash": ({ amount }) => `PAGAR ${amount} DE DEUDA EN EFECTIVO`,
+      "debt.tradeToClear": "CANJEAR PARA SALDAR LA DEUDA",
+      "debt.backToTable": "VOLVER A LA MESA",
+      "debt.raymondQuote": "«Reiniciar significa que te vas con los rojos. Todo lo demás se queda en mi mesa.» — Raymond",
+    
+      "col.headKicker": "LA COLECCIÓN",
+      "col.headTitle": "DE RAYMOND",
+      "col.pennies": "CENTAVOS",
+      "col.albums": "ÁLBUMES",
+      "col.packMastery": "MAESTRÍA DE PAQUETES",
+      "col.pennypedia": "PENNYPEDIA",
+      "col.achievements": "LOGROS",
+      "col.contracts": "CONTRATOS",
+      "col.filter.ALL": "TODO",
+      "col.filter.KEY": "CLAVE",
+      "col.filter.ERROR": "ERROR DE MONEDA",
+      "col.filter.MINT": "IMPECABLE",
+      "col.summary": ({ pennies, sets }) => `${pennies} centavos • ${sets} año-cecas únicos`,
+      "col.noMatch": "Ningún centavo coincide. Ve a abrir unos rollos, chaval.",
+    
+      "items.headKicker": "OBJETOS",
+      "items.headTitle": "PERMANENTES",
+      "items.wallet": "CARTERA",
+      "items.charms": "AMULETOS",
+      "items.clean": "LIMPIO",
+      "items.slot": ({ n }) => `RANURA ${n}`,
+      "items.slotActive": ({ n }) => `RANURA ${n} · ACTIVA`,
+      "items.activeSlot": ({ n }) => `ACTIVA · RANURA ${n}`,
+      "items.placeHere": "COLOCAR AQUÍ",
+      "items.empty": "VACÍA",
+      "items.clickToEquip": "Haz clic para equipar el Dólar seleccionado",
+      "items.winFromGumball": "Gana un Dólar en la máquina de chicles",
+      "items.clickToReplace": "Haz clic para reemplazar",
+      "items.clickToRemove": "Haz clic para quitar",
+      "items.selectASlot": "ELIGE UNA RANURA",
+      "items.inventory": "INVENTARIO",
+      "items.clickToUnequip": "haz clic para desequipar",
+      "items.clickAWalletSlot": "haz clic en una ranura",
+      "items.clickToPlace": "haz clic para colocar",
+      "items.raymondValue": "Valor para Raymond: $0.00",
+      "items.sixSlots": "SEIS RANURAS ACTIVAS",
+      "items.dollarWallet": "CARTERA DE DÓLARES",
+      "items.walletBlurb": "Los Dólares no valen nada para Raymond, pero sus efectos están activos mientras estén aquí. Haz clic o arrastra para editar.",
+      "items.nextDayValue": "Valor del día siguiente:",
+      "items.bonusActive": "1.5x ACTIVO",
+      "items.smudgeBoost": "Bono de cobre Smudge:",
+      "items.dollarMarks": "Marcas de Dólar:",
+      "items.raymondPaysZero": "Raymond paga $0",
+      "items.walletLocked": "La cartera se podrá editar cuando caiga tu primer Dólar de la máquina de chicles de Raymond.",
+      "items.ownedDollars": "DÓLARES EN POSESIÓN",
+      "items.walletInventory": "INVENTARIO DE CARTERA",
+      "items.noDollars": "Aún no hay Dólares. Cada tirada de chicle tiene un 20% de base.",
+      "dollar.allWork.name": "DÓLAR DE TODO TRABAJO Y NADA DE JUEGO",
+      "dollar.allWork.quote": "Batería llena. Calendario vacío.",
+      "dollar.allWork.desc": "Termina un día con energía llena para que los centavos valgan 1.5x al día siguiente.",
+      "dollar.smudgeDollar.name": "DÓLAR DE SMUDGE",
+      "dollar.smudgeDollar.quote": "Normalmente se usa para comprar Churu.",
+      "dollar.smudgeDollar.desc": "+1% de precio del cobre esta semana por cada centavo Smudge encontrado.",
+      "dollar.plainSimple.name": "LISO Y LLANO",
+      "dollar.plainSimple.quote": "Una marca más no hace daño.",
+      "dollar.plainSimple.desc": "Los centavos por debajo de Semana - 3 marcas tienen un 15% de ganar una marca gratis.",
+      "dollar.princess.name": "DÓLAR PRINCESA",
+      "dollar.princess.quote": "El poder del dinero con matemáticas de chica",
+      "dollar.princess.desc": "Una vez por paquete, elige una marca gratis para el centavo que está en la mesa.",
+      "charm.energyCharm.name": "AMULETO DE ENERGÍA",
+      "charm.energyCharm.desc": "Traslada al día siguiente el 75% de la energía por encima de tu máximo.",
+      "charm.smudgeCharm.name": "AMULETO DE SMUDGE",
+      "charm.smudgeCharm.desc": "Añade un 5% fijo de tirada de Marca de Smudge a cada centavo, cada semana.",
+    
+      "charm.owned": "EN POSESIÓN",
+      "charm.notFound": "NO ENCONTRADO",
+      "charm.energyLive": ({ energy }) => `${energy} de energía se trasladaría esta noche`,
+      "charm.smudgeLive": "5% de probabilidad de Marca de Smudge activa en cada centavo",
+      "charm.smudgeDormant": "Smudge aún no puede salir de este amuleto",
+      "charm.gumballItems": "OBJETOS DE CHICLE",
+      "charm.blurb": "Los efectos de los amuletos son pasivos en cuanto tienes la primera copia. Los duplicados se coleccionan pero no se acumulan.",
+    
+      "crew.pennyCrew": "EQUIPO DE CENTAVOS",
+      "crew.crewBlurb": "Abren los paquetes asignados al final del día. Financia los presupuestos ahora; los trabajadores cansados se recuperan por la noche.",
+      "crew.workers": "TRABAJADORES",
+      "crew.factories": "FÁBRICAS",
+      "crew.factoriesLocked": "FÁBRICAS BLOQUEADAS",
+      "crew.mines": "MINAS",
+      "crew.minesLocked": "MINAS BLOQUEADAS",
+      "crew.paused": "EN PAUSA",
+      "crew.ready": "LISTO",
+      "crew.needsBudget": "FALTA PRESUPUESTO",
+      "crew.needsEnergy": "FALTA ENERGÍA",
+      "crew.noSpecialty": "Sin especialidad",
+      "crew.metaLine": ({ packs, pennies, earned }) => `${packs} paquetes · ${pennies} centavos · ${earned} ganado`,
+      "crew.on": "SÍ",
+      "crew.off": "NO",
+      "crew.name": "NOMBRE",
+      "crew.assignment": "ASIGNACIÓN",
+      "crew.budget": "PRESUPUESTO",
+      "crew.nextPack": ({ cost }) => `Siguiente paquete: ${cost}`,
+      "crew.energy": "ENERGÍA",
+      "crew.needs": "Necesita",
+      "crew.specialized": "Especializado",
+      "crew.readyToSpec": "Listo para especializarse",
+      "crew.xpToSpec": ({ xp }) => `${xp} XP para especialidad`,
+      "crew.pickAt50": "Elegir a los 50 XP",
+      "crew.reclaim": "RECUPERAR",
+      "crew.drink": "BEBIDA",
+      "crew.hire": "CONTRATAR",
+      "crew.raymondExplains": "RAYMOND TE EXPLICA",
+      "crew.noCrew": "Aún no hay equipo. Consigue tuberías suficientes y contrata a tu primer mono de centavos.",
+      "crew.copperFactories": "FÁBRICAS DE COBRE",
+      "crew.factoryBlurb": "Las fábricas convierten el negocio de Raymond en una tubería industrial. Pagan en efectivo cada noche antes de que el equipo abra paquetes.",
+      "crew.factoryLocked": ({ amount }) => `Se desbloquea tras ganar ${amount} en total.`,
+      "crew.copperMines": "MINAS DE COBRE",
+      "crew.mineBlurb": "Las minas producen tuberías cada noche. Las tuberías contratan trabajadores, abren minas y alimentan el juego tardío.",
+      "crew.mineLocked": "Se desbloquea tras tu primera fábrica.",
+      "crew.owned": "EN POSESIÓN",
+      "crew.open": "ABIERTAS",
+      "crew.upgrade": "MEJORA",
+      "crew.lvl": "Nvl",
+      "crew.daily": "DIARIO",
+      "crew.buyFactory": "COMPRAR FÁBRICA",
+      "crew.openMine": "ABRIR MINA",
+      "spec.sorter.name": "Clasificador",
+      "spec.sorter.desc": "+prob. de grado",
+      "spec.historian.name": "Historiador",
+      "spec.historian.desc": "+prob. de antiguas/clave",
+      "spec.scrapper.name": "Chatarrero",
+      "spec.scrapper.desc": "+hallazgos de tuberías",
+      "spec.hype.name": "Rata del Hype",
+      "spec.hype.desc": "+valor de venta del trabajador",
+      "spec.red.name": "Cazador Rojo",
+      "spec.red.desc": "+prob. de centavo rojo",
+    
+      "shop.deals": "OFERTAS DE RAYMOND",
+      "shop.tab.upgrades": "HERRAMIENTAS",
+      "shop.tab.supplies": "SUMINISTROS",
+      "shop.tab.gumball": "CHICLES",
+      "shop.tab.red": "RINCÓN ROJO",
+      "shop.tab.comfort": "COMODIDAD",
+      "shop.tab.market": "MERCADO",
+      "shop.lvl": "nvl",
+      "shop.owned": "EN POSESIÓN",
+      "shop.unlock": "DESBLOQUEAR",
+      "shop.week": ({ n }) => `SEMANA ${n}`,
+      "shop.week2": "SEMANA 2",
+      "shop.buyFor": ({ price }) => `COMPRAR ${price}`,
+      "shop.tuneFor": ({ price }) => `AJUSTAR ${price}`,
+      "shop.pennyPrinters": ({ n }) => `Impresoras de centavos ×${n}`,
+      "shop.penniesPerDay": ({ n }) => `${n} centavos/día`,
+      "shop.buyFirstPrinter": "Compra tu primera impresora.",
+      "shop.raymondPaysEach": ({ cents }) => `Raymond paga ${cents}¢ por cada uno.`,
+      "shop.printerTuning": "Ajuste de impresora",
+      "shop.tuningDesc": ({ per, next }) => `${per} centavos por impresora por noche. Siguiente nivel: ${next}.`,
+      "shop.buyPrinterFirst": "Compra antes una impresora.",
+      "shop.requires": ({ req }) => `Requiere ${req}`,
+      "shop.thisBranch": "esta rama",
+      "shop.rollsOnCounter": "Los rollos de banco ahora están en el <b>MOSTRADOR</b> — revísalos en la mesa de Raymond.",
+      "shop.cupsToday": "Vasos hoy:",
+      "shop.drinkEnergy": ({ mult }) => `energía de bebida ×${mult}`,
+      "shop.startWith": "empieza con",
+      "shop.halfDrink": "MEDIA BEBIDA ENERGÉTICA",
+      "shop.fullDrink": "BEBIDA ENERGÉTICA ENTERA",
+      "shop.today": "hoy",
+      "shop.fullDrinkUnlocks": "La bebida entera se desbloquea el <b>día 3</b>",
+      "shop.cupCapHit": "Límite diario de vasos alcanzado — desbloquea mejoras de recarga",
+      "shop.glizzy": "GRIZLY GLIZZY",
+      "shop.left": ({ have, max }) => `quedan ${have}/${max}`,
+      "shop.unlockGrill": "Desbloquear la parrilla Grizly Glizzes",
+      "shop.packBuyingLocked": "COMPRA DE PAQUETES BLOQUEADA — NO TRABAJAR NUNCA MÁS",
+      "shop.dailyRedOwned": "Acceso diario al Paquete Rojo en posesión.",
+      "shop.dailyRedAccess": "ACCESO DIARIO AL PAQUETE ROJO",
+      "shop.fullRecharge": "RECARGA COMPLETA",
+      "shop.energyBackTo": "energía de nuevo a",
+      "shop.clearDebt": ({ amount }) => `SALDAR ${amount} DE DEUDA`,
+      "shop.forgivesHalf": "Raymond perdona la mitad",
+      "shop.maxEnergy": "Energía máxima:",
+      "gumball.raymonds": "MÁQUINA DE",
+      "gumball.itemMachine": "OBJETOS DE RAYMOND",
+      "gumball.shopRoll": "TIRADA DE TIENDA",
+      "gumball.machine": "MÁQUINA DE CHICLES",
+      "gumball.blurb": ({ n }) => `Gasta 5 puntos de maestría por una tirada. Los Dólares llenan la primera ranura libre; los lotes gratis traen ${n} paquetes de efectivo desbloqueados.`,
+      "gumball.charmItem": "AMULETO",
+      "gumball.dollar": "DÓLAR",
+      "gumball.nothing": "NADA",
+      "gumball.roll": "GIRAR LA MÁQUINA",
+      "gumball.lastDrop": "ÚLTIMO PREMIO",
+      "gumball.recentDrops": ({ n }) => `PREMIOS RECIENTES · ${n} EN TOTAL`,
+      "gumball.noRolls": "Aún no hay tiradas.",
+      "gumball.title.item": "AMULETO OBTENIDO",
+      "gumball.title.bundle": "LOTE DE PAQUETES GRATIS",
+      "gumball.title.dollar": "DÓLAR OBTENIDO",
+      "gumball.title.nothing": "SIN PREMIO",
+      "gumball.hint.dollar": "Colocado en la primera ranura libre de la cartera.",
+      "gumball.hint.bundle": ({ n }) => `${n} paquetes de efectivo desbloqueados añadidos a tu mostrador.`,
+      "gumball.hint.item": "Los efectos del amuleto se activan en cuanto lo tienes.",
+      "gumball.hint.nothing": "La máquina se quedó con los puntos de maestría.",
+      "tool.magnifier.name": "Mejor lupa",
+      "tool.magnifier.desc": "+detección de errores y valor. +3% de prob. de error por nivel",
+      "tool.gloves.name": "Guantes baratos para monedas",
+      "tool.gloves.desc": "Mejora ligeramente el estado. +5.5% de tirada de grado por nivel",
+      "tool.grader.name": "Contacto de tasador sospechoso",
+      "tool.grader.desc": "Mejores probabilidades de verificación. -8% de umbral por nivel",
+      "tool.radar.name": "Radar de cobre de Raymond",
+      "tool.radar.desc": "+prob. de centavos antiguos. +2% de prob. de clave por nivel",
+      "supply.koontzCups.name": "VASOS KOONTZ",
+      "supply.koontzCups.tag": "VASO",
+      "supply.koontzCups.desc": "+20% de tamaño y energía de bebida. Las bebidas cuestan un 2% más.",
+      "supply.chenCup.name": "VASO CHEN",
+      "supply.chenCup.tag": "VASO",
+      "supply.chenCup.desc": "+40% de tamaño y energía de bebida. La mitad del precio Koontz.",
+      "supply.cupPrinter.name": "IMPRESORA DE VASOS",
+      "supply.cupPrinter.tag": "LÍMITE",
+      "supply.cupPrinter.desc": "+150% al total de bebidas energéticas permitidas por día.",
+      "supply.refillBottoms.name": "MENOS FONDO EN LAS RECARGAS",
+      "supply.refillBottoms.tag": "LÍMITE",
+      "supply.refillBottoms.desc": "+2 al límite de vasos por día.",
+      "supply.grizlyGrill.name": "PARRILLA GRIZLY GLIZZIES",
+      "supply.grizlyGrill.tag": "PERRITO",
+      "supply.grizlyGrill.desc": "Desbloquea perritos calientes. Cuestan el 10% del objetivo, sobrellenan la energía de hoy y restauran el 50% de la energía máxima.",
+      "supply.glizzyUpdates.name": "MEJORAS DE PERRITOS",
+      "supply.glizzyUpdates.tag": "PERRITO",
+      "supply.glizzyUpdates.desc": "+5% de energía máxima restaurada y +1 perrito al día por acumulación.",
+      "supply.gentryGoon.name": "MATÓN DE GENTRY",
+      "supply.gentryGoon.tag": "MATÓN",
+      "supply.gentryGoon.desc": "Acosa al desarrollador para conseguir +1 de cada tipo de vaso al día. Esto pasa en la vida real, así que ten cuidado.",
+      "supply.copperGrail.name": "GRIAL DE COBRE",
+      "supply.copperGrail.tag": "GRIAL",
+      "supply.copperGrail.desc": "Todas las mejoras de vasos reciben un 50% de bono por acumulación. Cuesta mil millones de centavos por acumulación.",
+      "bedding.1.name": "LA ALMOHADA DE RAYMOND",
+      "bedding.1.desc": ({ energy }) => `Raymond te vende su almohada. La energía máxima pasa a ${energy}.`,
+      "bedding.2.name": "MEJOR CAMA",
+      "bedding.2.desc": ({ energy }) => `Una cama de verdad para largas noches de centavos. La energía máxima pasa a ${energy}.`,
+    },
+
+    fr: {
+      "menu.kicker": "RAYMOND PRÉSENTE",
+      "menu.title": "PENNY QUEST",
+      "menu.subtitle": "LE CUIVRE C'EST LA VIE // LES ROULEAUX SONT OUVERTS // RAYMOND REGARDE",
+      "menu.continue": "CONTINUER",
+      "menu.start": "COMMENCER",
+      "menu.restart": "RECOMMENCER",
+      "menu.credits": "CRÉDITS",
+      "menu.translation": "LANGUE",
+      "menu.settings": "RÉGLAGES",
+      "menu.active": "Actif",
+      "menu.selectLanguage": "CHOIX DE LANGUE",
+      "menu.languageFoot": "Le choix de langue s'applique à tout le jeu.",
+      "menu.languageSelected": ({ language }) => `${language} sélectionné.`,
+      "menu.noSave": "Aucune sauvegarde. Continuer lance l'introduction de Raymond.",
+      "menu.saveFound": ({ week, day }) => `Sauvegarde trouvée : Semaine ${week}, Jour ${day}. Continuer revient au comptoir.`,
+      "menu.closeCredits": "Fermer les crédits",
+      "menu.closeTranslation": "Fermer la langue",
+
+      "tab.openPacks": "OUVRIR",
+      "tab.tree": "ARBRE",
+      "tab.collection": "COLLECTION",
+      "tab.items": "OBJETS",
+      "tab.shop": "BOUTIQUE",
+      "tab.crew": "ÉQUIPE",
+      "tab.debt": "DETTE",
+      "tab.settings": "RÉGLAGES",
+
+      "settings.options": "OPTIONS",
+      "settings.tab.game": "JEU",
+      "settings.tab.sound": "SON",
+      "settings.tab.visuals": "VISUELS",
+      "settings.tab.access": "ACCESSIBILITÉ",
+      "settings.tab.language": "LANGUE",
+      "settings.redPennies": "Cents rouges :",
+      "settings.redPenniesNote": ({ mult }) => `(valeur ${mult}x, conservée après réinitialisation)`,
+      "settings.resetBonus": "Bonus de réinitialisation :",
+      "settings.clearDebtFirst": ({ amount }) => ` — remboursez d'abord ${amount} de dette`,
+      "settings.resetRun": "RÉINITIALISER",
+      "settings.playTutorial": "VOIR LE TUTORIEL",
+      "settings.redPerks": "ATOUTS ROUGES",
+      "settings.max": "MAX",
+      "settings.volume": "VOLUME",
+      "settings.muteSfx": "Couper tous les effets sonores",
+      "settings.muteSfxHint": "Coupe chaque clic, craquement et tintement de caisse.",
+      "settings.soundTest": "TEST AUDIO",
+      "settings.soundClick": "CLIC",
+      "settings.soundCash": "CAISSE",
+      "settings.soundWin": "VICTOIRE",
+      "settings.uiScale": "ÉCHELLE DE L'INTERFACE",
+      "settings.visualFilter": "FILTRE VISUEL",
+      "settings.reduceFlash": "Réduire les flashs et les secousses",
+      "settings.reduceMotion": "Réduire les animations",
+      "settings.reduceMotionHint": "Fond calme, sans scintillement holographique.",
+      "settings.reduceParticles": "Réduire les particules",
+      "settings.reduceParticlesHint": "Supprime les gerbes de pièces et les confettis.",
+      "settings.highContrast": "Contraste élevé",
+      "settings.highContrastHint": "Texte plus sombre et bordures plus épaisses pour la lisibilité.",
+      "settings.largeText": "Texte agrandi",
+      "settings.largeTextHint": "Augmente la taille du texte dans tout le jeu.",
+      "settings.analyticsOptOut": "Refuser les statistiques anonymes",
+      "settings.analyticsOptOutHint": "Aucun cookie ni donnée personnelle n'est collecté ; ceci désactive entièrement les pings anonymes de comptage de parties.",
+
+      "filter.film": "Grain de film + tramage",
+      "filter.film.desc": "Texture arcade par défaut avec grain léger et teinte cuivrée.",
+      "filter.crt": "Lignes de balayage CRT",
+      "filter.crt.desc": "Lignes classiques avec bords plus sombres.",
+      "filter.pixel": "Grille de pixels",
+      "filter.pixel.desc": "Grille de pixels visible pour un rendu plus brut.",
+      "filter.dither": "Tramage seul",
+      "filter.dither.desc": "Tramage à motifs sans bandes de balayage.",
+      "filter.loupe": "Loupe de bijoutier",
+      "filter.loupe.desc": "Détail net, bords légèrement assombris, reflets métalliques, faible profondeur de champ.",
+      "filter.museum": "Vitrine de musée",
+      "filter.museum.desc": "Éclairage neutre avec halo doux sur les surfaces réfléchissantes.",
+      "filter.auction": "Salle des ventes",
+      "filter.auction.desc": "Contraste riche, étalonnage cuivré chaud, détails nets.",
+      "filter.macro": "Photographie macro",
+      "filter.macro.desc": "Très faible profondeur de champ, reflets spéculaires, grand réalisme.",
+      "filter.collector": "Collectionneur",
+      "filter.collector.desc": "Légère texture de papier, tons chauds, netteté élevée, post-traitement minimal.",
+      "filter.off": "Désactivé",
+      "filter.off.desc": "Aucun filtre.",
+
+      "perk.copperBlood.name": "Sang de Cuivre",
+      "perk.copperBlood.desc": "+5 % de valeur par niveau.",
+      "perk.raymondCredit.name": "Crédit Raymond",
+      "perk.raymondCredit.desc": "-3 % sur les objectifs hebdomadaires par niveau.",
+      "perk.packMemory.name": "Mémoire des Rouleaux",
+      "perk.packMemory.desc": "Commencez avec de meilleurs rouleaux et débloquez les paliers plus tôt.",
+      "perk.crewUnion.name": "Syndicat d'Équipe",
+      "perk.crewUnion.desc": "+1 XP par ouvrier et par rouleau, par niveau. Le rang 1 débloque aussi l'équipe une semaine plus tôt.",
+      "perk.marketLies.name": "Mensonges du Marché",
+      "perk.marketLies.desc": "Les actions marketing frappent plus fort.",
+      "perk.albumMemory.name": "Mémoire d'Album",
+      "perk.albumMemory.desc": "Les bonus d'album comptent davantage.",
+
+      "grade.Mint": "Impeccable",
+      "grade.Mint.flavor": "Un petit ange de cuivre parfait.",
+      "grade.Mid": "Correct",
+      "grade.Mid.flavor": "Un rescapé de poche respectable.",
+      "grade.Meh": "Bof",
+      "grade.Meh.flavor": "C'est techniquement de l'argent.",
+      "grade.Mediocre": "Médiocre",
+      "grade.Mediocre.flavor": "Il en a vu.",
+      "grade.GOD DAMN IT GOD DAMN IT": "BON SANG BON SANG",
+      "grade.GOD DAMN IT GOD DAMN IT.flavor": "Vaut peut-être moins qu'un centime, émotionnellement.",
+      "grade.cursed.short": "MAUDIT",
+
+      "auth.Strayer Coins": "Strayer Coins",
+      "auth.RedCoins Inc.": "RedCoins Inc.",
+      "auth.BinThereDoneThat Cards & Coins": "BinThereDoneThat Cards & Coins",
+      "auth.Raw / Unverified": "Non certifié",
+
+      "error.Double Die Obverse": "Double frappe à l'avers",
+      "error.Off-Center 25%": "Décentré 25 %",
+      "error.Repunched Mint Mark": "Marque d'atelier refrappée",
+      "error.BIE Error": "Erreur BIE",
+      "error.Zinc Bubbles": "Bulles de zinc",
+      "error.Mystery Goo": "Substance mystère",
+      "error.Raymond Mark": "Marque de Raymond",
+      "error.Smudge Mark": "Marque de Smudge",
+      "error.None": "Aucun",
+
+      "penny.grade": "État",
+      "penny.marks": "Marques",
+      "penny.auth": "Certification",
+      "penny.market": "Marché",
+      "penny.rarity": "Rareté",
+      "penny.value": "Valeur",
+      "tally.markedPennies": "CENTIMES MARQUÉS",
+      "tally.keys": "CLÉS",
+
+      "pack.standard.name": "OR DE CUIVRE",
+      "pack.standard.desc": "50 centimes de banque à valeur faciale. Raymond chasse le cuivre pour la marge.",
+      "pack.lucky.name": "BONNES ÉTOILES",
+      "pack.lucky.desc": "5 centimes présélectionnés par Raymond. Il est paresseux — il en rate parfois un bon.",
+      "pack.premium.name": "PREMIUM",
+      "pack.premium.desc": "Frappes triées à la main. Bien, sans plus.",
+      "pack.certified.name": "CHIPPEDCOINS CERTIFIÉ",
+      "pack.certified.desc": "Distribution certifiée folle : de 15 % de l'objectif jusqu'à 3×. En moyenne l'objectif — mais un tiers des coques déçoit.",
+      "pack.lawsuit.name": "PACK PROCÈS",
+      "pack.lawsuit.desc": "Distribution démente : perdez 40 % de l'objectif ou gagnez jusqu'à 5×. Résultat moyen : −2 % de l'objectif.",
+      "pack.estate.name": "BOCAL DE SUCCESSION",
+      "pack.estate.desc": "Le cuivre de mamie. Rien comme l'odeur du cuivre pour rendre le deuil agréable.",
+      "pack.bankbox.name": "PACK PDG",
+      "pack.bankbox.desc": "Une brique tout droit du guichet. Valeur faciale à l'entrée, valeur du cuivre à la sortie.",
+      "pack.mold.name": "PANIER DE VIEUX CENTIMES MOISIS",
+      "pack.mold.desc": "Vieux rouleaux bon marché. Ça pue l'erreur, l'état est pire.",
+      "pack.auction.name": "LOT D'ENCHÈRES",
+      "pack.auction.desc": "De grandes promesses dans un sac de velours. Le profil du jackpot change selon la graine.",
+      "pack.red.name": "PACK ROUGE",
+      "pack.red.desc": "Pool premium, 5× de chances de centime rouge. Payé en rouge.",
+      "pack.smudge.name": "PACK SMUDGE",
+      "pack.smudge.desc": "5 Marques de Smudge garanties et 5 centimes propres. Chaque centime propre du paquet augmente de 5 % la valeur de chaque smudge.",
+
+      "mastery.0": "Familier",
+      "mastery.1": "Spécialiste",
+      "mastery.2": "Expert",
+      "mastery.3": "Certifié Raymond",
+
+      "counter.table": "LA TABLE PLIANTE DE RAYMOND",
+      "counter.stats": ({ opened, avg }) => `Total ouvert : ${opened} • Rouleau moyen : ${avg}`,
+      "counter.packCount": ({ size }) => `${size} centimes • `,
+      "counter.toCrack": "pour ouvrir",
+      "counter.mastery": "MAÎTRISE",
+      "counter.trained": "ENTRAÎNÉ",
+      "counter.opened": "OUVERTS",
+      "counter.freeSample": "ÉCHANTILLON GRATUIT — UN PAR PARTIE, À VOUS POUR AVOIR DÉBLOQUÉ CE PACK",
+      "counter.locked": ({ reason }) => `VERROUILLÉ — ${reason}`,
+      "counter.claimSample": "RÉCLAMER L'ÉCHANTILLON",
+      "counter.buyingLocked": "ACHAT VERROUILLÉ — NE PLUS JAMAIS TRAVAILLER",
+      "counter.lockedShort": "VERROUILLÉ",
+      "counter.buy": ({ price }) => `ACHETER — ${price}`,
+      "counter.buyingLockedTitle": "NE PLUS JAMAIS TRAVAILLER a verrouillé définitivement l'achat de packs. Les packs gratuits restent ouvrables.",
+      "counter.tooTired": ({ energy }) => `TROP FATIGUÉ — il faut ${energy}`,
+      "counter.tooTiredTitle": "Plus d'énergie — TERMINEZ LA JOURNÉE pour recharger, ou prenez un verre.",
+      "counter.crack": ({ owned }) => `OUVRIR (${owned})`,
+    
+      "counter.copperGod": "LE CUIVRE EST SON DIEU !!!",
+      "counter.endDay": "FIN DE JOURNÉE",
+    
+      "debt.ledger": "LE REGISTRE DE RAYMOND",
+      "debt.weekDay": ({ week, day, days }) => `Semaine <b>${week}</b> — Jour <b>${day} / ${days}</b> •`,
+      "debt.energyLeft": "Énergie restante :",
+      "debt.earned": ({ amount, pennies, rolls }) => `Gagné cette semaine : ${amount} (${pennies} centimes, ${rolls} rouleaux)`,
+      "debt.goal": ({ amount }) => `L'objectif de Raymond est de ${amount} à la fin de la semaine.`,
+      "debt.cash": ({ amount }) => `Liquidités : ${amount}`,
+      "debt.owed": ({ amount, streak }) => `Dette due : ${amount} — série de dettes ${streak}/2.`,
+      "debt.redBoost": ({ mult }) => `— bonus de valeur actuel ${mult}x, conservé après réinitialisation.`,
+      "debt.payWithCash": ({ amount }) => `PAYER ${amount} DE DETTE EN LIQUIDE`,
+      "debt.tradeToClear": "ÉCHANGER POUR SOLDER LA DETTE",
+      "debt.backToTable": "RETOUR À LA TABLE",
+      "debt.raymondQuote": "« Réinitialiser, c'est repartir avec les rouges. Tout le reste reste sur ma table. » — Raymond",
+    
+      "col.headKicker": "LA COLLECTION",
+      "col.headTitle": "DE RAYMOND",
+      "col.pennies": "CENTIMES",
+      "col.albums": "ALBUMS",
+      "col.packMastery": "MAÎTRISE DES PACKS",
+      "col.pennypedia": "PENNYPEDIA",
+      "col.achievements": "SUCCÈS",
+      "col.contracts": "CONTRATS",
+      "col.filter.ALL": "TOUT",
+      "col.filter.KEY": "CLÉ",
+      "col.filter.ERROR": "ERREUR DE PIÈCE",
+      "col.filter.MINT": "IMPECCABLE",
+      "col.summary": ({ pennies, sets }) => `${pennies} centimes • ${sets} année-ateliers uniques`,
+      "col.noMatch": "Aucun centime ne correspond. Va ouvrir des rouleaux, gamin.",
+    
+      "items.headKicker": "OBJETS",
+      "items.headTitle": "PERMANENTS",
+      "items.wallet": "PORTEFEUILLE",
+      "items.charms": "CHARMES",
+      "items.clean": "PROPRE",
+      "items.slot": ({ n }) => `EMPLACEMENT ${n}`,
+      "items.slotActive": ({ n }) => `EMPLACEMENT ${n} · ACTIF`,
+      "items.activeSlot": ({ n }) => `ACTIF · EMPLACEMENT ${n}`,
+      "items.placeHere": "PLACER ICI",
+      "items.empty": "VIDE",
+      "items.clickToEquip": "Cliquez pour équiper le Dollar sélectionné",
+      "items.winFromGumball": "Gagnez un Dollar au distributeur de bonbons",
+      "items.clickToReplace": "Cliquez pour remplacer",
+      "items.clickToRemove": "Cliquez pour retirer",
+      "items.selectASlot": "CHOISIR UN EMPLACEMENT",
+      "items.inventory": "INVENTAIRE",
+      "items.clickToUnequip": "cliquez pour déséquiper",
+      "items.clickAWalletSlot": "cliquez sur un emplacement",
+      "items.clickToPlace": "cliquez pour placer",
+      "items.raymondValue": "Valeur Raymond : 0,00 $",
+      "items.sixSlots": "SIX EMPLACEMENTS ACTIFS",
+      "items.dollarWallet": "PORTEFEUILLE DE DOLLARS",
+      "items.walletBlurb": "Les Dollars ne valent rien pour Raymond, mais leurs effets sont actifs tant qu'ils sont ici. Cliquez ou glissez pour modifier.",
+      "items.nextDayValue": "Valeur du lendemain :",
+      "items.bonusActive": "1.5x ACTIF",
+      "items.smudgeBoost": "Bonus cuivre Smudge :",
+      "items.dollarMarks": "Marques de Dollar :",
+      "items.raymondPaysZero": "Raymond paie 0 $",
+      "items.walletLocked": "Le portefeuille devient modifiable après la chute de votre premier Dollar du distributeur de Raymond.",
+      "items.ownedDollars": "DOLLARS POSSÉDÉS",
+      "items.walletInventory": "INVENTAIRE DU PORTEFEUILLE",
+      "items.noDollars": "Pas encore de Dollars. Chaque tirage de bonbon a 20 % de base.",
+      "dollar.allWork.name": "DOLLAR TOUT TRAVAIL SANS LOISIR",
+      "dollar.allWork.quote": "Batterie pleine. Agenda vide.",
+      "dollar.allWork.desc": "Terminez une journée à pleine énergie pour que les centimes valent 1,5x le lendemain.",
+      "dollar.smudgeDollar.name": "DOLLAR DE SMUDGE",
+      "dollar.smudgeDollar.quote": "Sert généralement à acheter du Churu.",
+      "dollar.smudgeDollar.desc": "+1 % du prix du cuivre cette semaine par centime Smudge trouvé.",
+      "dollar.plainSimple.name": "SIMPLE ET NET",
+      "dollar.plainSimple.quote": "Une marque de plus ne peut pas faire de mal.",
+      "dollar.plainSimple.desc": "Les centimes sous Semaine - 3 marques ont 15 % de chance de gagner une marque gratuite.",
+      "dollar.princess.name": "DOLLAR PRINCESSE",
+      "dollar.princess.quote": "La puissance des maths de fille",
+      "dollar.princess.desc": "Une fois par pack, choisissez une marque gratuite pour le centime sur la table.",
+      "charm.energyCharm.name": "CHARME D'ÉNERGIE",
+      "charm.energyCharm.desc": "Reporte 75 % de l'énergie au-dessus de votre maximum au lendemain.",
+      "charm.smudgeCharm.name": "CHARME DE SMUDGE",
+      "charm.smudgeCharm.desc": "Ajoute 5 % fixes de chance de Marque de Smudge à chaque centime, chaque semaine.",
+    
+      "charm.owned": "POSSÉDÉ",
+      "charm.notFound": "NON TROUVÉ",
+      "charm.energyLive": ({ energy }) => `${energy} d'énergie serait reportée ce soir`,
+      "charm.smudgeLive": "5 % de chance de Marque de Smudge active sur chaque centime",
+      "charm.smudgeDormant": "Smudge ne peut pas encore sortir de ce charme",
+      "charm.gumballItems": "OBJETS DU DISTRIBUTEUR",
+      "charm.blurb": "Les effets des charmes sont passifs dès la première copie possédée. Les doublons sont collectionnables mais ne se cumulent pas.",
+    
+      "crew.pennyCrew": "ÉQUIPE DES CENTIMES",
+      "crew.crewBlurb": "Ils ouvrent les packs assignés en fin de journée. Financez les budgets maintenant ; les ouvriers fatigués récupèrent la nuit.",
+      "crew.workers": "OUVRIERS",
+      "crew.factories": "USINES",
+      "crew.factoriesLocked": "USINES VERROUILLÉES",
+      "crew.mines": "MINES",
+      "crew.minesLocked": "MINES VERROUILLÉES",
+      "crew.paused": "EN PAUSE",
+      "crew.ready": "PRÊT",
+      "crew.needsBudget": "BUDGET MANQUANT",
+      "crew.needsEnergy": "ÉNERGIE MANQUANTE",
+      "crew.noSpecialty": "Sans spécialité",
+      "crew.metaLine": ({ packs, pennies, earned }) => `${packs} packs · ${pennies} centimes · ${earned} gagné`,
+      "crew.on": "OUI",
+      "crew.off": "NON",
+      "crew.name": "NOM",
+      "crew.assignment": "AFFECTATION",
+      "crew.budget": "BUDGET",
+      "crew.nextPack": ({ cost }) => `Pack suivant : ${cost}`,
+      "crew.energy": "ÉNERGIE",
+      "crew.needs": "Requiert",
+      "crew.specialized": "Spécialisé",
+      "crew.readyToSpec": "Prêt à se spécialiser",
+      "crew.xpToSpec": ({ xp }) => `${xp} XP avant spécialité`,
+      "crew.pickAt50": "Choisir à 50 XP",
+      "crew.reclaim": "RÉCUPÉRER",
+      "crew.drink": "BOISSON",
+      "crew.hire": "EMBAUCHER",
+      "crew.raymondExplains": "RAYMOND EXPLIQUE",
+      "crew.noCrew": "Pas encore d'équipe. Apportez assez de tuyaux à Raymond et embauchez votre premier singe à centimes.",
+      "crew.copperFactories": "USINES DE CUIVRE",
+      "crew.factoryBlurb": "Les usines transforment l'affaire de Raymond en pipeline industriel. Elles paient en liquide chaque nuit avant que l'équipe n'ouvre les packs.",
+      "crew.factoryLocked": ({ amount }) => `Se débloque après ${amount} gagnés au total.`,
+      "crew.copperMines": "MINES DE CUIVRE",
+      "crew.mineBlurb": "Les mines produisent des tuyaux chaque nuit. Les tuyaux embauchent des ouvriers, ouvrent des mines et nourrissent la fin de partie.",
+      "crew.mineLocked": "Se débloque après votre première usine.",
+      "crew.owned": "POSSÉDÉES",
+      "crew.open": "OUVERTES",
+      "crew.upgrade": "AMÉLIORER",
+      "crew.lvl": "Niv",
+      "crew.daily": "PAR JOUR",
+      "crew.buyFactory": "ACHETER USINE",
+      "crew.openMine": "OUVRIR MINE",
+      "spec.sorter.name": "Trieur",
+      "spec.sorter.desc": "+chances d'état",
+      "spec.historian.name": "Historien",
+      "spec.historian.desc": "+chances anciennes/clés",
+      "spec.scrapper.name": "Ferrailleur",
+      "spec.scrapper.desc": "+trouvailles de tuyaux",
+      "spec.hype.name": "Rat du Battage",
+      "spec.hype.desc": "+valeur de vente de l'ouvrier",
+      "spec.red.name": "Chasseur Rouge",
+      "spec.red.desc": "+chances de centime rouge",
+    
+      "shop.deals": "LES AFFAIRES DE RAYMOND",
+      "shop.tab.upgrades": "OUTILS",
+      "shop.tab.supplies": "FOURNITURES",
+      "shop.tab.gumball": "DISTRIBUTEUR",
+      "shop.tab.red": "COIN ROUGE",
+      "shop.tab.comfort": "CONFORT",
+      "shop.tab.market": "MARCHÉ",
+      "shop.lvl": "niv",
+      "shop.owned": "POSSÉDÉ",
+      "shop.unlock": "DÉBLOQUER",
+      "shop.week": ({ n }) => `SEMAINE ${n}`,
+      "shop.week2": "SEMAINE 2",
+      "shop.buyFor": ({ price }) => `ACHETER ${price}`,
+      "shop.tuneFor": ({ price }) => `RÉGLER ${price}`,
+      "shop.pennyPrinters": ({ n }) => `Imprimantes à centimes ×${n}`,
+      "shop.penniesPerDay": ({ n }) => `${n} centimes/jour`,
+      "shop.buyFirstPrinter": "Achetez votre première imprimante.",
+      "shop.raymondPaysEach": ({ cents }) => `Raymond paie ${cents}¢ pièce.`,
+      "shop.printerTuning": "Réglage d'imprimante",
+      "shop.tuningDesc": ({ per, next }) => `${per} centimes par imprimante par nuit. Niveau suivant : ${next}.`,
+      "shop.buyPrinterFirst": "Achetez d'abord une imprimante.",
+      "shop.requires": ({ req }) => `Nécessite ${req}`,
+      "shop.thisBranch": "cette branche",
+      "shop.rollsOnCounter": "Les rouleaux de banque sont désormais sur le <b>COMPTOIR</b> — feuilletez-les à la table de Raymond.",
+      "shop.cupsToday": "Gobelets aujourd'hui :",
+      "shop.drinkEnergy": ({ mult }) => `énergie de boisson ×${mult}`,
+      "shop.startWith": "commencez avec",
+      "shop.halfDrink": "UNE DEMI-BOISSON ÉNERGISANTE",
+      "shop.fullDrink": "BOISSON ÉNERGISANTE ENTIÈRE",
+      "shop.today": "aujourd'hui",
+      "shop.fullDrinkUnlocks": "La boisson entière se débloque au <b>jour 3</b>",
+      "shop.cupCapHit": "Limite quotidienne de gobelets atteinte — débloquez les recharges",
+      "shop.glizzy": "GRIZLY GLIZZY",
+      "shop.left": ({ have, max }) => `${have}/${max} restants`,
+      "shop.unlockGrill": "Débloquer le grill Grizly Glizzes",
+      "shop.packBuyingLocked": "ACHAT DE PACKS VERROUILLÉ — NE PLUS JAMAIS TRAVAILLER",
+      "shop.dailyRedOwned": "Accès quotidien au Pack Rouge acquis.",
+      "shop.dailyRedAccess": "ACCÈS QUOTIDIEN AU PACK ROUGE",
+      "shop.fullRecharge": "RECHARGE COMPLÈTE",
+      "shop.energyBackTo": "énergie remise à",
+      "shop.clearDebt": ({ amount }) => `SOLDER ${amount} DE DETTE`,
+      "shop.forgivesHalf": "Raymond pardonne la moitié",
+      "shop.maxEnergy": "Énergie max :",
+      "gumball.raymonds": "MACHINE À",
+      "gumball.itemMachine": "OBJETS DE RAYMOND",
+      "gumball.shopRoll": "TIRAGE BOUTIQUE",
+      "gumball.machine": "DISTRIBUTEUR DE BONBONS",
+      "gumball.blurb": ({ n }) => `Dépensez 5 points de maîtrise pour un tirage. Les Dollars remplissent le premier emplacement libre ; les lots gratuits contiennent ${n} packs déverrouillés.`,
+      "gumball.charmItem": "CHARME",
+      "gumball.dollar": "DOLLAR",
+      "gumball.nothing": "RIEN",
+      "gumball.roll": "ACTIONNER LA MACHINE",
+      "gumball.lastDrop": "DERNIER LOT",
+      "gumball.recentDrops": ({ n }) => `LOTS RÉCENTS · ${n} AU TOTAL`,
+      "gumball.noRolls": "Aucun tirage pour l'instant.",
+      "gumball.title.item": "CHARME OBTENU",
+      "gumball.title.bundle": "LOT DE PACKS GRATUITS",
+      "gumball.title.dollar": "DOLLAR OBTENU",
+      "gumball.title.nothing": "AUCUN LOT",
+      "gumball.hint.dollar": "Placé dans le premier emplacement libre du portefeuille.",
+      "gumball.hint.bundle": ({ n }) => `${n} packs déverrouillés ajoutés à votre comptoir.`,
+      "gumball.hint.item": "Les effets du charme sont actifs dès que vous le possédez.",
+      "gumball.hint.nothing": "La machine a gardé les points de maîtrise.",
+      "tool.magnifier.name": "Meilleure loupe",
+      "tool.magnifier.desc": "+détection d'erreurs et valeur. +3 % de chance d'erreur/niv",
+      "tool.gloves.name": "Gants à pièces bon marché",
+      "tool.gloves.desc": "Améliore légèrement l'état. +5,5 % au jet d'état/niv",
+      "tool.grader.name": "Contact d'un expert louche",
+      "tool.grader.desc": "Meilleures chances de certification. -8 % de seuil/niv",
+      "tool.radar.name": "Radar à cuivre de Raymond",
+      "tool.radar.desc": "+chances de vieux centimes. +2 % de chance de clé/niv",
+      "supply.koontzCups.name": "GOBELETS KOONTZ",
+      "supply.koontzCups.tag": "GOBELET",
+      "supply.koontzCups.desc": "+20 % de taille et d'énergie de boisson. Les boissons coûtent 2 % de plus.",
+      "supply.chenCup.name": "GOBELET CHEN",
+      "supply.chenCup.tag": "GOBELET",
+      "supply.chenCup.desc": "+40 % de taille et d'énergie de boisson. Moitié prix du Koontz.",
+      "supply.cupPrinter.name": "IMPRIMANTE À GOBELETS",
+      "supply.cupPrinter.tag": "PLAFOND",
+      "supply.cupPrinter.desc": "+150 % au total de boissons énergisantes autorisées par jour.",
+      "supply.refillBottoms.name": "MOINS DE FOND AUX RECHARGES",
+      "supply.refillBottoms.tag": "PLAFOND",
+      "supply.refillBottoms.desc": "+2 au plafond de gobelets par jour.",
+      "supply.grizlyGrill.name": "GRILL GRIZLY GLIZZIES",
+      "supply.grizlyGrill.tag": "HOT-DOG",
+      "supply.grizlyGrill.desc": "Débloque les hot-dogs. Ils coûtent 10 % de l'objectif, surchargent l'énergie du jour et restaurent 50 % de l'énergie max.",
+      "supply.glizzyUpdates.name": "MISES À JOUR HOT-DOG",
+      "supply.glizzyUpdates.tag": "HOT-DOG",
+      "supply.glizzyUpdates.desc": "+5 % d'énergie max restaurée et +1 hot-dog par jour et par cumul.",
+      "supply.gentryGoon.name": "GROS BRAS DE GENTRY",
+      "supply.gentryGoon.tag": "GROS BRAS",
+      "supply.gentryGoon.desc": "Harcèle le développeur pour +1 de chaque type de gobelet par jour. Ça arrive dans la vraie vie, alors prudence.",
+      "supply.copperGrail.name": "GRAAL DE CUIVRE",
+      "supply.copperGrail.tag": "GRAAL",
+      "supply.copperGrail.desc": "Toutes les améliorations de gobelets reçoivent 50 % de bonus par cumul. Coûte un milliard de centimes par cumul.",
+      "bedding.1.name": "L'OREILLER DE RAYMOND",
+      "bedding.1.desc": ({ energy }) => `Raymond vous vend son oreiller. L'énergie max passe à ${energy}.`,
+      "bedding.2.name": "MEILLEUR LIT",
+      "bedding.2.desc": ({ energy }) => `Un vrai lit pour les longues nuits de centimes. L'énergie max passe à ${energy}.`,
+    },
+
+    de: {
+      "menu.kicker": "RAYMOND PRÄSENTIERT",
+      "menu.title": "PENNY QUEST",
+      "menu.subtitle": "KUPFER IST LEBEN // BANKROLLEN SIND OFFEN // RAYMOND SCHAUT ZU",
+      "menu.continue": "WEITER",
+      "menu.start": "STARTEN",
+      "menu.restart": "NEUSTART",
+      "menu.credits": "CREDITS",
+      "menu.translation": "SPRACHE",
+      "menu.settings": "OPTIONEN",
+      "menu.active": "Aktiv",
+      "menu.selectLanguage": "SPRACHE WÄHLEN",
+      "menu.languageFoot": "Die Sprachwahl gilt für das gesamte Spiel.",
+      "menu.languageSelected": ({ language }) => `${language} ausgewählt.`,
+      "menu.noSave": "Kein Speicherstand gefunden. Weiter startet Raymonds Intro.",
+      "menu.saveFound": ({ week, day }) => `Speicherstand gefunden: Woche ${week}, Tag ${day}. Weiter kehrt zum Tresen zurück.`,
+      "menu.closeCredits": "Credits schließen",
+      "menu.closeTranslation": "Sprache schließen",
+
+      "tab.openPacks": "ÖFFNEN",
+      "tab.tree": "BAUM",
+      "tab.collection": "SAMMLUNG",
+      "tab.items": "GEGENSTÄNDE",
+      "tab.shop": "LADEN",
+      "tab.crew": "TEAM",
+      "tab.debt": "SCHULDEN",
+      "tab.settings": "OPTIONEN",
+
+      "settings.options": "OPTIONEN",
+      "settings.tab.game": "SPIEL",
+      "settings.tab.sound": "TON",
+      "settings.tab.visuals": "GRAFIK",
+      "settings.tab.access": "BARRIEREFREIHEIT",
+      "settings.tab.language": "SPRACHE",
+      "settings.redPennies": "Rote Pennys:",
+      "settings.redPenniesNote": ({ mult }) => `(${mult}x Penny-Wert, bleibt nach Neustart erhalten)`,
+      "settings.resetBonus": "Neustart-Bonus:",
+      "settings.clearDebtFirst": ({ amount }) => ` — zuerst ${amount} Schulden tilgen`,
+      "settings.resetRun": "LAUF ZURÜCKSETZEN",
+      "settings.playTutorial": "TUTORIAL ANSEHEN",
+      "settings.redPerks": "ROTE VORTEILE",
+      "settings.max": "MAX",
+      "settings.volume": "LAUTSTÄRKE",
+      "settings.muteSfx": "Alle Soundeffekte stummschalten",
+      "settings.muteSfxHint": "Schaltet jeden Klick, jedes Knacken und Kassengeklingel stumm.",
+      "settings.soundTest": "SOUNDTEST",
+      "settings.soundClick": "KLICK",
+      "settings.soundCash": "KASSE",
+      "settings.soundWin": "GEWINN",
+      "settings.uiScale": "UI-SKALIERUNG",
+      "settings.visualFilter": "BILDFILTER",
+      "settings.reduceFlash": "Blitze und Bildschirmwackeln reduzieren",
+      "settings.reduceMotion": "Bewegung reduzieren",
+      "settings.reduceMotionHint": "Ruhiger Hintergrund, kein Holo-Schimmern.",
+      "settings.reduceParticles": "Partikel reduzieren",
+      "settings.reduceParticlesHint": "Überspringt Münzsalven und Konfetti.",
+      "settings.highContrast": "Hoher Kontrast",
+      "settings.highContrastHint": "Dunklerer Text und dickere Ränder für bessere Lesbarkeit.",
+      "settings.largeText": "Größerer Text",
+      "settings.largeTextHint": "Vergrößert die Textgröße im ganzen Spiel.",
+      "settings.analyticsOptOut": "Anonyme Analysen ablehnen",
+      "settings.analyticsOptOutHint": "Es werden nie Cookies oder persönliche Daten erfasst; dies schaltet die anonymen Zählpings vollständig ab.",
+
+      "filter.film": "Filmkorn + Dithering",
+      "filter.film.desc": "Standard-Arcade-Textur mit leichtem Korn und Kupferton.",
+      "filter.crt": "CRT-Scanlines",
+      "filter.crt.desc": "Klassische Scanlines mit dunkleren Rändern.",
+      "filter.pixel": "Pixelraster",
+      "filter.pixel.desc": "Sichtbares Pixelraster für ein gröberes Bild.",
+      "filter.dither": "Nur Dithering",
+      "filter.dither.desc": "Gemustertes Dithering ohne Scanline-Bänder.",
+      "filter.loupe": "Juwelierlupe",
+      "filter.loupe.desc": "Scharfe Details, dezent dunkle Ränder, metallische Glanzlichter, geringe Schärfentiefe.",
+      "filter.museum": "Museumsvitrine",
+      "filter.museum.desc": "Neutrales Licht mit sanftem Schimmer auf reflektierenden Flächen.",
+      "filter.auction": "Auktionshaus",
+      "filter.auction.desc": "Kräftiger Kontrast, warme Kupfertönung, knackige Details.",
+      "filter.macro": "Makrofotografie",
+      "filter.macro.desc": "Winzige Schärfentiefe, Glanzlichter, hoher Realismus.",
+      "filter.collector": "Münzsammler",
+      "filter.collector.desc": "Leichte Papiertextur, warme Töne, sehr hohe Schärfe, minimale Nachbearbeitung.",
+      "filter.off": "Aus",
+      "filter.off.desc": "Kein Overlay-Filter.",
+
+      "perk.copperBlood.name": "Kupferblut",
+      "perk.copperBlood.desc": "+5 % Penny-Wert pro Stufe.",
+      "perk.raymondCredit.name": "Raymond-Kredit",
+      "perk.raymondCredit.desc": "-3 % Wochenziel pro Stufe.",
+      "perk.packMemory.name": "Rollen-Gedächtnis",
+      "perk.packMemory.desc": "Starte mit besseren Rollen und schalte Rollenstufen früher frei.",
+      "perk.crewUnion.name": "Team-Gewerkschaft",
+      "perk.crewUnion.desc": "+1 Arbeiter-XP pro Rolle und Stufe. Rang 1 schaltet das Team eine Woche früher frei.",
+      "perk.marketLies.name": "Marktlügen",
+      "perk.marketLies.desc": "Marketing-Aktionen wirken stärker.",
+      "perk.albumMemory.name": "Album-Gedächtnis",
+      "perk.albumMemory.desc": "Album-Boni zählen stärker.",
+
+      "grade.Mint": "Makellos",
+      "grade.Mint.flavor": "Ein perfektes kleines Kupferengelchen.",
+      "grade.Mid": "Passabel",
+      "grade.Mid.flavor": "Ein respektabler Überlebender der Hosentasche.",
+      "grade.Meh": "Naja",
+      "grade.Meh.flavor": "Es ist streng genommen Geld.",
+      "grade.Mediocre": "Mäßig",
+      "grade.Mediocre.flavor": "Hat einiges gesehen.",
+      "grade.GOD DAMN IT GOD DAMN IT": "VERDAMMT NOCHMAL VERDAMMT NOCHMAL",
+      "grade.GOD DAMN IT GOD DAMN IT.flavor": "Emotional vielleicht weniger wert als ein Penny.",
+      "grade.cursed.short": "VERFLUCHT",
+
+      "auth.Strayer Coins": "Strayer Coins",
+      "auth.RedCoins Inc.": "RedCoins Inc.",
+      "auth.BinThereDoneThat Cards & Coins": "BinThereDoneThat Cards & Coins",
+      "auth.Raw / Unverified": "Ungeprüft",
+
+      "error.Double Die Obverse": "Doppelschlag Vorderseite",
+      "error.Off-Center 25%": "25 % dezentriert",
+      "error.Repunched Mint Mark": "Nachgeschlagenes Münzzeichen",
+      "error.BIE Error": "BIE-Fehler",
+      "error.Zinc Bubbles": "Zinkblasen",
+      "error.Mystery Goo": "Mysteriöser Schmier",
+      "error.Raymond Mark": "Raymond-Zeichen",
+      "error.Smudge Mark": "Smudge-Zeichen",
+      "error.None": "Keiner",
+
+      "penny.grade": "Zustand",
+      "penny.marks": "Zeichen",
+      "penny.auth": "Prüfung",
+      "penny.market": "Markt",
+      "penny.rarity": "Seltenheit",
+      "penny.value": "Wert",
+      "tally.markedPennies": "MARKIERTE PENNYS",
+      "tally.keys": "SCHLÜSSEL",
+
+      "pack.standard.name": "KUPFERGOLD",
+      "pack.standard.desc": "50 Bank-Pennys zum Nennwert. Raymond jagt Kupfer wegen der Spanne.",
+      "pack.lucky.name": "GLÜCKSSTERNE",
+      "pack.lucky.desc": "5 von Raymond vorsortierte Pennys. Er ist faul — manchmal übersieht er einen guten.",
+      "pack.premium.name": "PREMIUM",
+      "pack.premium.desc": "Handverlesene Prägungen. Gut, nicht großartig.",
+      "pack.certified.name": "CHIPPEDCOINS ZERTIFIZIERT",
+      "pack.certified.desc": "Wilde zertifizierte Verteilung: 15 % des Ziels bis zum 3-Fachen. Im Mittel etwa das Ziel — aber rund ein Drittel der Slabs enttäuscht.",
+      "pack.lawsuit.name": "KLAGE-PACK",
+      "pack.lawsuit.desc": "Verrückte Verteilung: verliere 40 % des Ziels oder gewinne bis zum 5-Fachen. Im Schnitt: −2 % des Ziels.",
+      "pack.estate.name": "NACHLASSGLAS",
+      "pack.estate.desc": "Omas Kupfer. Nichts wie der Duft von Kupfer, um das Trauern zu versüßen.",
+      "pack.bankbox.name": "CEO-PACK",
+      "pack.bankbox.desc": "Ein Riegel direkt vom Bankschalter. Nennwert rein, Kupferwert raus.",
+      "pack.mold.name": "KORB SCHIMMLIGER ALTER PENNYS",
+      "pack.mold.desc": "Billige alte Rollen. Hoher Fehlergestank, schlechterer Zustand.",
+      "pack.auction.name": "AUKTIONSLOS",
+      "pack.auction.desc": "Große Versprechen im Samtbeutel. Das Jackpot-Profil hängt vom Seed ab.",
+      "pack.red.name": "ROTES PACK",
+      "pack.red.desc": "Premium-Pool, 5-fache Chance auf rote Pennys. Wird in Rot bezahlt.",
+      "pack.smudge.name": "SMUDGE-PACK",
+      "pack.smudge.desc": "5 garantierte Smudge-Zeichen und 5 saubere Pennys. Jeder saubere Penny im Pack macht jeden Smudge 5 % wertvoller.",
+
+      "mastery.0": "Vertraut",
+      "mastery.1": "Spezialist",
+      "mastery.2": "Experte",
+      "mastery.3": "Raymond-zertifiziert",
+
+      "counter.table": "RAYMONDS KLAPPTISCH",
+      "counter.stats": ({ opened, avg }) => `Insgesamt geöffnet: ${opened} • Ø Rolle: ${avg}`,
+      "counter.packCount": ({ size }) => `${size} Pennys • `,
+      "counter.toCrack": "zum Öffnen",
+      "counter.mastery": "MEISTERSCHAFT",
+      "counter.trained": "TRAINIERT",
+      "counter.opened": "GEÖFFNET",
+      "counter.freeSample": "GRATISPROBE — EINE PRO LAUF, DEINE FÜRS FREISCHALTEN DIESES PACKS",
+      "counter.locked": ({ reason }) => `GESPERRT — ${reason}`,
+      "counter.claimSample": "GRATISPROBE ABHOLEN",
+      "counter.buyingLocked": "KAUF GESPERRT — NIE WIEDER ARBEITEN",
+      "counter.lockedShort": "GESPERRT",
+      "counter.buy": ({ price }) => `KAUFEN — ${price}`,
+      "counter.buyingLockedTitle": "NIE WIEDER ARBEITEN hat den Pack-Kauf dauerhaft gesperrt. Gratis-Packs lassen sich weiter öffnen.",
+      "counter.tooTired": ({ energy }) => `ZU MÜDE — braucht ${energy}`,
+      "counter.tooTiredTitle": "Keine Energie — TAG BEENDEN zum Auffüllen, oder trink etwas.",
+      "counter.crack": ({ owned }) => `ÖFFNEN (${owned})`,
+    
+      "counter.copperGod": "KUPFER IST SEIN GOTT !!!",
+      "counter.endDay": "TAG BEENDEN",
+    
+      "debt.ledger": "RAYMONDS KONTOBUCH",
+      "debt.weekDay": ({ week, day, days }) => `Woche <b>${week}</b> — Tag <b>${day} / ${days}</b> •`,
+      "debt.energyLeft": "Restenergie:",
+      "debt.earned": ({ amount, pennies, rolls }) => `Diese Woche verdient: ${amount} (${pennies} Pennys, ${rolls} Rollen)`,
+      "debt.goal": ({ amount }) => `Raymonds Ziel ist ${amount} zum Wochenende.`,
+      "debt.cash": ({ amount }) => `Aktuelles Bargeld: ${amount}`,
+      "debt.owed": ({ amount, streak }) => `Offene Schulden: ${amount} — Schuldenserie ${streak}/2.`,
+      "debt.redBoost": ({ mult }) => `— aktueller Wertbonus ${mult}x, bleibt nach Neustart erhalten.`,
+      "debt.payWithCash": ({ amount }) => `${amount} SCHULDEN BAR ZAHLEN`,
+      "debt.tradeToClear": "EINTAUSCHEN, UM SCHULDEN ZU TILGEN",
+      "debt.backToTable": "ZURÜCK ZUM TISCH",
+      "debt.raymondQuote": "„Zurücksetzen heißt, du gehst mit den roten raus. Alles andere bleibt auf meinem Tisch.“ — Raymond",
+    
+      "col.headKicker": "RAYMONDS",
+      "col.headTitle": "SAMMLUNG",
+      "col.pennies": "PENNYS",
+      "col.albums": "ALBEN",
+      "col.packMastery": "PACK-MEISTERSCHAFT",
+      "col.pennypedia": "PENNYPEDIA",
+      "col.achievements": "ERFOLGE",
+      "col.contracts": "VERTRÄGE",
+      "col.filter.ALL": "ALLE",
+      "col.filter.KEY": "SCHLÜSSEL",
+      "col.filter.ERROR": "MÜNZFEHLER",
+      "col.filter.MINT": "MAKELLOS",
+      "col.summary": ({ pennies, sets }) => `${pennies} Pennys • ${sets} einzigartige Jahr-Prägungen`,
+      "col.noMatch": "Keine Pennys passen. Geh ein paar Rollen knacken, Kleiner.",
+    
+      "items.headKicker": "PERMANENTE",
+      "items.headTitle": "GEGENSTÄNDE",
+      "items.wallet": "GELDBEUTEL",
+      "items.charms": "TALISMANE",
+      "items.clean": "SAUBER",
+      "items.slot": ({ n }) => `PLATZ ${n}`,
+      "items.slotActive": ({ n }) => `PLATZ ${n} · AKTIV`,
+      "items.activeSlot": ({ n }) => `AKTIV · PLATZ ${n}`,
+      "items.placeHere": "HIER ABLEGEN",
+      "items.empty": "LEER",
+      "items.clickToEquip": "Klicken, um den gewählten Dollar auszurüsten",
+      "items.winFromGumball": "Gewinne einen Dollar am Kaugummiautomaten",
+      "items.clickToReplace": "Klicken zum Ersetzen",
+      "items.clickToRemove": "Klicken zum Entfernen",
+      "items.selectASlot": "PLATZ WÄHLEN",
+      "items.inventory": "INVENTAR",
+      "items.clickToUnequip": "klicken zum Ablegen",
+      "items.clickAWalletSlot": "auf einen Platz klicken",
+      "items.clickToPlace": "klicken zum Ablegen",
+      "items.raymondValue": "Raymond-Wert: $0.00",
+      "items.sixSlots": "SECHS AKTIVE PLÄTZE",
+      "items.dollarWallet": "DOLLAR-GELDBEUTEL",
+      "items.walletBlurb": "Dollars sind für Raymond wertlos, aber ihre Effekte wirken, solange sie hier liegen. Klicken oder ziehen zum Bearbeiten.",
+      "items.nextDayValue": "Wert am Folgetag:",
+      "items.bonusActive": "1.5x AKTIV",
+      "items.smudgeBoost": "Smudge-Kupferbonus:",
+      "items.dollarMarks": "Dollar-Zeichen:",
+      "items.raymondPaysZero": "Raymond zahlt $0",
+      "items.walletLocked": "Der Geldbeutel wird bearbeitbar, sobald dein erster Dollar aus Raymonds Kaugummiautomaten fällt.",
+      "items.ownedDollars": "BESESSENE DOLLARS",
+      "items.walletInventory": "GELDBEUTEL-INVENTAR",
+      "items.noDollars": "Noch keine Dollars. Jeder Kaugummi-Wurf hat 20 % Grundchance.",
+      "dollar.allWork.name": "NUR-ARBEIT-KEIN-SPIEL-DOLLAR",
+      "dollar.allWork.quote": "Volle Batterie. Leerer Kalender.",
+      "dollar.allWork.desc": "Beende einen Tag mit voller Energie, damit Pennys am Folgetag 1,5x wert sind.",
+      "dollar.smudgeDollar.name": "DOLLAR DES SMUDGE",
+      "dollar.smudgeDollar.quote": "Wird meist für Churu ausgegeben.",
+      "dollar.smudgeDollar.desc": "+1 % Kupferpreis diese Woche für jeden gefundenen Smudge-Penny.",
+      "dollar.plainSimple.name": "SCHLICHT UND EINFACH",
+      "dollar.plainSimple.quote": "Ein Zeichen mehr kann nicht schaden.",
+      "dollar.plainSimple.desc": "Pennys unter Woche - 3 Zeichen haben 15 % Chance auf ein Gratis-Zeichen.",
+      "dollar.princess.name": "PRINZESSINNEN-DOLLAR",
+      "dollar.princess.quote": "Girl-Math-Geldpower",
+      "dollar.princess.desc": "Einmal pro Pack: Wähle ein Gratis-Zeichen für den Penny auf dem Tisch.",
+      "charm.energyCharm.name": "ENERGIE-TALISMAN",
+      "charm.energyCharm.desc": "Überträgt 75 % der Energie über deinem Maximum in den nächsten Tag.",
+      "charm.smudgeCharm.name": "SMUDGE-TALISMAN",
+      "charm.smudgeCharm.desc": "Fügt jedem Penny in jeder Woche pauschal 5 % Smudge-Zeichen-Chance hinzu.",
+    
+      "charm.owned": "BESESSEN",
+      "charm.notFound": "NICHT GEFUNDEN",
+      "charm.energyLive": ({ energy }) => `${energy} Energie würde heute Nacht übertragen`,
+      "charm.smudgeLive": "5 % Smudge-Zeichen-Chance ist auf jedem Penny aktiv",
+      "charm.smudgeDormant": "Smudge kann aus diesem Talisman noch nicht erscheinen",
+      "charm.gumballItems": "KAUGUMMI-GEGENSTÄNDE",
+      "charm.blurb": "Talisman-Effekte wirken passiv, sobald das erste Exemplar besessen wird. Duplikate sind sammelbar, stapeln sich aber nicht.",
+    
+      "crew.pennyCrew": "PENNY-TEAM",
+      "crew.crewBlurb": "Sie öffnen die zugewiesenen Packs am Tagesende. Finanziere jetzt die Budgets; müde Arbeiter erholen sich über Nacht.",
+      "crew.workers": "ARBEITER",
+      "crew.factories": "FABRIKEN",
+      "crew.factoriesLocked": "FABRIKEN GESPERRT",
+      "crew.mines": "MINEN",
+      "crew.minesLocked": "MINEN GESPERRT",
+      "crew.paused": "PAUSIERT",
+      "crew.ready": "BEREIT",
+      "crew.needsBudget": "BRAUCHT BUDGET",
+      "crew.needsEnergy": "BRAUCHT ENERGIE",
+      "crew.noSpecialty": "Keine Spezialisierung",
+      "crew.metaLine": ({ packs, pennies, earned }) => `${packs} Packs · ${pennies} Pennys · ${earned} verdient`,
+      "crew.on": "AN",
+      "crew.off": "AUS",
+      "crew.name": "NAME",
+      "crew.assignment": "ZUWEISUNG",
+      "crew.budget": "BUDGET",
+      "crew.nextPack": ({ cost }) => `Nächstes Pack: ${cost}`,
+      "crew.energy": "ENERGIE",
+      "crew.needs": "Braucht",
+      "crew.specialized": "Spezialisiert",
+      "crew.readyToSpec": "Bereit zur Spezialisierung",
+      "crew.xpToSpec": ({ xp }) => `${xp} XP bis zur Spezialisierung`,
+      "crew.pickAt50": "Wahl bei 50 XP",
+      "crew.reclaim": "ZURÜCKHOLEN",
+      "crew.drink": "GETRÄNK",
+      "crew.hire": "ANHEUERN",
+      "crew.raymondExplains": "RAYMOND ERKLÄRT",
+      "crew.noCrew": "Noch kein Team. Bring Raymond genug Rohre und heuere deinen ersten Penny-Affen an.",
+      "crew.copperFactories": "KUPFERFABRIKEN",
+      "crew.factoryBlurb": "Fabriken machen aus Raymonds Betrieb eine Industriepipeline. Sie zahlen jede Nacht Bargeld, bevor das Team Packs öffnet.",
+      "crew.factoryLocked": ({ amount }) => `Schaltet nach ${amount} Gesamtverdienst frei.`,
+      "crew.copperMines": "KUPFERMINEN",
+      "crew.mineBlurb": "Minen produzieren jede Nacht Rohre. Rohre heuern Arbeiter an, öffnen Minen und treiben das späte Spiel an.",
+      "crew.mineLocked": "Schaltet nach deiner ersten Fabrik frei.",
+      "crew.owned": "BESESSEN",
+      "crew.open": "OFFEN",
+      "crew.upgrade": "UPGRADE",
+      "crew.lvl": "Stufe",
+      "crew.daily": "TÄGLICH",
+      "crew.buyFactory": "FABRIK KAUFEN",
+      "crew.openMine": "MINE ÖFFNEN",
+      "spec.sorter.name": "Sortierer",
+      "spec.sorter.desc": "+Zustandschance",
+      "spec.historian.name": "Historiker",
+      "spec.historian.desc": "+Alt-/Schlüsselchance",
+      "spec.scrapper.name": "Schrotter",
+      "spec.scrapper.desc": "+Rohrfunde",
+      "spec.hype.name": "Hype-Ratte",
+      "spec.hype.desc": "+Verkaufswert des Arbeiters",
+      "spec.red.name": "Rotjäger",
+      "spec.red.desc": "+Chance auf rote Pennys",
+    
+      "shop.deals": "RAYMONDS ANGEBOTE",
+      "shop.tab.upgrades": "WERKZEUGE",
+      "shop.tab.supplies": "VORRÄTE",
+      "shop.tab.gumball": "KAUGUMMI",
+      "shop.tab.red": "ROTE ECKE",
+      "shop.tab.comfort": "KOMFORT",
+      "shop.tab.market": "MARKT",
+      "shop.lvl": "Stufe",
+      "shop.owned": "BESESSEN",
+      "shop.unlock": "FREISCHALTEN",
+      "shop.week": ({ n }) => `WOCHE ${n}`,
+      "shop.week2": "WOCHE 2",
+      "shop.buyFor": ({ price }) => `KAUFEN ${price}`,
+      "shop.tuneFor": ({ price }) => `TUNEN ${price}`,
+      "shop.pennyPrinters": ({ n }) => `Penny-Drucker ×${n}`,
+      "shop.penniesPerDay": ({ n }) => `${n} Pennys/Tag`,
+      "shop.buyFirstPrinter": "Kauf deinen ersten Drucker.",
+      "shop.raymondPaysEach": ({ cents }) => `Raymond zahlt je ${cents}¢.`,
+      "shop.printerTuning": "Drucker-Tuning",
+      "shop.tuningDesc": ({ per, next }) => `${per} Pennys pro Drucker pro Nacht. Nächste Stufe: ${next}.`,
+      "shop.buyPrinterFirst": "Kauf zuerst einen Drucker.",
+      "shop.requires": ({ req }) => `Erfordert ${req}`,
+      "shop.thisBranch": "diesen Zweig",
+      "shop.rollsOnCounter": "Bankrollen liegen jetzt auf dem <b>TRESEN</b> — blättere sie an Raymonds Tisch durch.",
+      "shop.cupsToday": "Becher heute:",
+      "shop.drinkEnergy": ({ mult }) => `Getränkeenergie ×${mult}`,
+      "shop.startWith": "beginne mit",
+      "shop.halfDrink": "EIN HALBER ENERGYDRINK",
+      "shop.fullDrink": "GANZER ENERGYDRINK",
+      "shop.today": "heute",
+      "shop.fullDrinkUnlocks": "Ganzer Energydrink ab <b>Tag 3</b>",
+      "shop.cupCapHit": "Tageslimit für Becher erreicht — schalte Nachfüll-Upgrades frei",
+      "shop.glizzy": "GRIZLY GLIZZY",
+      "shop.left": ({ have, max }) => `${have}/${max} übrig`,
+      "shop.unlockGrill": "Grizly-Glizzes-Grill freischalten",
+      "shop.packBuyingLocked": "PACK-KAUF GESPERRT — NIE WIEDER ARBEITEN",
+      "shop.dailyRedOwned": "Täglicher Zugang zum Roten Pack im Besitz.",
+      "shop.dailyRedAccess": "TÄGLICHER ZUGANG ZUM ROTEN PACK",
+      "shop.fullRecharge": "VOLLE AUFLADUNG",
+      "shop.energyBackTo": "Energie zurück auf",
+      "shop.clearDebt": ({ amount }) => `${amount} SCHULDEN TILGEN`,
+      "shop.forgivesHalf": "Raymond erlässt die Hälfte",
+      "shop.maxEnergy": "Maximale Energie:",
+      "gumball.raymonds": "RAYMONDS",
+      "gumball.itemMachine": "GEGENSTANDSAUTOMAT",
+      "gumball.shopRoll": "SHOP-WURF",
+      "gumball.machine": "KAUGUMMIAUTOMAT",
+      "gumball.blurb": ({ n }) => `Gib 5 Meisterschaftspunkte für einen Wurf aus. Dollars füllen den ersten freien Platz; Gratis-Bündel enthalten ${n} freigeschaltete Cash-Packs.`,
+      "gumball.charmItem": "TALISMAN",
+      "gumball.dollar": "DOLLAR",
+      "gumball.nothing": "NICHTS",
+      "gumball.roll": "AUTOMAT DREHEN",
+      "gumball.lastDrop": "LETZTER GEWINN",
+      "gumball.recentDrops": ({ n }) => `LETZTE GEWINNE · ${n} GESAMT`,
+      "gumball.noRolls": "Noch keine Würfe.",
+      "gumball.title.item": "TALISMAN-GEWINN",
+      "gumball.title.bundle": "GRATIS-PACK-BÜNDEL",
+      "gumball.title.dollar": "DOLLAR-GEWINN",
+      "gumball.title.nothing": "KEIN GEWINN",
+      "gumball.hint.dollar": "In den ersten freien Geldbeutel-Platz gelegt.",
+      "gumball.hint.bundle": ({ n }) => `${n} freigeschaltete Cash-Packs auf deinen Tresen gelegt.`,
+      "gumball.hint.item": "Talisman-Effekte wirken, sobald du ihn besitzt.",
+      "gumball.hint.nothing": "Der Automat hat die Meisterschaftspunkte behalten.",
+      "tool.magnifier.name": "Bessere Lupe",
+      "tool.magnifier.desc": "+Fehlererkennung & Wert. +3 % Fehlerchance/Stufe",
+      "tool.gloves.name": "Billige Münzhandschuhe",
+      "tool.gloves.desc": "Verbessert den Zustand leicht. +5,5 % Zustandswurf/Stufe",
+      "tool.grader.name": "Zwielichtiger Gutachter-Kontakt",
+      "tool.grader.desc": "Bessere Prüfchancen. -8 % Prüfschwelle/Stufe",
+      "tool.radar.name": "Raymonds Kupferradar",
+      "tool.radar.desc": "+Chance auf alte Pennys. +2 % Schlüsselchance/Stufe",
+      "supply.koontzCups.name": "KOONTZ-BECHER",
+      "supply.koontzCups.tag": "BECHER",
+      "supply.koontzCups.desc": "+20 % Getränkegröße und -energie. Getränke kosten 2 % mehr.",
+      "supply.chenCup.name": "CHEN-BECHER",
+      "supply.chenCup.tag": "BECHER",
+      "supply.chenCup.desc": "+40 % Getränkegröße und -energie. Halber Koontz-Preis.",
+      "supply.cupPrinter.name": "BECHERDRUCKER",
+      "supply.cupPrinter.tag": "LIMIT",
+      "supply.cupPrinter.desc": "+150 % auf die täglich erlaubten Energydrinks.",
+      "supply.refillBottoms.name": "WENIGER BODEN BEIM NACHFÜLLEN",
+      "supply.refillBottoms.tag": "LIMIT",
+      "supply.refillBottoms.desc": "+2 auf das Becherlimit pro Tag.",
+      "supply.grizlyGrill.name": "GRIZLY-GLIZZIES-GRILL",
+      "supply.grizlyGrill.tag": "HOTDOG",
+      "supply.grizlyGrill.desc": "Schaltet Hotdogs frei. Sie kosten 10 % des Ziels, überfüllen die heutige Energie und stellen 50 % der Maximalenergie wieder her.",
+      "supply.glizzyUpdates.name": "HOTDOG-UPDATES",
+      "supply.glizzyUpdates.tag": "HOTDOG",
+      "supply.glizzyUpdates.desc": "+5 % wiederhergestellte Maximalenergie und +1 Hotdog pro Tag je Stapel.",
+      "supply.gentryGoon.name": "GENTRY-SCHLÄGER",
+      "supply.gentryGoon.tag": "SCHLÄGER",
+      "supply.gentryGoon.desc": "Schikaniert den Entwickler zu +1 von jedem Bechertyp pro Tag. Das passiert im echten Leben, also Vorsicht.",
+      "supply.copperGrail.name": "KUPFERGRAL",
+      "supply.copperGrail.tag": "GRAL",
+      "supply.copperGrail.desc": "Alle Becher-Upgrades erhalten 50 % Bonus je Stapel. Kostet 1 Milliarde Pennys pro Stapel.",
+      "bedding.1.name": "RAYMONDS KISSEN",
+      "bedding.1.desc": ({ energy }) => `Raymond verkauft dir sein Kissen. Maximale Energie wird ${energy}.`,
+      "bedding.2.name": "BESSERES BETT",
+      "bedding.2.desc": ({ energy }) => `Ein echtes Bett für lange Penny-Nächte. Maximale Energie wird ${energy}.`,
+    },
+
+    ja: {
+      "menu.kicker": "レイモンド提供",
+      "menu.title": "PENNY QUEST",
+      "menu.subtitle": "銅こそ命 // 銀行ロール開封中 // レイモンド監視中",
+      "menu.continue": "続ける",
+      "menu.start": "はじめる",
+      "menu.restart": "再スタート",
+      "menu.credits": "クレジット",
+      "menu.translation": "言語",
+      "menu.settings": "設定",
+      "menu.active": "選択中",
+      "menu.selectLanguage": "言語選択",
+      "menu.languageFoot": "言語設定はゲーム全体に適用されます。",
+      "menu.languageSelected": ({ language }) => `${language} を選択しました。`,
+      "menu.noSave": "セーブがありません。続けるとレイモンドの導入が始まります。",
+      "menu.saveFound": ({ week, day }) => `セーブあり: 週 ${week}・${day}日目。続けるとカウンターへ戻ります。`,
+      "menu.closeCredits": "クレジットを閉じる",
+      "menu.closeTranslation": "言語設定を閉じる",
+
+      "tab.openPacks": "開封",
+      "tab.tree": "ツリー",
+      "tab.collection": "コレクション",
+      "tab.items": "アイテム",
+      "tab.shop": "ショップ",
+      "tab.crew": "クルー",
+      "tab.debt": "借金",
+      "tab.settings": "設定",
+
+      "settings.options": "オプション",
+      "settings.tab.game": "ゲーム",
+      "settings.tab.sound": "サウンド",
+      "settings.tab.visuals": "映像",
+      "settings.tab.access": "アクセシビリティ",
+      "settings.tab.language": "言語",
+      "settings.redPennies": "レッドペニー:",
+      "settings.redPenniesNote": ({ mult }) => `(ペニー価値 ${mult}倍、リセット後も保持)`,
+      "settings.resetBonus": "リセット報酬:",
+      "settings.clearDebtFirst": ({ amount }) => ` — 先に借金 ${amount} を返済`,
+      "settings.resetRun": "ランをリセット",
+      "settings.playTutorial": "チュートリアル",
+      "settings.redPerks": "レッド特典",
+      "settings.max": "最大",
+      "settings.volume": "音量",
+      "settings.muteSfx": "効果音をすべてミュート",
+      "settings.muteSfxHint": "クリック音、開封音、レジ音をすべて消します。",
+      "settings.soundTest": "サウンドテスト",
+      "settings.soundClick": "クリック",
+      "settings.soundCash": "レジ",
+      "settings.soundWin": "勝利",
+      "settings.uiScale": "UIスケール",
+      "settings.visualFilter": "映像フィルター",
+      "settings.reduceFlash": "点滅と画面の揺れを軽減",
+      "settings.reduceMotion": "モーションを軽減",
+      "settings.reduceMotionHint": "背景を静かにし、ホロの輝きを消します。",
+      "settings.reduceParticles": "パーティクルを軽減",
+      "settings.reduceParticlesHint": "コインの飛散や紙吹雪を省略します。",
+      "settings.highContrast": "ハイコントラスト",
+      "settings.highContrastHint": "読みやすいよう文字を濃く、枠を太くします。",
+      "settings.largeText": "文字を大きく",
+      "settings.largeTextHint": "ゲーム全体の文字サイズを大きくします。",
+      "settings.analyticsOptOut": "匿名の統計収集を無効化",
+      "settings.analyticsOptOutHint": "クッキーや個人情報は一切収集しません。これは匿名のプレイ回数の送信を完全に停止します。",
+
+      "filter.film": "フィルムグレイン + ディザ",
+      "filter.film.desc": "標準のアーケード質感。軽いグレインと銅色の色味。",
+      "filter.crt": "CRT走査線",
+      "filter.crt.desc": "古典的な走査線と強めの周辺減光。",
+      "filter.pixel": "ピクセルグリッド",
+      "filter.pixel.desc": "ピクセル格子を重ねた粗い画面。",
+      "filter.dither": "ディザのみ",
+      "filter.dither.desc": "走査線なしのパターンディザ。",
+      "filter.loupe": "宝石鑑定ルーペ",
+      "filter.loupe.desc": "シャープな細部、控えめな周辺減光、金属的なハイライト、浅い被写界深度。",
+      "filter.museum": "博物館展示",
+      "filter.museum.desc": "中性的な照明と反射面のやわらかいブルーム。",
+      "filter.auction": "オークションハウス",
+      "filter.auction.desc": "豊かなコントラスト、暖かい銅色、くっきりした細部。",
+      "filter.macro": "マクロ撮影",
+      "filter.macro.desc": "極浅の被写界深度、鏡面ハイライト、高いリアリズム。",
+      "filter.collector": "コインコレクター",
+      "filter.collector.desc": "わずかな紙の質感、暖色、非常に高い解像感、最小限の後処理。",
+      "filter.off": "オフ",
+      "filter.off.desc": "オーバーレイなし。",
+
+      "perk.copperBlood.name": "銅の血",
+      "perk.copperBlood.desc": "レベルごとにペニー価値 +5%。",
+      "perk.raymondCredit.name": "レイモンドの信用",
+      "perk.raymondCredit.desc": "レベルごとに週間ノルマ -3%。",
+      "perk.packMemory.name": "パックの記憶",
+      "perk.packMemory.desc": "より良いパックで開始し、上位パックを早く解放。",
+      "perk.crewUnion.name": "クルー組合",
+      "perk.crewUnion.desc": "レベルごとにパックあたり作業員XP +1。ランク1でクルーが1週間早く解放。",
+      "perk.marketLies.name": "市場の嘘",
+      "perk.marketLies.desc": "マーケティング行動の効果が強化される。",
+      "perk.albumMemory.name": "アルバムの記憶",
+      "perk.albumMemory.desc": "アルバムボーナスの効果が強化される。",
+
+      "grade.Mint": "未使用",
+      "grade.Mint.flavor": "完璧な銅の天使。",
+      "grade.Mid": "並",
+      "grade.Mid.flavor": "ポケットを生き延びた立派な一枚。",
+      "grade.Meh": "微妙",
+      "grade.Meh.flavor": "一応、金ではある。",
+      "grade.Mediocre": "劣悪",
+      "grade.Mediocre.flavor": "苦労してきた顔だ。",
+      "grade.GOD DAMN IT GOD DAMN IT": "クソッ クソッ",
+      "grade.GOD DAMN IT GOD DAMN IT.flavor": "感情的には1セント以下かもしれない。",
+      "grade.cursed.short": "呪い",
+
+      "auth.Strayer Coins": "Strayer Coins",
+      "auth.RedCoins Inc.": "RedCoins Inc.",
+      "auth.BinThereDoneThat Cards & Coins": "BinThereDoneThat Cards & Coins",
+      "auth.Raw / Unverified": "未鑑定",
+
+      "error.Double Die Obverse": "表面二重打ち",
+      "error.Off-Center 25%": "25%オフセンター",
+      "error.Repunched Mint Mark": "ミントマーク再打刻",
+      "error.BIE Error": "BIEエラー",
+      "error.Zinc Bubbles": "亜鉛の気泡",
+      "error.Mystery Goo": "謎のベタつき",
+      "error.Raymond Mark": "レイモンドの印",
+      "error.Smudge Mark": "スマッジの印",
+      "error.None": "なし",
+
+      "penny.grade": "状態",
+      "penny.marks": "刻印",
+      "penny.auth": "鑑定",
+      "penny.market": "市場",
+      "penny.rarity": "希少度",
+      "penny.value": "価値",
+      "tally.markedPennies": "刻印ペニー",
+      "tally.keys": "キー",
+
+      "pack.standard.name": "カッパーゴールド",
+      "pack.standard.desc": "額面通りの銀行ペニー50枚。レイモンドは差益狙いで銅を漁る。",
+      "pack.lucky.name": "ラッキースター",
+      "pack.lucky.desc": "レイモンドが選り分けた5枚。彼は怠け者だ——たまに掘り出し物を見落とす。",
+      "pack.premium.name": "プレミアム",
+      "pack.premium.desc": "厳選された鋳造。良い、が絶品ではない。",
+      "pack.certified.name": "CHIPPEDCOINS 鑑定済み",
+      "pack.certified.desc": "荒れた鑑定分布：ノルマの15%から最大3倍。平均はノルマ程度だが、約3分の1は期待外れ。",
+      "pack.lawsuit.name": "訴訟パック",
+      "pack.lawsuit.desc": "狂った分布：ノルマの40%を失うか、最大5倍を得る。平均結果：ノルマの−2%。",
+      "pack.estate.name": "遺品の瓶",
+      "pack.estate.desc": "祖母の銅。銅の匂いほど、喜んで弔える気にさせるものはない。",
+      "pack.bankbox.name": "CEOパック",
+      "pack.bankbox.desc": "銀行窓口から直行のブロック。額面で入り、銅の価値で出る。",
+      "pack.mold.name": "カビた古ペニーのカゴ",
+      "pack.mold.desc": "安い古ロール。エラー臭は強く、状態は悪い。",
+      "pack.auction.name": "オークション出品",
+      "pack.auction.desc": "ビロード袋に入った大きな約束。当たりの傾向はシードで変わる。",
+      "pack.red.name": "レッドパック",
+      "pack.red.desc": "プレミアム抽選、レッドペニー確率5倍。支払いはレッド。",
+      "pack.smudge.name": "スマッジパック",
+      "pack.smudge.desc": "スマッジの印5枚と、きれいなペニー5枚が確定。パック内のきれいなペニー1枚につき、各スマッジの価値が5%上がる。",
+
+      "mastery.0": "見習い",
+      "mastery.1": "専門家",
+      "mastery.2": "熟練者",
+      "mastery.3": "レイモンド認定",
+
+      "counter.table": "レイモンドの折りたたみテーブル",
+      "counter.stats": ({ opened, avg }) => `開封合計: ${opened} • 平均ロール: ${avg}`,
+      "counter.packCount": ({ size }) => `${size}枚 • `,
+      "counter.toCrack": "で開封",
+      "counter.mastery": "熟練度",
+      "counter.trained": "訓練済み",
+      "counter.opened": "開封済み",
+      "counter.freeSample": "無料サンプル — 1ラン1回、このパック解放の報酬",
+      "counter.locked": ({ reason }) => `ロック — ${reason}`,
+      "counter.claimSample": "無料サンプルを受け取る",
+      "counter.buyingLocked": "購入ロック — 二度と働かない",
+      "counter.lockedShort": "ロック",
+      "counter.buy": ({ price }) => `購入 — ${price}`,
+      "counter.buyingLockedTitle": "「二度と働かない」によりパック購入は恒久的にロックされた。無料パックは引き続き開封できる。",
+      "counter.tooTired": ({ energy }) => `疲労困憊 — 必要: ${energy}`,
+      "counter.tooTiredTitle": "エネルギー切れ——「1日を終える」で回復するか、ドリンクを買おう。",
+      "counter.crack": ({ owned }) => `開封 (${owned})`,
+    
+      "counter.copperGod": "銅こそ彼の神 !!!",
+      "counter.endDay": "1日を終える",
+    
+      "debt.ledger": "レイモンドの帳簿",
+      "debt.weekDay": ({ week, day, days }) => `第${week}週 — ${day} / ${days}日目 •`,
+      "debt.energyLeft": "残りエネルギー:",
+      "debt.earned": ({ amount, pennies, rolls }) => `今週の稼ぎ: ${amount} (${pennies}枚、${rolls}ロール)`,
+      "debt.goal": ({ amount }) => `週末時点でのレイモンドのノルマは ${amount}。`,
+      "debt.cash": ({ amount }) => `現在の所持金: ${amount}`,
+      "debt.owed": ({ amount, streak }) => `未払いの借金: ${amount} — 連続 ${streak}/2。`,
+      "debt.redBoost": ({ mult }) => `— 現在の価値ボーナス ${mult}倍、リセット後も保持。`,
+      "debt.payWithCash": ({ amount }) => `現金で借金 ${amount} を返済`,
+      "debt.tradeToClear": "借金を清算する",
+      "debt.backToTable": "テーブルへ戻る",
+      "debt.raymondQuote": "「リセットとは、赤いのだけ持って帰るということだ。他は全部、俺のテーブルに残る」——レイモンド",
+    
+      "col.headKicker": "レイモンドの",
+      "col.headTitle": "コレクション",
+      "col.pennies": "ペニー",
+      "col.albums": "アルバム",
+      "col.packMastery": "パック熟練度",
+      "col.pennypedia": "ペニー図鑑",
+      "col.achievements": "実績",
+      "col.contracts": "契約",
+      "col.filter.ALL": "すべて",
+      "col.filter.KEY": "キー",
+      "col.filter.ERROR": "エラー硬貨",
+      "col.filter.MINT": "未使用",
+      "col.summary": ({ pennies, sets }) => `${pennies}枚 • ユニークな年-刻印 ${sets}種`,
+      "col.noMatch": "該当するペニーはない。ロールを開けてこい、坊主。",
+    
+      "items.headKicker": "永続",
+      "items.headTitle": "アイテム",
+      "items.wallet": "財布",
+      "items.charms": "チャーム",
+      "items.clean": "きれい",
+      "items.slot": ({ n }) => `スロット ${n}`,
+      "items.slotActive": ({ n }) => `スロット ${n} · 有効`,
+      "items.activeSlot": ({ n }) => `有効 · スロット ${n}`,
+      "items.placeHere": "ここに置く",
+      "items.empty": "空き",
+      "items.clickToEquip": "クリックで選択中のダラーを装備",
+      "items.winFromGumball": "ガムボールマシンでダラーを当てる",
+      "items.clickToReplace": "クリックで交換",
+      "items.clickToRemove": "クリックで外す",
+      "items.selectASlot": "スロットを選択",
+      "items.inventory": "インベントリ",
+      "items.clickToUnequip": "クリックで装備解除",
+      "items.clickAWalletSlot": "財布のスロットをクリック",
+      "items.clickToPlace": "クリックで配置",
+      "items.raymondValue": "レイモンド評価額: $0.00",
+      "items.sixSlots": "有効スロット6つ",
+      "items.dollarWallet": "ダラー財布",
+      "items.walletBlurb": "ダラーはレイモンドには無価値だが、ここに置いている間は効果が有効。クリックまたはドラッグで編集。",
+      "items.nextDayValue": "翌日の価値:",
+      "items.bonusActive": "1.5倍 有効",
+      "items.smudgeBoost": "スマッジ銅ボーナス:",
+      "items.dollarMarks": "ダラーの刻印:",
+      "items.raymondPaysZero": "レイモンドの支払いは $0",
+      "items.walletLocked": "レイモンドのガムボールマシンから最初のダラーが出ると、財布を編集できるようになる。",
+      "items.ownedDollars": "所持ダラー",
+      "items.walletInventory": "財布インベントリ",
+      "items.noDollars": "ダラーはまだない。ガムボール1回につき基本20%。",
+      "dollar.allWork.name": "働きづめのダラー",
+      "dollar.allWork.quote": "満タンの電池。空っぽの予定表。",
+      "dollar.allWork.desc": "エネルギー満タンで1日を終えると、翌日のペニー価値が1.5倍になる。",
+      "dollar.smudgeDollar.name": "スマッジのダラー",
+      "dollar.smudgeDollar.quote": "たいていチュールを買うのに使われる。",
+      "dollar.smudgeDollar.desc": "今週見つけたスマッジペニー1枚につき、今週の銅価格 +1%。",
+      "dollar.plainSimple.name": "素朴なダラー",
+      "dollar.plainSimple.quote": "刻印がもう一つ増えても困りはしない。",
+      "dollar.plainSimple.desc": "「週 - 3」未満の刻印のペニーは、15%の確率で無料の刻印を得る。",
+      "dollar.princess.name": "プリンセスダラー",
+      "dollar.princess.quote": "ガール算の金銭パワー",
+      "dollar.princess.desc": "パックにつき1回、テーブル上のペニーに無料の刻印を1つ選べる。",
+      "charm.energyCharm.name": "エナジーチャーム",
+      "charm.energyCharm.desc": "最大値を超えたエネルギーの75%を翌日へ持ち越す。",
+      "charm.smudgeCharm.name": "スマッジチャーム",
+      "charm.smudgeCharm.desc": "毎週、すべてのペニーに一律5%のスマッジ刻印判定を追加する。",
+    
+      "charm.owned": "所持",
+      "charm.notFound": "未発見",
+      "charm.energyLive": ({ energy }) => `今夜は ${energy} のエネルギーが持ち越される`,
+      "charm.smudgeLive": "すべてのペニーに5%のスマッジ刻印判定が有効",
+      "charm.smudgeDormant": "このチャームからはまだスマッジは出ない",
+      "charm.gumballItems": "ガムボールアイテム",
+      "charm.blurb": "チャームの効果は1つ目を所持した時点でパッシブに発動する。重複は収集できるが効果は重ならない。",
+    
+      "crew.pennyCrew": "ペニークルー",
+      "crew.crewBlurb": "割り当てられたパックを1日の終わりに開封する。今のうちに予算を出そう。疲れた作業員は一晩で回復する。",
+      "crew.workers": "作業員",
+      "crew.factories": "工場",
+      "crew.factoriesLocked": "工場 ロック中",
+      "crew.mines": "鉱山",
+      "crew.minesLocked": "鉱山 ロック中",
+      "crew.paused": "停止中",
+      "crew.ready": "準備完了",
+      "crew.needsBudget": "予算不足",
+      "crew.needsEnergy": "エネルギー不足",
+      "crew.noSpecialty": "専門なし",
+      "crew.metaLine": ({ packs, pennies, earned }) => `${packs}パック · ${pennies}枚 · ${earned} 稼いだ`,
+      "crew.on": "稼働",
+      "crew.off": "停止",
+      "crew.name": "名前",
+      "crew.assignment": "担当",
+      "crew.budget": "予算",
+      "crew.nextPack": ({ cost }) => `次のパック: ${cost}`,
+      "crew.energy": "エネルギー",
+      "crew.needs": "必要:",
+      "crew.specialized": "専門化済み",
+      "crew.readyToSpec": "専門化の準備完了",
+      "crew.xpToSpec": ({ xp }) => `専門化まで ${xp} XP`,
+      "crew.pickAt50": "50 XPで選択",
+      "crew.reclaim": "回収",
+      "crew.drink": "ドリンク",
+      "crew.hire": "雇用",
+      "crew.raymondExplains": "レイモンドの解説",
+      "crew.noCrew": "クルーはまだいない。レイモンドにパイプを持っていき、最初のペニーモンキーを雇おう。",
+      "crew.copperFactories": "銅工場",
+      "crew.factoryBlurb": "工場はレイモンドの商売を産業パイプラインに変える。クルーがパックを開ける前に、毎晩現金を生む。",
+      "crew.factoryLocked": ({ amount }) => `累計 ${amount} を稼ぐと解放。`,
+      "crew.copperMines": "銅鉱山",
+      "crew.mineBlurb": "鉱山は毎晩パイプを産出する。パイプは作業員の雇用、鉱山の開設、終盤の運営を支える。",
+      "crew.mineLocked": "最初の工場を建てると解放。",
+      "crew.owned": "所有",
+      "crew.open": "稼働中",
+      "crew.upgrade": "強化",
+      "crew.lvl": "Lv",
+      "crew.daily": "日次",
+      "crew.buyFactory": "工場を買う",
+      "crew.openMine": "鉱山を開く",
+      "spec.sorter.name": "選別係",
+      "spec.sorter.desc": "+状態の確率",
+      "spec.historian.name": "歴史家",
+      "spec.historian.desc": "+旧硬貨/キーの確率",
+      "spec.scrapper.name": "廃品回収係",
+      "spec.scrapper.desc": "+パイプ発見",
+      "spec.hype.name": "煽り屋",
+      "spec.hype.desc": "+作業員の売却額",
+      "spec.red.name": "レッドハンター",
+      "spec.red.desc": "+レッドペニーの確率",
+    
+      "shop.deals": "レイモンドの取引",
+      "shop.tab.upgrades": "道具",
+      "shop.tab.supplies": "補給品",
+      "shop.tab.gumball": "ガムボール",
+      "shop.tab.red": "レッドコーナー",
+      "shop.tab.comfort": "快適さ",
+      "shop.tab.market": "市場",
+      "shop.lvl": "Lv",
+      "shop.owned": "所持済み",
+      "shop.unlock": "解放",
+      "shop.week": ({ n }) => `第${n}週`,
+      "shop.week2": "第2週",
+      "shop.buyFor": ({ price }) => `購入 ${price}`,
+      "shop.tuneFor": ({ price }) => `調整 ${price}`,
+      "shop.pennyPrinters": ({ n }) => `ペニー印刷機 ×${n}`,
+      "shop.penniesPerDay": ({ n }) => `1日 ${n}枚`,
+      "shop.buyFirstPrinter": "最初の印刷機を買おう。",
+      "shop.raymondPaysEach": ({ cents }) => `レイモンドは1枚 ${cents}¢ で買う。`,
+      "shop.printerTuning": "印刷機の調整",
+      "shop.tuningDesc": ({ per, next }) => `1晩に印刷機1台あたり ${per}枚。次のレベル: ${next}。`,
+      "shop.buyPrinterFirst": "先に印刷機を買おう。",
+      "shop.requires": ({ req }) => `必要: ${req}`,
+      "shop.thisBranch": "この枝",
+      "shop.rollsOnCounter": "銀行ロールは<b>カウンター</b>に移動した——レイモンドのテーブルで見よう。",
+      "shop.cupsToday": "本日のカップ:",
+      "shop.drinkEnergy": ({ mult }) => `ドリンクのエネルギー ×${mult}`,
+      "shop.startWith": "まずは",
+      "shop.halfDrink": "エナジードリンク半分",
+      "shop.fullDrink": "エナジードリンク1本",
+      "shop.today": "（本日）",
+      "shop.fullDrinkUnlocks": "エナジードリンク1本は<b>3日目</b>に解放",
+      "shop.cupCapHit": "本日のカップ上限に達した——おかわり強化を解放しよう",
+      "shop.glizzy": "グリズリー・グリジー",
+      "shop.left": ({ have, max }) => `残り ${have}/${max}`,
+      "shop.unlockGrill": "グリズリー・グリジーズ・グリルを解放",
+      "shop.packBuyingLocked": "パック購入ロック — 二度と働かない",
+      "shop.dailyRedOwned": "レッドパックの毎日アクセス権を所持。",
+      "shop.dailyRedAccess": "レッドパック毎日アクセス",
+      "shop.fullRecharge": "完全回復",
+      "shop.energyBackTo": "エネルギーが戻る:",
+      "shop.clearDebt": ({ amount }) => `借金 ${amount} を清算`,
+      "shop.forgivesHalf": "レイモンドは半分を帳消しにする",
+      "shop.maxEnergy": "最大エネルギー:",
+      "gumball.raymonds": "レイモンドの",
+      "gumball.itemMachine": "アイテムマシン",
+      "gumball.shopRoll": "ショップ抽選",
+      "gumball.machine": "ガムボールマシン",
+      "gumball.blurb": ({ n }) => `熟練度ポイント5で1回抽選。ダラーは最初の空きスロットに自動で入る。無料バンドルには解放済みのキャッシュパックが ${n} 個。`,
+      "gumball.charmItem": "チャーム",
+      "gumball.dollar": "ダラー",
+      "gumball.nothing": "ハズレ",
+      "gumball.roll": "マシンを回す",
+      "gumball.lastDrop": "直近の当たり",
+      "gumball.recentDrops": ({ n }) => `最近の当たり · 合計 ${n}`,
+      "gumball.noRolls": "まだ抽選していない。",
+      "gumball.title.item": "チャーム獲得",
+      "gumball.title.bundle": "無料パックバンドル",
+      "gumball.title.dollar": "ダラー獲得",
+      "gumball.title.nothing": "ハズレ",
+      "gumball.hint.dollar": "財布の最初の空きスロットに入った。",
+      "gumball.hint.bundle": ({ n }) => `解放済みのキャッシュパック ${n} 個がカウンターに追加された。`,
+      "gumball.hint.item": "チャームの効果は入手した時点で有効になる。",
+      "gumball.hint.nothing": "マシンが熟練度ポイントを飲み込んだ。",
+      "tool.magnifier.name": "高性能ルーペ",
+      "tool.magnifier.desc": "+エラー検出と価値。レベルごとにエラー確率 +3%",
+      "tool.gloves.name": "安物のコイン手袋",
+      "tool.gloves.desc": "状態がやや良くなる。レベルごとに状態判定 +5.5%",
+      "tool.grader.name": "怪しい鑑定士のコネ",
+      "tool.grader.desc": "鑑定の確率が上がる。レベルごとに鑑定閾値 -8%",
+      "tool.radar.name": "レイモンドの銅レーダー",
+      "tool.radar.desc": "+旧ペニーの確率。レベルごとにキー確率 +2%",
+      "supply.koontzCups.name": "クーンツ・カップ",
+      "supply.koontzCups.tag": "カップ",
+      "supply.koontzCups.desc": "ドリンクの容量とエネルギー +20%。価格は2%上がる。",
+      "supply.chenCup.name": "チェン・カップ",
+      "supply.chenCup.tag": "カップ",
+      "supply.chenCup.desc": "ドリンクの容量とエネルギー +40%。クーンツの半額。",
+      "supply.cupPrinter.name": "カップ印刷機",
+      "supply.cupPrinter.tag": "上限",
+      "supply.cupPrinter.desc": "1日に飲めるエナジードリンクの総数 +150%。",
+      "supply.refillBottoms.name": "おかわりの底上げ",
+      "supply.refillBottoms.tag": "上限",
+      "supply.refillBottoms.desc": "1日のカップ上限 +2。",
+      "supply.grizlyGrill.name": "グリズリー・グリジーズ・グリル",
+      "supply.grizlyGrill.tag": "ホットドッグ",
+      "supply.grizlyGrill.desc": "ホットドッグを解放。ノルマの10%の価格で、本日のエネルギーを超過回復し、最大エネルギーの50%を回復する。",
+      "supply.glizzyUpdates.name": "ホットドッグ改良",
+      "supply.glizzyUpdates.tag": "ホットドッグ",
+      "supply.glizzyUpdates.desc": "スタックごとに最大エネルギー回復 +5%、1日のホットドッグ +1。",
+      "supply.gentryGoon.name": "ジェントリーの用心棒",
+      "supply.gentryGoon.tag": "用心棒",
+      "supply.gentryGoon.desc": "ゲーム開発者を脅して、各カップを1日+1個ずつ出させる。現実でも起きているので注意。",
+      "supply.copperGrail.name": "銅の聖杯",
+      "supply.copperGrail.tag": "聖杯",
+      "supply.copperGrail.desc": "すべてのカップ強化がスタックごとに50%ボーナス。1スタックにつき10億ペニー。",
+      "bedding.1.name": "レイモンドの枕",
+      "bedding.1.desc": ({ energy }) => `レイモンドが枕を売ってくれる。最大エネルギーが ${energy} になる。`,
+      "bedding.2.name": "上等なベッド",
+      "bedding.2.desc": ({ energy }) => `長いペニーの夜のための本物のベッド。最大エネルギーが ${energy} になる。`,
+    },
+  };
+
+  function currentLocale() {
+    return STRINGS[G.settings.language] ? G.settings.language : "en";
+  }
+
+  // Resolve a key for the active locale, falling back to English and finally to
+  // the key itself, so a missing translation degrades to readable text instead
+  // of "undefined".
+  function t(key, params) {
+    const locale = currentLocale();
+    const entry = (STRINGS[locale] && STRINGS[locale][key]) ?? STRINGS.en[key];
+    if (entry == null) return key;
+    return typeof entry === "function" ? entry(params || {}) : entry;
+  }
+
+  // Display helpers for the identity-keyed catalogs. The .name on a grade,
+  // authenticator or error is a stable English id that lives in save files and
+  // album match rules — never render it directly, run it through these.
+  const gradeName = (grade) => (grade ? t(`grade.${grade.name}`) : "");
+  const gradeFlavor = (grade) => (grade ? t(`grade.${grade.name}.flavor`) : "");
+  const authName = (auth) => (auth ? t(`auth.${auth.name}`) : "");
+  const errorName = (error) => (error ? t(`error.${error.name}`) : "");
+  // Display-only counterpart to markNames(), which must keep returning the
+  // English ids it writes into the pennypedia and album keys.
+  const markDisplayNames = (penny) => pennyMarks(penny).map(errorName);
+  // Packs are keyed by id (standard, lucky, ...), so unlike grades their display
+  // name carries no identity and is safe to localize outright.
+  const packName = (id) => t(`pack.${id}.name`);
+  const packDesc = (id) => t(`pack.${id}.desc`);
+  const masteryRankName = (level) => t(`mastery.${level - 1}`);
+  const dollarName = (type) => t(`dollar.${type}.name`);
+  const dollarDesc = (type) => t(`dollar.${type}.desc`);
+  const dollarQuote = (type) => t(`dollar.${type}.quote`);
+  const charmName = (id) => t(`charm.${id}.name`);
+  const charmDesc = (id) => t(`charm.${id}.desc`);
+
+  // Screens render on show() rather than every frame, so switching language has
+  // to repaint the chrome and re-dispatch the live state to rebuild whichever
+  // screen is on top.
+  function setLanguage(code) {
+    G.settings.language = LOCALES[code] ? code : "en";
+    applySettings();
+    scheduleSave();
+    renderTopbar();
+    renderTabs();
+    // gsm.setState() early-returns on an unchanged state, so re-dispatch the
+    // live state straight to the screen controller to force a repaint.
+    const state = gsm.getState();
+    if (state) screensCtl.onStateChange(state);
+  }
+  // -------------------------------------------------------------------------
   const sounds = createSoundRegistry();
   sounds.register("pop",     { path: "synth:pop",     volume: 0.22, meta: { seq: [[820, 0.12, "square", 0]] } });
   sounds.register("stamp",   { path: "synth:stamp",   volume: 0.30, meta: { seq: [[180, 0.18, "sawtooth", 0]] } });
@@ -2274,7 +4474,7 @@
   function shake() { if (G.settings.reduceFlash) return; scene.classList.remove("shake"); void scene.offsetWidth; scene.classList.add("shake"); }
   function flash() { if (G.settings.reduceFlash) return; document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 200); }
   function applySettings() {
-    if (!MENU_TRANSLATIONS[G.settings.language]) G.settings.language = "en";
+    if (!LOCALES[G.settings.language]) G.settings.language = "en";
     document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion);
     document.body.classList.toggle("high-contrast", !!G.settings.highContrast);
     document.body.classList.toggle("large-text", !!G.settings.largeText);
@@ -3463,102 +5663,19 @@
   const screensRoot = document.getElementById("screens");
   const overlayRoot = document.getElementById("overlay-root");
 
-  const TABS = ["OPEN PACKS", "TREE", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];
-  TABS.splice(3, 0, "ITEMS");
-  const tabState = (label) => label === "OPEN PACKS" ? "counter" : label === "TREE" ? "run" : label.toLowerCase();
+  // id drives conditional rendering, state is the gsm target, key is the i18n
+  // lookup. Order here is the on-screen order.
+  const TABS = [
+    { id: "openPacks", state: "counter", key: "tab.openPacks" },
+    { id: "tree", state: "run", key: "tab.tree" },
+    { id: "collection", state: "collection", key: "tab.collection" },
+    { id: "items", state: "items", key: "tab.items" },
+    { id: "shop", state: "shop", key: "tab.shop" },
+    { id: "crew", state: "crew", key: "tab.crew" },
+    { id: "debt", state: "debt", key: "tab.debt" },
+    { id: "settings", state: "settings", key: "tab.settings" },
+  ];
   const tabIsActive = (state) => gsm.is(state) || (state === "counter" && gsm.is("open"));
-  const MENU_TRANSLATIONS = {
-    en: {
-      name: "English",
-      kicker: "RAYMOND PRESENTS",
-      title: "PENNY QUEST",
-      subtitle: "COPPER IS LIFE // BANK ROLLS ARE OPEN // RAYMOND IS WATCHING",
-      continue: "CONTINUE",
-      start: "START",
-      restart: "RESTART",
-      credits: "CREDITS",
-      translation: "TRANSLATION",
-      settings: "SETTINGS",
-      active: "Active",
-      selectLanguage: "LANGUAGE SELECT",
-      foot: "Language selection updates the main menu UI.",
-      noSave: "No save found. Continue starts Raymond's intro.",
-      saveFound: (week, day) => `Save found: Week ${week}, Day ${day}. Continue returns to the counter.`,
-    },
-    es: {
-      name: "Español",
-      kicker: "RAYMOND PRESENTA",
-      title: "PENNY QUEST",
-      subtitle: "EL COBRE ES VIDA // LOS ROLLOS ESTÁN ABIERTOS // RAYMOND VIGILA",
-      continue: "CONTINUAR",
-      start: "EMPEZAR",
-      restart: "REINICIAR",
-      credits: "CRÉDITOS",
-      translation: "IDIOMA",
-      settings: "AJUSTES",
-      active: "Activo",
-      selectLanguage: "SELECCIONAR IDIOMA",
-      foot: "La selección de idioma actualiza el menú principal.",
-      noSave: "No hay partida guardada. Continuar inicia la introducción de Raymond.",
-      saveFound: (week, day) => `Partida encontrada: Semana ${week}, Día ${day}. Continuar vuelve al mostrador.`,
-    },
-    fr: {
-      name: "Français",
-      kicker: "RAYMOND PRÉSENTE",
-      title: "PENNY QUEST",
-      subtitle: "LE CUIVRE C'EST LA VIE // LES ROULEAUX SONT OUVERTS // RAYMOND REGARDE",
-      continue: "CONTINUER",
-      start: "COMMENCER",
-      restart: "RECOMMENCER",
-      credits: "CRÉDITS",
-      translation: "LANGUE",
-      settings: "RÉGLAGES",
-      active: "Actif",
-      selectLanguage: "CHOIX DE LANGUE",
-      foot: "Le choix de langue met à jour le menu principal.",
-      noSave: "Aucune sauvegarde. Continuer lance l'introduction de Raymond.",
-      saveFound: (week, day) => `Sauvegarde trouvée : Semaine ${week}, Jour ${day}. Continuer revient au comptoir.`,
-    },
-    de: {
-      name: "Deutsch",
-      kicker: "RAYMOND PRÄSENTIERT",
-      title: "PENNY QUEST",
-      subtitle: "KUPFER IST LEBEN // BANKROLLEN SIND OFFEN // RAYMOND SCHAUT ZU",
-      continue: "WEITER",
-      start: "STARTEN",
-      restart: "NEUSTART",
-      credits: "CREDITS",
-      translation: "SPRACHE",
-      settings: "OPTIONEN",
-      active: "Aktiv",
-      selectLanguage: "SPRACHE WÄHLEN",
-      foot: "Die Sprachwahl aktualisiert das Hauptmenü.",
-      noSave: "Kein Speicherstand gefunden. Weiter startet Raymonds Intro.",
-      saveFound: (week, day) => `Speicherstand gefunden: Woche ${week}, Tag ${day}. Weiter kehrt zum Tresen zurück.`,
-    },
-    ja: {
-      name: "日本語",
-      kicker: "レイモンド提供",
-      title: "PENNY QUEST",
-      subtitle: "銅こそ命 // 銀行ロール開封中 // レイモンド監視中",
-      continue: "続ける",
-      start: "はじめる",
-      restart: "再スタート",
-      credits: "クレジット",
-      translation: "言語",
-      settings: "設定",
-      active: "選択中",
-      selectLanguage: "言語選択",
-      foot: "言語選択はメインメニューに反映されます。",
-      noSave: "セーブがありません。続けるとレイモンドの導入が始まります。",
-      saveFound: (week, day) => `セーブあり: 週 ${week}・${day}日目。続けるとカウンターへ戻ります。`,
-    },
-  };
-
-  function currentMenuText() {
-    return MENU_TRANSLATIONS[G.settings.language] || MENU_TRANSLATIONS.en;
-  }
-
   function makeScreen(parent) {
     const el = document.createElement("div");
     el.className = "screen";
@@ -3623,18 +5740,18 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
-    for (const t of TABS) {
-      if (t === "CREW" && !G.crewUnlocked) continue;
+    for (const tab of TABS) {
+      if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
-      const state = tabState(t);
-      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})`
-        : t === "ITEMS" && G.dollars.length ? `ITEMS (${G.dollars.length})` : t;
+      const label = t(tab.key);
+      b.textContent = tab.id === "collection" ? `${label} (${G.collection.length})`
+        : tab.id === "items" && G.dollars.length ? `${label} (${G.dollars.length})` : label;
       b.type = "button";
       b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", tabIsActive(state) ? "true" : "false");
+      b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
-      if (tabIsActive(state)) b.classList.add("active");
-      b.addEventListener("click", () => { play("pop"); gsm.setState(state); });
+      if (tabIsActive(tab.state)) b.classList.add("active");
+      b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
       tabrow.appendChild(b);
     }
   }
@@ -3644,16 +5761,6 @@
     validStates: ["menu"],
     create() {
       const s = makeScreen(screensRoot);
-      const title = currentMenuText().title;
-      let titleIndex = 0;
-      const titleLetters = title.split(" ").map((word) => {
-        const letters = [...word].map((ch) => {
-          const delay = (titleIndex * 0.075).toFixed(3);
-          titleIndex += 1;
-          return `<span style="--i:${titleIndex};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
-        }).join("");
-        return `<span class="main-menu-title-word">${letters}</span>`;
-      }).join("");
       const rain = Array.from({ length: 54 }, (_, i) => {
         const left = (i * 37) % 100;
         const delay = -((i * 0.29) % 7.5).toFixed(2);
@@ -3667,7 +5774,7 @@
           <div class="penny-rain" aria-hidden="true">${rain}</div>
           <div class="main-menu-card pixel-border">
             <div class="main-menu-kicker" id="menu-kicker"></div>
-            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest">${titleLetters}</h1>
+            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
             <div class="main-menu-subtitle" id="menu-subtitle"></div>
             <nav class="main-menu-actions" aria-label="Main menu actions">
               <button id="menu-continue" type="button"></button>
@@ -3689,22 +5796,35 @@
     show() { renderMenu(); },
   });
 
+  // Per-letter spans drive the title's staggered wave animation.
+  function menuTitleLetters(title) {
+    let index = 0;
+    return title.split(" ").map((word) => {
+      const letters = [...word].map((ch) => {
+        const delay = (index * 0.075).toFixed(3);
+        index += 1;
+        return `<span style="--i:${index};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
+      }).join("");
+      return `<span class="main-menu-title-word">${letters}</span>`;
+    }).join("");
+  }
+
   function renderMenu() {
     const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
-    const t = currentMenuText();
     const el = scr.container.el;
-    el.querySelector("#menu-kicker").textContent = t.kicker;
-    el.querySelector("#menu-subtitle").textContent = t.subtitle;
-    el.querySelector("#menu-continue").textContent = hasSave ? t.continue : (t.start || t.continue);
-    el.querySelector("#menu-restart").textContent = t.restart;
-    el.querySelector("#menu-credits").textContent = t.credits;
-    el.querySelector("#menu-translation").textContent = t.translation;
-    el.querySelector("#menu-settings").textContent = t.settings;
+    el.querySelector("#menu-title").innerHTML = menuTitleLetters(t("menu.title"));
+    el.querySelector("#menu-kicker").textContent = t("menu.kicker");
+    el.querySelector("#menu-subtitle").textContent = t("menu.subtitle");
+    el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
+    el.querySelector("#menu-restart").textContent = t("menu.restart");
+    el.querySelector("#menu-credits").textContent = t("menu.credits");
+    el.querySelector("#menu-translation").textContent = t("menu.translation");
+    el.querySelector("#menu-settings").textContent = t("menu.settings");
     const note = scr.container.el.querySelector("#menu-save-note");
     if (note) {
       note.textContent = hasSave
-        ? t.saveFound(G.week, G.day)
-        : t.noSave;
+        ? t("menu.saveFound", { week: G.week, day: G.day })
+        : t("menu.noSave");
     }
   }
 
@@ -3767,39 +5887,34 @@
 
   function showTranslationModal() {
     play("pop");
-    const t = currentMenuText();
-    const activeLang = MENU_TRANSLATIONS[G.settings.language] ? G.settings.language : "en";
-    const languages = Object.entries(MENU_TRANSLATIONS).map(([code, data]) => [code, data.name]);
+    const activeLang = currentLocale();
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border menu-modal-card">
         <div class="menu-modal-head">
           <div>
-            <div class="menu-modal-kicker">${escapeHtml(t.translation)}</div>
-            <h2>${escapeHtml(t.selectLanguage)}</h2>
+            <div class="menu-modal-kicker">${escapeHtml(t("menu.translation"))}</div>
+            <h2>${escapeHtml(t("menu.selectLanguage"))}</h2>
           </div>
-          <button id="translation-close" type="button" aria-label="Close translation">×</button>
+          <button id="translation-close" type="button" aria-label="${escapeHtml(t("menu.closeTranslation"))}">×</button>
         </div>
         <div class="language-grid">
-          ${languages.map(([code, label]) => `
+          ${Object.entries(LOCALES).map(([code, data]) => `
             <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
-              <span>${label}</span>
-              <small>${code === activeLang ? escapeHtml(t.active) : code.toUpperCase()}</small>
+              <span>${escapeHtml(data.name)}</span>
+              <small>${code === activeLang ? escapeHtml(t("menu.active")) : code.toUpperCase()}</small>
             </button>
           `).join("")}
         </div>
-        <p class="menu-modal-foot">${escapeHtml(t.foot)}</p>
+        <p class="menu-modal-foot">${escapeHtml(t("menu.languageFoot"))}</p>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
     wrap.querySelector("#translation-close").addEventListener("click", () => wrap.remove());
     wrap.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
-      G.settings.language = MENU_TRANSLATIONS[b.dataset.lang] ? b.dataset.lang : "en";
-      applySettings();
-      scheduleSave();
-      renderMenu();
-      toast(`${MENU_TRANSLATIONS[G.settings.language].name} selected.`);
+      setLanguage(b.dataset.lang);
+      toast(t("menu.languageSelected", { language: LOCALES[currentLocale()].name }));
       wrap.remove();
     }));
   }
@@ -4075,7 +6190,7 @@
         <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
             <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
-              <div style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;">RAYMOND'S FOLDING TABLE</div>
+              <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
               <div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
@@ -4097,8 +6212,8 @@
                   <button id="btn-buy-pack"></button>
                   <button id="btn-buy-box" style="display:none;background:#8d5a2b;color:#f4e4bc;"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;"></button>
-                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;">COPPER IS HIS GOD !!!</button>
-                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
+                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
+                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
                 </div>
               </div>
             </div>
@@ -4208,7 +6323,10 @@
     const avg = G.totalOpened > 0
       ? Math.round(colCache.valueSum / Math.max(1, Math.floor(G.totalOpened / ROLL_SIZE) || 1))
       : 0;
-    el.querySelector("#counter-stats-line").textContent = `Total Opened: ${G.totalOpened} • Avg Roll: ${fmt$(avg)}`;
+    el.querySelector("#counter-title").textContent = t("counter.table");
+    el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
+    el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
+    el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
@@ -4219,20 +6337,22 @@
     const pk = PACKS[selPack] || PACKS.standard;
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
-    el.querySelector("#pack-name").textContent = pk.name;
+    el.querySelector("#pack-name").textContent = packName(selPack);
     const ownedBadge = el.querySelector("#pack-owned");
     ownedBadge.textContent = String(owned);
     ownedBadge.classList.toggle("empty", owned <= 0);
-    el.querySelector("#pack-count").innerHTML = `${pk.size} pennies • ${packEnergyCost(selPack)}${icon("energy")} to crack`;
+    el.querySelector("#pack-count").innerHTML = `${escapeHtml(t("counter.packCount", { size: pk.size }))}${packEnergyCost(selPack)}${icon("energy")} ${escapeHtml(t("counter.toCrack"))}`;
     const masteryOpened = Math.max(0, Number(G.packMastery && G.packMastery[selPack]) || 0);
     const masteryLevel = earnedPackMasteryLevel(selPack);
     const trainedLevel = packMasteryInvestmentLevel(selPack);
     const nextMastery = PACK_MASTERY_THRESHOLDS[masteryLevel];
     const previousTarget = masteryLevel ? PACK_MASTERY_THRESHOLDS[masteryLevel - 1] : 0;
     const masteryPct = nextMastery ? Math.min(100, ((masteryOpened - previousTarget) / (nextMastery - previousTarget)) * 100) : 100;
-    el.querySelector("#pack-mastery").innerHTML = `<div><span>MASTERY ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} TRAINED` : ""}${masteryLevel ? ` · ${PACK_MASTERY_NAMES[masteryLevel - 1]}` : ""}</span><span>${nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} OPENED`}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
+    const masteryHead = `${escapeHtml(t("counter.mastery"))} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${escapeHtml(t("counter.trained"))}` : ""}${masteryLevel ? ` · ${escapeHtml(masteryRankName(masteryLevel))}` : ""}`;
+    const masteryTail = nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} ${escapeHtml(t("counter.opened"))}`;
+    el.querySelector("#pack-mastery").innerHTML = `<div><span>${masteryHead}</span><span>${masteryTail}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
     el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
-    el.querySelector("#pack-desc").textContent = pk.desc;
+    el.querySelector("#pack-desc").textContent = packDesc(selPack);
     const buy = el.querySelector("#btn-buy-pack");
     const cost = packCost(selPack);
     const packMoney = packCurrency(selPack);
@@ -4243,19 +6363,19 @@
     const sample = packSampleOffered(selPack);
     const lock = el.querySelector("#pack-lock");
     lock.innerHTML = sample
-      ? "FREE SAMPLE — ONE PER RUN, YOURS FOR UNLOCKING THIS PACK"
-      : !unlocked ? `LOCKED — ${escapeHtml(packLockLabel(selPack))}` : "";
+      ? escapeHtml(t("counter.freeSample"))
+      : !unlocked ? escapeHtml(t("counter.locked", { reason: packLockLabel(selPack) })) : "";
     lock.style.display = sample || !unlocked ? "" : "none";
     const buyingLocked = packBuyingLocked();
     const canBuy = unlocked && affordable && packAvailable && !buyingLocked;
     buy.innerHTML = sample
-      ? `${icon("pack")} CLAIM FREE SAMPLE`
-      : buyingLocked ? "BUYING LOCKED — NEVER WORK AGAIN"
-      : !unlocked ? "LOCKED"
-      : selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}`
-      : `BUY — ${priceLabel}`;
+      ? `${icon("pack")} ${escapeHtml(t("counter.claimSample"))}`
+      : buyingLocked ? escapeHtml(t("counter.buyingLocked"))
+      : !unlocked ? escapeHtml(t("counter.lockedShort"))
+      : selPack === "red" && !packAvailable ? escapeHtml(t("counter.buy", { price: redPackCooldownLabel() }))
+      : t("counter.buy", { price: priceLabel });
     buy.disabled = !sample && !canBuy;
-    buy.title = !sample && buyingLocked ? "NEVER WORK AGAIN permanently locked pack buying. Free packs can still be opened."
+    buy.title = !sample && buyingLocked ? t("counter.buyingLockedTitle")
       : !sample && !unlocked ? packLockLabel(selPack) : "";
     buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
     buy.style.color = (sample || canBuy) ? "white" : "";
@@ -4264,9 +6384,11 @@
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
     // modal that offers END DAY / drinks), but say so plainly so it doesn't read
     // as a dead button.
-    crack.innerHTML = tooTired ? `${icon("sleep")} TOO TIRED — needs ${packEnergyCost(selPack)}${icon("energy")}` : `CRACK ${icon("hammer")} (${owned})`;
+    crack.innerHTML = tooTired
+      ? `${icon("sleep")} ${escapeHtml(t("counter.tooTired", { energy: packEnergyCost(selPack) }))}${icon("energy")}`
+      : `${escapeHtml(t("counter.crack", { owned }))} ${icon("hammer")}`;
     crack.disabled = owned <= 0;
-    crack.title = tooTired ? "Out of energy — END DAY to refill, or grab a drink." : "";
+    crack.title = tooTired ? t("counter.tooTiredTitle") : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
     const buyBox = el.querySelector("#btn-buy-box");
@@ -4548,14 +6670,14 @@
     el.querySelector("#p-mintline").textContent = `Mint: ${p.mint || "P (Philly)"} • ${p.isCopper ? "Copper" : "Zinc"}`;
     el.querySelector("#p-sofar").textContent = `ROLL TOTAL: ${fmt$(roll.collectedCents)}`;
     el.querySelector("#p-grademult").textContent = `${p.grade.mult}x`;
-    el.querySelector("#p-gradename").textContent = p.grade.name;
-    el.querySelector("#p-gradeflavor").textContent = p.grade.flavor;
+    el.querySelector("#p-gradename").textContent = gradeName(p.grade);
+    el.querySelector("#p-gradeflavor").textContent = gradeFlavor(p.grade);
     const err = el.querySelector("#p-error");
     const marks = pennyMarks(p);
-    err.textContent = marks.length ? marks.map((mark) => `${mark.name}${mark.bonus !== 1 ? ` (${mark.bonus}x)` : ""}`).join(" · ") : "None";
+    err.textContent = marks.length ? marks.map((mark) => `${errorName(mark)}${mark.bonus !== 1 ? ` (${mark.bonus}x)` : ""}`).join(" · ") : t("error.None");
     err.style.color = marks.some((mark) => mark.bad) ? "#a05a00" : marks.some((mark) => mark.rare) ? "#7a00ff" : "#1a0f08";
     err.style.animation = (marks.length && marks.some((mark) => !mark.bad)) ? "glitch 0.4s steps(2) infinite" : "";
-    el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
+    el.querySelector("#p-auth").innerHTML = `${escapeHtml(authName(p.authenticator))} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
     el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${redPennyValueMult().toFixed(2)}x`;
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
 
@@ -4564,7 +6686,7 @@
     stamp.style.display = "none";
     clearTimeout(stampTimer);
     stampTimer = setTimeout(() => {
-      stamp.textContent = p.grade.name.toUpperCase();
+      stamp.textContent = gradeName(p.grade).toUpperCase();
       stamp.style.border = `0.1875rem solid ${p.grade.color}`;
       stamp.style.background = p.grade.color === "#ff4444" ? "#ff4444" : "#1a0f08";
       stamp.style.display = "inline-block";
@@ -4608,10 +6730,13 @@
     const b = computeBreakdown(roll.collected);
     const parts = [];
     for (const g of GRADES) {
-      if (b.byGrade[g.name]) parts.push(`<span class="t" style="border-color:${g.color}">${g.name === "GOD DAMN IT GOD DAMN IT" ? "CURSED" : g.name.toUpperCase()} ×${b.byGrade[g.name]}</span>`);
+      // byGrade is keyed by the English identity name; only the label localizes.
+      if (!b.byGrade[g.name]) continue;
+      const label = g.name === "GOD DAMN IT GOD DAMN IT" ? t("grade.cursed.short") : gradeName(g).toUpperCase();
+      parts.push(`<span class="t" style="border-color:${g.color}">${escapeHtml(label)} ×${b.byGrade[g.name]}</span>`);
     }
-    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">MARKED PENNIES ×${b.errors}</span>`);
-    if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">KEYS ×${b.keys.length}</span>`);
+    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">${escapeHtml(t("tally.markedPennies"))} ×${b.errors}</span>`);
+    if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">${escapeHtml(t("tally.keys"))} ×${b.keys.length}</span>`);
     box.innerHTML = parts.join("");
   }
 
@@ -5138,7 +7263,7 @@
         <div class="table-bg collection-screen">
           <div class="collection-workspace">
             <aside class="collection-sidebar pixel-border" aria-label="Collection sections">
-              <div class="collection-sidebar-head"><span>RAYMOND'S</span><b>COLLECTION</b></div>
+              <div class="collection-sidebar-head"><span id="collection-head-kicker"></span><b id="collection-head-title"></b></div>
               <nav id="collection-tabs" class="collection-side-tabs" aria-label="Collection sections"></nav>
             </aside>
             <div id="collection-panel" class="collection-panel"></div>
@@ -5155,13 +7280,15 @@
   function renderCollection() {
     const scr = screensCtl.screens.collection; if (!scr || !scr.container) return;
     const el = scr.container.el;
+    el.querySelector("#collection-head-kicker").textContent = t("col.headKicker");
+    el.querySelector("#collection-head-title").textContent = t("col.headTitle");
     const tabs = [
-      ["pennies", `PENNIES (${G.collection.length})`],
-      ["albums", "ALBUMS"],
-      ["pack-mastery", `PACK MASTERY (${G.packMasteryPoints} MP)`],
-      ["pennypedia", `PENNYPEDIA (${Object.keys(normalizePennypedia(G.pennypedia).entries).length})`],
-      ["achievements", `ACHIEVEMENTS (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
-      ["contracts", `CONTRACTS (${G.contracts.length})`],
+      ["pennies", `${t("col.pennies")} (${G.collection.length})`],
+      ["albums", t("col.albums")],
+      ["pack-mastery", `${t("col.packMastery")} (${G.packMasteryPoints} MP)`],
+      ["pennypedia", `${t("col.pennypedia")} (${Object.keys(normalizePennypedia(G.pennypedia).entries).length})`],
+      ["achievements", `${t("col.achievements")} (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
+      ["contracts", `${t("col.contracts")} (${G.contracts.length})`],
     ];
     const tabRoot = el.querySelector("#collection-tabs");
     tabRoot.innerHTML = "";
@@ -5189,10 +7316,10 @@
     });
     const uniqueSets = Object.keys(G.setCounts.cards).length;
     panel.querySelector("#col-filters").innerHTML = "";
-    const filterLabels = { ERROR: "COIN ERROR" };
+    // G.filter persists these ids; only their labels localize.
     for (const f of ["ALL", "KEY", "ERROR", "MINT"]) {
       const b = document.createElement("button");
-      b.textContent = filterLabels[f] || f;
+      b.textContent = t(`col.filter.${f}`);
       b.style.background = G.filter === f ? "var(--copper)" : "var(--paper)";
       b.style.color = G.filter === f ? "white" : "#1a0f08";
       b.addEventListener("click", () => { G.filter = f; play("pop"); renderCollection(); });
@@ -5200,12 +7327,12 @@
     }
     const chip = document.createElement("div");
     chip.className = "chip";
-    chip.textContent = `${filtered.length} pennies • ${uniqueSets} unique year-mints`;
+    chip.textContent = t("col.summary", { pennies: filtered.length, sets: uniqueSets });
     panel.querySelector("#col-filters").appendChild(chip);
 
     const grid = panel.querySelector("#col-grid");
     if (!filtered.length) {
-      grid.innerHTML = `<div style="text-align:center;padding:2.5rem;font-family:'Press Start 2P';font-size:0.75rem;opacity:.7;">No pennies match. Go crack some rolls, kid.</div>`;
+      grid.innerHTML = `<div style="text-align:center;padding:2.5rem;font-family:'Press Start 2P';font-size:0.75rem;opacity:.7;">${escapeHtml(t("col.noMatch"))}</div>`;
       return;
     }
     grid.style.display = "grid";
@@ -5227,7 +7354,7 @@
           ${dupes > 1 ? `<span style="position:absolute;right:0.25rem;bottom:0;font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:#f4e4bc;padding:0.125rem 0.25rem;">×${dupes}</span>` : ""}
         </div>
         <div style="font-family:'Press Start 2P';font-size:0.5625rem;text-align:center;">${fmt$(p.value)}</div>
-        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pennyMarkCount(p) ? markNames(p).join(" · ") : p.grade.name)}</div>`;
+        <div style="font-family:'VT323';font-size:0.875rem;text-align:center;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pennyMarkCount(p) ? markDisplayNames(p).join(" · ") : gradeName(p.grade))}</div>`;
       attachTilt(card, 16, 12);
       card.addEventListener("click", () => showPennyDetail(p));
       grid.appendChild(card);
@@ -5294,11 +7421,11 @@
         <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
           <div class="penny-circle" style="width:6.875rem;height:6.875rem;">${escapeHtml(p.year)}</div>
           <div style="flex:1;min-width:12.5rem;font-family:'VT323';font-size:1.125rem;color:#1a0f08;">
-            <div>Grade: <b>${escapeHtml(p.grade.name)}</b> (${p.grade.mult}x) — ${escapeHtml(p.grade.flavor)}</div>
-            <div>Marks: <b>${escapeHtml(markNames(p).join(", ") || "None")}</b>${pennyMarkCount(p) ? ` (${pennyMarks(p).reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1).toFixed(2)}x)` : ""}</div>
-            <div>Auth: ${escapeHtml(p.authenticator.name)} (${p.authenticator.mult}x)</div>
-            <div>Market: ${p.marketDemand.toFixed(2)}x • Rarity ${p.rarityMod.toFixed(1)}x</div>
-            <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">Value ${fmt$(p.value)}</div>
+            <div>${escapeHtml(t("penny.grade"))}: <b>${escapeHtml(gradeName(p.grade))}</b> (${p.grade.mult}x) — ${escapeHtml(gradeFlavor(p.grade))}</div>
+            <div>${escapeHtml(t("penny.marks"))}: <b>${escapeHtml(markDisplayNames(p).join(", ") || t("error.None"))}</b>${pennyMarkCount(p) ? ` (${pennyMarks(p).reduce((mult, mark) => mult * (Number(mark.bonus) || 1), 1).toFixed(2)}x)` : ""}</div>
+            <div>${escapeHtml(t("penny.auth"))}: ${escapeHtml(authName(p.authenticator))} (${p.authenticator.mult}x)</div>
+            <div>${escapeHtml(t("penny.market"))}: ${p.marketDemand.toFixed(2)}x • ${escapeHtml(t("penny.rarity"))} ${p.rarityMod.toFixed(1)}x</div>
+            <div style="margin-top:0.5rem;font-family:'Press Start 2P';font-size:0.875rem;">${escapeHtml(t("penny.value"))} ${fmt$(p.value)}</div>
           </div>
         </div>
       </div>`;
@@ -5316,7 +7443,7 @@
         <div class="table-bg collection-screen items-screen">
           <div class="collection-workspace">
             <aside class="collection-sidebar pixel-border" aria-label="Item sections">
-              <div class="collection-sidebar-head items-sidebar-head"><span>PERMANENT</span><b>ITEMS</b></div>
+              <div class="collection-sidebar-head items-sidebar-head"><span id="items-head-kicker"></span><b id="items-head-title"></b></div>
               <nav id="items-tabs" class="collection-side-tabs" aria-label="Item sections"></nav>
             </aside>
             <div id="items-panel" class="collection-panel"></div>
@@ -5333,8 +7460,8 @@
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
     return list.length
-      ? list.map((mark) => `<span class="item-mark ${mark.smudge ? "smudge" : mark.raymond ? "raymond" : ""}">${escapeHtml(mark.name)}</span>`).join("")
-      : `<span class="item-mark clean">CLEAN</span>`;
+      ? list.map((mark) => `<span class="item-mark ${mark.smudge ? "smudge" : mark.raymond ? "raymond" : ""}">${escapeHtml(errorName(mark))}</span>`).join("")
+      : `<span class="item-mark clean">${escapeHtml(t("items.clean"))}</span>`;
   }
 
   function renderItems() {
@@ -5344,10 +7471,12 @@
     G.wallet = normalizeWallet(G.wallet, G.dollars);
     if (selectedDollarId && !G.dollars.some((dollar) => dollar.id === selectedDollarId && !G.wallet.includes(dollar.id))) selectedDollarId = "";
     const el = scr.container.el;
+    el.querySelector("#items-head-kicker").textContent = t("items.headKicker");
+    el.querySelector("#items-head-title").textContent = t("items.headTitle");
     const charmCount = Object.values(G.charms).reduce((sum, count) => sum + count, 0);
     const tabs = [
-      ["wallet", `WALLET (${walletDollarCount()}/${WALLET_SIZE})`],
-      ["charms", `CHARMS (${charmCount})`],
+      ["wallet", `${t("items.wallet")} (${walletDollarCount()}/${WALLET_SIZE})`],
+      ["charms", `${t("items.charms")} (${charmCount})`],
     ];
     el.querySelector("#items-tabs").innerHTML = tabs.map(([key, label]) => `<button data-items-tab="${key}" class="${itemsTab === key ? "active" : ""}" aria-current="${itemsTab === key ? "page" : "false"}">${label}</button>`).join("");
     el.querySelectorAll("[data-items-tab]").forEach((button) => button.addEventListener("click", () => {
@@ -5370,39 +7499,39 @@
     const unlocked = dollars.length > 0;
     const slots = wallet.map((id, index) => {
       const dollar = id && byId[id];
-      if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>SLOT ${index + 1}</span><b>${selectedDollarId ? "PLACE HERE" : "EMPTY"}</b><small>${selectedDollarId ? "Click to equip selected Dollar" : "Win a Dollar from the Gumball Machine"}</small></button>`;
-      const def = DOLLAR_DEFS[dollar.type];
+      if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>${escapeHtml(t("items.slot", { n: index + 1 }))}</span><b>${escapeHtml(selectedDollarId ? t("items.placeHere") : t("items.empty"))}</b><small>${escapeHtml(selectedDollarId ? t("items.clickToEquip") : t("items.winFromGumball"))}</small></button>`;
       return `<button class="wallet-slot filled" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
-        <span>SLOT ${index + 1} · ACTIVE</span><b>${escapeHtml(def.name)}</b><div class="wallet-bill">$1</div><small>${escapeHtml(def.desc)}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${selectedDollarId ? "Click to replace" : "Click to remove"}</em>
+        <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
       </button>`;
     }).join("");
     const inventory = dollars.map((dollar) => {
-      const def = DOLLAR_DEFS[dollar.type];
       const slot = wallet.indexOf(dollar.id);
       const selected = selectedDollarId === dollar.id;
+      const badge = slot >= 0 ? t("items.activeSlot", { n: slot + 1 }) : selected ? t("items.selectASlot") : t("items.inventory");
+      const hint = slot >= 0 ? t("items.clickToUnequip") : selected ? t("items.clickAWalletSlot") : t("items.clickToPlace");
       return `<button class="dollar-inventory-card ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
-        <span>${slot >= 0 ? `ACTIVE · SLOT ${slot + 1}` : selected ? "SELECT A SLOT" : "INVENTORY"}</span>
-        <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(def.name)}</b></div>
-        <q>${escapeHtml(def.quote)}</q><p>${escapeHtml(def.desc)}</p>
+        <span>${escapeHtml(badge)}</span>
+        <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(dollarName(dollar.type))}</b></div>
+        <q>${escapeHtml(dollarQuote(dollar.type))}</q><p>${escapeHtml(dollarDesc(dollar.type))}</p>
         <div class="item-marks">${itemMarkBadges(dollar.marks)}</div>
-        <small>Raymond value: $0.00 · ${slot >= 0 ? "click to unequip" : selected ? "click a wallet slot" : "click to place"}</small>
+        <small>${escapeHtml(t("items.raymondValue"))} · ${escapeHtml(hint)}</small>
       </button>`;
     }).join("");
     const smudgeBoost = hasWalletDollar("smudgeDollar") ? Math.max(0, Number(G.weekStats.smudges) || 0) : 0;
     root.innerHTML = `
       <section class="wallet-panel pixel-border">
-        <header><div><span>SIX ACTIVE SLOTS</span><h2>DOLLAR WALLET</h2><p>Dollars are worthless to Raymond, but their effects are active while placed here. Click or drag to edit the grid.</p></div><strong>${wallet.filter(Boolean).length}/${WALLET_SIZE}</strong></header>
+        <header><div><span>${escapeHtml(t("items.sixSlots"))}</span><h2>${escapeHtml(t("items.dollarWallet"))}</h2><p>${escapeHtml(t("items.walletBlurb"))}</p></div><strong>${wallet.filter(Boolean).length}/${WALLET_SIZE}</strong></header>
         <div class="wallet-status-row">
-          <span>Next-day value: <b>${Number(G.dollarValueBonus) === 1.5 ? "1.5x ACTIVE" : "1.0x"}</b></span>
-          <span>Smudge copper boost: <b>+${smudgeBoost}%</b></span>
-          <span>Dollar marks: <b>Raymond pays $0</b></span>
+          <span>${escapeHtml(t("items.nextDayValue"))} <b>${Number(G.dollarValueBonus) === 1.5 ? escapeHtml(t("items.bonusActive")) : "1.0x"}</b></span>
+          <span>${escapeHtml(t("items.smudgeBoost"))} <b>+${smudgeBoost}%</b></span>
+          <span>${escapeHtml(t("items.dollarMarks"))} <b>${escapeHtml(t("items.raymondPaysZero"))}</b></span>
         </div>
         <div class="wallet-grid ${unlocked ? "" : "locked"}">${slots}</div>
-        ${unlocked ? "" : `<div class="wallet-locked-note">The wallet becomes editable after your first Dollar drops from Raymond's Gumball Machine.</div>`}
+        ${unlocked ? "" : `<div class="wallet-locked-note">${escapeHtml(t("items.walletLocked"))}</div>`}
       </section>
       <section class="dollar-inventory pixel-border" data-wallet-inventory-drop>
-        <header><div><span>OWNED DOLLARS</span><h2>WALLET INVENTORY</h2></div><strong>${dollars.length}</strong></header>
-        <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">No Dollars yet. Each Gumball roll has a 20% base chance.</div>`}</div>
+        <header><div><span>${escapeHtml(t("items.ownedDollars"))}</span><h2>${escapeHtml(t("items.walletInventory"))}</h2></div><strong>${dollars.length}</strong></header>
+        <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">${escapeHtml(t("items.noDollars"))}</div>`}</div>
       </section>`;
 
     const finishEdit = () => { selectedDollarId = ""; play("pop"); scheduleSave(); renderItems(); renderTopbar(); };
@@ -5451,13 +7580,14 @@
       const count = Math.max(0, Number(G.charms[key]) || 0);
       const owned = count > 0;
       const live = key === "energyCharm"
-        ? `${energyCharmCarryover()} energy would carry tonight`
-        : owned ? "5% Smudge Mark chance is live on every penny" : "Smudge cannot roll from this charm yet";
+        ? t("charm.energyLive", { energy: energyCharmCarryover() })
+        : owned ? t("charm.smudgeLive") : t("charm.smudgeDormant");
+      const badge = owned ? `${t("charm.owned")}${count > 1 ? ` ×${count}` : ""}` : t("charm.notFound");
       return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
-        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${owned ? `OWNED${count > 1 ? ` ×${count}` : ""}` : "NOT FOUND"}</span><h2>${escapeHtml(def.name)}</h2><p>${escapeHtml(def.desc)}</p><small>${escapeHtml(live)}</small></div>
+        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${escapeHtml(badge)}</span><h2>${escapeHtml(charmName(key))}</h2><p>${escapeHtml(charmDesc(key))}</p><small>${escapeHtml(live)}</small></div>
       </article>`;
     }).join("");
-    root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>GUMBALL ITEMS</span><h2>CHARMS</h2><p>Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
+    root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>${escapeHtml(t("charm.gumballItems"))}</span><h2>${escapeHtml(t("items.charms"))}</h2><p>${escapeHtml(t("charm.blurb"))}</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
   }
 
   function renderAlbumsInto(root) {
@@ -5606,6 +7736,7 @@
   }
 
   // ---- SHOP screen ----
+  // Second element is the i18n key stem; the contract test still pins the ids.
   const SHOP_TABS = [
     ["upgrades", "TOOLS"],
     ["supplies", "SUPPLIES"],
@@ -5614,6 +7745,7 @@
     ["comfort", "COMFORT"],
     ["market", "MARKET"],
   ];
+  const shopTabLabel = (key) => t(`shop.tab.${key}`);
   let shopTab = "upgrades";
   function goToSupplyUpgrade(key) {
     const targetKey = SUPPLY_UPGRADE_DEFS[key] ? key : "koontzCups";
@@ -5643,7 +7775,8 @@
   });
 
   function gumballOutcomeTitle(outcome) {
-    return ({ item: "CHARM DROP", bundle: "FREE PACK BUNDLE", dollar: "DOLLAR DROP", nothing: "EMPTY DROP" })[outcome] || "EMPTY DROP";
+    const key = ["item", "bundle", "dollar", "nothing"].includes(outcome) ? outcome : "nothing";
+    return t(`gumball.title.${key}`);
   }
 
   function gumballOutcomeVisual(outcome, compact = false) {
@@ -5655,10 +7788,10 @@
   }
 
   function gumballOutcomeHint(outcome) {
-    if (outcome === "dollar") return "Placed in the first open wallet slot.";
-    if (outcome === "bundle") return `${GUMBALL_PACK_BUNDLE_SIZE} unlocked cash packs added to your counter.`;
-    if (outcome === "item") return "Charm effects are active as soon as you own it.";
-    return "The machine kept the mastery points.";
+    if (outcome === "dollar") return t("gumball.hint.dollar");
+    if (outcome === "bundle") return t("gumball.hint.bundle", { n: GUMBALL_PACK_BUNDLE_SIZE });
+    if (outcome === "item") return t("gumball.hint.item");
+    return t("gumball.hint.nothing");
   }
 
   function renderShop() {
@@ -5671,8 +7804,8 @@
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
           ${pixelIcon(def.icon, 2.25, "flex-shrink:0;")}
           <div style="flex:1;">
-            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${def.name} [lvl ${lvl}]</div>
-            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${def.desc}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t(`tool.${key}.name`))} [${escapeHtml(t("shop.lvl"))} ${lvl}]</div>
+            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${escapeHtml(t(`tool.${key}.desc`))}</div>
           </div>
           <button data-upg="${key}" ${G.cash < cost ? "disabled" : ""} style="min-width:6rem;background:var(--mint);color:#1a0f08;">${fmt$(cost)}</button>
         </div>`;
@@ -5690,36 +7823,36 @@
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
         <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon("printer", "spr-lg")}</div>
         <div style="flex:1;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Penny Printers ×${printerCount}</div>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${printerCount > 0 ? `${printerPenniesPerDay()} pennies/day` : "Buy your first printer."} · Raymond pays ${PRINTER_PENNY_VALUE}¢ each.</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t("shop.pennyPrinters", { n: printerCount }))}</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${escapeHtml(printerCount > 0 ? t("shop.penniesPerDay", { n: printerPenniesPerDay() }) : t("shop.buyFirstPrinter"))} · ${escapeHtml(t("shop.raymondPaysEach", { cents: PRINTER_PENNY_VALUE }))}</div>
         </div>
-        <button id="shop-printer" ${buyDisabled ? "disabled" : ""} style="min-width:7rem;background:#8d5a2b;color:white;">${printerLocked ? "WEEK 2" : `BUY ${fmt$(nextPrinterCost)}`}</button>
+        <button id="shop-printer" ${buyDisabled ? "disabled" : ""} style="min-width:7rem;background:#8d5a2b;color:white;">${escapeHtml(printerLocked ? t("shop.week2") : t("shop.buyFor", { price: fmt$(nextPrinterCost) }))}</button>
       </div>
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
         <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon("pipe", "spr-lg")}</div>
         <div style="flex:1;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Printer Tuning [lvl ${printerTune}]</div>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${perPrinter} pennies per printer per night. Next level: ${perPrinterNext}.${printerCount <= 0 ? " Buy a printer first." : ""}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t("shop.printerTuning"))} [${escapeHtml(t("shop.lvl"))} ${printerTune}]</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${escapeHtml(t("shop.tuningDesc", { per: perPrinter, next: perPrinterNext }))}${printerCount <= 0 ? escapeHtml(" " + t("shop.buyPrinterFirst")) : ""}</div>
         </div>
-        <button id="shop-printer-tune" ${tuneDisabled ? "disabled" : ""} style="min-width:7rem;background:#5a3a7a;color:white;">${printerLocked ? "WEEK 2" : `TUNE ${fmt$(nextTuneCost)}`}</button>
+        <button id="shop-printer-tune" ${tuneDisabled ? "disabled" : ""} style="min-width:7rem;background:#5a3a7a;color:white;">${escapeHtml(printerLocked ? t("shop.week2") : t("shop.tuneFor", { price: fmt$(nextTuneCost) }))}</button>
       </div>`;
     const beddingRows = BEDDING_UPGRADES.map((item) => {
       const owned = G.beddingLevel >= item.level;
       const locked = G.week < item.unlockWeek;
       const disabled = owned || locked || G.cash < item.cost;
-      const label = owned ? "OWNED" : locked ? `WEEK ${item.unlockWeek}` : fmt$(item.cost);
+      const label = owned ? t("shop.owned") : locked ? t("shop.week", { n: item.unlockWeek }) : fmt$(item.cost);
       return `
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
           <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon(item.level === 1 ? "bed" : "house", "spr-lg")}</div>
           <div style="flex:1;">
-            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${item.name}</div>
-            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${item.desc}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t(`bedding.${item.level}.name`))}</div>
+            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${t(`bedding.${item.level}.desc`, { energy: `${item.energyMax}${icon("energy")}` })}</div>
           </div>
-          <button data-bedding="${item.level}" ${disabled ? "disabled" : ""} style="min-width:6rem;background:${owned ? "#555" : "var(--mint)"};color:#1a0f08;">${label}</button>
+          <button data-bedding="${item.level}" ${disabled ? "disabled" : ""} style="min-width:6rem;background:${owned ? "#555" : "var(--mint)"};color:#1a0f08;">${escapeHtml(label)}</button>
         </div>`;
     }).join("");
-    const tabNav = SHOP_TABS.map(([key, label]) => `
-      <button data-shop-tab="${key}" class="${shopTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${shopTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
+    const tabNav = SHOP_TABS.map(([key]) => `
+      <button data-shop-tab="${key}" class="${shopTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${shopTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${escapeHtml(shopTabLabel(key))}</button>
     `).join("");
     const cupLimit = dailyCupLimit();
     const cupUsed = normalizeSupplyUses(G.supplyUses).cups;
@@ -5732,29 +7865,29 @@
     const glizzyUsed = normalizeSupplyUses(G.supplyUses).glizzies;
     const glizzyLimit = dailyGlizzyLimit();
     const glizzyButton = glizzyUnlocked
-      ? `<button id="shop-glizzy" ${G.cash < glizzyCost() || glizzyUsed >= glizzyLimit ? "disabled" : ""} style="background:#ffb347;color:#1a0f08;">GRIZLY GLIZZY — ${fmt$(glizzyCost())} · +${glizzyEnergy()}${icon("energy")} today · ${glizzyLimit - glizzyUsed}/${glizzyLimit} left</button>`
-      : `<button data-go-run-supplies="grizlyGrill" class="shop-unlock-pulse">${icon("drink")} Unlock Grizly Glizzes Grill</button>`;
+      ? `<button id="shop-glizzy" ${G.cash < glizzyCost() || glizzyUsed >= glizzyLimit ? "disabled" : ""} style="background:#ffb347;color:#1a0f08;">${escapeHtml(t("shop.glizzy"))} — ${fmt$(glizzyCost())} · +${glizzyEnergy()}${icon("energy")} ${escapeHtml(t("shop.today"))} · ${escapeHtml(t("shop.left", { have: glizzyLimit - glizzyUsed, max: glizzyLimit }))}</button>`
+      : `<button data-go-run-supplies="grizlyGrill" class="shop-unlock-pulse">${icon("drink")} ${escapeHtml(t("shop.unlockGrill"))}</button>`;
     const shopSupplyRows = Object.keys(SUPPLY_UPGRADE_DEFS).map((key) => {
       const def = SUPPLY_UPGRADE_DEFS[key];
       const level = supplyUpgradeLevel(key);
       const owned = def.max && level >= def.max;
       const unlocked = supplyUpgradeUnlocked(key);
       const cost = supplyUpgradeCost(key);
-      const lockedText = `Requires ${treeRequirementText(def, SUPPLY_UPGRADE_DEFS, "this branch")}`;
+      const lockedText = t("shop.requires", { req: treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("shop.thisBranch")) });
       const action = !unlocked
-        ? `<button data-go-run-supplies="${key}" class="shop-unlock-pulse">UNLOCK</button>`
-        : `<button data-shop-supply-upgrade="${key}" ${owned || G.cash < cost ? "disabled" : ""}>${owned ? "OWNED" : fmt$(cost)}</button>`;
-      return `<article class="shop-supply-card ${unlocked ? "" : "locked"}"><span>${escapeHtml(def.tag)}</span><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? def.desc : lockedText)}</p></div>${action}</article>`;
+        ? `<button data-go-run-supplies="${key}" class="shop-unlock-pulse">${escapeHtml(t("shop.unlock"))}</button>`
+        : `<button data-shop-supply-upgrade="${key}" ${owned || G.cash < cost ? "disabled" : ""}>${escapeHtml(owned ? t("shop.owned") : fmt$(cost))}</button>`;
+      return `<article class="shop-supply-card ${unlocked ? "" : "locked"}"><span>${escapeHtml(t(`supply.${key}.tag`))}</span><div><b>${escapeHtml(t(`supply.${key}.name`))}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? t(`supply.${key}.desc`) : lockedText)}</p></div>${action}</article>`;
     }).join("");
     const suppliesPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("pack")} Bank rolls live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Cups today: <b>${cupUsed}/${cupLimit}</b>${supplyUpgradeLevel("koontzCups") || supplyUpgradeLevel("chenCup") ? ` · drink energy ×${cupEnergyMult().toFixed(2)}` : ` · start with <button data-go-run-supplies="koontzCups" class="shop-inline-unlock">KOONTZ CUPS</button>`}</div>
-        <button id="shop-half-drink" ${G.cash < halfCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — ${fmt$(halfCost)} · +${halfEnergy}${icon("energy")} today</button>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("pack")} ${t("shop.rollsOnCounter")}</div>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} ${escapeHtml(t("shop.cupsToday"))} <b>${cupUsed}/${cupLimit}</b>${supplyUpgradeLevel("koontzCups") || supplyUpgradeLevel("chenCup") ? ` · ${escapeHtml(t("shop.drinkEnergy", { mult: cupEnergyMult().toFixed(2) }))}` : ` · ${escapeHtml(t("shop.startWith"))} <button data-go-run-supplies="koontzCups" class="shop-inline-unlock">${escapeHtml(t("supply.koontzCups.name"))}</button>`}</div>
+        <button id="shop-half-drink" ${G.cash < halfCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">${escapeHtml(t("shop.halfDrink"))} — ${fmt$(halfCost)} · +${halfEnergy}${icon("energy")} ${escapeHtml(t("shop.today"))}</button>
         ${fullDrinkAvailable()
-          ? `<button id="shop-full-drink" ${G.cash < fullCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — ${fmt$(fullCost)} · +${fullEnergy}${icon("energy")}</button>`
-          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Full energy drink unlocks <b>Day 3</b></div>`}
-        ${cupCapped ? `<button data-go-run-supplies="refillBottoms" class="shop-unlock-pulse">Daily cup cap hit — unlock refill upgrades</button>` : ``}
+          ? `<button id="shop-full-drink" ${G.cash < fullCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">${escapeHtml(t("shop.fullDrink"))} — ${fmt$(fullCost)} · +${fullEnergy}${icon("energy")}</button>`
+          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} ${t("shop.fullDrinkUnlocks")}</div>`}
+        ${cupCapped ? `<button data-go-run-supplies="refillBottoms" class="shop-unlock-pulse">${escapeHtml(t("shop.cupCapHit"))}</button>` : ``}
         ${glizzyButton}
         <div class="shop-supply-grid">${shopSupplyRows}</div>
       </div>`;
@@ -5764,18 +7897,18 @@
     const redPackDisabled = packBuyingLocked() || !redPackAvailable() || (redPackCurrency === "red" ? G.redPennies < redPackBuyCost : G.cash < redPackBuyCost);
     const redPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? "PACK BUYING LOCKED — NEVER WORK AGAIN" : `RED PACK — ${redPackBuyLabel} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}`}</button>
+        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? escapeHtml(t("shop.packBuyingLocked")) : `${escapeHtml(t("pack.red.name"))} — ${redPackBuyLabel} · ${escapeHtml(redPackLimitLabel())}${redPackAvailable() ? "" : ` · ${escapeHtml(redPackCooldownLabel())}`}`}</button>
         ${G.redPackDaily
-          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} Daily Red Pack access owned.</div>`
-          : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">DAILY RED PACK ACCESS — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
-             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">DAILY RED PACK ACCESS — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`}
-        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — ${icon("redpenny2")} ${RED_RECHARGE_COST} · energy back to ${currentEnergyMax()}${icon("energy")}</button>
-        ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
-        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — ${icon("redpenny2")} ${bailOutCost()} · Raymond forgives half</button>` : ``}
+          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} ${escapeHtml(t("shop.dailyRedOwned"))}</div>`
+          : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("shop.dailyRedAccess"))} — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
+             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">${escapeHtml(t("shop.dailyRedAccess"))} — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`}
+        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">${escapeHtml(t("shop.fullRecharge"))} — ${icon("redpenny2")} ${RED_RECHARGE_COST} · ${escapeHtml(t("shop.energyBackTo"))} ${currentEnergyMax()}${icon("energy")}</button>
+        ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("debt.payWithCash", { amount: fmt$(Math.min(G.cash, G.debt)) }))}</button>` : ``}
+        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">${escapeHtml(t("shop.clearDebt", { amount: fmt$(G.debt) }))} — ${icon("redpenny2")} ${bailOutCost()} · ${escapeHtml(t("shop.forgivesHalf"))}</button>` : ``}
       </div>`;
     const comfortPanel = `
       <div style="display:grid;gap:0.625rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} Max energy: <b>${currentEnergyMax()}${icon("energy")}</b></div>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} ${escapeHtml(t("shop.maxEnergy"))} <b>${currentEnergyMax()}${icon("energy")}</b></div>
         ${beddingRows}
       </div>`;
     const gumball = gumballOdds();
@@ -5785,24 +7918,24 @@
       <section class="gumball-panel">
         <div class="gumball-machine pixel-border" aria-label="Raymond's mastery point gumball machine">
           <div class="gumball-globe"><i></i><i></i><i></i><i></i><i></i><i></i><span>MP</span></div>
-          <div class="gumball-base"><b>RAYMOND'S</b><span>ITEM MACHINE</span><div class="gumball-knob">↻</div><small>5 MP</small></div>
+          <div class="gumball-base"><b>${escapeHtml(t("gumball.raymonds"))}</b><span>${escapeHtml(t("gumball.itemMachine"))}</span><div class="gumball-knob">↻</div><small>5 MP</small></div>
         </div>
         <div class="gumball-copy">
-          <div class="gumball-head"><div><span>SHOP ROLL</span><h2>GUMBALL MACHINE</h2></div><strong>${G.packMasteryPoints} MP</strong></div>
-          <p>Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${GUMBALL_PACK_BUNDLE_SIZE} unlocked cash packs.</p>
+          <div class="gumball-head"><div><span>${escapeHtml(t("gumball.shopRoll"))}</span><h2>${escapeHtml(t("gumball.machine"))}</h2></div><strong>${G.packMasteryPoints} MP</strong></div>
+          <p>${escapeHtml(t("gumball.blurb", { n: GUMBALL_PACK_BUNDLE_SIZE }))}</p>
           <div class="gumball-odds">
-            <div><b>${Math.round(gumball.item * 100)}%</b><span>CHARM ITEM</span></div>
-            <div><b>${Math.round(gumball.bundle * 100)}%</b><span>FREE PACK BUNDLE</span></div>
-            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>DOLLAR</span></div>
-            <div><b>${Math.round(gumball.nothing * 100)}%</b><span>NOTHING</span></div>
+            <div><b>${Math.round(gumball.item * 100)}%</b><span>${escapeHtml(t("gumball.charmItem"))}</span></div>
+            <div><b>${Math.round(gumball.bundle * 100)}%</b><span>${escapeHtml(t("gumball.title.bundle"))}</span></div>
+            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}</span></div>
+            <div><b>${Math.round(gumball.nothing * 100)}%</b><span>${escapeHtml(t("gumball.nothing"))}</span></div>
           </div>
-          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>ROLL THE MACHINE · ${GUMBALL_COST_MP} MP</button>
+          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
           ${gumballLastResult ? `<article class="gumball-result ${gumballLastResult.outcome}" aria-live="polite">
             <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult.outcome)}</div>
-            <div><span>LAST DROP · ${gumballOutcomeTitle(gumballLastResult.outcome)}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${gumballOutcomeHint(gumballLastResult.outcome)}</small></div>
+            <div><span>${escapeHtml(t("gumball.lastDrop"))} · ${escapeHtml(gumballOutcomeTitle(gumballLastResult.outcome))}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${escapeHtml(gumballOutcomeHint(gumballLastResult.outcome))}</small></div>
           </article>` : ""}
         </div>
-        <div class="gumball-ledger pixel-border"><span>RECENT DROPS · ${G.gumballRolls} TOTAL</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${gumballOutcomeTitle(entry.outcome)}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>No rolls yet.</p>`}</div>
+        <div class="gumball-ledger pixel-border"><span>${escapeHtml(t("gumball.recentDrops", { n: G.gumballRolls }))}</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${escapeHtml(gumballOutcomeTitle(entry.outcome))}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>${escapeHtml(t("gumball.noRolls"))}</p>`}</div>
       </section>`;
     const marketPanel = marketPanelHtml("shop");
     const panelByTab = {
@@ -5813,17 +7946,17 @@
       comfort: comfortPanel,
       market: marketPanel,
     };
-    const activeLabel = (SHOP_TABS.find(([key]) => key === shopTab) || SHOP_TABS[0])[1];
+    const activeLabel = shopTabLabel((SHOP_TABS.find(([key]) => key === shopTab) || SHOP_TABS[0])[0]);
     body.innerHTML = `
       <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
         <div class="paper-bg pixel-border" style="padding:0.75rem;">
           <div style="text-align:center;">${pixelIcon("raymond", 3.5)}</div>
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin-bottom:0.625rem;">RAYMOND'S DEALS</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin-bottom:0.625rem;">${escapeHtml(t("shop.deals"))}</div>
           <div style="display:grid;gap:0.375rem;">${tabNav}</div>
         </div>
         <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${activeLabel}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${escapeHtml(activeLabel)}</div>
             <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;font-style:italic;">"${G.quote}"</div>
           </div>
           <div style="margin-top:0.875rem;">${panelByTab[shopTab] || panelByTab.supplies}</div>
@@ -5999,16 +8132,16 @@
         const pack = PACKS[key];
         const selected = worker.packKey === key;
         return `
-          <button class="crew-pack-tile ${selected ? "selected" : ""}" data-worker-pack-pick="${worker.id}" data-pack="${key}" title="${pack.desc}">
+          <button class="crew-pack-tile ${selected ? "selected" : ""}" data-worker-pack-pick="${worker.id}" data-pack="${key}" title="${escapeHtml(packDesc(key))}">
             ${packMiniIcon(key)}
             <span class="crew-pack-copy">
-              <b>${pack.name}</b>
+              <b>${escapeHtml(packName(key))}</b>
               <small>${fmt$(packCost(key))} · ${pack.energy}${icon("energy")}</small>
             </span>
           </button>`;
       }).join("");
-      const specOptions = [`<option value="">Pick at 50 XP</option>`].concat(Object.entries(WORKER_SPECS).map(([key, spec]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${spec.name} · ${spec.desc}</option>`)).join("");
-      const status = !worker.enabled ? "PAUSED" : canWork ? "READY" : worker.budget < cost ? "NEEDS BUDGET" : "NEEDS ENERGY";
+      const specOptions = [`<option value="">${escapeHtml(t("crew.pickAt50"))}</option>`].concat(Object.entries(WORKER_SPECS).map(([key]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${escapeHtml(t(`spec.${key}.name`))} · ${escapeHtml(t(`spec.${key}.desc`))}</option>`)).join("");
+      const status = !worker.enabled ? t("crew.paused") : canWork ? t("crew.ready") : worker.budget < cost ? t("crew.needsBudget") : t("crew.needsEnergy");
       const statusBg = !worker.enabled ? "#5a2a0f" : canWork ? "var(--mint)" : "#ffb000";
       const spriteFrame = (worker.id + G.day) % 3;
       return `
@@ -6021,23 +8154,23 @@
             <div class="crew-worker-info">
               <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                 <div style="font-family:'Press Start 2P';font-size:0.6875rem;">${escapeHtml(worker.name)}</div>
-                <span style="font-family:'Press Start 2P';font-size:0.5rem;background:${statusBg};color:#1a0f08;padding:0.25rem 0.375rem;border:0.125rem solid #000;">${status}</span>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;background:${statusBg};color:#1a0f08;padding:0.25rem 0.375rem;border:0.125rem solid #000;">${escapeHtml(status)}</span>
               </div>
-              <div style="font-family:'VT323';font-size:1rem;opacity:.82;margin-top:0.25rem;">${worker.specialization ? WORKER_SPECS[worker.specialization].name : "No specialty"} · ${worker.packsOpened} packs · ${worker.opened} pennies · ${fmt$(worker.earned)} earned</div>
+              <div style="font-family:'VT323';font-size:1rem;opacity:.82;margin-top:0.25rem;">${escapeHtml(worker.specialization ? t(`spec.${worker.specialization}.name`) : t("crew.noSpecialty"))} · ${escapeHtml(t("crew.metaLine", { packs: worker.packsOpened, pennies: worker.opened, earned: fmt$(worker.earned) }))}</div>
             </div>
             <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
-              <button class="crew-action-btn ${worker.enabled ? "good" : "dark"}" data-worker-toggle="${worker.id}">${worker.enabled ? "ON" : "OFF"}</button>
-              <button class="crew-action-btn" data-worker-rename="${worker.id}">NAME</button>
+              <button class="crew-action-btn ${worker.enabled ? "good" : "dark"}" data-worker-toggle="${worker.id}">${escapeHtml(worker.enabled ? t("crew.on") : t("crew.off"))}</button>
+              <button class="crew-action-btn" data-worker-rename="${worker.id}">${escapeHtml(t("crew.name"))}</button>
             </div>
           </div>
           <div class="crew-worker-grid">
             <div class="crew-panel-block assignment">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">ASSIGNMENT</div>
+              <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.assignment"))}</div>
               <div class="crew-pack-dropdown">
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
                   ${packMiniIcon(worker.packKey)}
                   <span class="crew-pack-copy">
-                    <b>${selectedPack.name}</b>
+                    <b>${escapeHtml(packName(worker.packKey))}</b>
                     <small>${fmt$(cost)} · ${selectedPack.energy}${icon("energy")}</small>
                   </span>
                   <span class="crew-pack-arrow">${openWorkerPackMenu === worker.id ? "▲" : "▼"}</span>
@@ -6047,17 +8180,17 @@
               <select data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"} style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${specOptions}</select>
             </div>
             <div class="crew-panel-block">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">BUDGET</div>
+              <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.budget"))}</div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${fmt$(worker.budget)}</div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Next pack: ${fmt$(cost)}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.nextPack", { cost: fmt$(cost) }))}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
-                <span style="font-family:'Press Start 2P';font-size:0.5rem;">ENERGY</span>
+                <span style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.energy"))}</span>
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${workerMaxEnergy()}${icon("energy")}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < pk.energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">Needs ${pk.energy}${icon("energy")}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${pk.energy}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -6065,69 +8198,69 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.xp || 0}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${xpPct}%;background:${worker.xp >= 50 ? "var(--mint)" : "var(--accent)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${worker.specialization ? "Specialized" : worker.xp >= 50 ? "Ready to specialize" : `${50 - (worker.xp || 0)} XP to specialty`}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(worker.specialization ? t("crew.specialized") : worker.xp >= 50 ? t("crew.readyToSpec") : t("crew.xpToSpec", { xp: 50 - (worker.xp || 0) }))}</div>
             </div>
           </div>
           <div class="crew-budget-row">
-            <span style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.75;margin-right:0.25rem;">BUDGET</span>
+            <span style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.75;margin-right:0.25rem;">${escapeHtml(t("crew.budget"))}</span>
             <button class="crew-action-btn" data-worker-fund="${worker.id}" data-amount="50" ${G.cash < 50 ? "disabled" : ""}>+50¢</button>
             <button class="crew-action-btn" data-worker-fund="${worker.id}" data-amount="500" ${G.cash < 500 ? "disabled" : ""}>+$5</button>
-            <button class="crew-action-btn warn" data-worker-reclaim="${worker.id}" ${worker.budget <= 0 ? "disabled" : ""}>RECLAIM</button>
-            <button class="crew-action-btn" data-worker-drink="${worker.id}" ${worker.budget < WORKER_DRINK_COST || worker.energy >= workerMaxEnergy() ? "disabled" : ""}>DRINK ${fmt$(WORKER_DRINK_COST)}</button>
+            <button class="crew-action-btn warn" data-worker-reclaim="${worker.id}" ${worker.budget <= 0 ? "disabled" : ""}>${escapeHtml(t("crew.reclaim"))}</button>
+            <button class="crew-action-btn" data-worker-drink="${worker.id}" ${worker.budget < WORKER_DRINK_COST || worker.energy >= workerMaxEnergy() ? "disabled" : ""}>${escapeHtml(t("crew.drink"))} ${fmt$(WORKER_DRINK_COST)}</button>
           </div>
         </div>`;
     }).join("");
     const crewNav = [
-      ["workers", "WORKERS"],
-      ["factories", factoryUnlocked() ? "FACTORIES" : "FACTORIES LOCKED"],
-      ["mines", mineUnlocked() ? "MINES" : "MINES LOCKED"],
-    ].map(([key, label]) => `<button class="crew-side-btn ${crewTab === key ? "active" : ""}" data-crew-tab="${key}">${label}</button>`).join("");
+      ["workers", t("crew.workers")],
+      ["factories", factoryUnlocked() ? t("crew.factories") : t("crew.factoriesLocked")],
+      ["mines", mineUnlocked() ? t("crew.mines") : t("crew.minesLocked")],
+    ].map(([key, label]) => `<button class="crew-side-btn ${crewTab === key ? "active" : ""}" data-crew-tab="${key}">${escapeHtml(label)}</button>`).join("");
     const factoriesPanel = `
       <div class="paper-bg pixel-border crew-scale-panel">
-        <div class="crew-scale-title">COPPER FACTORIES</div>
-        <div class="crew-scale-copy">${factoryUnlocked() ? "Factories turn Raymond's operation into an industrial pipeline. They pay cash every night before crew opens packs." : `Unlocks after ${fmt$(FACTORY_UNLOCK_EARNED)} lifetime earned.`}</div>
+        <div class="crew-scale-title">${escapeHtml(t("crew.copperFactories"))}</div>
+        <div class="crew-scale-copy">${escapeHtml(factoryUnlocked() ? t("crew.factoryBlurb") : t("crew.factoryLocked", { amount: fmt$(FACTORY_UNLOCK_EARNED) }))}</div>
         <div class="crew-scale-stats">
-          <div class="crew-panel-block"><b>OWNED</b><span>${G.factories}</span></div>
-          <div class="crew-panel-block"><b>UPGRADE</b><span>Lvl ${G.factoryLevel}</span></div>
-          <div class="crew-panel-block"><b>DAILY</b><span>${fmt$(factoryDailyIncome())}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.owned"))}</b><span>${G.factories}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.upgrade"))}</b><span>${escapeHtml(t("crew.lvl"))} ${G.factoryLevel}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.daily"))}</b><span>${fmt$(factoryDailyIncome())}</span></div>
         </div>
         <div class="crew-scale-actions">
-          <button class="crew-action-btn big" data-buy-factory ${!factoryUnlocked() || G.cash < factoryCost() ? "disabled" : ""}>BUY FACTORY ${fmt$(factoryCost())}</button>
-          <button class="crew-action-btn big" data-upgrade-factory ${G.factories <= 0 || G.cash < factoryUpgradeCost() ? "disabled" : ""}>UPGRADE ${fmt$(factoryUpgradeCost())}</button>
+          <button class="crew-action-btn big" data-buy-factory ${!factoryUnlocked() || G.cash < factoryCost() ? "disabled" : ""}>${escapeHtml(t("crew.buyFactory"))} ${fmt$(factoryCost())}</button>
+          <button class="crew-action-btn big" data-upgrade-factory ${G.factories <= 0 || G.cash < factoryUpgradeCost() ? "disabled" : ""}>${escapeHtml(t("crew.upgrade"))} ${fmt$(factoryUpgradeCost())}</button>
         </div>
       </div>`;
     const minesPanel = `
       <div class="paper-bg pixel-border crew-scale-panel">
-        <div class="crew-scale-title">COPPER MINES</div>
-        <div class="crew-scale-copy">${mineUnlocked() ? "Mines produce pipes every night. Pipes hire workers, open mines, and feed the late-game operation." : "Unlocks after your first factory."}</div>
+        <div class="crew-scale-title">${escapeHtml(t("crew.copperMines"))}</div>
+        <div class="crew-scale-copy">${escapeHtml(mineUnlocked() ? t("crew.mineBlurb") : t("crew.mineLocked"))}</div>
         <div class="crew-scale-stats">
-          <div class="crew-panel-block"><b>OPEN</b><span>${G.mines}</span></div>
-          <div class="crew-panel-block"><b>UPGRADE</b><span>Lvl ${G.mineLevel}</span></div>
-          <div class="crew-panel-block"><b>DAILY</b><span>${icon("pipe")} ${mineDailyPipes()}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.open"))}</b><span>${G.mines}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.upgrade"))}</b><span>${escapeHtml(t("crew.lvl"))} ${G.mineLevel}</span></div>
+          <div class="crew-panel-block"><b>${escapeHtml(t("crew.daily"))}</b><span>${icon("pipe")} ${mineDailyPipes()}</span></div>
         </div>
         <div class="crew-scale-actions">
-          <button class="crew-action-btn big" data-buy-mine ${!mineUnlocked() || G.pipes < mineCost() ? "disabled" : ""}>OPEN MINE ${icon("pipe")} ${mineCost()}</button>
-          <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>UPGRADE ${icon("pipe")} ${mineUpgradeCost()}</button>
+          <button class="crew-action-btn big" data-buy-mine ${!mineUnlocked() || G.pipes < mineCost() ? "disabled" : ""}>${escapeHtml(t("crew.openMine"))} ${icon("pipe")} ${mineCost()}</button>
+          <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>${escapeHtml(t("crew.upgrade"))} ${icon("pipe")} ${mineUpgradeCost()}</button>
         </div>
       </div>`;
     const activePanel = crewTab === "factories" ? factoriesPanel : crewTab === "mines" ? minesPanel : `
       <div style="display:grid;gap:0.75rem;">
-        ${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No crew yet. Bring Raymond enough pipes and hire your first penny monkey.</div>`}
+        ${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">${escapeHtml(t("crew.noCrew"))}</div>`}
       </div>`;
 
     body.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
-            <div style="font-family:'Press Start 2P';font-size:0.75rem;">PENNY CREW</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">They open assigned packs at day end. Fund budgets now; tired workers recover overnight.</div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(t("crew.pennyCrew"))}</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${escapeHtml(t("crew.crewBlurb"))}</div>
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <div class="chip">${icon("pipe")} ${G.pipes}</div>
-            <div class="chip">READY ${readyCount}/${G.pennyWorkers.length}</div>
-            <div class="chip">BUDGET ${fmt$(totalBudget)}</div>
-            <button class="crew-action-btn" id="crew-explain">RAYMOND EXPLAINS</button>
-            <button class="crew-action-btn big" id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""}>HIRE · ${icon("pipe")} ${WORKER_HIRE_PIPE_COST}</button>
+            <div class="chip">${escapeHtml(t("crew.ready"))} ${readyCount}/${G.pennyWorkers.length}</div>
+            <div class="chip">${escapeHtml(t("crew.budget"))} ${fmt$(totalBudget)}</div>
+            <button class="crew-action-btn" id="crew-explain">${escapeHtml(t("crew.raymondExplains"))}</button>
+            <button class="crew-action-btn big" id="crew-hire" ${G.pipes < WORKER_HIRE_PIPE_COST ? "disabled" : ""}>${escapeHtml(t("crew.hire"))} · ${icon("pipe")} ${WORKER_HIRE_PIPE_COST}</button>
           </div>
         </div>
       </div>
@@ -6267,26 +8400,26 @@
   function renderDebt() {
     const scr = screensCtl.screens.debt; if (!scr || !scr.container) return;
     scr.container.el.querySelector("#debt-body").innerHTML = `
-      <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">RAYMOND'S LEDGER</div>
+      <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">${escapeHtml(t("debt.ledger"))}</div>
       <div style="height:1.125rem;background:#000;border:0.1875rem solid #000;margin-bottom:0.75rem;">
         <div style="height:100%;width:${(G.day / DAYS_PER_WEEK) * 100}%;background:${G.day >= DAYS_PER_WEEK ? "#ff4444" : "var(--mint)"};transition:width 300ms;"></div>
       </div>
       <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;">
-        Week <b>${G.week}</b> — Day <b>${G.day} / ${DAYS_PER_WEEK}</b> • Energy left: <b>${G.energy}/${currentEnergyMax()}${icon("energy")}</b><br>
-        Earned this week: <b>${fmt$(G.weekStats.earned)}</b> (${G.weekStats.opened} pennies, ${G.weekStats.rolls} rolls)<br>
-        Raymond's goal is <b>${fmt$(weeklyRent())}</b> when the week ends.<br>
-        Current cash: <b>${fmt$(G.cash)}</b><br>
-        ${G.debt > 0 ? `<span style="color:#ff6b6b;">Debt owed: ${fmt$(G.debt)} — debt streak ${G.debtWeeks}/2.</span><br>` : ""}
-        Red Pennies: <b style="color:#ff6b6b;">${icon("redpenny2")} ${G.redPennies}</b> — current value boost <b>${redPennyValueMult().toFixed(2)}x</b>, kept through resets.
+        ${escapeHtml(t("debt.weekDay", { week: G.week, day: G.day, days: DAYS_PER_WEEK }))} ${escapeHtml(t("debt.energyLeft"))} <b>${G.energy}/${currentEnergyMax()}${icon("energy")}</b><br>
+        ${escapeHtml(t("debt.earned", { amount: fmt$(G.weekStats.earned), pennies: G.weekStats.opened, rolls: G.weekStats.rolls }))}<br>
+        ${escapeHtml(t("debt.goal", { amount: fmt$(weeklyRent()) }))}<br>
+        ${escapeHtml(t("debt.cash", { amount: fmt$(G.cash) }))}<br>
+        ${G.debt > 0 ? `<span style="color:#ff6b6b;">${escapeHtml(t("debt.owed", { amount: fmt$(G.debt), streak: G.debtWeeks }))}</span><br>` : ""}
+        ${escapeHtml(t("settings.redPennies"))} <b style="color:#ff6b6b;">${icon("redpenny2")} ${G.redPennies}</b> ${escapeHtml(t("debt.redBoost", { mult: redPennyValueMult().toFixed(2) }))}
       </div>
       <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button id="btn-end-day-2" style="background:var(--accent);color:white;">END DAY ${icon("moon")}</button>
-        ${G.debt > 0 ? `<button id="btn-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
-        ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">TRADE ${icon("redpenny2")} ${bailOutCost()} TO CLEAR DEBT</button>` : ``}
-        <button id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
-        <button id="btn-debt-back">BACK TO TABLE</button>
+        <button id="btn-end-day-2" style="background:var(--accent);color:white;">${escapeHtml(t("counter.endDay"))} ${icon("moon")}</button>
+        ${G.debt > 0 ? `<button id="btn-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("debt.payWithCash", { amount: fmt$(Math.min(G.cash, G.debt)) }))}</button>` : ``}
+        ${G.debt > 0 ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">${escapeHtml(t("debt.tradeToClear"))} ${icon("redpenny2")} ${bailOutCost()}</button>` : ``}
+        <button id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
+        <button id="btn-debt-back">${escapeHtml(t("debt.backToTable"))}</button>
       </div>
-      <div style="margin-top:0.875rem;font-family:'VT323';font-size:1rem;opacity:.7;">“Reset means you walk away with the red ones. Everything else stays on my table.” — Raymond</div>`;
+      <div style="margin-top:0.875rem;font-family:'VT323';font-size:1rem;opacity:.7;">${escapeHtml(t("debt.raymondQuote"))}</div>`;
     scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
     scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
     scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
@@ -6323,10 +8456,11 @@
 
   // ---- SETTINGS screen ----
   const SETTINGS_TABS = [
-    ["game", "GAME"],
-    ["sound", "SOUND"],
-    ["visuals", "VISUALS"],
-    ["access", "ACCESSIBILITY"],
+    ["game", "settings.tab.game"],
+    ["sound", "settings.tab.sound"],
+    ["visuals", "settings.tab.visuals"],
+    ["access", "settings.tab.access"],
+    ["language", "settings.tab.language"],
   ];
   let settingsTab = "game";
   screensCtl.registerScreen("settings", {
@@ -6339,18 +8473,10 @@
     show() { renderSettings(); },
   });
 
-  const VISUAL_FILTERS = [
-    ["film", "Film grain + pixel dither", "Default arcade texture with light grain and copper tint."],
-    ["crt", "CRT scanlines", "Classic scanlines with heavier edge darkening."],
-    ["pixel", "Pixel grid", "Visible pixel-grid overlay for a chunkier screen."],
-    ["dither", "Dither only", "Patterned dither without scanline bands."],
-    ["loupe", "Jeweler's Loupe", "Sharp detail, subtle edge darkening, metallic highlights, shallow depth of field."],
-    ["museum", "Museum Display", "Neutral lighting with soft bloom on reflective surfaces."],
-    ["auction", "Auction House", "Rich contrast, warm copper color grading, crisp details."],
-    ["macro", "Macro Photography", "Tiny depth of field, specular highlights, high realism."],
-    ["collector", "Coin Collector", "Slight paper texture, warm tones, very high sharpness, minimal post-processing."],
-    ["off", "Off", "No overlay filter."],
-  ];
+  // Filter ids double as their i18n key stem: filter.<id> / filter.<id>.desc
+  const VISUAL_FILTERS = ["film", "crt", "pixel", "dither", "loupe", "museum", "auction", "macro", "collector", "off"];
+  const filterLabel = (id) => t(`filter.${id}`);
+  const filterDesc = (id) => t(`filter.${id}.desc`);
 
   function settingsToggleRow(id, checked, label, hint) {
     return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
@@ -6362,20 +8488,19 @@
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
-    const visualFilter = G.settings.visualFilter || "film";
-    const currentFilter = VISUAL_FILTERS.find(([value]) => value === visualFilter) || VISUAL_FILTERS[0];
+    const visualFilter = VISUAL_FILTERS.includes(G.settings.visualFilter) ? G.settings.visualFilter : "film";
 
     const gamePanel = `
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
-        Red Pennies: <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> (${redPennyValueMult().toFixed(2)}x penny value, kept through resets)<br>
-        Reset bonus: <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
+        ${escapeHtml(t("settings.redPennies"))} <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> ${escapeHtml(t("settings.redPenniesNote", { mult: redPennyValueMult().toFixed(2) }))}<br>
+        ${escapeHtml(t("settings.resetBonus"))} <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? escapeHtml(t("settings.clearDebtFirst", { amount: fmt$(G.debt) })) : ""}
       </div>
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
-        <button id="set-tutorial">PLAY TUTORIAL ${icon("book")}</button>
+        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
+        <button id="set-tutorial">${escapeHtml(t("settings.playTutorial"))} ${icon("book")}</button>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">RED PERKS</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.redPerks"))}</div>
       <div style="display:grid;gap:0.5rem;">
         ${Object.entries(PRESTIGE_PERKS).map(([key, perk]) => {
           const lvl = prestigeLevel(key);
@@ -6384,69 +8509,86 @@
           return `<div class="pixel-border" style="background:#fff;padding:0.5rem;">
             <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;flex-wrap:wrap;">
               <div style="flex:1;min-width:12rem;">
-                <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${perk.name} [${lvl}/${perk.max}]</div>
-                <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${perk.desc}</div>
+                <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${escapeHtml(t(`perk.${key}.name`))} [${lvl}/${perk.max}]</div>
+                <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t(`perk.${key}.desc`))}</div>
               </div>
-              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? "MAX" : `${icon("redpenny2")} ${cost}`}</button>
+              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? escapeHtml(t("settings.max")) : `${icon("redpenny2")} ${cost}`}</button>
             </div>
           </div>`;
         }).join("")}
       </div>`;
 
     const soundPanel = `
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">VOLUME</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.volume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
         <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
         <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
       </div>
-      ${settingsToggleRow("set-mute", G.settings.muteSfx, "Mute all sound effects", "Silences every click, crack and cash chime.")}
+      ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">SOUND TEST</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.soundTest"))}</div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button data-sound-test="pop">CLICK</button>
-        <button data-sound-test="cash">CASH</button>
-        <button data-sound-test="win">WIN</button>
+        <button data-sound-test="pop">${escapeHtml(t("settings.soundClick"))}</button>
+        <button data-sound-test="cash">${escapeHtml(t("settings.soundCash"))}</button>
+        <button data-sound-test="win">${escapeHtml(t("settings.soundWin"))}</button>
       </div>`;
 
     const visualsPanel = `
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">UI SCALE</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.uiScale"))}</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
         <input id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}" style="flex:1;">
         <span id="set-scale-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VISUAL FILTER</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.visualFilter"))}</div>
       <select id="set-filter" style="width:100%;font-family:'VT323';font-size:1.25rem;padding:0.375rem;background:#fff;color:#1a0f08;border:0.1875rem solid #000;">
-        ${VISUAL_FILTERS.map(([value, label]) => `<option value="${value}" ${visualFilter === value ? "selected" : ""}>${label}</option>`).join("")}
+        ${VISUAL_FILTERS.map((id) => `<option value="${id}" ${visualFilter === id ? "selected" : ""}>${escapeHtml(filterLabel(id))}</option>`).join("")}
       </select>
-      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(currentFilter[2])}</div>`;
+      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(filterDesc(visualFilter))}</div>`;
 
     const accessPanel = `
-      ${settingsToggleRow("set-flash", G.settings.reduceFlash, "Reduce flashing & screen shake")}
-      ${settingsToggleRow("set-motion", G.settings.reduceMotion, "Reduce motion", "Calm background, no holo shimmer.")}
-      ${settingsToggleRow("set-particles", G.settings.reduceParticles, "Reduce particles", "Skips coin bursts and confetti effects.")}
-      ${settingsToggleRow("set-contrast", G.settings.highContrast, "High contrast", "Darker text and heavier borders for readability.")}
-      ${settingsToggleRow("set-largetext", G.settings.largeText, "Larger text", "Bumps up interface text size across the game.")}
-      ${settingsToggleRow("set-analytics-optout", G.settings.analyticsOptOut, "Opt out of anonymous analytics", "No cookies or personal data are ever collected; this turns off the anonymous play-count pings entirely.")}`;
+      ${settingsToggleRow("set-flash", G.settings.reduceFlash, t("settings.reduceFlash"))}
+      ${settingsToggleRow("set-motion", G.settings.reduceMotion, t("settings.reduceMotion"), t("settings.reduceMotionHint"))}
+      ${settingsToggleRow("set-particles", G.settings.reduceParticles, t("settings.reduceParticles"), t("settings.reduceParticlesHint"))}
+      ${settingsToggleRow("set-contrast", G.settings.highContrast, t("settings.highContrast"), t("settings.highContrastHint"))}
+      ${settingsToggleRow("set-largetext", G.settings.largeText, t("settings.largeText"), t("settings.largeTextHint"))}
+      ${settingsToggleRow("set-analytics-optout", G.settings.analyticsOptOut, t("settings.analyticsOptOut"), t("settings.analyticsOptOutHint"))}`;
 
-    const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel };
-    const activeLabel = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
-    const tabNav = SETTINGS_TABS.map(([key, label]) => `
-      <button data-settings-tab="${key}" class="${settingsTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${settingsTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
+    const activeLang = currentLocale();
+    const languagePanel = `
+      <div class="language-grid">
+        ${Object.entries(LOCALES).map(([code, data]) => `
+          <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
+            <span>${escapeHtml(data.name)}</span>
+            <small>${code === activeLang ? escapeHtml(t("menu.active")) : code.toUpperCase()}</small>
+          </button>
+        `).join("")}
+      </div>
+      <p style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.5rem;color:#5a2a0f;">${escapeHtml(t("menu.languageFoot"))}</p>`;
+
+    const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel, language: languagePanel };
+    const activeKey = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
+    const tabNav = SETTINGS_TABS.map(([key, labelKey]) => `
+      <button data-settings-tab="${key}" class="${settingsTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${settingsTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${escapeHtml(t(labelKey))}</button>
     `).join("");
 
     body.innerHTML = `
       <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
         <div class="paper-bg pixel-border" style="padding:0.75rem;">
           <div style="text-align:center;font-size:2.25rem;">${icon("book")}</div>
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin:0.375rem 0 0.625rem;">OPTIONS</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin:0.375rem 0 0.625rem;">${escapeHtml(t("settings.options"))}</div>
           <div style="display:grid;gap:0.375rem;">${tabNav}</div>
         </div>
         <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;color:#1a0f08;">
-          <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:0.875rem;">${activeLabel}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:0.875rem;">${escapeHtml(t(activeKey))}</div>
           <div>${panelByTab[settingsTab] || panelByTab.game}</div>
         </div>
       </div>`;
+
+    body.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+      play("pop");
+      setLanguage(b.dataset.lang);
+    }));
 
     body.querySelectorAll("[data-settings-tab]").forEach((b) => b.addEventListener("click", () => { settingsTab = b.dataset.settingsTab; play("pop"); renderSettings(); }));
 
@@ -6475,9 +8617,9 @@
     });
     const filter = body.querySelector("#set-filter");
     if (filter) filter.addEventListener("change", (e) => {
-      G.settings.visualFilter = e.target.value;
-      const nextFilter = VISUAL_FILTERS.find(([value]) => value === e.target.value) || VISUAL_FILTERS[0];
-      body.querySelector("#set-filter-desc").textContent = nextFilter[2];
+      const next = VISUAL_FILTERS.includes(e.target.value) ? e.target.value : VISUAL_FILTERS[0];
+      G.settings.visualFilter = next;
+      body.querySelector("#set-filter-desc").textContent = filterDesc(next);
       applySettings(); scheduleSave(); play("pop");
     });
 
@@ -7697,7 +9839,7 @@
   gsm.setState("menu");
   // Intro must remain a legal destination for first launch and every full restart.
   // No normal navigation control targets it, so it is still effectively one-way.
-  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map(tabState), "lost") });
+  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,
@@ -7780,6 +9922,8 @@
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
       CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
+      // localization
+      t, setLanguage, currentLocale, LOCALES, STRINGS, TABS,
     };
   }
   // ==== TEST HOOK END =======================================================

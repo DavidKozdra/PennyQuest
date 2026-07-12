@@ -7,7 +7,7 @@
         <div class="table-bg collection-screen items-screen">
           <div class="collection-workspace">
             <aside class="collection-sidebar pixel-border" aria-label="Item sections">
-              <div class="collection-sidebar-head items-sidebar-head"><span>PERMANENT</span><b>ITEMS</b></div>
+              <div class="collection-sidebar-head items-sidebar-head"><span id="items-head-kicker"></span><b id="items-head-title"></b></div>
               <nav id="items-tabs" class="collection-side-tabs" aria-label="Item sections"></nav>
             </aside>
             <div id="items-panel" class="collection-panel"></div>
@@ -24,8 +24,8 @@
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
     return list.length
-      ? list.map((mark) => `<span class="item-mark ${mark.smudge ? "smudge" : mark.raymond ? "raymond" : ""}">${escapeHtml(mark.name)}</span>`).join("")
-      : `<span class="item-mark clean">CLEAN</span>`;
+      ? list.map((mark) => `<span class="item-mark ${mark.smudge ? "smudge" : mark.raymond ? "raymond" : ""}">${escapeHtml(errorName(mark))}</span>`).join("")
+      : `<span class="item-mark clean">${escapeHtml(t("items.clean"))}</span>`;
   }
 
   function renderItems() {
@@ -35,10 +35,12 @@
     G.wallet = normalizeWallet(G.wallet, G.dollars);
     if (selectedDollarId && !G.dollars.some((dollar) => dollar.id === selectedDollarId && !G.wallet.includes(dollar.id))) selectedDollarId = "";
     const el = scr.container.el;
+    el.querySelector("#items-head-kicker").textContent = t("items.headKicker");
+    el.querySelector("#items-head-title").textContent = t("items.headTitle");
     const charmCount = Object.values(G.charms).reduce((sum, count) => sum + count, 0);
     const tabs = [
-      ["wallet", `WALLET (${walletDollarCount()}/${WALLET_SIZE})`],
-      ["charms", `CHARMS (${charmCount})`],
+      ["wallet", `${t("items.wallet")} (${walletDollarCount()}/${WALLET_SIZE})`],
+      ["charms", `${t("items.charms")} (${charmCount})`],
     ];
     el.querySelector("#items-tabs").innerHTML = tabs.map(([key, label]) => `<button data-items-tab="${key}" class="${itemsTab === key ? "active" : ""}" aria-current="${itemsTab === key ? "page" : "false"}">${label}</button>`).join("");
     el.querySelectorAll("[data-items-tab]").forEach((button) => button.addEventListener("click", () => {
@@ -61,39 +63,39 @@
     const unlocked = dollars.length > 0;
     const slots = wallet.map((id, index) => {
       const dollar = id && byId[id];
-      if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>SLOT ${index + 1}</span><b>${selectedDollarId ? "PLACE HERE" : "EMPTY"}</b><small>${selectedDollarId ? "Click to equip selected Dollar" : "Win a Dollar from the Gumball Machine"}</small></button>`;
-      const def = DOLLAR_DEFS[dollar.type];
+      if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>${escapeHtml(t("items.slot", { n: index + 1 }))}</span><b>${escapeHtml(selectedDollarId ? t("items.placeHere") : t("items.empty"))}</b><small>${escapeHtml(selectedDollarId ? t("items.clickToEquip") : t("items.winFromGumball"))}</small></button>`;
       return `<button class="wallet-slot filled" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
-        <span>SLOT ${index + 1} · ACTIVE</span><b>${escapeHtml(def.name)}</b><div class="wallet-bill">$1</div><small>${escapeHtml(def.desc)}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${selectedDollarId ? "Click to replace" : "Click to remove"}</em>
+        <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
       </button>`;
     }).join("");
     const inventory = dollars.map((dollar) => {
-      const def = DOLLAR_DEFS[dollar.type];
       const slot = wallet.indexOf(dollar.id);
       const selected = selectedDollarId === dollar.id;
+      const badge = slot >= 0 ? t("items.activeSlot", { n: slot + 1 }) : selected ? t("items.selectASlot") : t("items.inventory");
+      const hint = slot >= 0 ? t("items.clickToUnequip") : selected ? t("items.clickAWalletSlot") : t("items.clickToPlace");
       return `<button class="dollar-inventory-card ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
-        <span>${slot >= 0 ? `ACTIVE · SLOT ${slot + 1}` : selected ? "SELECT A SLOT" : "INVENTORY"}</span>
-        <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(def.name)}</b></div>
-        <q>${escapeHtml(def.quote)}</q><p>${escapeHtml(def.desc)}</p>
+        <span>${escapeHtml(badge)}</span>
+        <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(dollarName(dollar.type))}</b></div>
+        <q>${escapeHtml(dollarQuote(dollar.type))}</q><p>${escapeHtml(dollarDesc(dollar.type))}</p>
         <div class="item-marks">${itemMarkBadges(dollar.marks)}</div>
-        <small>Raymond value: $0.00 · ${slot >= 0 ? "click to unequip" : selected ? "click a wallet slot" : "click to place"}</small>
+        <small>${escapeHtml(t("items.raymondValue"))} · ${escapeHtml(hint)}</small>
       </button>`;
     }).join("");
     const smudgeBoost = hasWalletDollar("smudgeDollar") ? Math.max(0, Number(G.weekStats.smudges) || 0) : 0;
     root.innerHTML = `
       <section class="wallet-panel pixel-border">
-        <header><div><span>SIX ACTIVE SLOTS</span><h2>DOLLAR WALLET</h2><p>Dollars are worthless to Raymond, but their effects are active while placed here. Click or drag to edit the grid.</p></div><strong>${wallet.filter(Boolean).length}/${WALLET_SIZE}</strong></header>
+        <header><div><span>${escapeHtml(t("items.sixSlots"))}</span><h2>${escapeHtml(t("items.dollarWallet"))}</h2><p>${escapeHtml(t("items.walletBlurb"))}</p></div><strong>${wallet.filter(Boolean).length}/${WALLET_SIZE}</strong></header>
         <div class="wallet-status-row">
-          <span>Next-day value: <b>${Number(G.dollarValueBonus) === 1.5 ? "1.5x ACTIVE" : "1.0x"}</b></span>
-          <span>Smudge copper boost: <b>+${smudgeBoost}%</b></span>
-          <span>Dollar marks: <b>Raymond pays $0</b></span>
+          <span>${escapeHtml(t("items.nextDayValue"))} <b>${Number(G.dollarValueBonus) === 1.5 ? escapeHtml(t("items.bonusActive")) : "1.0x"}</b></span>
+          <span>${escapeHtml(t("items.smudgeBoost"))} <b>+${smudgeBoost}%</b></span>
+          <span>${escapeHtml(t("items.dollarMarks"))} <b>${escapeHtml(t("items.raymondPaysZero"))}</b></span>
         </div>
         <div class="wallet-grid ${unlocked ? "" : "locked"}">${slots}</div>
-        ${unlocked ? "" : `<div class="wallet-locked-note">The wallet becomes editable after your first Dollar drops from Raymond's Gumball Machine.</div>`}
+        ${unlocked ? "" : `<div class="wallet-locked-note">${escapeHtml(t("items.walletLocked"))}</div>`}
       </section>
       <section class="dollar-inventory pixel-border" data-wallet-inventory-drop>
-        <header><div><span>OWNED DOLLARS</span><h2>WALLET INVENTORY</h2></div><strong>${dollars.length}</strong></header>
-        <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">No Dollars yet. Each Gumball roll has a 20% base chance.</div>`}</div>
+        <header><div><span>${escapeHtml(t("items.ownedDollars"))}</span><h2>${escapeHtml(t("items.walletInventory"))}</h2></div><strong>${dollars.length}</strong></header>
+        <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">${escapeHtml(t("items.noDollars"))}</div>`}</div>
       </section>`;
 
     const finishEdit = () => { selectedDollarId = ""; play("pop"); scheduleSave(); renderItems(); renderTopbar(); };
@@ -142,13 +144,14 @@
       const count = Math.max(0, Number(G.charms[key]) || 0);
       const owned = count > 0;
       const live = key === "energyCharm"
-        ? `${energyCharmCarryover()} energy would carry tonight`
-        : owned ? "5% Smudge Mark chance is live on every penny" : "Smudge cannot roll from this charm yet";
+        ? t("charm.energyLive", { energy: energyCharmCarryover() })
+        : owned ? t("charm.smudgeLive") : t("charm.smudgeDormant");
+      const badge = owned ? `${t("charm.owned")}${count > 1 ? ` ×${count}` : ""}` : t("charm.notFound");
       return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
-        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${owned ? `OWNED${count > 1 ? ` ×${count}` : ""}` : "NOT FOUND"}</span><h2>${escapeHtml(def.name)}</h2><p>${escapeHtml(def.desc)}</p><small>${escapeHtml(live)}</small></div>
+        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${escapeHtml(badge)}</span><h2>${escapeHtml(charmName(key))}</h2><p>${escapeHtml(charmDesc(key))}</p><small>${escapeHtml(live)}</small></div>
       </article>`;
     }).join("");
-    root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>GUMBALL ITEMS</span><h2>CHARMS</h2><p>Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
+    root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>${escapeHtml(t("charm.gumballItems"))}</span><h2>${escapeHtml(t("items.charms"))}</h2><p>${escapeHtml(t("charm.blurb"))}</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
   }
 
   function renderAlbumsInto(root) {

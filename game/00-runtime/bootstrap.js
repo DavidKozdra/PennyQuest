@@ -38,7 +38,7 @@
   gsm.setState("menu");
   // Intro must remain a legal destination for first launch and every full restart.
   // No normal navigation control targets it, so it is still effectively one-way.
-  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map(tabState), "lost") });
+  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,
@@ -121,6 +121,8 @@
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
       CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
+      // localization
+      t, setLanguage, currentLocale, LOCALES, STRINGS, TABS,
     };
   }
   // ==== TEST HOOK END =======================================================

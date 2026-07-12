@@ -249,14 +249,14 @@
     el.querySelector("#p-mintline").textContent = `Mint: ${p.mint || "P (Philly)"} • ${p.isCopper ? "Copper" : "Zinc"}`;
     el.querySelector("#p-sofar").textContent = `ROLL TOTAL: ${fmt$(roll.collectedCents)}`;
     el.querySelector("#p-grademult").textContent = `${p.grade.mult}x`;
-    el.querySelector("#p-gradename").textContent = p.grade.name;
-    el.querySelector("#p-gradeflavor").textContent = p.grade.flavor;
+    el.querySelector("#p-gradename").textContent = gradeName(p.grade);
+    el.querySelector("#p-gradeflavor").textContent = gradeFlavor(p.grade);
     const err = el.querySelector("#p-error");
     const marks = pennyMarks(p);
-    err.textContent = marks.length ? marks.map((mark) => `${mark.name}${mark.bonus !== 1 ? ` (${mark.bonus}x)` : ""}`).join(" · ") : "None";
+    err.textContent = marks.length ? marks.map((mark) => `${errorName(mark)}${mark.bonus !== 1 ? ` (${mark.bonus}x)` : ""}`).join(" · ") : t("error.None");
     err.style.color = marks.some((mark) => mark.bad) ? "#a05a00" : marks.some((mark) => mark.rare) ? "#7a00ff" : "#1a0f08";
     err.style.animation = (marks.length && marks.some((mark) => !mark.bad)) ? "glitch 0.4s steps(2) infinite" : "";
-    el.querySelector("#p-auth").innerHTML = `${p.authenticator.name} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
+    el.querySelector("#p-auth").innerHTML = `${escapeHtml(authName(p.authenticator))} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
     el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${redPennyValueMult().toFixed(2)}x`;
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
 
@@ -265,7 +265,7 @@
     stamp.style.display = "none";
     clearTimeout(stampTimer);
     stampTimer = setTimeout(() => {
-      stamp.textContent = p.grade.name.toUpperCase();
+      stamp.textContent = gradeName(p.grade).toUpperCase();
       stamp.style.border = `0.1875rem solid ${p.grade.color}`;
       stamp.style.background = p.grade.color === "#ff4444" ? "#ff4444" : "#1a0f08";
       stamp.style.display = "inline-block";
@@ -309,10 +309,13 @@
     const b = computeBreakdown(roll.collected);
     const parts = [];
     for (const g of GRADES) {
-      if (b.byGrade[g.name]) parts.push(`<span class="t" style="border-color:${g.color}">${g.name === "GOD DAMN IT GOD DAMN IT" ? "CURSED" : g.name.toUpperCase()} ×${b.byGrade[g.name]}</span>`);
+      // byGrade is keyed by the English identity name; only the label localizes.
+      if (!b.byGrade[g.name]) continue;
+      const label = g.name === "GOD DAMN IT GOD DAMN IT" ? t("grade.cursed.short") : gradeName(g).toUpperCase();
+      parts.push(`<span class="t" style="border-color:${g.color}">${escapeHtml(label)} ×${b.byGrade[g.name]}</span>`);
     }
-    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">MARKED PENNIES ×${b.errors}</span>`);
-    if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">KEYS ×${b.keys.length}</span>`);
+    if (b.errors) parts.push(`<span class="t" style="border-color:#7a00ff">${escapeHtml(t("tally.markedPennies"))} ×${b.errors}</span>`);
+    if (b.keys.length) parts.push(`<span class="t" style="border-color:var(--accent)">${escapeHtml(t("tally.keys"))} ×${b.keys.length}</span>`);
     box.innerHTML = parts.join("");
   }
 

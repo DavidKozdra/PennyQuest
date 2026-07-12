@@ -8,7 +8,7 @@
         <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
             <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
-              <div style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;">RAYMOND'S FOLDING TABLE</div>
+              <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
               <div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
@@ -30,8 +30,8 @@
                   <button id="btn-buy-pack"></button>
                   <button id="btn-buy-box" style="display:none;background:#8d5a2b;color:#f4e4bc;"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;"></button>
-                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;">COPPER IS HIS GOD !!!</button>
-                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
+                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
+                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
                 </div>
               </div>
             </div>
@@ -141,7 +141,10 @@
     const avg = G.totalOpened > 0
       ? Math.round(colCache.valueSum / Math.max(1, Math.floor(G.totalOpened / ROLL_SIZE) || 1))
       : 0;
-    el.querySelector("#counter-stats-line").textContent = `Total Opened: ${G.totalOpened} • Avg Roll: ${fmt$(avg)}`;
+    el.querySelector("#counter-title").textContent = t("counter.table");
+    el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
+    el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
+    el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
@@ -152,20 +155,22 @@
     const pk = PACKS[selPack] || PACKS.standard;
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
-    el.querySelector("#pack-name").textContent = pk.name;
+    el.querySelector("#pack-name").textContent = packName(selPack);
     const ownedBadge = el.querySelector("#pack-owned");
     ownedBadge.textContent = String(owned);
     ownedBadge.classList.toggle("empty", owned <= 0);
-    el.querySelector("#pack-count").innerHTML = `${pk.size} pennies • ${packEnergyCost(selPack)}${icon("energy")} to crack`;
+    el.querySelector("#pack-count").innerHTML = `${escapeHtml(t("counter.packCount", { size: pk.size }))}${packEnergyCost(selPack)}${icon("energy")} ${escapeHtml(t("counter.toCrack"))}`;
     const masteryOpened = Math.max(0, Number(G.packMastery && G.packMastery[selPack]) || 0);
     const masteryLevel = earnedPackMasteryLevel(selPack);
     const trainedLevel = packMasteryInvestmentLevel(selPack);
     const nextMastery = PACK_MASTERY_THRESHOLDS[masteryLevel];
     const previousTarget = masteryLevel ? PACK_MASTERY_THRESHOLDS[masteryLevel - 1] : 0;
     const masteryPct = nextMastery ? Math.min(100, ((masteryOpened - previousTarget) / (nextMastery - previousTarget)) * 100) : 100;
-    el.querySelector("#pack-mastery").innerHTML = `<div><span>MASTERY ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} TRAINED` : ""}${masteryLevel ? ` · ${PACK_MASTERY_NAMES[masteryLevel - 1]}` : ""}</span><span>${nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} OPENED`}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
+    const masteryHead = `${escapeHtml(t("counter.mastery"))} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${escapeHtml(t("counter.trained"))}` : ""}${masteryLevel ? ` · ${escapeHtml(masteryRankName(masteryLevel))}` : ""}`;
+    const masteryTail = nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} ${escapeHtml(t("counter.opened"))}`;
+    el.querySelector("#pack-mastery").innerHTML = `<div><span>${masteryHead}</span><span>${masteryTail}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
     el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
-    el.querySelector("#pack-desc").textContent = pk.desc;
+    el.querySelector("#pack-desc").textContent = packDesc(selPack);
     const buy = el.querySelector("#btn-buy-pack");
     const cost = packCost(selPack);
     const packMoney = packCurrency(selPack);
@@ -176,19 +181,19 @@
     const sample = packSampleOffered(selPack);
     const lock = el.querySelector("#pack-lock");
     lock.innerHTML = sample
-      ? "FREE SAMPLE — ONE PER RUN, YOURS FOR UNLOCKING THIS PACK"
-      : !unlocked ? `LOCKED — ${escapeHtml(packLockLabel(selPack))}` : "";
+      ? escapeHtml(t("counter.freeSample"))
+      : !unlocked ? escapeHtml(t("counter.locked", { reason: packLockLabel(selPack) })) : "";
     lock.style.display = sample || !unlocked ? "" : "none";
     const buyingLocked = packBuyingLocked();
     const canBuy = unlocked && affordable && packAvailable && !buyingLocked;
     buy.innerHTML = sample
-      ? `${icon("pack")} CLAIM FREE SAMPLE`
-      : buyingLocked ? "BUYING LOCKED — NEVER WORK AGAIN"
-      : !unlocked ? "LOCKED"
-      : selPack === "red" && !packAvailable ? `BUY — ${escapeHtml(redPackCooldownLabel())}`
-      : `BUY — ${priceLabel}`;
+      ? `${icon("pack")} ${escapeHtml(t("counter.claimSample"))}`
+      : buyingLocked ? escapeHtml(t("counter.buyingLocked"))
+      : !unlocked ? escapeHtml(t("counter.lockedShort"))
+      : selPack === "red" && !packAvailable ? escapeHtml(t("counter.buy", { price: redPackCooldownLabel() }))
+      : t("counter.buy", { price: priceLabel });
     buy.disabled = !sample && !canBuy;
-    buy.title = !sample && buyingLocked ? "NEVER WORK AGAIN permanently locked pack buying. Free packs can still be opened."
+    buy.title = !sample && buyingLocked ? t("counter.buyingLockedTitle")
       : !sample && !unlocked ? packLockLabel(selPack) : "";
     buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
     buy.style.color = (sample || canBuy) ? "white" : "";
@@ -197,9 +202,11 @@
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
     // modal that offers END DAY / drinks), but say so plainly so it doesn't read
     // as a dead button.
-    crack.innerHTML = tooTired ? `${icon("sleep")} TOO TIRED — needs ${packEnergyCost(selPack)}${icon("energy")}` : `CRACK ${icon("hammer")} (${owned})`;
+    crack.innerHTML = tooTired
+      ? `${icon("sleep")} ${escapeHtml(t("counter.tooTired", { energy: packEnergyCost(selPack) }))}${icon("energy")}`
+      : `${escapeHtml(t("counter.crack", { owned }))} ${icon("hammer")}`;
     crack.disabled = owned <= 0;
-    crack.title = tooTired ? "Out of energy — END DAY to refill, or grab a drink." : "";
+    crack.title = tooTired ? t("counter.tooTiredTitle") : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
     const buyBox = el.querySelector("#btn-buy-box");

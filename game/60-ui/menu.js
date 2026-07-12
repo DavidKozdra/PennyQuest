@@ -3,16 +3,6 @@
     validStates: ["menu"],
     create() {
       const s = makeScreen(screensRoot);
-      const title = currentMenuText().title;
-      let titleIndex = 0;
-      const titleLetters = title.split(" ").map((word) => {
-        const letters = [...word].map((ch) => {
-          const delay = (titleIndex * 0.075).toFixed(3);
-          titleIndex += 1;
-          return `<span style="--i:${titleIndex};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
-        }).join("");
-        return `<span class="main-menu-title-word">${letters}</span>`;
-      }).join("");
       const rain = Array.from({ length: 54 }, (_, i) => {
         const left = (i * 37) % 100;
         const delay = -((i * 0.29) % 7.5).toFixed(2);
@@ -26,7 +16,7 @@
           <div class="penny-rain" aria-hidden="true">${rain}</div>
           <div class="main-menu-card pixel-border">
             <div class="main-menu-kicker" id="menu-kicker"></div>
-            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest">${titleLetters}</h1>
+            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
             <div class="main-menu-subtitle" id="menu-subtitle"></div>
             <nav class="main-menu-actions" aria-label="Main menu actions">
               <button id="menu-continue" type="button"></button>
@@ -48,9 +38,23 @@
     show() { renderMenu(); },
   });
 
+  // Per-letter spans drive the title's staggered wave animation.
+  function menuTitleLetters(title) {
+    let index = 0;
+    return title.split(" ").map((word) => {
+      const letters = [...word].map((ch) => {
+        const delay = (index * 0.075).toFixed(3);
+        index += 1;
+        return `<span style="--i:${index};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
+      }).join("");
+      return `<span class="main-menu-title-word">${letters}</span>`;
+    }).join("");
+  }
+
   function renderMenu() {
     const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
     const el = scr.container.el;
+    el.querySelector("#menu-title").innerHTML = menuTitleLetters(t("menu.title"));
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
     el.querySelector("#menu-subtitle").textContent = t("menu.subtitle");
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
@@ -125,39 +129,34 @@
 
   function showTranslationModal() {
     play("pop");
-    const t = currentMenuText();
-    const activeLang = MENU_TRANSLATIONS[G.settings.language] ? G.settings.language : "en";
-    const languages = Object.entries(MENU_TRANSLATIONS).map(([code, data]) => [code, data.name]);
+    const activeLang = currentLocale();
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border menu-modal-card">
         <div class="menu-modal-head">
           <div>
-            <div class="menu-modal-kicker">${escapeHtml(t.translation)}</div>
-            <h2>${escapeHtml(t.selectLanguage)}</h2>
+            <div class="menu-modal-kicker">${escapeHtml(t("menu.translation"))}</div>
+            <h2>${escapeHtml(t("menu.selectLanguage"))}</h2>
           </div>
-          <button id="translation-close" type="button" aria-label="Close translation">×</button>
+          <button id="translation-close" type="button" aria-label="${escapeHtml(t("menu.closeTranslation"))}">×</button>
         </div>
         <div class="language-grid">
-          ${languages.map(([code, label]) => `
+          ${Object.entries(LOCALES).map(([code, data]) => `
             <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
-              <span>${label}</span>
-              <small>${code === activeLang ? escapeHtml(t.active) : code.toUpperCase()}</small>
+              <span>${escapeHtml(data.name)}</span>
+              <small>${code === activeLang ? escapeHtml(t("menu.active")) : code.toUpperCase()}</small>
             </button>
           `).join("")}
         </div>
-        <p class="menu-modal-foot">${escapeHtml(t.foot)}</p>
+        <p class="menu-modal-foot">${escapeHtml(t("menu.languageFoot"))}</p>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
     wrap.querySelector("#translation-close").addEventListener("click", () => wrap.remove());
     wrap.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
-      G.settings.language = MENU_TRANSLATIONS[b.dataset.lang] ? b.dataset.lang : "en";
-      applySettings();
-      scheduleSave();
-      renderMenu();
-      toast(`${MENU_TRANSLATIONS[G.settings.language].name} selected.`);
+      setLanguage(b.dataset.lang);
+      toast(t("menu.languageSelected", { language: LOCALES[currentLocale()].name }));
       wrap.remove();
     }));
   }

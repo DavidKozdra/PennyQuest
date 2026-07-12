@@ -38,18 +38,18 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
-    for (const t of TABS) {
-      if (t === "CREW" && !G.crewUnlocked) continue;
+    for (const tab of TABS) {
+      if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
-      const state = tabState(t);
-      b.textContent = t === "COLLECTION" ? `COLLECTION (${G.collection.length})`
-        : t === "ITEMS" && G.dollars.length ? `ITEMS (${G.dollars.length})` : t;
+      const label = t(tab.key);
+      b.textContent = tab.id === "collection" ? `${label} (${G.collection.length})`
+        : tab.id === "items" && G.dollars.length ? `${label} (${G.dollars.length})` : label;
       b.type = "button";
       b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", tabIsActive(state) ? "true" : "false");
+      b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
-      if (tabIsActive(state)) b.classList.add("active");
-      b.addEventListener("click", () => { play("pop"); gsm.setState(state); });
+      if (tabIsActive(tab.state)) b.classList.add("active");
+      b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
       tabrow.appendChild(b);
     }
   }

@@ -1,4 +1,5 @@
   // ---- SHOP screen ----
+  // Second element is the i18n key stem; the contract test still pins the ids.
   const SHOP_TABS = [
     ["upgrades", "TOOLS"],
     ["supplies", "SUPPLIES"],
@@ -7,6 +8,7 @@
     ["comfort", "COMFORT"],
     ["market", "MARKET"],
   ];
+  const shopTabLabel = (key) => t(`shop.tab.${key}`);
   let shopTab = "upgrades";
   function goToSupplyUpgrade(key) {
     const targetKey = SUPPLY_UPGRADE_DEFS[key] ? key : "koontzCups";
@@ -36,7 +38,8 @@
   });
 
   function gumballOutcomeTitle(outcome) {
-    return ({ item: "CHARM DROP", bundle: "FREE PACK BUNDLE", dollar: "DOLLAR DROP", nothing: "EMPTY DROP" })[outcome] || "EMPTY DROP";
+    const key = ["item", "bundle", "dollar", "nothing"].includes(outcome) ? outcome : "nothing";
+    return t(`gumball.title.${key}`);
   }
 
   function gumballOutcomeVisual(outcome, compact = false) {
@@ -48,10 +51,10 @@
   }
 
   function gumballOutcomeHint(outcome) {
-    if (outcome === "dollar") return "Placed in the first open wallet slot.";
-    if (outcome === "bundle") return `${GUMBALL_PACK_BUNDLE_SIZE} unlocked cash packs added to your counter.`;
-    if (outcome === "item") return "Charm effects are active as soon as you own it.";
-    return "The machine kept the mastery points.";
+    if (outcome === "dollar") return t("gumball.hint.dollar");
+    if (outcome === "bundle") return t("gumball.hint.bundle", { n: GUMBALL_PACK_BUNDLE_SIZE });
+    if (outcome === "item") return t("gumball.hint.item");
+    return t("gumball.hint.nothing");
   }
 
   function renderShop() {
@@ -64,8 +67,8 @@
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
           ${pixelIcon(def.icon, 2.25, "flex-shrink:0;")}
           <div style="flex:1;">
-            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${def.name} [lvl ${lvl}]</div>
-            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${def.desc}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t(`tool.${key}.name`))} [${escapeHtml(t("shop.lvl"))} ${lvl}]</div>
+            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${escapeHtml(t(`tool.${key}.desc`))}</div>
           </div>
           <button data-upg="${key}" ${G.cash < cost ? "disabled" : ""} style="min-width:6rem;background:var(--mint);color:#1a0f08;">${fmt$(cost)}</button>
         </div>`;
@@ -83,36 +86,36 @@
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
         <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon("printer", "spr-lg")}</div>
         <div style="flex:1;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Penny Printers ×${printerCount}</div>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${printerCount > 0 ? `${printerPenniesPerDay()} pennies/day` : "Buy your first printer."} · Raymond pays ${PRINTER_PENNY_VALUE}¢ each.</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t("shop.pennyPrinters", { n: printerCount }))}</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${escapeHtml(printerCount > 0 ? t("shop.penniesPerDay", { n: printerPenniesPerDay() }) : t("shop.buyFirstPrinter"))} · ${escapeHtml(t("shop.raymondPaysEach", { cents: PRINTER_PENNY_VALUE }))}</div>
         </div>
-        <button id="shop-printer" ${buyDisabled ? "disabled" : ""} style="min-width:7rem;background:#8d5a2b;color:white;">${printerLocked ? "WEEK 2" : `BUY ${fmt$(nextPrinterCost)}`}</button>
+        <button id="shop-printer" ${buyDisabled ? "disabled" : ""} style="min-width:7rem;background:#8d5a2b;color:white;">${escapeHtml(printerLocked ? t("shop.week2") : t("shop.buyFor", { price: fmt$(nextPrinterCost) }))}</button>
       </div>
       <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
         <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon("pipe", "spr-lg")}</div>
         <div style="flex:1;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;">Printer Tuning [lvl ${printerTune}]</div>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${perPrinter} pennies per printer per night. Next level: ${perPrinterNext}.${printerCount <= 0 ? " Buy a printer first." : ""}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t("shop.printerTuning"))} [${escapeHtml(t("shop.lvl"))} ${printerTune}]</div>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${escapeHtml(t("shop.tuningDesc", { per: perPrinter, next: perPrinterNext }))}${printerCount <= 0 ? escapeHtml(" " + t("shop.buyPrinterFirst")) : ""}</div>
         </div>
-        <button id="shop-printer-tune" ${tuneDisabled ? "disabled" : ""} style="min-width:7rem;background:#5a3a7a;color:white;">${printerLocked ? "WEEK 2" : `TUNE ${fmt$(nextTuneCost)}`}</button>
+        <button id="shop-printer-tune" ${tuneDisabled ? "disabled" : ""} style="min-width:7rem;background:#5a3a7a;color:white;">${escapeHtml(printerLocked ? t("shop.week2") : t("shop.tuneFor", { price: fmt$(nextTuneCost) }))}</button>
       </div>`;
     const beddingRows = BEDDING_UPGRADES.map((item) => {
       const owned = G.beddingLevel >= item.level;
       const locked = G.week < item.unlockWeek;
       const disabled = owned || locked || G.cash < item.cost;
-      const label = owned ? "OWNED" : locked ? `WEEK ${item.unlockWeek}` : fmt$(item.cost);
+      const label = owned ? t("shop.owned") : locked ? t("shop.week", { n: item.unlockWeek }) : fmt$(item.cost);
       return `
         <div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:0.625rem;display:flex;gap:0.625rem;align-items:center;">
           <div style="line-height:1;min-width:2.25rem;text-align:center;">${icon(item.level === 1 ? "bed" : "house", "spr-lg")}</div>
           <div style="flex:1;">
-            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${item.name}</div>
-            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${item.desc}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.625rem;">${escapeHtml(t(`bedding.${item.level}.name`))}</div>
+            <div style="font-family:'VT323';font-size:1rem;opacity:.85;margin-top:0.25rem;">${t(`bedding.${item.level}.desc`, { energy: `${item.energyMax}${icon("energy")}` })}</div>
           </div>
-          <button data-bedding="${item.level}" ${disabled ? "disabled" : ""} style="min-width:6rem;background:${owned ? "#555" : "var(--mint)"};color:#1a0f08;">${label}</button>
+          <button data-bedding="${item.level}" ${disabled ? "disabled" : ""} style="min-width:6rem;background:${owned ? "#555" : "var(--mint)"};color:#1a0f08;">${escapeHtml(label)}</button>
         </div>`;
     }).join("");
-    const tabNav = SHOP_TABS.map(([key, label]) => `
-      <button data-shop-tab="${key}" class="${shopTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${shopTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
+    const tabNav = SHOP_TABS.map(([key]) => `
+      <button data-shop-tab="${key}" class="${shopTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${shopTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${escapeHtml(shopTabLabel(key))}</button>
     `).join("");
     const cupLimit = dailyCupLimit();
     const cupUsed = normalizeSupplyUses(G.supplyUses).cups;
@@ -125,29 +128,29 @@
     const glizzyUsed = normalizeSupplyUses(G.supplyUses).glizzies;
     const glizzyLimit = dailyGlizzyLimit();
     const glizzyButton = glizzyUnlocked
-      ? `<button id="shop-glizzy" ${G.cash < glizzyCost() || glizzyUsed >= glizzyLimit ? "disabled" : ""} style="background:#ffb347;color:#1a0f08;">GRIZLY GLIZZY — ${fmt$(glizzyCost())} · +${glizzyEnergy()}${icon("energy")} today · ${glizzyLimit - glizzyUsed}/${glizzyLimit} left</button>`
-      : `<button data-go-run-supplies="grizlyGrill" class="shop-unlock-pulse">${icon("drink")} Unlock Grizly Glizzes Grill</button>`;
+      ? `<button id="shop-glizzy" ${G.cash < glizzyCost() || glizzyUsed >= glizzyLimit ? "disabled" : ""} style="background:#ffb347;color:#1a0f08;">${escapeHtml(t("shop.glizzy"))} — ${fmt$(glizzyCost())} · +${glizzyEnergy()}${icon("energy")} ${escapeHtml(t("shop.today"))} · ${escapeHtml(t("shop.left", { have: glizzyLimit - glizzyUsed, max: glizzyLimit }))}</button>`
+      : `<button data-go-run-supplies="grizlyGrill" class="shop-unlock-pulse">${icon("drink")} ${escapeHtml(t("shop.unlockGrill"))}</button>`;
     const shopSupplyRows = Object.keys(SUPPLY_UPGRADE_DEFS).map((key) => {
       const def = SUPPLY_UPGRADE_DEFS[key];
       const level = supplyUpgradeLevel(key);
       const owned = def.max && level >= def.max;
       const unlocked = supplyUpgradeUnlocked(key);
       const cost = supplyUpgradeCost(key);
-      const lockedText = `Requires ${treeRequirementText(def, SUPPLY_UPGRADE_DEFS, "this branch")}`;
+      const lockedText = t("shop.requires", { req: treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("shop.thisBranch")) });
       const action = !unlocked
-        ? `<button data-go-run-supplies="${key}" class="shop-unlock-pulse">UNLOCK</button>`
-        : `<button data-shop-supply-upgrade="${key}" ${owned || G.cash < cost ? "disabled" : ""}>${owned ? "OWNED" : fmt$(cost)}</button>`;
-      return `<article class="shop-supply-card ${unlocked ? "" : "locked"}"><span>${escapeHtml(def.tag)}</span><div><b>${escapeHtml(def.name)}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? def.desc : lockedText)}</p></div>${action}</article>`;
+        ? `<button data-go-run-supplies="${key}" class="shop-unlock-pulse">${escapeHtml(t("shop.unlock"))}</button>`
+        : `<button data-shop-supply-upgrade="${key}" ${owned || G.cash < cost ? "disabled" : ""}>${escapeHtml(owned ? t("shop.owned") : fmt$(cost))}</button>`;
+      return `<article class="shop-supply-card ${unlocked ? "" : "locked"}"><span>${escapeHtml(t(`supply.${key}.tag`))}</span><div><b>${escapeHtml(t(`supply.${key}.name`))}${level ? ` [${level}]` : ""}</b><p>${escapeHtml(unlocked ? t(`supply.${key}.desc`) : lockedText)}</p></div>${action}</article>`;
     }).join("");
     const suppliesPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("pack")} Bank rolls live on the <b>COUNTER</b> now — flip through them at Raymond's table.</div>
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Cups today: <b>${cupUsed}/${cupLimit}</b>${supplyUpgradeLevel("koontzCups") || supplyUpgradeLevel("chenCup") ? ` · drink energy ×${cupEnergyMult().toFixed(2)}` : ` · start with <button data-go-run-supplies="koontzCups" class="shop-inline-unlock">KOONTZ CUPS</button>`}</div>
-        <button id="shop-half-drink" ${G.cash < halfCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">HALF AN ENERGY DRINK — ${fmt$(halfCost)} · +${halfEnergy}${icon("energy")} today</button>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("pack")} ${t("shop.rollsOnCounter")}</div>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} ${escapeHtml(t("shop.cupsToday"))} <b>${cupUsed}/${cupLimit}</b>${supplyUpgradeLevel("koontzCups") || supplyUpgradeLevel("chenCup") ? ` · ${escapeHtml(t("shop.drinkEnergy", { mult: cupEnergyMult().toFixed(2) }))}` : ` · ${escapeHtml(t("shop.startWith"))} <button data-go-run-supplies="koontzCups" class="shop-inline-unlock">${escapeHtml(t("supply.koontzCups.name"))}</button>`}</div>
+        <button id="shop-half-drink" ${G.cash < halfCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:var(--mint);color:#1a0f08;">${escapeHtml(t("shop.halfDrink"))} — ${fmt$(halfCost)} · +${halfEnergy}${icon("energy")} ${escapeHtml(t("shop.today"))}</button>
         ${fullDrinkAvailable()
-          ? `<button id="shop-full-drink" ${G.cash < fullCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">FULL ENERGY DRINK — ${fmt$(fullCost)} · +${fullEnergy}${icon("energy")}</button>`
-          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} Full energy drink unlocks <b>Day 3</b></div>`}
-        ${cupCapped ? `<button data-go-run-supplies="refillBottoms" class="shop-unlock-pulse">Daily cup cap hit — unlock refill upgrades</button>` : ``}
+          ? `<button id="shop-full-drink" ${G.cash < fullCost || G.energy >= currentEnergyMax() || cupCapped ? "disabled" : ""} style="background:#00c97d;color:#1a0f08;">${escapeHtml(t("shop.fullDrink"))} — ${fmt$(fullCost)} · +${fullEnergy}${icon("energy")}</button>`
+          : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("drink")} ${t("shop.fullDrinkUnlocks")}</div>`}
+        ${cupCapped ? `<button data-go-run-supplies="refillBottoms" class="shop-unlock-pulse">${escapeHtml(t("shop.cupCapHit"))}</button>` : ``}
         ${glizzyButton}
         <div class="shop-supply-grid">${shopSupplyRows}</div>
       </div>`;
@@ -157,18 +160,18 @@
     const redPackDisabled = packBuyingLocked() || !redPackAvailable() || (redPackCurrency === "red" ? G.redPennies < redPackBuyCost : G.cash < redPackBuyCost);
     const redPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? "PACK BUYING LOCKED — NEVER WORK AGAIN" : `RED PACK — ${redPackBuyLabel} · ${redPackLimitLabel()}${redPackAvailable() ? "" : ` · ${redPackCooldownLabel()}`}`}</button>
+        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? escapeHtml(t("shop.packBuyingLocked")) : `${escapeHtml(t("pack.red.name"))} — ${redPackBuyLabel} · ${escapeHtml(redPackLimitLabel())}${redPackAvailable() ? "" : ` · ${escapeHtml(redPackCooldownLabel())}`}`}</button>
         ${G.redPackDaily
-          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} Daily Red Pack access owned.</div>`
-          : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">DAILY RED PACK ACCESS — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
-             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">DAILY RED PACK ACCESS — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`}
-        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">FULL RECHARGE — ${icon("redpenny2")} ${RED_RECHARGE_COST} · energy back to ${currentEnergyMax()}${icon("energy")}</button>
-        ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">PAY ${fmt$(Math.min(G.cash, G.debt))} DEBT WITH CASH</button>` : ``}
-        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">CLEAR ${fmt$(G.debt)} DEBT — ${icon("redpenny2")} ${bailOutCost()} · Raymond forgives half</button>` : ``}
+          ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} ${escapeHtml(t("shop.dailyRedOwned"))}</div>`
+          : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("shop.dailyRedAccess"))} — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
+             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">${escapeHtml(t("shop.dailyRedAccess"))} — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`}
+        <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">${escapeHtml(t("shop.fullRecharge"))} — ${icon("redpenny2")} ${RED_RECHARGE_COST} · ${escapeHtml(t("shop.energyBackTo"))} ${currentEnergyMax()}${icon("energy")}</button>
+        ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("debt.payWithCash", { amount: fmt$(Math.min(G.cash, G.debt)) }))}</button>` : ``}
+        ${G.debt > 0 ? `<button id="shop-red-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""} style="background:#1a0f08;color:#ff6b6b;">${escapeHtml(t("shop.clearDebt", { amount: fmt$(G.debt) }))} — ${icon("redpenny2")} ${bailOutCost()} · ${escapeHtml(t("shop.forgivesHalf"))}</button>` : ``}
       </div>`;
     const comfortPanel = `
       <div style="display:grid;gap:0.625rem;">
-        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} Max energy: <b>${currentEnergyMax()}${icon("energy")}</b></div>
+        <div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("energy")} ${escapeHtml(t("shop.maxEnergy"))} <b>${currentEnergyMax()}${icon("energy")}</b></div>
         ${beddingRows}
       </div>`;
     const gumball = gumballOdds();
@@ -178,24 +181,24 @@
       <section class="gumball-panel">
         <div class="gumball-machine pixel-border" aria-label="Raymond's mastery point gumball machine">
           <div class="gumball-globe"><i></i><i></i><i></i><i></i><i></i><i></i><span>MP</span></div>
-          <div class="gumball-base"><b>RAYMOND'S</b><span>ITEM MACHINE</span><div class="gumball-knob">↻</div><small>5 MP</small></div>
+          <div class="gumball-base"><b>${escapeHtml(t("gumball.raymonds"))}</b><span>${escapeHtml(t("gumball.itemMachine"))}</span><div class="gumball-knob">↻</div><small>5 MP</small></div>
         </div>
         <div class="gumball-copy">
-          <div class="gumball-head"><div><span>SHOP ROLL</span><h2>GUMBALL MACHINE</h2></div><strong>${G.packMasteryPoints} MP</strong></div>
-          <p>Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${GUMBALL_PACK_BUNDLE_SIZE} unlocked cash packs.</p>
+          <div class="gumball-head"><div><span>${escapeHtml(t("gumball.shopRoll"))}</span><h2>${escapeHtml(t("gumball.machine"))}</h2></div><strong>${G.packMasteryPoints} MP</strong></div>
+          <p>${escapeHtml(t("gumball.blurb", { n: GUMBALL_PACK_BUNDLE_SIZE }))}</p>
           <div class="gumball-odds">
-            <div><b>${Math.round(gumball.item * 100)}%</b><span>CHARM ITEM</span></div>
-            <div><b>${Math.round(gumball.bundle * 100)}%</b><span>FREE PACK BUNDLE</span></div>
-            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>DOLLAR</span></div>
-            <div><b>${Math.round(gumball.nothing * 100)}%</b><span>NOTHING</span></div>
+            <div><b>${Math.round(gumball.item * 100)}%</b><span>${escapeHtml(t("gumball.charmItem"))}</span></div>
+            <div><b>${Math.round(gumball.bundle * 100)}%</b><span>${escapeHtml(t("gumball.title.bundle"))}</span></div>
+            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}</span></div>
+            <div><b>${Math.round(gumball.nothing * 100)}%</b><span>${escapeHtml(t("gumball.nothing"))}</span></div>
           </div>
-          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>ROLL THE MACHINE · ${GUMBALL_COST_MP} MP</button>
+          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
           ${gumballLastResult ? `<article class="gumball-result ${gumballLastResult.outcome}" aria-live="polite">
             <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult.outcome)}</div>
-            <div><span>LAST DROP · ${gumballOutcomeTitle(gumballLastResult.outcome)}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${gumballOutcomeHint(gumballLastResult.outcome)}</small></div>
+            <div><span>${escapeHtml(t("gumball.lastDrop"))} · ${escapeHtml(gumballOutcomeTitle(gumballLastResult.outcome))}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${escapeHtml(gumballOutcomeHint(gumballLastResult.outcome))}</small></div>
           </article>` : ""}
         </div>
-        <div class="gumball-ledger pixel-border"><span>RECENT DROPS · ${G.gumballRolls} TOTAL</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${gumballOutcomeTitle(entry.outcome)}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>No rolls yet.</p>`}</div>
+        <div class="gumball-ledger pixel-border"><span>${escapeHtml(t("gumball.recentDrops", { n: G.gumballRolls }))}</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${escapeHtml(gumballOutcomeTitle(entry.outcome))}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>${escapeHtml(t("gumball.noRolls"))}</p>`}</div>
       </section>`;
     const marketPanel = marketPanelHtml("shop");
     const panelByTab = {
@@ -206,17 +209,17 @@
       comfort: comfortPanel,
       market: marketPanel,
     };
-    const activeLabel = (SHOP_TABS.find(([key]) => key === shopTab) || SHOP_TABS[0])[1];
+    const activeLabel = shopTabLabel((SHOP_TABS.find(([key]) => key === shopTab) || SHOP_TABS[0])[0]);
     body.innerHTML = `
       <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
         <div class="paper-bg pixel-border" style="padding:0.75rem;">
           <div style="text-align:center;">${pixelIcon("raymond", 3.5)}</div>
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin-bottom:0.625rem;">RAYMOND'S DEALS</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin-bottom:0.625rem;">${escapeHtml(t("shop.deals"))}</div>
           <div style="display:grid;gap:0.375rem;">${tabNav}</div>
         </div>
         <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${activeLabel}</div>
+            <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${escapeHtml(activeLabel)}</div>
             <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;font-style:italic;">"${G.quote}"</div>
           </div>
           <div style="margin-top:0.875rem;">${panelByTab[shopTab] || panelByTab.supplies}</div>

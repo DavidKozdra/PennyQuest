@@ -1,9 +1,10 @@
   // ---- SETTINGS screen ----
   const SETTINGS_TABS = [
-    ["game", "GAME"],
-    ["sound", "SOUND"],
-    ["visuals", "VISUALS"],
-    ["access", "ACCESSIBILITY"],
+    ["game", "settings.tab.game"],
+    ["sound", "settings.tab.sound"],
+    ["visuals", "settings.tab.visuals"],
+    ["access", "settings.tab.access"],
+    ["language", "settings.tab.language"],
   ];
   let settingsTab = "game";
   screensCtl.registerScreen("settings", {
@@ -16,18 +17,10 @@
     show() { renderSettings(); },
   });
 
-  const VISUAL_FILTERS = [
-    ["film", "Film grain + pixel dither", "Default arcade texture with light grain and copper tint."],
-    ["crt", "CRT scanlines", "Classic scanlines with heavier edge darkening."],
-    ["pixel", "Pixel grid", "Visible pixel-grid overlay for a chunkier screen."],
-    ["dither", "Dither only", "Patterned dither without scanline bands."],
-    ["loupe", "Jeweler's Loupe", "Sharp detail, subtle edge darkening, metallic highlights, shallow depth of field."],
-    ["museum", "Museum Display", "Neutral lighting with soft bloom on reflective surfaces."],
-    ["auction", "Auction House", "Rich contrast, warm copper color grading, crisp details."],
-    ["macro", "Macro Photography", "Tiny depth of field, specular highlights, high realism."],
-    ["collector", "Coin Collector", "Slight paper texture, warm tones, very high sharpness, minimal post-processing."],
-    ["off", "Off", "No overlay filter."],
-  ];
+  // Filter ids double as their i18n key stem: filter.<id> / filter.<id>.desc
+  const VISUAL_FILTERS = ["film", "crt", "pixel", "dither", "loupe", "museum", "auction", "macro", "collector", "off"];
+  const filterLabel = (id) => t(`filter.${id}`);
+  const filterDesc = (id) => t(`filter.${id}.desc`);
 
   function settingsToggleRow(id, checked, label, hint) {
     return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
@@ -39,20 +32,19 @@
   function renderSettings() {
     const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
     const body = scr.container.el.querySelector("#settings-body");
-    const visualFilter = G.settings.visualFilter || "film";
-    const currentFilter = VISUAL_FILTERS.find(([value]) => value === visualFilter) || VISUAL_FILTERS[0];
+    const visualFilter = VISUAL_FILTERS.includes(G.settings.visualFilter) ? G.settings.visualFilter : "film";
 
     const gamePanel = `
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
-        Red Pennies: <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> (${redPennyValueMult().toFixed(2)}x penny value, kept through resets)<br>
-        Reset bonus: <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? ` — clear ${fmt$(G.debt)} debt first` : ""}
+        ${escapeHtml(t("settings.redPennies"))} <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> ${escapeHtml(t("settings.redPenniesNote", { mult: redPennyValueMult().toFixed(2) }))}<br>
+        ${escapeHtml(t("settings.resetBonus"))} <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? escapeHtml(t("settings.clearDebtFirst", { amount: fmt$(G.debt) })) : ""}
       </div>
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">RESET RUN ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
-        <button id="set-tutorial">PLAY TUTORIAL ${icon("book")}</button>
+        <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
+        <button id="set-tutorial">${escapeHtml(t("settings.playTutorial"))} ${icon("book")}</button>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">RED PERKS</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.redPerks"))}</div>
       <div style="display:grid;gap:0.5rem;">
         ${Object.entries(PRESTIGE_PERKS).map(([key, perk]) => {
           const lvl = prestigeLevel(key);
@@ -61,69 +53,86 @@
           return `<div class="pixel-border" style="background:#fff;padding:0.5rem;">
             <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;flex-wrap:wrap;">
               <div style="flex:1;min-width:12rem;">
-                <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${perk.name} [${lvl}/${perk.max}]</div>
-                <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${perk.desc}</div>
+                <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${escapeHtml(t(`perk.${key}.name`))} [${lvl}/${perk.max}]</div>
+                <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t(`perk.${key}.desc`))}</div>
               </div>
-              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? "MAX" : `${icon("redpenny2")} ${cost}`}</button>
+              <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? escapeHtml(t("settings.max")) : `${icon("redpenny2")} ${cost}`}</button>
             </div>
           </div>`;
         }).join("")}
       </div>`;
 
     const soundPanel = `
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">VOLUME</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.volume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
         <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
         <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
       </div>
-      ${settingsToggleRow("set-mute", G.settings.muteSfx, "Mute all sound effects", "Silences every click, crack and cash chime.")}
+      ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">SOUND TEST</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.soundTest"))}</div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button data-sound-test="pop">CLICK</button>
-        <button data-sound-test="cash">CASH</button>
-        <button data-sound-test="win">WIN</button>
+        <button data-sound-test="pop">${escapeHtml(t("settings.soundClick"))}</button>
+        <button data-sound-test="cash">${escapeHtml(t("settings.soundCash"))}</button>
+        <button data-sound-test="win">${escapeHtml(t("settings.soundWin"))}</button>
       </div>`;
 
     const visualsPanel = `
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">UI SCALE</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.uiScale"))}</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
         <input id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}" style="flex:1;">
         <span id="set-scale-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">VISUAL FILTER</div>
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.visualFilter"))}</div>
       <select id="set-filter" style="width:100%;font-family:'VT323';font-size:1.25rem;padding:0.375rem;background:#fff;color:#1a0f08;border:0.1875rem solid #000;">
-        ${VISUAL_FILTERS.map(([value, label]) => `<option value="${value}" ${visualFilter === value ? "selected" : ""}>${label}</option>`).join("")}
+        ${VISUAL_FILTERS.map((id) => `<option value="${id}" ${visualFilter === id ? "selected" : ""}>${escapeHtml(filterLabel(id))}</option>`).join("")}
       </select>
-      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(currentFilter[2])}</div>`;
+      <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(filterDesc(visualFilter))}</div>`;
 
     const accessPanel = `
-      ${settingsToggleRow("set-flash", G.settings.reduceFlash, "Reduce flashing & screen shake")}
-      ${settingsToggleRow("set-motion", G.settings.reduceMotion, "Reduce motion", "Calm background, no holo shimmer.")}
-      ${settingsToggleRow("set-particles", G.settings.reduceParticles, "Reduce particles", "Skips coin bursts and confetti effects.")}
-      ${settingsToggleRow("set-contrast", G.settings.highContrast, "High contrast", "Darker text and heavier borders for readability.")}
-      ${settingsToggleRow("set-largetext", G.settings.largeText, "Larger text", "Bumps up interface text size across the game.")}
-      ${settingsToggleRow("set-analytics-optout", G.settings.analyticsOptOut, "Opt out of anonymous analytics", "No cookies or personal data are ever collected; this turns off the anonymous play-count pings entirely.")}`;
+      ${settingsToggleRow("set-flash", G.settings.reduceFlash, t("settings.reduceFlash"))}
+      ${settingsToggleRow("set-motion", G.settings.reduceMotion, t("settings.reduceMotion"), t("settings.reduceMotionHint"))}
+      ${settingsToggleRow("set-particles", G.settings.reduceParticles, t("settings.reduceParticles"), t("settings.reduceParticlesHint"))}
+      ${settingsToggleRow("set-contrast", G.settings.highContrast, t("settings.highContrast"), t("settings.highContrastHint"))}
+      ${settingsToggleRow("set-largetext", G.settings.largeText, t("settings.largeText"), t("settings.largeTextHint"))}
+      ${settingsToggleRow("set-analytics-optout", G.settings.analyticsOptOut, t("settings.analyticsOptOut"), t("settings.analyticsOptOutHint"))}`;
 
-    const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel };
-    const activeLabel = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
-    const tabNav = SETTINGS_TABS.map(([key, label]) => `
-      <button data-settings-tab="${key}" class="${settingsTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${settingsTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${label}</button>
+    const activeLang = currentLocale();
+    const languagePanel = `
+      <div class="language-grid">
+        ${Object.entries(LOCALES).map(([code, data]) => `
+          <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
+            <span>${escapeHtml(data.name)}</span>
+            <small>${code === activeLang ? escapeHtml(t("menu.active")) : code.toUpperCase()}</small>
+          </button>
+        `).join("")}
+      </div>
+      <p style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.5rem;color:#5a2a0f;">${escapeHtml(t("menu.languageFoot"))}</p>`;
+
+    const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel, language: languagePanel };
+    const activeKey = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
+    const tabNav = SETTINGS_TABS.map(([key, labelKey]) => `
+      <button data-settings-tab="${key}" class="${settingsTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${settingsTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${escapeHtml(t(labelKey))}</button>
     `).join("");
 
     body.innerHTML = `
       <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
         <div class="paper-bg pixel-border" style="padding:0.75rem;">
           <div style="text-align:center;font-size:2.25rem;">${icon("book")}</div>
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin:0.375rem 0 0.625rem;">OPTIONS</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;text-align:center;color:#1a0f08;margin:0.375rem 0 0.625rem;">${escapeHtml(t("settings.options"))}</div>
           <div style="display:grid;gap:0.375rem;">${tabNav}</div>
         </div>
         <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;color:#1a0f08;">
-          <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:0.875rem;">${activeLabel}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;margin-bottom:0.875rem;">${escapeHtml(t(activeKey))}</div>
           <div>${panelByTab[settingsTab] || panelByTab.game}</div>
         </div>
       </div>`;
+
+    body.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+      play("pop");
+      setLanguage(b.dataset.lang);
+    }));
 
     body.querySelectorAll("[data-settings-tab]").forEach((b) => b.addEventListener("click", () => { settingsTab = b.dataset.settingsTab; play("pop"); renderSettings(); }));
 
@@ -152,9 +161,9 @@
     });
     const filter = body.querySelector("#set-filter");
     if (filter) filter.addEventListener("change", (e) => {
-      G.settings.visualFilter = e.target.value;
-      const nextFilter = VISUAL_FILTERS.find(([value]) => value === e.target.value) || VISUAL_FILTERS[0];
-      body.querySelector("#set-filter-desc").textContent = nextFilter[2];
+      const next = VISUAL_FILTERS.includes(e.target.value) ? e.target.value : VISUAL_FILTERS[0];
+      G.settings.visualFilter = next;
+      body.querySelector("#set-filter-desc").textContent = filterDesc(next);
       applySettings(); scheduleSave(); play("pop");
     });
 

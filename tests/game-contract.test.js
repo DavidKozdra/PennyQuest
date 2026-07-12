@@ -20,7 +20,7 @@ describe("game contract", () => {
     const source = readFileSync(gamePath, "utf8");
     const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));
 
-    expect(source).toContain('["menu", "intro", "open"].concat(TABS.map(tabState), "lost")');
+    expect(source).toContain('["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost")');
     expect(source).toContain('if (hasSave) { gsm.setState("counter"); return; }');
     expect(fullRestart).toContain('G.settings.tutorialSeen = false;');
     expect(fullRestart).toContain('gsm.setState("intro");');
@@ -114,8 +114,10 @@ describe("game contract", () => {
 
   test("market is available through the shop tab instead of the main tab row", () => {
     const source = readFileSync(gamePath, "utf8");
+    const tabs = source.slice(source.indexOf("const TABS = ["), source.indexOf("const tabIsActive"));
 
-    expect(source).toContain('const TABS = ["OPEN PACKS", "TREE", "COLLECTION", "SHOP", "CREW", "DEBT", "SETTINGS"];');
+    expect(tabs).not.toContain('state: "market"');
+    expect(tabs).toContain('{ id: "shop", state: "shop", key: "tab.shop" }');
     expect(source).toContain('state === "counter" && gsm.is("open")');
     expect(source).toContain('["market", "MARKET"]');
     expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
@@ -155,7 +157,7 @@ describe("game contract", () => {
     expect(source).toContain("stats: G.stats");
     expect(source).toContain("G.achievements = normalizeAchievements(data.achievements);");
     expect(source).toContain("G.stats = normalizeStats(data.stats);");
-    expect(source).toContain('["achievements", `ACHIEVEMENTS');
+    expect(source).toContain('["achievements", `${t("col.achievements")}');
     expect(source).toContain("renderAchievementsInto(panel)");
   });
 
@@ -300,7 +302,7 @@ describe("game contract", () => {
   test("collection pack lab spends mastery points on a selected pack", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toContain('["pack-mastery", `PACK MASTERY (${G.packMasteryPoints} MP)`]');
+    expect(source).toContain('["pack-mastery", `${t("col.packMastery")} (${G.packMasteryPoints} MP)`]');
     expect(source).toContain("function renderPackMasteryInto(root)");
     expect(source).toContain("function trainSelectedPack(key)");
     expect(source).toContain("function packTrainingCost(key, level)");
