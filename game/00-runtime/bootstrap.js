@@ -109,7 +109,7 @@
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
-      packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
+      packEnergyCost, workerPackCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,
       grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
       walletDollars, walletDollarCount, hasWalletDollar,

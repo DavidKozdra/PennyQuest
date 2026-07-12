@@ -436,10 +436,11 @@
         worker.packKey = "standard";
       }
       const pk = PACKS[worker.packKey];
-      const cost = packCost(worker.packKey);
-      if (worker.budget < cost || worker.energy < pk.energy) continue;
+      const cost = workerPackCost(worker.packKey);
+      const energy = packEnergyCost(worker.packKey);
+      if (worker.budget < cost || worker.energy < energy) continue;
       worker.budget -= cost;
-      worker.energy -= pk.energy;
+      worker.energy -= energy;
       worker.packsOpened += 1;
       G.stats = normalizeStats(G.stats);
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;

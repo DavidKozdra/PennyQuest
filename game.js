@@ -318,7 +318,7 @@
   const INDUSTRY_UPGRADE_DEFS = {
     printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
     bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
-    monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance and +5% value for crew pennies per stack." },
+    monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance, +5% crew penny value, and -15% monkey pack cost per stack." },
     industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
     doctorGenius: { name: "DOCTOR GENIUS MONKEYS", tag: "APES", cost: 10, max: 1, requires: "bananas", desc: "Apes strong together. At day end the crew trades budget between each other so no monkey idles broke while another hoards." },
     beerBoy: { name: "BEER BOY", tag: "DRINK", cost: 8, max: 1, requires: "bananas", desc: "DRINK DRINK DRINK — every monkey you hire pours you a free drink." },
@@ -375,6 +375,11 @@
   }
   function monkeyLuckWorkerValueMult() {
     return 1 + industryUpgradeLevel("monkeyLuck") * 0.05;
+  }
+  function workerPackCost(key) {
+    const base = packCost(key);
+    const discount = Math.min(0.9, industryUpgradeLevel("monkeyLuck") * 0.15);
+    return Math.max(1, Math.round(base * (1 - discount)));
   }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a
@@ -2360,7 +2365,7 @@
       "industry.bananas.desc": "+50% max energy for every monkey per stack.",
       "industry.monkeyLuck.name": "MONKEY LUCK",
       "industry.monkeyLuck.tag": "MARKS",
-      "industry.monkeyLuck.desc": "+5% beneficial mark chance and +5% value for crew pennies per stack.",
+      "industry.monkeyLuck.desc": "+5% beneficial mark chance, +5% value for crew pennies, and -15% monkey pack cost per stack.",
       "industry.industrialist.name": "MINES AND FACTORIES",
       "industry.industrialist.tag": "INDUSTRY",
       "industry.industrialist.desc": "+20% factory income and mine pipes per stack.",
@@ -2994,7 +2999,7 @@
       "industry.bananas.desc": "+50% de energía máxima para cada mono por acumulación.",
       "industry.monkeyLuck.name": "SUERTE DE MONO",
       "industry.monkeyLuck.tag": "MARCAS",
-      "industry.monkeyLuck.desc": "+5% de prob. de marca beneficiosa y +5% de valor para los centavos del equipo por acumulación.",
+      "industry.monkeyLuck.desc": "+5% de prob. de marca beneficiosa, +5% de valor para los centavos del equipo y -15% del coste de paquetes del mono por acumulación.",
       "industry.industrialist.name": "MINAS Y FÁBRICAS",
       "industry.industrialist.tag": "INDUSTRIA",
       "industry.industrialist.desc": "+20% de ingresos de fábrica y tuberías de mina por acumulación.",
@@ -3628,7 +3633,7 @@
       "industry.bananas.desc": "+50 % d'énergie max pour chaque singe par cumul.",
       "industry.monkeyLuck.name": "CHANCE DE SINGE",
       "industry.monkeyLuck.tag": "MARQUES",
-      "industry.monkeyLuck.desc": "+5 % de chance de marque avantageuse et +5 % de valeur pour les centimes de l'équipe par cumul.",
+      "industry.monkeyLuck.desc": "+5 % de chance de marque avantageuse, +5 % de valeur pour les centimes de l'équipe et -15 % du coût des packs du singe par cumul.",
       "industry.industrialist.name": "MINES ET USINES",
       "industry.industrialist.tag": "INDUSTRIE",
       "industry.industrialist.desc": "+20 % de revenus d'usine et de tuyaux de mine par cumul.",
@@ -4262,7 +4267,7 @@
       "industry.bananas.desc": "+50 % maximale Energie für jeden Affen je Stapel.",
       "industry.monkeyLuck.name": "AFFENGLÜCK",
       "industry.monkeyLuck.tag": "MARKEN",
-      "industry.monkeyLuck.desc": "+5 % Chance auf eine vorteilhafte Marke und +5 % Wert für Team-Pennys je Stapel.",
+      "industry.monkeyLuck.desc": "+5 % Chance auf eine vorteilhafte Marke, +5 % Wert für Team-Pennys und -15 % Packkosten des Affen je Stapel.",
       "industry.industrialist.name": "MINEN UND FABRIKEN",
       "industry.industrialist.tag": "INDUSTRIE",
       "industry.industrialist.desc": "+20 % Fabrikeinkommen und Minenrohre je Stapel.",
@@ -4896,7 +4901,7 @@
       "industry.bananas.desc": "スタックごとに全ての猿の最大エネルギー +50%。",
       "industry.monkeyLuck.name": "モンキーラック",
       "industry.monkeyLuck.tag": "刻印",
-      "industry.monkeyLuck.desc": "スタックごとにクルーのペニーに有利な刻印の確率 +5%、価値 +5%。",
+      "industry.monkeyLuck.desc": "スタックごとにクルーのペニーに有利な刻印の確率 +5%、価値 +5%、モンキーのパック費用 -15%。",
       "industry.industrialist.name": "鉱山と工場",
       "industry.industrialist.tag": "産業",
       "industry.industrialist.desc": "スタックごとに工場収入と鉱山パイプ +20%。",
@@ -8243,10 +8248,11 @@
         worker.packKey = "standard";
       }
       const pk = PACKS[worker.packKey];
-      const cost = packCost(worker.packKey);
-      if (worker.budget < cost || worker.energy < pk.energy) continue;
+      const cost = workerPackCost(worker.packKey);
+      const energy = packEnergyCost(worker.packKey);
+      if (worker.budget < cost || worker.energy < energy) continue;
       worker.budget -= cost;
-      worker.energy -= pk.energy;
+      worker.energy -= energy;
       worker.packsOpened += 1;
       G.stats = normalizeStats(G.stats);
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;
@@ -9153,14 +9159,15 @@
     const packOptions = crewPackKeys();
     const readyCount = G.pennyWorkers.filter((worker) => {
       const pk = PACKS[worker.packKey] || PACKS.standard;
-      return worker.enabled && worker.budget >= packCost(worker.packKey) && worker.energy >= pk.energy;
+      return worker.enabled && worker.budget >= workerPackCost(worker.packKey) && worker.energy >= packEnergyCost(worker.packKey);
     }).length;
     const totalBudget = G.pennyWorkers.reduce((sum, worker) => sum + worker.budget, 0);
     const rows = G.pennyWorkers.map((worker) => {
       if (!packOptions.includes(worker.packKey)) worker.packKey = packOptions[0] || "standard";
       const pk = PACKS[worker.packKey] || PACKS.standard;
-      const cost = packCost(worker.packKey);
-      const canWork = worker.enabled && worker.budget >= cost && worker.energy >= pk.energy;
+      const cost = workerPackCost(worker.packKey);
+      const energy = packEnergyCost(worker.packKey);
+      const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
       const energyPct = Math.min(100, (worker.energy / workerMaxEnergy()) * 100);
       const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
       const selectedPack = PACKS[worker.packKey] || PACKS.standard;
@@ -9172,7 +9179,7 @@
             ${packMiniIcon(key)}
             <span class="crew-pack-copy">
               <b>${escapeHtml(packName(key))}</b>
-              <small>${fmt$(packCost(key))} · ${pack.energy}${icon("energy")}</small>
+              <small>${fmt$(workerPackCost(key))} · ${packEnergyCost(key)}${icon("energy")}</small>
             </span>
           </button>`;
       }).join("");
@@ -9206,8 +9213,8 @@
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
                   ${packMiniIcon(worker.packKey)}
                   <span class="crew-pack-copy">
-                    <b>${escapeHtml(packName(worker.packKey))}</b>
-                    <small>${fmt$(cost)} · ${selectedPack.energy}${icon("energy")}</small>
+                  <b>${escapeHtml(packName(worker.packKey))}</b>
+                  <small>${fmt$(cost)} · ${energy}${icon("energy")}</small>
                   </span>
                   <span class="crew-pack-arrow">${openWorkerPackMenu === worker.id ? "▲" : "▼"}</span>
                 </button>
@@ -9225,8 +9232,8 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.energy"))}</span>
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${workerMaxEnergy()}${icon("energy")}</span>
               </div>
-              <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < pk.energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${pk.energy}${icon("energy")}</div>
+              <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < energy ? "#ff4444" : "var(--mint)"};"></div></div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${energy}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -9421,7 +9428,6 @@
     play("buy");
     scheduleSave(); renderCrew();
   }
-
   // ---- DEBT screen ----
   screensCtl.registerScreen("debt", {
     validStates: ["debt"],
@@ -10964,7 +10970,7 @@
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
-      packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
+      packEnergyCost, workerPackCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,
       grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
       walletDollars, walletDollarCount, hasWalletDollar,

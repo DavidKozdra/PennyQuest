@@ -188,3 +188,27 @@ describe("BOX weekly duplication", () => {
     expect(document.querySelector("#btn-buy-box")).toBeNull();
   });
 });
+
+describe("MONKEY LUCK worker pack discount", () => {
+  test("reduces each monkey's assigned pack cost by 15% per stack", () => {
+    expect(core.workerPackCost("standard")).toBe(core.packCost("standard"));
+    core.G.industryUpgrades.monkeyLuck = 1;
+    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.85));
+    core.G.industryUpgrades.monkeyLuck = 2;
+    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.70));
+    core.G.industryUpgrades.monkeyLuck = 7;
+    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.10));
+  });
+
+  test("worker processing and its budget use the discounted cost", () => {
+    core.G.crewUnlocked = true;
+    core.G.industryUpgrades.monkeyLuck = 1;
+    core.G.pennyWorkers = [{ id: 1, name: "Test Monkey", enabled: true, packKey: "standard", budget: 43, energy: 15, earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "" }];
+
+    const report = core.processPennyCrew();
+
+    expect(report.packs).toBe(1);
+    expect(core.G.pennyWorkers[0].budget).toBe(0);
+    expect(core.G.pennyWorkers[0].energy).toBe(0);
+  });
+});

@@ -18,14 +18,15 @@
     const packOptions = crewPackKeys();
     const readyCount = G.pennyWorkers.filter((worker) => {
       const pk = PACKS[worker.packKey] || PACKS.standard;
-      return worker.enabled && worker.budget >= packCost(worker.packKey) && worker.energy >= pk.energy;
+      return worker.enabled && worker.budget >= workerPackCost(worker.packKey) && worker.energy >= packEnergyCost(worker.packKey);
     }).length;
     const totalBudget = G.pennyWorkers.reduce((sum, worker) => sum + worker.budget, 0);
     const rows = G.pennyWorkers.map((worker) => {
       if (!packOptions.includes(worker.packKey)) worker.packKey = packOptions[0] || "standard";
       const pk = PACKS[worker.packKey] || PACKS.standard;
-      const cost = packCost(worker.packKey);
-      const canWork = worker.enabled && worker.budget >= cost && worker.energy >= pk.energy;
+      const cost = workerPackCost(worker.packKey);
+      const energy = packEnergyCost(worker.packKey);
+      const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
       const energyPct = Math.min(100, (worker.energy / workerMaxEnergy()) * 100);
       const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
       const selectedPack = PACKS[worker.packKey] || PACKS.standard;
@@ -37,7 +38,7 @@
             ${packMiniIcon(key)}
             <span class="crew-pack-copy">
               <b>${escapeHtml(packName(key))}</b>
-              <small>${fmt$(packCost(key))} · ${pack.energy}${icon("energy")}</small>
+              <small>${fmt$(workerPackCost(key))} · ${packEnergyCost(key)}${icon("energy")}</small>
             </span>
           </button>`;
       }).join("");
@@ -71,8 +72,8 @@
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
                   ${packMiniIcon(worker.packKey)}
                   <span class="crew-pack-copy">
-                    <b>${escapeHtml(packName(worker.packKey))}</b>
-                    <small>${fmt$(cost)} · ${selectedPack.energy}${icon("energy")}</small>
+                  <b>${escapeHtml(packName(worker.packKey))}</b>
+                  <small>${fmt$(cost)} · ${energy}${icon("energy")}</small>
                   </span>
                   <span class="crew-pack-arrow">${openWorkerPackMenu === worker.id ? "▲" : "▼"}</span>
                 </button>
@@ -90,8 +91,8 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.energy"))}</span>
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${workerMaxEnergy()}${icon("energy")}</span>
               </div>
-              <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < pk.energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${pk.energy}${icon("energy")}</div>
+              <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < energy ? "#ff4444" : "var(--mint)"};"></div></div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${energy}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -286,4 +287,3 @@
     play("buy");
     scheduleSave(); renderCrew();
   }
-

@@ -293,7 +293,7 @@
   const INDUSTRY_UPGRADE_DEFS = {
     printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
     bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
-    monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance and +5% value for crew pennies per stack." },
+    monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance, +5% crew penny value, and -15% monkey pack cost per stack." },
     industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
     doctorGenius: { name: "DOCTOR GENIUS MONKEYS", tag: "APES", cost: 10, max: 1, requires: "bananas", desc: "Apes strong together. At day end the crew trades budget between each other so no monkey idles broke while another hoards." },
     beerBoy: { name: "BEER BOY", tag: "DRINK", cost: 8, max: 1, requires: "bananas", desc: "DRINK DRINK DRINK — every monkey you hire pours you a free drink." },

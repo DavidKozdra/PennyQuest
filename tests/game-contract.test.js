@@ -487,7 +487,8 @@ describe("game contract", () => {
     expect(source).toContain("function minimumOwnedPackEnergy()");
     expect(source).toContain("G.energy < minimumOwnedPackEnergy()");
     expect(source).toContain("Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}");
-    expect(crew).toContain("worker.energy -= pk.energy;");
+    expect(crew).toContain("worker.energy -= energy;");
+    expect(crew).toContain("const cost = workerPackCost(worker.packKey);");
     expect(crew).toContain("G.stats.packTypesOpenedThisRun[worker.packKey] = true;");
     expect(workerDrink).toContain("const maxEnergy = workerMaxEnergy();");
     expect(workerDrink).not.toContain("Math.min(WORKER_MAX_ENERGY");
