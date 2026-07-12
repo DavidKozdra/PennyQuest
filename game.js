@@ -710,10 +710,10 @@
     const raw = base * multiplier;
     return raw >= 25 ? Math.max(5, Math.round(raw / 5) * 5) : Math.max(1, Math.round(raw));
   }
-  // Shipping boxes buy in bulk. Each BOX stack unlocks the next tier, so the
-  // upgrade keeps paying off instead of being a one-and-done purchase.
-  const BOX_BULK_TIERS = [10, 20, 50, 100];
-  const BOX_BULK_DISCOUNT = 0.2;
+  // After each week summary, every pack already in inventory gets one chance to
+  // duplicate. Each BOX stack adds five percentage points to that chance.
+  const BOX_DUPLICATE_CHANCE = 0.05;
+  const BOX_MAX_STACKS = 4;
   const PACK_MASTERY_BRANCHES = {
     automation: {
       title: "PACK AUTOMATION",
@@ -730,7 +730,7 @@
   };
   const PACK_MASTERY_UPGRADES = {
     rubberBands: { name: "RUBBER BANDS", cost: 3, costStep: 5, costEvery: 5, desc: "8% chance per stack that opening a pack doesn't use it up. 13 stacks and packs are free forever. Costs +5 MP every 5 stacks.", branch: "automation", tier: "A" },
-    box: { name: "BOX", cost: 10, max: BOX_BULK_TIERS.length, requires: "rubberBands", desc: `Ship packs by the box: buy ${BOX_BULK_TIERS.join("/")} at once, ${Math.round(BOX_BULK_DISCOUNT * 100)}% off. Each stack unlocks the next box size.`, branch: "automation", tier: "B" },
+    box: { name: "BOX", cost: 10, max: BOX_MAX_STACKS, requires: "rubberBands", desc: "After each week summary, every pack you own has a 5% chance per stack to duplicate.", branch: "automation", tier: "B", duplicateChance: BOX_DUPLICATE_CHANCE },
     uber: { name: "UBER FOR COPPER", cost: 100, max: 1, requires: "box", desc: "A free Copper Gold pack arrives pre-opened every day.", branch: "automation", tier: "C" },
     amazon: { name: "AMAZON FOR COPPER", cost: 1000, max: 1, requires: "uber", desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford.", branch: "automation", tier: "D" },
     copperGod: { name: "COPPER IS HIS GOD !!!", cost: 10000, max: 1, requires: "amazon", desc: "Buy and open every selected pack you can afford at once, capped by energy.", branch: "automation", tier: "E" },
@@ -840,7 +840,6 @@
     { id: "oddity:red", name: "Red Penny", group: "ODDITIES", match: (p) => p.isRed },
     ...AUTHS.map((a) => ({ id: `auth:${a.name}`, name: a.name, group: "GRADERS", match: (p) => p.authenticator && p.authenticator.name === a.name })),
   ];
-
   function markDefinition(value) {
     const name = typeof value === "string" ? value : value && value.name;
     return ERRORS.find((entry) => entry.name === name) || null;
@@ -2390,7 +2389,7 @@
       "mastery.up.rubberBands.name": "RUBBER BANDS",
       "mastery.up.rubberBands.desc": "8% chance per stack that opening a pack doesn't use it up. 13 stacks and packs are free forever. Costs +5 MP every 5 stacks.",
       "mastery.up.box.name": "BOX",
-      "mastery.up.box.desc": "Ship packs by the box: buy 10/20/50/100 at once, 20% off. Each stack unlocks the next box size.",
+      "mastery.up.box.desc": "After each week summary, every pack you own has a 5% chance per stack to duplicate.",
       "mastery.up.uber.name": "UBER FOR COPPER",
       "mastery.up.uber.desc": "A free Copper Gold pack arrives pre-opened every day.",
       "mastery.up.amazon.name": "AMAZON FOR COPPER",
@@ -3024,7 +3023,7 @@
       "mastery.up.rubberBands.name": "GOMAS ELÁSTICAS",
       "mastery.up.rubberBands.desc": "8% de prob. por acumulación de que abrir un paquete no lo consuma. Con 13 acumulaciones los paquetes son gratis para siempre. Cuesta +5 MP cada 5 acumulaciones.",
       "mastery.up.box.name": "CAJA",
-      "mastery.up.box.desc": "Envía paquetes por caja: compra 10/20/50/100 de golpe, con un 20% de descuento. Cada acumulación desbloquea el siguiente tamaño.",
+      "mastery.up.box.desc": "Después de cada resumen semanal, cada paquete que poseas tiene un 5% de probabilidad por acumulación de duplicarse.",
       "mastery.up.uber.name": "UBER PARA EL COBRE",
       "mastery.up.uber.desc": "Un paquete Oro de Cobre gratis llega pre-abierto cada día.",
       "mastery.up.amazon.name": "AMAZON PARA EL COBRE",
@@ -3658,7 +3657,7 @@
       "mastery.up.rubberBands.name": "ÉLASTIQUES",
       "mastery.up.rubberBands.desc": "8 % de chance par cumul qu'ouvrir un pack ne le consomme pas. À 13 cumuls, les packs sont gratuits pour toujours. Coûte +5 MP tous les 5 cumuls.",
       "mastery.up.box.name": "CARTON",
-      "mastery.up.box.desc": "Expédiez les packs par carton : achetez 10/20/50/100 d'un coup, -20 %. Chaque cumul débloque la taille suivante.",
+      "mastery.up.box.desc": "Après chaque bilan hebdomadaire, chaque pack possédé a 5 % de chance par cumul d'être dupliqué.",
       "mastery.up.uber.name": "UBER DU CUIVRE",
       "mastery.up.uber.desc": "Un pack Or de Cuivre gratuit arrive pré-ouvert chaque jour.",
       "mastery.up.amazon.name": "AMAZON DU CUIVRE",
@@ -4292,7 +4291,7 @@
       "mastery.up.rubberBands.name": "GUMMIBÄNDER",
       "mastery.up.rubberBands.desc": "8 % Chance je Stapel, dass ein geöffnetes Pack nicht verbraucht wird. Bei 13 Stapeln sind Packs für immer gratis. Kostet +5 MP alle 5 Stapel.",
       "mastery.up.box.name": "KISTE",
-      "mastery.up.box.desc": "Packs kistenweise: kaufe 10/20/50/100 auf einmal, 20 % Rabatt. Jeder Stapel schaltet die nächste Kistengröße frei.",
+      "mastery.up.box.desc": "Nach jeder Wochenübersicht hat jedes Pack pro Stapel eine Chance von 5 %, dupliziert zu werden.",
       "mastery.up.uber.name": "UBER FÜR KUPFER",
       "mastery.up.uber.desc": "Ein gratis Kupfergold-Pack kommt täglich vorgeöffnet an.",
       "mastery.up.amazon.name": "AMAZON FÜR KUPFER",
@@ -4926,7 +4925,7 @@
       "mastery.up.rubberBands.name": "輪ゴム",
       "mastery.up.rubberBands.desc": "スタックごとに8%の確率でパックを開けても消費しない。13スタックでパックは永久に無料。5スタックごとにコスト +5 MP。",
       "mastery.up.box.name": "ボックス",
-      "mastery.up.box.desc": "パックを箱買い: 10/20/50/100個をまとめ買いで20%引き。スタックごとに次の箱サイズが解放。",
+      "mastery.up.box.desc": "週間サマリー後、所有する各パックがスタックごとに5%の確率で複製される。",
       "mastery.up.uber.name": "銅のウーバー",
       "mastery.up.uber.desc": "毎日、カッパーゴールドのパックが1つ、開封済みで無料で届く。",
       "mastery.up.amazon.name": "銅のアマゾン",
@@ -7285,7 +7284,6 @@
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-pack"></button>
-                  <button id="btn-buy-box" style="display:none;background:#8d5a2b;color:#f4e4bc;"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;"></button>
                   <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
@@ -7297,7 +7295,6 @@
       s.el.querySelector("#pack-prev").addEventListener("click", () => cyclePack(-1));
       s.el.querySelector("#pack-next").addEventListener("click", () => cyclePack(1));
       s.el.querySelector("#btn-buy-pack").addEventListener("click", () => buyPack(selPack));
-      s.el.querySelector("#btn-buy-box").addEventListener("click", () => buyPackBox(selPack));
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
@@ -7466,16 +7463,6 @@
     crack.title = tooTired ? t("counter.tooTiredTitle") : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
-    const buyBox = el.querySelector("#btn-buy-box");
-    const bulkQty = boxBulkSize();
-    const canBox = bulkQty > 0 && unlocked && !sample && !buyingLocked && packCurrency(selPack) === "cash";
-    buyBox.style.display = canBox ? "" : "none";
-    if (canBox) {
-      const bulkPrice = boxBulkCost(selPack, bulkQty);
-      buyBox.textContent = `BUY BOX ×${bulkQty} — ${fmt$(bulkPrice)}`;
-      buyBox.disabled = G.cash < bulkPrice;
-      buyBox.title = `${Math.round(BOX_BULK_DISCOUNT * 100)}% off vs ${fmt$(packCost(selPack) * bulkQty)}`;
-    }
     const god = el.querySelector("#btn-copper-god");
     god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash" ? "" : "none";
     god.disabled = G.energy < packEnergyCost(selPack) || G.cash < cost;
@@ -7493,7 +7480,6 @@
       counterIdleSprite.pack = selPack;
     }
   }
-
   // ---- OPEN screen ----
   let stampTimer = null, valueAnimToken = 0, advanceTimer = null;
   screensCtl.registerScreen("open", {
@@ -7962,15 +7948,16 @@
     const nextPack = PACKS[packKey] ? packKey : selPack;
     const nextPk = PACKS[nextPack] || PACKS.standard;
     const nextOwned = G.packs[nextPack] || 0;
+    const nextEnergy = packEnergyCost(nextPack);
     const again = wrap.querySelector("#sum-again");
-    const tooTired = nextOwned > 0 && G.energy < nextPk.energy;
+    const tooTired = nextOwned > 0 && G.energy < nextEnergy;
     again.disabled = nextOwned <= 0;
-    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextPk.energy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
+    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextEnergy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
     again.style.opacity = tooTired ? "0.85" : "1";
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.
     const endday = wrap.querySelector("#sum-endday");
-    const stuck = tooTired || G.energy < nextPk.energy;
+    const stuck = tooTired || G.energy < nextEnergy;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
@@ -8027,40 +8014,6 @@
     G.packs[key] = (G.packs[key] || 0) + 1;
     if (key === "red") G.redPackLastBought = { week: G.week, day: G.day };
     play("buy"); moneyBurst();
-    renderTopbar(); renderCounter(); scheduleSave();
-  }
-
-  // How many packs the current BOX stack ships at once, and what that costs
-  // after the bulk discount. Level 0 means no box, so no bulk buy.
-  function boxBulkSize() {
-    const level = packMasteryUpgradeLevel("box");
-    if (level <= 0) return 0;
-    return BOX_BULK_TIERS[Math.min(level, BOX_BULK_TIERS.length) - 1];
-  }
-  function boxBulkCost(key, qty = boxBulkSize()) {
-    return Math.max(1, Math.round(packCost(key) * qty * (1 - BOX_BULK_DISCOUNT)));
-  }
-
-  function buyPackBox(key) {
-    const pk = PACKS[key];
-    const qty = boxBulkSize();
-    if (!pk || !qty) return;
-    if (packBuyingLocked()) { toast("NEVER WORK AGAIN locked pack buying forever."); return; }
-    // Bulk buying is a cash-counter convenience; sample claims, red-penny packs
-    // and the red cooldown all keep their one-at-a-time rules.
-    if (!packUnlocked(key) || packCurrency(key) !== "cash") {
-      toast(`${pk ? pk.name : "That pack"} can't be boxed — buy it one at a time.`);
-      return;
-    }
-    const total = boxBulkCost(key, qty);
-    if (G.cash < total) {
-      toast(`A box of ${qty} ${pk.name} costs ${fmt$(total)}.`);
-      return;
-    }
-    G.cash -= total;
-    G.packs[key] = (G.packs[key] || 0) + qty;
-    play("buy"); moneyBurst();
-    toast(`${icon("pack")} Boxed ×${qty} ${escapeHtml(pk.name)} — ${Math.round(BOX_BULK_DISCOUNT * 100)}% off at ${fmt$(total)}.`, { html: true });
     renderTopbar(); renderCounter(); scheduleSave();
   }
 
@@ -10137,6 +10090,7 @@
     resetDailySupplies();
     setNextDayDollarBonus(endedWithFullEnergy);
     refillEnergy(carryover);
+    const energyAfterRest = G.energy;
     if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgePenny("sleep");
     if (packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()) {
       G.glizzyCredits += 1;
@@ -10148,17 +10102,44 @@
     ensureContracts(true);
     G.marketDayStartHype = G.hype;
     if (G.day === 3 && G.week === 1) toast(`${icon("drink")} FULL ENERGY DRINKS now in the shop!`, { html: true });
-    toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
+    const automationEnergy = Math.max(0, energyAfterRest - G.energy);
+    const energyMessage = automationEnergy > 0
+      ? `Energy restored to ${energyAfterRest}${icon("energy")}; automation used ${automationEnergy}${icon("energy")}, leaving ${G.energy}${icon("energy")}`
+      : `Energy back to ${G.energy}${icon("energy")}`;
+    toast(`${icon("moon")} Day ${G.day} begins. ${energyMessage}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
     scheduleSave();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
-    // TOO TIRED modal or the Ledger while gsm is still on the open/debt screen;
-    // switching state here guarantees the player sees the refilled energy on the
-    // table instead of a stale screen. setState triggers the counter's show().
-    if (gsm.is("counter")) refreshAll();
-    else gsm.setState("counter");
+    // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing state
+    // rerenders the destination screen, but not the global topbar, so refresh the
+    // whole active UI after the transition or its energy chip can stay stale.
+    if (!gsm.is("counter")) gsm.setState("counter");
+    refreshAll();
   }
 
   function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week); }
+
+  function duplicateWeeklyBoxPacks(random = () => marketRng.random()) {
+    const stacks = packMasteryUpgradeLevel("box");
+    if (stacks <= 0) return 0;
+    const perStack = PACK_MASTERY_UPGRADES.box.duplicateChance || BOX_DUPLICATE_CHANCE;
+    const chance = Math.min(1, perStack * stacks);
+    // Snapshot the inventory first. Duplicates earned here must wait until next
+    // week for their own roll instead of recursively duplicating immediately.
+    const inventory = Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(G.packs[key] || 0))]));
+    const duplicated = {};
+    let total = 0;
+    for (const [key, count] of Object.entries(inventory)) {
+      for (let index = 0; index < count; index += 1) {
+        if (random() >= chance) continue;
+        duplicated[key] = (duplicated[key] || 0) + 1;
+        total += 1;
+      }
+    }
+    for (const [key, count] of Object.entries(duplicated)) G.packs[key] = (G.packs[key] || 0) + count;
+    const details = Object.entries(duplicated).map(([key, count]) => `${escapeHtml(packName(key))} ×${count}`).join(" · ");
+    toast(`${icon("pack")} BOX ×${stacks}: ${total > 0 ? `${total} pack${total === 1 ? "" : "s"} duplicated${details ? ` — ${details}` : ""}` : "no packs duplicated this week"}.`, { html: true });
+    return total;
+  }
 
   function endWeek() {
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
@@ -10341,6 +10322,7 @@
     wrap.querySelector("#week-continue").addEventListener("click", () => {
       wrap.remove();
       play("pop");
+      duplicateWeeklyBoxPacks();
       if (crewUnlockedNow) {
         showCopperDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }));
         return;
@@ -10977,9 +10959,9 @@
       RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, buyPack, buyPackBox, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
+      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
-      gsm, screensCtl, endDay, collectAllAndContinue, finishRoll, showRollSummary,
+      gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,

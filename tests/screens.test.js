@@ -71,6 +71,73 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.gsm.getState()).toBe("counter");
   });
 
+  test("resting refills energy and day-start automation leaves a playable reserve", () => {
+    // Regression: PRE OPEN used to consume all of a rest's refill before the
+    // counter rendered, making it look as though REST had not restored energy.
+    core.G.energy = 0;
+    core.G.packs.standard = 1;
+    core.G.packMasteryUpgrades.preOpen = 5;
+
+    core.endDay();
+
+    expect(core.G.day).toBe(2);
+    expect(core.G.energy).toBeGreaterThanOrEqual(core.packEnergyCost("standard"));
+    expect(core.gsm.getState()).toBe("counter");
+    expect(document.querySelector("#toasts").textContent).toContain("Energy restored to 60");
+    expect(document.querySelector("#toasts").textContent).toContain("automation used");
+  });
+
+  test("the Ledger REST button refreshes the global energy display", () => {
+    core.G.energy = 0;
+    core.gsm.setState("debt");
+    expect(document.querySelector("#topbar").textContent).toContain("0/60");
+
+    document.querySelector("#btn-end-day-2").click();
+
+    expect(core.G.energy).toBe(core.ENERGY_MAX);
+    expect(core.gsm.getState()).toBe("counter");
+    expect(document.querySelector("#topbar").textContent).toContain("60/60");
+  });
+
+  test("the live-roll END DAY button refreshes the global energy display", () => {
+    core.G.packs.standard = 2;
+    core.G.energy = core.packEnergyCost("standard");
+    core.crackRoll("standard");
+    core.G.openRoll.phase = "reveal";
+    core.G.openRoll.index = 0;
+    core.G.current = core.G.openRoll.pennies[0];
+    core.gsm.setState("counter");
+    core.gsm.setState("open");
+
+    const rest = document.querySelector("#btn-open-endday");
+    expect(rest.style.display).toBe("inline-block");
+    expect(document.querySelector("#topbar").textContent).toContain("0/60");
+
+    rest.click();
+
+    expect(core.G.energy).toBe(core.ENERGY_MAX);
+    expect(core.gsm.getState()).toBe("counter");
+    expect(document.querySelector("#topbar").textContent).toContain("60/60");
+  });
+
+  test("the roll summary uses the effective energy cost when offering REST", () => {
+    core.G.packMasteryUpgrades.electricBands = 1;
+    core.G.packs.standard = 2;
+    core.G.energy = 100;
+    core.crackRoll("standard");
+    core.G.openRoll.phase = "reveal";
+    core.G.openRoll.index = 0;
+    core.G.current = core.G.openRoll.pennies[0];
+    core.G.energy = core.packEnergyCost("standard");
+
+    core.collectAllAndContinue();
+
+    expect(core.packEnergyCost("standard")).toBeLessThan(core.PACKS.standard.energy);
+    expect(document.querySelector("#sum-again").textContent).toContain("CRACK ANOTHER");
+    expect(document.querySelector("#sum-again").textContent).not.toContain("NEEDS");
+    expect(document.querySelector("#sum-endday").style.display).toBe("none");
+  });
+
   test("end day is refused while a roll is still live", () => {
     crackAndReveal();
     core.G.openRoll.phase = "crack";

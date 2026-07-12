@@ -105,9 +105,9 @@
       RUN_TERM_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, buyPack, buyPackBox, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
+      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
-      gsm, screensCtl, endDay, collectAllAndContinue, finishRoll, showRollSummary,
+      gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,

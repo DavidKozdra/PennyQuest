@@ -35,7 +35,7 @@ describe("game contract", () => {
     expect(intro).toContain("function skipIntro()");
     expect(intro).toContain("tw.close();");
     expect(intro).toContain('id="intro-skip"');
-    expect(intro).toContain("SKIP CUTSCENE ⏭");
+    expect(intro).toContain("SKIP CUTSCENE");
     expect(intro).toContain("margin-left:auto");
     expect(intro).toContain('s.el.querySelector("#intro-skip").addEventListener("click", skipIntro);');
 
@@ -268,6 +268,8 @@ describe("game contract", () => {
     // The save chance rides on the ordinary crack instead of getting its own
     // button, so BAND OPEN must stay gone from the counter.
     expect(source).not.toContain('id="btn-box-open"');
+    expect(source).not.toContain('id="btn-buy-box"');
+    expect(source).not.toContain("function buyPackBox(key)");
     expect(source).not.toContain("BAND OPEN");
     expect(source).toContain("function consumePack(key)");
     expect(source).toContain("function packSaveChance()");

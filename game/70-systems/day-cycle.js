@@ -264,6 +264,7 @@
     resetDailySupplies();
     setNextDayDollarBonus(endedWithFullEnergy);
     refillEnergy(carryover);
+    const energyAfterRest = G.energy;
     if (packMasteryUpgradeHas("suedForGlizzies")) awardSmudgePenny("sleep");
     if (packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()) {
       G.glizzyCredits += 1;
@@ -275,17 +276,44 @@
     ensureContracts(true);
     G.marketDayStartHype = G.hype;
     if (G.day === 3 && G.week === 1) toast(`${icon("drink")} FULL ENERGY DRINKS now in the shop!`, { html: true });
-    toast(`${icon("moon")} Day ${G.day} begins. Energy back to ${G.energy}${icon("energy")}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
+    const automationEnergy = Math.max(0, energyAfterRest - G.energy);
+    const energyMessage = automationEnergy > 0
+      ? `Energy restored to ${energyAfterRest}${icon("energy")}; automation used ${automationEnergy}${icon("energy")}, leaving ${G.energy}${icon("energy")}`
+      : `Energy back to ${G.energy}${icon("energy")}`;
+    toast(`${icon("moon")} Day ${G.day} begins. ${energyMessage}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
     scheduleSave();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
-    // TOO TIRED modal or the Ledger while gsm is still on the open/debt screen;
-    // switching state here guarantees the player sees the refilled energy on the
-    // table instead of a stale screen. setState triggers the counter's show().
-    if (gsm.is("counter")) refreshAll();
-    else gsm.setState("counter");
+    // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing state
+    // rerenders the destination screen, but not the global topbar, so refresh the
+    // whole active UI after the transition or its energy chip can stay stale.
+    if (!gsm.is("counter")) gsm.setState("counter");
+    refreshAll();
   }
 
   function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week); }
+
+  function duplicateWeeklyBoxPacks(random = () => marketRng.random()) {
+    const stacks = packMasteryUpgradeLevel("box");
+    if (stacks <= 0) return 0;
+    const perStack = PACK_MASTERY_UPGRADES.box.duplicateChance || BOX_DUPLICATE_CHANCE;
+    const chance = Math.min(1, perStack * stacks);
+    // Snapshot the inventory first. Duplicates earned here must wait until next
+    // week for their own roll instead of recursively duplicating immediately.
+    const inventory = Object.fromEntries(Object.keys(PACKS).map((key) => [key, Math.max(0, Math.floor(G.packs[key] || 0))]));
+    const duplicated = {};
+    let total = 0;
+    for (const [key, count] of Object.entries(inventory)) {
+      for (let index = 0; index < count; index += 1) {
+        if (random() >= chance) continue;
+        duplicated[key] = (duplicated[key] || 0) + 1;
+        total += 1;
+      }
+    }
+    for (const [key, count] of Object.entries(duplicated)) G.packs[key] = (G.packs[key] || 0) + count;
+    const details = Object.entries(duplicated).map(([key, count]) => `${escapeHtml(packName(key))} ×${count}`).join(" · ");
+    toast(`${icon("pack")} BOX ×${stacks}: ${total > 0 ? `${total} pack${total === 1 ? "" : "s"} duplicated${details ? ` — ${details}` : ""}` : "no packs duplicated this week"}.`, { html: true });
+    return total;
+  }
 
   function endWeek() {
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
@@ -468,6 +496,7 @@
     wrap.querySelector("#week-continue").addEventListener("click", () => {
       wrap.remove();
       play("pop");
+      duplicateWeeklyBoxPacks();
       if (crewUnlockedNow) {
         showCopperDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }));
         return;

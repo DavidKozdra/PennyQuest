@@ -153,3 +153,38 @@ describe("daily pre-opening", () => {
     expect(core.G.collection).toHaveLength(0);
   });
 });
+
+describe("BOX weekly duplication", () => {
+  test("each owned pack gets one 5%-per-stack duplication roll", () => {
+    core.G.packMasteryUpgrades.box = 2;
+    core.G.packs = Object.fromEntries(Object.keys(core.PACKS).map((key) => [key, 0]));
+    core.G.packs.standard = 2;
+    core.G.packs.lucky = 1;
+    let rolls = 0;
+
+    const duplicated = core.duplicateWeeklyBoxPacks(() => { rolls += 1; return 0; });
+
+    expect(duplicated).toBe(3);
+    expect(rolls).toBe(3);
+    expect(core.G.packs.standard).toBe(4);
+    expect(core.G.packs.lucky).toBe(2);
+  });
+
+  test("duplication runs only after the week summary is dismissed", () => {
+    core.G.packMasteryUpgrades.box = 1;
+    core.G.cash = core.weeklyRent();
+
+    core.endWeek();
+    expect(document.querySelector("#toasts").textContent).not.toContain("BOX ×1");
+
+    document.querySelector("#week-continue").click();
+    expect(document.querySelector("#toasts").textContent).toContain("BOX ×1");
+  });
+
+  test("does not expose the retired bulk-buy button", () => {
+    core.G.packMasteryUpgrades.box = 4;
+    core.gsm.setState("counter");
+
+    expect(document.querySelector("#btn-buy-box")).toBeNull();
+  });
+});

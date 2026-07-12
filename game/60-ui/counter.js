@@ -28,7 +28,6 @@
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
                   <button id="btn-buy-pack"></button>
-                  <button id="btn-buy-box" style="display:none;background:#8d5a2b;color:#f4e4bc;"></button>
                   <button id="btn-crack" style="background:var(--accent);color:white;"></button>
                   <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
@@ -40,7 +39,6 @@
       s.el.querySelector("#pack-prev").addEventListener("click", () => cyclePack(-1));
       s.el.querySelector("#pack-next").addEventListener("click", () => cyclePack(1));
       s.el.querySelector("#btn-buy-pack").addEventListener("click", () => buyPack(selPack));
-      s.el.querySelector("#btn-buy-box").addEventListener("click", () => buyPackBox(selPack));
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
@@ -209,16 +207,6 @@
     crack.title = tooTired ? t("counter.tooTiredTitle") : "";
     crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
     crack.style.opacity = tooTired ? "0.85" : "1";
-    const buyBox = el.querySelector("#btn-buy-box");
-    const bulkQty = boxBulkSize();
-    const canBox = bulkQty > 0 && unlocked && !sample && !buyingLocked && packCurrency(selPack) === "cash";
-    buyBox.style.display = canBox ? "" : "none";
-    if (canBox) {
-      const bulkPrice = boxBulkCost(selPack, bulkQty);
-      buyBox.textContent = `BUY BOX ×${bulkQty} — ${fmt$(bulkPrice)}`;
-      buyBox.disabled = G.cash < bulkPrice;
-      buyBox.title = `${Math.round(BOX_BULK_DISCOUNT * 100)}% off vs ${fmt$(packCost(selPack) * bulkQty)}`;
-    }
     const god = el.querySelector("#btn-copper-god");
     god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash" ? "" : "none";
     god.disabled = G.energy < packEnergyCost(selPack) || G.cash < cost;
@@ -236,4 +224,3 @@
       counterIdleSprite.pack = selPack;
     }
   }
-

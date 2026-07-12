@@ -142,15 +142,16 @@
     const nextPack = PACKS[packKey] ? packKey : selPack;
     const nextPk = PACKS[nextPack] || PACKS.standard;
     const nextOwned = G.packs[nextPack] || 0;
+    const nextEnergy = packEnergyCost(nextPack);
     const again = wrap.querySelector("#sum-again");
-    const tooTired = nextOwned > 0 && G.energy < nextPk.energy;
+    const tooTired = nextOwned > 0 && G.energy < nextEnergy;
     again.disabled = nextOwned <= 0;
-    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextPk.energy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
+    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextEnergy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
     again.style.opacity = tooTired ? "0.85" : "1";
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.
     const endday = wrap.querySelector("#sum-endday");
-    const stuck = tooTired || G.energy < nextPk.energy;
+    const stuck = tooTired || G.energy < nextEnergy;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
@@ -207,40 +208,6 @@
     G.packs[key] = (G.packs[key] || 0) + 1;
     if (key === "red") G.redPackLastBought = { week: G.week, day: G.day };
     play("buy"); moneyBurst();
-    renderTopbar(); renderCounter(); scheduleSave();
-  }
-
-  // How many packs the current BOX stack ships at once, and what that costs
-  // after the bulk discount. Level 0 means no box, so no bulk buy.
-  function boxBulkSize() {
-    const level = packMasteryUpgradeLevel("box");
-    if (level <= 0) return 0;
-    return BOX_BULK_TIERS[Math.min(level, BOX_BULK_TIERS.length) - 1];
-  }
-  function boxBulkCost(key, qty = boxBulkSize()) {
-    return Math.max(1, Math.round(packCost(key) * qty * (1 - BOX_BULK_DISCOUNT)));
-  }
-
-  function buyPackBox(key) {
-    const pk = PACKS[key];
-    const qty = boxBulkSize();
-    if (!pk || !qty) return;
-    if (packBuyingLocked()) { toast("NEVER WORK AGAIN locked pack buying forever."); return; }
-    // Bulk buying is a cash-counter convenience; sample claims, red-penny packs
-    // and the red cooldown all keep their one-at-a-time rules.
-    if (!packUnlocked(key) || packCurrency(key) !== "cash") {
-      toast(`${pk ? pk.name : "That pack"} can't be boxed — buy it one at a time.`);
-      return;
-    }
-    const total = boxBulkCost(key, qty);
-    if (G.cash < total) {
-      toast(`A box of ${qty} ${pk.name} costs ${fmt$(total)}.`);
-      return;
-    }
-    G.cash -= total;
-    G.packs[key] = (G.packs[key] || 0) + qty;
-    play("buy"); moneyBurst();
-    toast(`${icon("pack")} Boxed ×${qty} ${escapeHtml(pk.name)} — ${Math.round(BOX_BULK_DISCOUNT * 100)}% off at ${fmt$(total)}.`, { html: true });
     renderTopbar(); renderCounter(); scheduleSave();
   }
 

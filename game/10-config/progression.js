@@ -232,10 +232,10 @@
     const raw = base * multiplier;
     return raw >= 25 ? Math.max(5, Math.round(raw / 5) * 5) : Math.max(1, Math.round(raw));
   }
-  // Shipping boxes buy in bulk. Each BOX stack unlocks the next tier, so the
-  // upgrade keeps paying off instead of being a one-and-done purchase.
-  const BOX_BULK_TIERS = [10, 20, 50, 100];
-  const BOX_BULK_DISCOUNT = 0.2;
+  // After each week summary, every pack already in inventory gets one chance to
+  // duplicate. Each BOX stack adds five percentage points to that chance.
+  const BOX_DUPLICATE_CHANCE = 0.05;
+  const BOX_MAX_STACKS = 4;
   const PACK_MASTERY_BRANCHES = {
     automation: {
       title: "PACK AUTOMATION",
@@ -252,7 +252,7 @@
   };
   const PACK_MASTERY_UPGRADES = {
     rubberBands: { name: "RUBBER BANDS", cost: 3, costStep: 5, costEvery: 5, desc: "8% chance per stack that opening a pack doesn't use it up. 13 stacks and packs are free forever. Costs +5 MP every 5 stacks.", branch: "automation", tier: "A" },
-    box: { name: "BOX", cost: 10, max: BOX_BULK_TIERS.length, requires: "rubberBands", desc: `Ship packs by the box: buy ${BOX_BULK_TIERS.join("/")} at once, ${Math.round(BOX_BULK_DISCOUNT * 100)}% off. Each stack unlocks the next box size.`, branch: "automation", tier: "B" },
+    box: { name: "BOX", cost: 10, max: BOX_MAX_STACKS, requires: "rubberBands", desc: "After each week summary, every pack you own has a 5% chance per stack to duplicate.", branch: "automation", tier: "B", duplicateChance: BOX_DUPLICATE_CHANCE },
     uber: { name: "UBER FOR COPPER", cost: 100, max: 1, requires: "box", desc: "A free Copper Gold pack arrives pre-opened every day.", branch: "automation", tier: "C" },
     amazon: { name: "AMAZON FOR COPPER", cost: 1000, max: 1, requires: "uber", desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford.", branch: "automation", tier: "D" },
     copperGod: { name: "COPPER IS HIS GOD !!!", cost: 10000, max: 1, requires: "amazon", desc: "Buy and open every selected pack you can afford at once, capped by energy.", branch: "automation", tier: "E" },
@@ -362,4 +362,3 @@
     { id: "oddity:red", name: "Red Penny", group: "ODDITIES", match: (p) => p.isRed },
     ...AUTHS.map((a) => ({ id: `auth:${a.name}`, name: a.name, group: "GRADERS", match: (p) => p.authenticator && p.authenticator.name === a.name })),
   ];
-
