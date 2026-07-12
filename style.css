@@ -929,7 +929,7 @@ body[data-state="menu"] .tabrow {
   min-height: 100dvh;
   place-items: center;
   overflow: hidden;
-  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(4.25rem, calc(3.25rem + env(safe-area-inset-bottom)));
   background:
     radial-gradient(circle at 50% 32%, rgba(255, 168, 80, 0.24), transparent 22rem),
     radial-gradient(circle at 14% 74%, rgba(0, 255, 157, 0.1), transparent 16rem),
@@ -967,6 +967,13 @@ body[data-state="menu"] .tabrow {
     linear-gradient(180deg, rgba(244, 228, 188, 0.96), rgba(222, 166, 91, 0.94)),
     var(--paper);
   color: var(--dark);
+}
+.main-menu-stack {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  width: min(58rem, 96vw);
 }
 .main-menu-translate {
   position: absolute;
@@ -1007,7 +1014,6 @@ body[data-state="menu"] .tabrow {
 .main-menu-card::before { left: 0.8rem; }
 .main-menu-card::after { right: 0.8rem; }
 .main-menu-kicker,
-.main-menu-subtitle,
 .main-menu-note,
 .menu-modal-kicker,
 .menu-modal-foot {
@@ -1047,13 +1053,6 @@ body[data-state="menu"] .tabrow {
   white-space: nowrap;
   animation: brandLetterWave 2.6s ease-in-out infinite;
 }
-.main-menu-subtitle {
-  max-width: 42rem;
-  margin: 0 auto;
-  color: #4a2410;
-  font-size: 0.54rem;
-  line-height: 1.75;
-}
 .main-menu-actions {
   display: flex;
   justify-content: center;
@@ -1075,11 +1074,45 @@ body[data-state="menu"] .tabrow {
   color: #fff;
 }
 .main-menu-note {
+  position: relative;
   min-height: 1.2em;
-  margin-top: 1rem;
-  color: #5a2a0f;
-  font-size: 0.48rem;
-  line-height: 1.5;
+  max-width: min(32rem, calc(100vw - 2rem));
+  margin: 0.55rem auto 0;
+  padding: 0 0.5rem;
+  color: #f4e4bc;
+  font-size: 0.42rem;
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: 0.125rem 0.125rem 0 #000;
+}
+.main-menu-marquee {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
+  z-index: 2;
+  overflow: hidden;
+  border-top: 0.25rem solid #000;
+  border-bottom: 0.25rem solid #000;
+  background: #1a0f08;
+  color: #ffb45f;
+  box-shadow: 0 -0.25rem 0 rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+.main-menu-marquee-track {
+  display: flex;
+  width: max-content;
+  font-family: "Press Start 2P", monospace;
+  font-size: clamp(0.52rem, 1.8vw, 0.72rem);
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0.125rem 0.125rem 0 #000;
+  animation: menuMarquee 16s linear infinite;
+  will-change: transform;
+}
+.main-menu-marquee-track span {
+  display: block;
+  padding: 0.85rem 2rem;
 }
 .menu-modal-card {
   width: min(38rem, calc(100vw - 2rem));
@@ -2144,6 +2177,14 @@ body.reduce-motion .crack-wave span {
     transform: translateX(-50%);
   }
 }
+@keyframes menuMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
 @keyframes thud {
   0% {
     transform: scale(1) translateY(0);
@@ -2290,7 +2331,9 @@ footer {
        top clipped off-screen with no way to scroll to it. */
     align-items: safe center;
     padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(4.75rem, calc(3.75rem + env(safe-area-inset-bottom)));
   }
+  .main-menu-stack,
   .main-menu-card {
     width: min(100%, 32rem);
   }
@@ -2463,7 +2506,8 @@ body.reduce-motion .brand,
 body.reduce-motion .brand canvas,
 body.reduce-motion .brand .brand-wave span,
 body.reduce-motion .penny-rain i,
-body.reduce-motion .main-menu-title span {
+body.reduce-motion .main-menu-title span,
+body.reduce-motion .main-menu-marquee-track {
   animation: none !important;
 }
 body.reduce-motion .penny-rain {

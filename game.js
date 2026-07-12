@@ -7109,17 +7109,21 @@
         <section class="main-menu" aria-label="Main menu">
           <div class="penny-rain" aria-hidden="true">${rain}</div>
           <button id="menu-translation" class="main-menu-translate" type="button" aria-label=""></button>
-          <div class="main-menu-card pixel-border">
-            <div class="main-menu-kicker" id="menu-kicker"></div>
-            <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
-            <div class="main-menu-subtitle" id="menu-subtitle"></div>
-            <nav class="main-menu-actions" aria-label="Main menu actions">
-              <button id="menu-continue" type="button"></button>
-              <button id="menu-restart" type="button"></button>
-              <button id="menu-credits" type="button"></button>
-              <button id="menu-settings" type="button"></button>
-            </nav>
+          <div class="main-menu-stack">
+            <div class="main-menu-card pixel-border">
+              <div class="main-menu-kicker" id="menu-kicker"></div>
+              <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
+              <nav class="main-menu-actions" aria-label="Main menu actions">
+                <button id="menu-continue" type="button"></button>
+                <button id="menu-restart" type="button"></button>
+                <button id="menu-credits" type="button"></button>
+                <button id="menu-settings" type="button"></button>
+              </nav>
+            </div>
             <div id="menu-save-note" class="main-menu-note"></div>
+          </div>
+          <div class="main-menu-marquee" aria-hidden="true">
+            <div class="main-menu-marquee-track" id="menu-marquee-track"></div>
           </div>
         </section>`;
       s.el.querySelector("#menu-continue").addEventListener("click", continueFromMenu);
@@ -7150,7 +7154,11 @@
     const el = scr.container.el;
     el.querySelector("#menu-title").innerHTML = menuTitleLetters(t("menu.title"));
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
-    el.querySelector("#menu-subtitle").textContent = t("menu.subtitle");
+    const marqueeTrack = el.querySelector("#menu-marquee-track");
+    if (marqueeTrack) {
+      const subtitle = t("menu.subtitle");
+      marqueeTrack.innerHTML = `<span>${escapeHtml(subtitle)}</span><span>${escapeHtml(subtitle)}</span>`;
+    }
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
     el.querySelector("#menu-restart").textContent = t("menu.restart");
     el.querySelector("#menu-credits").textContent = t("menu.credits");
