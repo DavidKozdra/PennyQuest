@@ -65,7 +65,7 @@
     marketWeekStartHype: 1,
     hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
     marketPulse: 0,
-    quote: "Copper is the future, kid. Buy the dip.",
+    quoteIndex: 0, // index into QUOTES; the string itself is resolved per-language at render
     filter: "ALL",
     openRoll: null,   // { seed, pennies, index, collected: [], phase: "crack"|"reveal"|"done" }
     current: null,    // penny being read

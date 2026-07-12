@@ -162,15 +162,16 @@
   }
 
   // ---- TREE unlock screen ----
+  // Second element is the i18n key; ids drive routing.
   const TREE_CATEGORIES = [
-    ["draft", "COPPER DRAFT"],
-    ["supplies", "SUPPLY TREE"],
-    ["mastery", "PACK TREE"],
-    ["red", "RED PENNIES"],
-    ["dollars", "DOLLAR TREE"],
-    ["market", "MARKET"],
-    ["industry", "INDUSTRY"],
-    ["clauses", "RUN CLAUSES"],
+    ["draft", "tree.cat.draft"],
+    ["supplies", "tree.cat.supplies"],
+    ["mastery", "tree.cat.mastery"],
+    ["red", "tree.cat.red"],
+    ["dollars", "tree.cat.dollars"],
+    ["market", "tree.cat.market"],
+    ["industry", "tree.cat.industry"],
+    ["clauses", "tree.cat.clauses"],
   ];
   let treeCategory = "draft";
 
@@ -182,7 +183,7 @@
         <div class="tree-screen">
          
           <div class="tree-workspace">
-            <aside class="tree-sidebar pixel-border"><div class="tree-sidebar-title">CATEGORIES</div><nav id="tree-category-tabs"></nav></aside>
+            <aside class="tree-sidebar pixel-border"><div class="tree-sidebar-title" id="tree-sidebar-title"></div><nav id="tree-category-tabs"></nav></aside>
             <section id="tree-category-panel" class="tree-category-panel pixel-border"></section>
           </div>
         </div>`;

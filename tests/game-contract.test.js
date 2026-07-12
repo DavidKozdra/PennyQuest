@@ -513,7 +513,7 @@ describe("game contract", () => {
     expect(industryTree).toContain('class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}');
     expect(industryTree).toContain('data-industry-node="${key}"');
     expect(industryTree).toContain('class="industry-tree-map"');
-    expect(industryTree).toContain("Bank week ${crewUnlockWeek()} to unlock the crew.");
+    expect(industryTree).toContain('t("tree.bankWeekCrew", { week: crewUnlockWeek() })');
   });
 
   test("market manipulation tree mechanics match their node promises", () => {

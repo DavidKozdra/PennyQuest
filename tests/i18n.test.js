@@ -111,4 +111,42 @@ describe("localization", () => {
     expect(reloaded.G.settings.language).toBe("es");
     expect(reloaded.t("tab.shop")).toBe("TIENDA");
   });
+
+  // Untranslated-copy guard.
+  //
+  // Japanese shares no alphabet with English, so any run of Latin letters left
+  // on a rendered screen is a string that never went through t(). This catches
+  // the failure mode the key-parity test cannot: a hardcoded literal that was
+  // never given a key at all.
+  //
+  // Proper nouns and unit labels legitimately stay Latin in every locale.
+  const LATIN_ALLOWED = new RegExp(
+    `^(${[
+      // brand and character names
+      "Raymond", "Raymonds", "Smudge", "Koontz", "Chen", "Strayer", "RedCoins",
+      "BinThereDoneThat", "Grizly", "Glizzy", "Glizzies", "CHIPPEDCOINS",
+      "PENNY", "QUEST", "Penny", "Monkey", "Kunt",
+      // units, codes and abbreviations that are the same everywhere
+      "MP", "XP", "BIE", "CRT", "MAX", "Lv", "lvl", "Wk", "D",
+    ].join("|")})$`,
+  );
+
+  test.each(["counter", "run", "collection", "items", "shop", "crew", "debt", "settings"])(
+    "the %s screen has no untranslated English left in it",
+    (state) => {
+      const core = bootGame();
+      // Fund and unlock enough that the optional branches of each screen render.
+      core.G.cash = 500000;
+      core.G.crewUnlocked = true;
+      core.G.packs.standard = 5;
+      core.setLanguage("ja");
+
+      core.gsm.setState(state);
+      const screen = document.querySelector("#screens .screen.on");
+      const words = (screen.textContent.match(/[A-Za-z][A-Za-z'’-]{3,}/g) || [])
+        .filter((word) => !LATIN_ALLOWED.test(word));
+
+      expect([...new Set(words)]).toEqual([]);
+    },
+  );
 });

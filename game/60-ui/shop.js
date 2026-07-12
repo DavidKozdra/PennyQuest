@@ -220,7 +220,7 @@
         <div class="paper-bg pixel-border" style="padding:0.875rem;min-width:0;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div style="font-family:'Press Start 2P';font-size:0.75rem;color:#1a0f08;">${escapeHtml(activeLabel)}</div>
-            <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;font-style:italic;">"${G.quote}"</div>
+            <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;font-style:italic;">"${escapeHtml(currentQuote())}"</div>
           </div>
           <div style="margin-top:0.875rem;">${panelByTab[shopTab] || panelByTab.supplies}</div>
         </div>

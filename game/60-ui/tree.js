@@ -1,5 +1,5 @@
   function treeNode(state, eyebrow, name, desc, action, attrs = "") {
-    return `<article class="unlock-node ${state}" ${attrs}><span class="unlock-node-state">${state === "owned" ? "UNLOCKED" : state === "available" ? "AVAILABLE" : "LOCKED"}</span><small>${escapeHtml(eyebrow)}</small><b>${escapeHtml(name)}</b><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
+    return `<article class="unlock-node ${state}" ${attrs}><span class="unlock-node-state">${escapeHtml(state === "owned" ? t("tree.unlocked") : state === "available" ? t("tree.available") : t("tree.locked"))}</span><small>${escapeHtml(eyebrow)}</small><b>${escapeHtml(name)}</b><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
   }
 
   function renderTree() {
@@ -18,13 +18,14 @@
       industry: Object.values(normalizeIndustryUpgrades(G.industryUpgrades)).filter((level) => level > 0).length,
       clauses: activeRunTerms().length,
     };
-    el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, label]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${label}</span><b>${counts[key]}</b></button>`).join("");
+    el.querySelector("#tree-sidebar-title").textContent = t("tree.categories");
+    el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
     const panel = el.querySelector("#tree-category-panel");
     if (treeCategory === "supplies") renderSupplyTree(panel);
     else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation"]);
-    else if (treeCategory === "red") renderMasteryTree(panel, ["red"], ["PERMANENT BRANCH", "RED PENNY TREE", "Expensive, and paid in red pennies. Grows red value and red supply until Raymond stops pretending this is a normal tree."]);
+    else if (treeCategory === "red") renderMasteryTree(panel, ["red"], [t("tree.permanentBranch"), t("tree.redTitle"), t("tree.redCopy")]);
     else if (treeCategory === "dollars") renderDollarTree(panel);
-    else if (treeCategory === "market") renderMasteryTree(panel, ["market"], ["PERMANENT BRANCH", "MARKET MANIPULATION TREE", "Press releases, coffee leverage, the copper desk, and the glizzy economics that follow."]);
+    else if (treeCategory === "market") renderMasteryTree(panel, ["market"], [t("tree.permanentBranch"), t("tree.marketTitle"), t("tree.marketCopy")]);
     else if (treeCategory === "industry") renderIndustryTree(panel);
     else if (treeCategory === "clauses") renderClauseTree(panel);
     else renderDraftTree(panel);
@@ -38,10 +39,10 @@
     const perks = normalizeRunPerks(G.runPerks);
     const nodes = Object.entries(COPPER_DRAFT_DEFS).map(([key, perk]) => {
       const level = perks[key] || 0;
-      return treeNode(level ? "owned" : G.draftPending ? "available" : "locked", perk.tag, `${perk.name}${level ? ` ×${level}` : ""}`, perk.desc, "");
+      return treeNode(level ? "owned" : G.draftPending ? "available" : "locked", t(`draft.${key}.tag`), `${t(`draft.${key}.name`)}${level ? ` ×${level}` : ""}`, t(`draft.${key}.desc`), "");
     }).join("");
-    root.innerHTML = `${treeHeader("WEEKLY ROUTE", "COPPER DRAFT TREE", "Choose one of three permits each week. Owned permits stack into the current run.", `WEEK ${G.week}`)}
-      <div class="unlock-tree-root owned"><b>RAYMOND'S PERMIT DESK</b><span>${G.draftPending ? "A choice is waiting" : "Filed for this week"}</span>${G.draftPending ? `<button id="btn-run-draft">CHOOSE PERMIT</button>` : ""}</div>
+    root.innerHTML = `${treeHeader(t("tree.weeklyRoute"), t("tree.draftTitle"), t("tree.draftCopy"), t("shop.week", { n: G.week }))}
+      <div class="unlock-tree-root owned"><b>${escapeHtml(t("tree.permitDesk"))}</b><span>${escapeHtml(G.draftPending ? t("tree.choiceWaiting") : t("tree.filedThisWeek"))}</span>${G.draftPending ? `<button id="btn-run-draft">${escapeHtml(t("tree.choosePermit"))}</button>` : ""}</div>
       <div class="unlock-tree-grid branch-grid">${nodes}</div>`;
   }
 
@@ -52,12 +53,12 @@
       const unlocked = supplyUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
-      const needs = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, "Starts at Raymond's counter");
+      const needs = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
       const state = level ? "owned" : unlocked ? "available" : "locked";
-      const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${maxed ? "OWNED" : fmt$(cost)}</button>`;
-      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${needs}`, action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
+      const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${escapeHtml(maxed ? t("shop.owned") : fmt$(cost))}</button>`;
+      return treeNode(state, t(`supply.${key}.tag`), `${t(`supply.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }), action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
     }).join("");
-    root.innerHTML = `${treeHeader("CASH BRANCH", "SUPPLY UNLOCK TREE", "Follow prerequisite lines to expand cups, capacity, glizzies, and Raymond's industrial appetite.", fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
+    root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
     drawTreeConnections(root);
   }
 
@@ -70,17 +71,17 @@
       const cost = industryUpgradeCost(key);
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const need = !G.crewUnlocked
-        ? `Bank week ${crewUnlockWeek()} to unlock the crew. `
-        : !unlocked ? `Requires ${treeRequirementText(def, INDUSTRY_UPGRADE_DEFS)}. ` : "";
-      const action = `<button data-industry-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < cost ? "disabled" : ""}>${maxed ? "OWNED" : `${cost} MP`}</button>`;
-      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}]` : ""}`, `${need}${def.desc}`, action, treeConnectionAttrs(key, def, `data-industry-node="${key}"`));
+        ? `${t("tree.bankWeekCrew", { week: crewUnlockWeek() })} `
+        : !unlocked ? `${t("shop.requires", { req: treeRequirementText(def, INDUSTRY_UPGRADE_DEFS) })}. ` : "";
+      const action = `<button data-industry-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < cost ? "disabled" : ""}>${escapeHtml(maxed ? t("shop.owned") : `${cost} MP`)}</button>`;
+      return treeNode(state, t(`industry.${key}.tag`), `${t(`industry.${key}.name`)}${level ? ` [${level}]` : ""}`, `${need}${t(`industry.${key}.desc`)}`, action, treeConnectionAttrs(key, def, `data-industry-node="${key}"`));
     }).join("");
-    root.innerHTML = `${treeHeader("CREW BRANCH", "INDUSTRY TREE", "Spend mastery points on the monkeys, the printers, and the machines that outlive any single run.", `${G.packMasteryPoints} MP`)}
+    root.innerHTML = `${treeHeader(t("tree.crewBranch"), t("tree.industryTitle"), t("tree.industryCopy"), `${G.packMasteryPoints} MP`)}
       <div class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}">
-        <b>${G.crewUnlocked ? "RAYMOND'S SHOP FLOOR" : "CREW MILESTONE"}</b>
-        <span>${G.crewUnlocked
-          ? `${G.pennyWorkers.length} monkey${G.pennyWorkers.length === 1 ? "" : "s"} · ${workerMaxEnergy()} max energy each`
-          : `Bank week ${crewUnlockWeek()} to hire monkeys and reveal the shop floor. Raymond includes ${CREW_UNLOCK_MASTERY_GRANT} starter MP.`}</span>
+        <b>${escapeHtml(G.crewUnlocked ? t("tree.shopFloor") : t("tree.crewMilestone"))}</b>
+        <span>${escapeHtml(G.crewUnlocked
+          ? t("tree.crewStats", { n: G.pennyWorkers.length, energy: workerMaxEnergy() })
+          : t("tree.crewLockedCopy", { week: crewUnlockWeek(), mp: CREW_UNLOCK_MASTERY_GRANT }))}</span>
       </div>
       <div class="industry-tree-map" data-tree-connections>${nodes}</div>`;
     drawTreeConnections(root);
@@ -90,7 +91,7 @@
     const def = DOLLAR_TREE_DEFS[key];
     if (!def || !def.choiceGroup) return "";
     const picked = Object.keys(DOLLAR_TREE_DEFS).find((candidate) => candidate !== key && DOLLAR_TREE_DEFS[candidate].choiceGroup === def.choiceGroup && dollarTreeHas(candidate));
-    return picked ? DOLLAR_TREE_DEFS[picked].name : "";
+    return picked ? t(`dollarTree.${picked}.name`) : "";
   }
 
   function renderDollarTree(root) {
@@ -103,19 +104,19 @@
       const maxed = !!def.max && level >= def.max;
       const state = level ? "owned" : requirementsMet ? "available" : "locked";
       const cost = dollarTreeCost(key);
-      let copy = def.desc;
-      if (blockedBy) copy = `OR choice locked by ${blockedBy}.`;
-      else if (def.requiresAny && !def.requiresAny.some(dollarTreeHas)) copy = `Requires either ${def.requiresAny.map((needed) => DOLLAR_TREE_DEFS[needed].name).join(" or ")}. ${copy}`;
-      if (def.quote) copy = `“${def.quote}” — ${copy}`;
-      const label = maxed ? (def.max > 1 ? "MAX 5" : "OWNED") : `${cost} MP`;
-      const action = `<button data-dollar-upgrade="${key}" ${maxed || !requirementsMet || G.packMasteryPoints < cost ? "disabled" : ""}>${label}</button>`;
-      return treeNode(state, `BRANCH ${def.branch}${def.choiceGroup ? " · OR" : ""}`, `${def.name}${level ? ` [${level}${def.max > 1 ? `/${def.max}` : ""}]` : ""}`, copy, action, `data-dollar-tree-node="${key}"`);
+      let copy = t(`dollarTree.${key}.desc`);
+      if (blockedBy) copy = t("tree.orLockedBy", { name: blockedBy });
+      else if (def.requiresAny && !def.requiresAny.some(dollarTreeHas)) copy = `${t("tree.requiresEither", { list: def.requiresAny.map((needed) => t(`dollarTree.${needed}.name`)).join(t("tree.or")) })} ${copy}`;
+      if (def.quote) copy = `“${t(`dollarTree.${key}.quote`)}” — ${copy}`;
+      const label = maxed ? (def.max > 1 ? t("tree.max5") : t("shop.owned")) : `${cost} MP`;
+      const action = `<button data-dollar-upgrade="${key}" ${maxed || !requirementsMet || G.packMasteryPoints < cost ? "disabled" : ""}>${escapeHtml(label)}</button>`;
+      return treeNode(state, `${t("tree.branch")} ${def.branch}${def.choiceGroup ? ` · ${t("tree.orShort")}` : ""}`, `${t(`dollarTree.${key}.name`)}${level ? ` [${level}${def.max > 1 ? `/${def.max}` : ""}]` : ""}`, copy, action, `data-dollar-tree-node="${key}"`);
     };
     const odds = gumballOdds();
-    root.innerHTML = `${treeHeader("PERMANENT BRANCH", "DOLLAR TREE", "OR nodes are irreversible choices. Dollar effects count the six bills placed in your Items wallet.", `${G.packMasteryPoints} MP`)}
-      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><b>SIX-SLOT WALLET</b><span>${G.dollars.length} owned · ${walletDollarCount()} active · Gumball Dollar chance ${Math.round(odds.dollar * 100)}%</span></div>
-      <section class="dollar-tree-section pixel-border"><header><span>BRANCH A · PICK ONE</span><b>ACQUISITION OR MARKS</b></header><div class="dollar-tree-choice">${renderNode("makeItRain")}${renderNode("dollarsOverPennies")}</div></section>
-      <section class="dollar-tree-section pixel-border"><header><span>BRANCH B · PICK ONE</span><b>THE SPECIALISTS OR RETIREMENT</b></header><div class="dollar-tree-choice">${renderNode("raymondSmudge")}${renderNode("neverWorkAgain")}</div><div class="dollar-tree-tier-label">BRANCH B.1 · PICK ONE CAPSTONE</div><div class="dollar-tree-choice capstone">${renderNode("georgeWashington")}${renderNode("oopsAllSmudge")}</div></section>`;
+    root.innerHTML = `${treeHeader(t("tree.permanentBranch"), t("tree.cat.dollars"), t("tree.dollarCopy"), `${G.packMasteryPoints} MP`)}
+      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><b>${escapeHtml(t("tree.sixSlotWallet"))}</b><span>${escapeHtml(t("tree.walletStats", { owned: G.dollars.length, active: walletDollarCount(), pct: Math.round(odds.dollar * 100) }))}</span></div>
+      <section class="dollar-tree-section pixel-border"><header><span>${escapeHtml(t("tree.branchAPick"))}</span><b>${escapeHtml(t("tree.branchATitle"))}</b></header><div class="dollar-tree-choice">${renderNode("makeItRain")}${renderNode("dollarsOverPennies")}</div></section>
+      <section class="dollar-tree-section pixel-border"><header><span>${escapeHtml(t("tree.branchBPick"))}</span><b>${escapeHtml(t("tree.branchBTitle"))}</b></header><div class="dollar-tree-choice">${renderNode("raymondSmudge")}${renderNode("neverWorkAgain")}</div><div class="dollar-tree-tier-label">${escapeHtml(t("tree.branchB1"))}</div><div class="dollar-tree-choice capstone">${renderNode("georgeWashington")}${renderNode("oopsAllSmudge")}</div></section>`;
   }
 
   // Tier codes carry the tree's shape: the letter is the lane (A/B/C run in
@@ -184,13 +185,13 @@
         const redCost = masteryUpgradeRedCost(def);
         const mpCost = masteryUpgradeCost(key);
         const buttonLabel = maxed
-          ? "OWNED"
+          ? escapeHtml(t("shop.owned"))
           : `${mpCost} MP${redCost ? ` + ${icon("redpenny2")} ${redCost}` : ""}`;
         const action = `<button data-mastery-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < mpCost || G.redPennies < redCost ? "disabled" : ""}>${buttonLabel}</button>`;
         const at = masteryTierCoords(def.tier);
         const placement = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
         const attrs = treeConnectionAttrs(key, def, placement);
-        return treeNode(state, def.branch ? def.branch.toUpperCase() : "SYSTEM", `${def.name}${level ? ` [${level}]` : ""}`, unlocked ? def.desc : `Requires ${reqText}.`, action, attrs);
+        return treeNode(state, def.branch ? def.branch.toUpperCase() : t("tree.system"), `${t(`mastery.up.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`mastery.up.${key}.desc`) : `${t("shop.requires", { req: reqText })}.`, action, attrs);
       }).join("");
       // Lanes = how many letters this branch actually uses, so a 2-lane branch
       // doesn't render with a dead third column.
@@ -200,12 +201,12 @@
       }));
       return `
         <section class="pixel-border" style="background:#f4e4bc;padding:0.75rem;">
-          <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#1a0f08;margin-bottom:0.625rem;">${meta.title}</div>
-          <div style="font-family:'VT323';font-size:1rem;color:#5a2a0f;margin-bottom:0.75rem;">${meta.copy}</div>
+          <div style="font-family:'Press Start 2P';font-size:0.625rem;color:#1a0f08;margin-bottom:0.625rem;">${escapeHtml(t(`branch.${branch}.title`))}</div>
+          <div style="font-family:'VT323';font-size:1rem;color:#5a2a0f;margin-bottom:0.75rem;">${escapeHtml(t(`branch.${branch}.copy`))}</div>
           <div class="unlock-tree-grid mastery-tree" data-tree-connections style="--mastery-lanes:${lanes};">${nodes}</div>
         </section>`;
     }).join("");
-    const head = header || ["PERMANENT BRANCH", "PACK AUTOMATION TREE", "Spend mastery points from opened packs to open more packs, faster."];
+    const head = header || [t("tree.permanentBranch"), t("tree.automationTitle"), t("tree.automationCopy")];
     root.innerHTML = `${treeHeader(head[0], head[1], head[2], `${G.packMasteryPoints} MP`)}<div style="display:grid;gap:0.75rem;">${sections}</div>`;
     drawTreeConnections(root);
   }
@@ -213,7 +214,7 @@
   function renderClauseTree(root) {
     const active = new Set(activeRunTerms());
     const available = G.week >= TERMS_START_WEEK;
-    const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? "PRESSURE" : "ANGLE", term.name, active.has(key) ? term.desc : available ? "Not filed in this run." : `Unlocks week ${TERMS_START_WEEK}.`, "")).join("");
-    root.innerHTML = `${treeHeader("RUN RULES", "RAYMOND'S CLAUSE TREE", "Three clauses are filed into each run. Green angles help; red pressure changes the rules against you.", `${active.size}/3 ACTIVE`)}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
+    const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), active.has(key) ? t(`term.${key}.desc`) : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK }), "")).join("");
+    root.innerHTML = `${treeHeader(t("tree.runRules"), t("tree.clauseTitle"), t("tree.clauseCopy"), t("tree.activeCount", { n: active.size }))}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
   }
 

@@ -459,17 +459,7 @@
     startIntro();
   }
 
-  const QUOTES = [
-    "The Mint quit. Raymond did not.",
-    "Copper is the future, kid. Banks are still selling it for a cent.",
-    "Zinc is a government scam. Trust copper.",
-    "I saw a 1909-S in a parking lot once. Never forgot.",
-    "Raymond's gut says hype is up. Raymond's gut is 90% starbux fruit cups and anger.",
-    "Hoard the brown metal. They are not making more cents.",
-    "Face value at the bank. More than face value in my paws.",
-    "That penny smells like 1955. Or tuna.",
-    "My cousin knows a guy who knows copper.",
-  ];
+  const QUOTE_COUNT = 9; // quote.0 .. quote.8 in the string table
   setInterval(() => {
     const pulse = G.marketPulse > 0 ? 0.18 + marketRng.random() * 0.22 : 0;
     if (G.marketPulse > 0) G.marketPulse -= 1;
@@ -477,7 +467,7 @@
     const noise = (marketRng.random() - 0.5) * 2 * HYPE_NOISE * runTermTotal("volatility", 1) * activity;
     const reverted = G.hype + (HYPE_BASELINE - G.hype) * HYPE_REVERSION;
     pushHype(reverted + noise + pulse + (currentSeason().hypeDrift || 0));
-    G.quote = QUOTES[Math.floor(marketRng.random() * QUOTES.length)];
+    G.quoteIndex = Math.floor(marketRng.random() * QUOTE_COUNT);
     if (gsm.is("market") || gsm.is("shop") || gsm.is("crew")) refreshAll();
   }, 8000);
 
