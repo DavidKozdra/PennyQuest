@@ -42,7 +42,7 @@
       return treeNode(level ? "owned" : G.draftPending ? "available" : "locked", t(`draft.${key}.tag`), `${t(`draft.${key}.name`)}${level ? ` ×${level}` : ""}`, t(`draft.${key}.desc`), "");
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.weeklyRoute"), t("tree.draftTitle"), t("tree.draftCopy"), t("shop.week", { n: G.week }))}
-      <div class="unlock-tree-root owned"><b>${escapeHtml(t("tree.permitDesk"))}</b><span>${escapeHtml(G.draftPending ? t("tree.choiceWaiting") : t("tree.filedThisWeek"))}</span>${G.draftPending ? `<button id="btn-run-draft">${escapeHtml(t("tree.choosePermit"))}</button>` : ""}</div>
+      <div class="permit-desk-panel ${G.draftPending ? "waiting" : "filed"}"><b>${escapeHtml(t("tree.permitDesk"))}</b><span>${escapeHtml(G.draftPending ? t("tree.choiceWaiting") : t("tree.filedThisWeek"))}</span>${G.draftPending ? `<button id="btn-run-draft">${escapeHtml(t("tree.choosePermit"))}</button>` : ""}</div>
       <div class="unlock-tree-grid branch-grid">${nodes}</div>`;
   }
 
@@ -217,4 +217,3 @@
     const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), active.has(key) ? t(`term.${key}.desc`) : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK }), "")).join("");
     root.innerHTML = `${treeHeader(t("tree.runRules"), t("tree.clauseTitle"), t("tree.clauseCopy"), t("tree.activeCount", { n: active.size }))}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
   }
-

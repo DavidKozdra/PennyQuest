@@ -162,7 +162,7 @@
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(t("crew.pennyCrew"))}</div>
             <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${escapeHtml(t("crew.crewBlurb"))}</div>
           </div>
-          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <div class="crew-header-actions" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <div class="chip">${icon("pipe")} ${G.pipes}</div>
             <div class="chip">${escapeHtml(t("crew.ready"))} ${readyCount}/${G.pennyWorkers.length}</div>
             <div class="chip">${escapeHtml(t("crew.budget"))} ${fmt$(totalBudget)}</div>

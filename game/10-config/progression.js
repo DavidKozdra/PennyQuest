@@ -19,15 +19,15 @@
     },
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
-      role: "goal-scaled controlled risk", expectedReturnRatio: 1.02, variance: 0.88,
+      role: "qouta-scaled controlled risk", expectedReturnRatio: 1.02, variance: 0.88,
       colors: ["#005f46", "#00ff9d"],
-      desc: "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
+      desc: "Wild certified distribution: 15% of the qouta up to 3x it. Averages about the qouta — but roughly a third of slabs come up short.",
     },
     lawsuit: {
       name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 8,
       role: "positive-edge true gamble", expectedReturnRatio: 1.2, variance: 2.4,
       colors: ["#561515", "#ffcf4a"],
-      desc: "True gamble: lose 40% of the goal or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
+      desc: "True gamble: lose 40% of the qouta or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
     },
     estate: {
       name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
@@ -42,7 +42,7 @@
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
-      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 20, unlockWeek: 3,
+      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
       role: "error-focused route", expectedReturnRatio: 1.01, variance: 0.76,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
@@ -154,7 +154,7 @@
 
   const PRESTIGE_PERKS = {
     copperBlood: { name: "Copper Blood", desc: "+5% penny value per level.", max: 20, cost: (n) => 4 + n * 3 },
-    raymondCredit: { name: "Raymond Credit", desc: "-3% weekly goals per level.", max: 10, cost: (n) => 6 + n * 4 },
+    raymondCredit: { name: "Raymond Credit", desc: "-3% weekly qoutas per level.", max: 10, cost: (n) => 6 + n * 4 },
     packMemory: { name: "Pack Memory", desc: "Start with better packs and unlock pack tiers earlier.", max: 5, cost: (n) => 10 + n * 8 },
     crewUnion: { name: "Crew Union", desc: "+1 worker XP per pack per level. Rank 1 also unlocks crew a week early.", max: 5, cost: (n) => 12 + n * 8 },
     marketLies: { name: "Market Lies", desc: "Marketing actions hit harder.", max: 10, cost: (n) => 8 + n * 5 },
@@ -197,7 +197,7 @@
       ],
     },
     raymond_favorites: {
-      name: "Raymond's Favorites", rewardText: "-5% weekly goals",
+      name: "Raymond's Favorites", rewardText: "-5% weekly qoutas",
       bonus: { goalDiscount: 0.05 },
       slots: [
         { id: "keys", label: "Key dates", count: 6, match: { key: true } },
@@ -227,7 +227,7 @@
     error_hunt: { name: "ERROR HUNT", desc: "More errors; error pennies sell for 20% more.", errorChance: 0.12, errorValue: 0.2 },
     red_weather: { name: "RED WEATHER", desc: "Red penny odds are sharply higher.", redChance: 0.0012 },
     copper_crazed: { name: "COPPER CRAZED", desc: "Copper is +15%; zinc is -25%.", copperValue: 1.15, zincValue: 0.75 },
-    raymonds_friend: { name: "RAYMOND'S FRIEND", desc: "Raymond lowers the weekly goal by 12%.", goal: 0.88 },
+    raymonds_friend: { name: "RAYMOND'S FRIEND", desc: "Raymond lowers the weekly qouta by 12%.", goal: 0.88 },
     raw_deal: { name: "RAW DEAL", desc: "Raw coins gain 30%; authenticated coins lose 10%.", rawValue: 1.3, authValue: 0.9 },
   };
 
@@ -338,7 +338,7 @@
     freeRedDrinkPack: { name: "FREE RED PACK WITH DRINKS", cost: 100, redCostFraction: 0.10, requires: "redPackOdds", desc: "Every day you buy an energy drink, you also get a free Red Pack.", branch: "red", tier: "B.2", freeRedPackOnDrink: true },
     redValue3: { name: "RED PENNY WORTH PART 3", cost: 500, redCost: 10000, requires: "redValue2", desc: "All permanent red penny value gains rise by 2% of total value.", branch: "red", tier: "A.3", valueMult: 0.02 },
     breakTheGame: { name: "BREAK THE GAME BUTTON", cost: 500, redCost: 10000, requires: "freeRedDrinkPack", desc: "Red Packs cost gold instead: current red pack cost x 500,000.", branch: "red", tier: "B.3", redPackGoldCost: 500000 },
-    redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly goal. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
+    redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly qouta. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
     redDollar: { name: "RED DOLLAR", cost: 2000, redCost: 25000, requiresAll: ["redValue1", "redPackOdds", "redValue2", "freeRedDrinkPack", "redValue3", "breakTheGame", "redGoalRisk"], desc: "Everything positive is worth 10x. Anything negative gets +1000 cents.", branch: "red", tier: "C.4", redDollar: true },
     kuntsButton: { name: "KUNT'S BUTTON", cost: 2, desc: "Press releases cost half as much and do 20% more.", branch: "market", tier: "A", pressCostMult: 0.5, pressPowerMult: 1.2 },
     freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
@@ -386,7 +386,7 @@
       cost: 500,
       max: 1,
       choiceGroup: "dollar-b",
-      desc: "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly goals fall a flat 5%.",
+      desc: "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly qoutas fall a flat 5%.",
     },
     georgeWashington: {
       name: "GEORGE WASHINGTON OWNED PEOPLE TILL THE DAY HE DIED",
@@ -417,7 +417,7 @@
     red_signal: { name: "RED SIGNAL", desc: "+0.035% red chance per stack.", tag: "RED", redChance: 0.00035 },
     bank_friend: { name: "BANK TELLER FRIEND", desc: "Cash packs cost 8% less per stack.", tag: "ECONOMY", packDiscount: 0.08 },
     floor_mattress: { name: "FLOOR MATTRESS", desc: "+8 maximum energy per stack.", tag: "ENERGY", energy: 8 },
-    fake_receipts: { name: "FAKE RECEIPTS", desc: "Raymond's weekly goal falls 6% per stack.", tag: "DEBT", goalDiscount: 0.06 },
+    fake_receipts: { name: "FAKE RECEIPTS", desc: "Raymond's weekly qouta falls 6% per stack.", tag: "DEBT", goalDiscount: 0.06 },
     raw_pipeline: { name: "RAW PIPELINE", desc: "Raw coins gain 20% value per stack.", tag: "RAW", rawValue: 0.2 },
     wrapper_twice: { name: "WRAPPER TWICE", desc: "Pack mastery value bonuses count 50% stronger.", tag: "MASTERY", masteryPower: 0.5 },
   };

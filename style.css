@@ -802,6 +802,7 @@ body.flash::before {
   font-size: 0.5625rem;
   padding: 0.5rem 0.625rem;
   background: #2a1a0f;
+  color: #f4e4bc;
   border: 0.125rem solid #000;
   box-shadow: 0.125rem 0.125rem 0 #000;
   display: flex;
@@ -955,7 +956,7 @@ body[data-state="menu"] .tabrow {
   height: calc(1.45rem * var(--s));
   /* Use the game's penny sprite rather than a CSS-drawn stand-in. Scale the
      complete atlas so the selected 16px frame grows with each rain drop. */
-  background-size: calc(33.35rem * var(--s)) calc(1.45rem * var(--s));
+  background-size: calc(46.4rem * var(--s)) calc(1.45rem * var(--s));
   background-position: calc(-15.95rem * var(--s)) 0;
   filter: drop-shadow(0 0.25rem 0.35rem rgba(0, 0, 0, 0.34));
   transform: translate3d(0, 0, 0) rotate(var(--r));
@@ -1769,6 +1770,22 @@ body[data-state="menu"] .tabrow {
   background: #ffd166;
   color: #1a0f08;
 }
+.crew-header-actions .crew-action-btn {
+  background: #1a0f08;
+  color: #fff7d6;
+  border-color: #000;
+}
+.crew-header-actions .crew-action-btn.big {
+  background: #008f63;
+  color: #fff;
+}
+.crew-header-actions .crew-action-btn:disabled,
+.crew-action-btn:disabled {
+  background: #30251d;
+  color: #f4e4bc;
+  opacity: 1;
+  filter: none;
+}
 .crew-worker-card {
   background: #1a0f08;
   color: #f4e4bc;
@@ -2558,6 +2575,30 @@ body.large-text {
 .unlock-tree-root b { font-family: "Press Start 2P", monospace; font-size: 0.55rem; }
 .unlock-tree-root span { margin-top: 0.3rem; font-size: 1rem; }
 .unlock-tree-root button { margin-top: 0.5rem; color: #1a0f08; background: #ffd166; }
+.permit-desk-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.45rem 0.75rem;
+  align-items: center;
+  margin: 1rem 0 1.05rem;
+  padding: 0.7rem;
+  color: #1a0f08;
+  border: 0.16rem solid #5a2a0f;
+  background: #f4e4bc;
+  box-shadow: 0.2rem 0.2rem 0 #000;
+}
+.permit-desk-panel b,
+.permit-desk-panel span { display: block; }
+.permit-desk-panel b { font-family: "Press Start 2P", monospace; font-size: 0.55rem; line-height: 1.4; }
+.permit-desk-panel span { color: #68442d; font-size: 1rem; }
+.permit-desk-panel.waiting { border-color: #8c5a34; background: #ffd9a0; }
+.permit-desk-panel button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-width: 9rem;
+  color: #1a0f08;
+  background: #ffd166;
+}
 .unlock-tree-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.25rem 0.8rem; padding-top: 0.8rem; }
 .unlock-tree-grid::before { position: absolute; top: 0; right: 8%; left: 8%; height: 0.18rem; content: ""; background: #5a2a0f; }
 .unlock-node { position: relative; display: flex; min-width: 0; min-height: 10.5rem; padding: 0.72rem; flex-direction: column; color: #f4e4bc; border: 0.16rem solid #000; background: #4d3e31; box-shadow: 0.2rem 0.2rem 0 #000; }
@@ -2937,6 +2978,8 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   .mastery-tree .unlock-node { grid-column: 1 !important; grid-row: auto !important; }
   .unlock-tree-grid::before { right: 50%; left: auto; width: 0.18rem; height: 100%; }
   .unlock-node::before { height: 1.3rem; }
+  .permit-desk-panel { grid-template-columns: 1fr; }
+  .permit-desk-panel button { grid-row: auto; grid-column: 1; width: 100%; }
   .collection-screen { padding: 0.5rem; }
   .collection-workspace { grid-template-columns: 9rem minmax(0, 1fr); gap: 0.5rem; }
   .collection-sidebar-head { padding: 0.6rem 0.5rem; }

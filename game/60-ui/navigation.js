@@ -8,7 +8,7 @@
     const goalMet = G.cash >= goal;
     topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly goal">
+      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
         <span class="goalbar${goalMet ? " met" : ""}">
           <span class="goalbar-fill" style="width:${goalPct}%"></span>

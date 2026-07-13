@@ -40,7 +40,7 @@
   const INTRO_LINES = [
     { id: "l1", text: "Listen, kid. The government stopped printing pennies, I am gonna get on top of this the Copper market is about to explode", nextId: "l2" },
     { id: "l2", text: "Banks still give rolls out at face value. Inside those rolls are old copper cents worth more than one cent to the right buyer.", nextId: "l3" },
-    { id: "l3", text: "You crack the rolls. I watch the copper market. Every week I set a haul goal. Miss it and the shortfall goes in the ledger.", nextId: "l4" },
+    { id: "l3", text: "You crack the rolls. I watch the copper market. Every week I set a haul qouta. Miss it and the shortfall goes in the ledger.", nextId: "l4" },
     { id: "l4", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l5" }] },
     { id: "l5", text: "Good. Bring me copper, key dates, and anything weird. The penny is dead. The penny market is awake." },
   ];

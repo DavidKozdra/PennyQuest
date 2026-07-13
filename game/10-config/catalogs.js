@@ -282,7 +282,7 @@
     chenCup: { name: "CHEN CUP", desc: "+40% drink size and energy. Half the Koontz price.", tag: "CUP", cost: 2500, max: 1 },
     cupPrinter: { name: "CUP PRINTER", desc: "+150% to total allowed energy drinks per day.", tag: "CAP", cost: 75000, max: 1, requires: ["koontzCups", "chenCup"] },
     refillBottoms: { name: "LESS BOTTOMS ON REFILLS", desc: "+2 to the capped amount of cups per day.", tag: "CAP", cost: 20000, max: 1, requiresAny: ["koontzCups", "chenCup"] },
-    grizlyGrill: { name: "GRIZLY GLIZZIES GRILL", desc: "Unlock hot dogs. They cost 10% of goal, overfill energy today, and restore 50% max energy.", tag: "GLIZZY", cost: 100000, max: 1 },
+    grizlyGrill: { name: "GRIZLY GLIZZIES GRILL", desc: "Unlock hot dogs. They cost 10% of qouta, overfill energy today, and restore 50% max energy.", tag: "GLIZZY", cost: 100000, max: 1 },
     glizzyUpdates: { name: "GLIZZY UPDATES", desc: "+5% max-energy restored and +1 glizzy per day per stack.", tag: "GLIZZY", cost: 250000, ratio: 2.2 },
     gentryGoon: { name: "GENTRY GOON", desc: "Bullies the game dev into +1 of each cup type per day. This happens in real life so be careful.", tag: "GOON", cost: 5000000, max: 1, requires: ["koontzCups", "chenCup", "cupPrinter"] },
     copperGrail: { name: "COPPER GRAIL", desc: "All cup upgrades get a 50% bonus per stack. Costs 1 billion pennies per stack.", tag: "GRAIL", cost: 1000000000, requires: ["koontzCups", "chenCup", "cupPrinter", "refillBottoms", "gentryGoon"] },

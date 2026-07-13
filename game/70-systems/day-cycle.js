@@ -60,7 +60,7 @@
       const resultCopy = revealed
         ? playerTotal > raymondTotal
           ? `${fmt$(pot)} added to your cash.`
-          : `Next week's goal doubles. Raymond keeps the ${fmt$(pot)} pot.`
+          : `Next week's qouta doubles. Raymond keeps the ${fmt$(pot)} pot.`
         : "All packs have the same back. The money is inside.";
       wrap.innerHTML = `
         <div class="paper-bg pixel-border" style="width:min(38rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
@@ -472,7 +472,7 @@
     play("win"); shake(); flash();
 
     const goalPct = Math.min(100, Math.max(0, owed > 0 ? (cut / owed) * 100 : 100));
-    const resultState = shortfall > 0 ? "IN DEBT" : G.runVictory && finishedWeek >= 6 ? "RUN VICTORY" : "GOAL HIT";
+    const resultState = shortfall > 0 ? "IN DEBT" : G.runVictory && finishedWeek >= 6 ? "RUN VICTORY" : "QOUTA HIT";
     const resultClass = shortfall > 0 ? "debt" : "success";
     const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
     const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
@@ -515,7 +515,7 @@
 
         <div class="week-goal pixel-border">
           <div class="week-goal-head">
-            <div>${icon("goal")} RAYMOND'S GOAL</div>
+            <div>${icon("goal")} RAYMOND'S QOUTA</div>
             <b>${fmt$(cut)} / ${fmt$(owed)}</b>
           </div>
           <div class="week-goal-bar"><div style="width:${goalPct}%;"></div></div>
@@ -541,7 +541,7 @@
           ${duelResult ? `
             <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
               ${icon("pack", "spr-lg")}
-              <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "GOAL x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
+              <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "QOUTA x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
             </div>` : ""}
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
@@ -559,7 +559,7 @@
         ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
 
         <div class="week-next pixel-border">
-          <div><span>NEXT GOAL</span><b>${fmt$(G.weeklyGoal)}</b></div>
+          <div><span>NEXT QOUTA</span><b>${fmt$(G.weeklyGoal)}</b></div>
           <div><span>NEXT OBJECTIVE</span><b>${escapeHtml(G.lastWeeklySummary.nextObjective)}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
         </div>
 

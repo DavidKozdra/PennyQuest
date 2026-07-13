@@ -307,7 +307,7 @@
     chenCup: { name: "CHEN CUP", desc: "+40% drink size and energy. Half the Koontz price.", tag: "CUP", cost: 2500, max: 1 },
     cupPrinter: { name: "CUP PRINTER", desc: "+150% to total allowed energy drinks per day.", tag: "CAP", cost: 75000, max: 1, requires: ["koontzCups", "chenCup"] },
     refillBottoms: { name: "LESS BOTTOMS ON REFILLS", desc: "+2 to the capped amount of cups per day.", tag: "CAP", cost: 20000, max: 1, requiresAny: ["koontzCups", "chenCup"] },
-    grizlyGrill: { name: "GRIZLY GLIZZIES GRILL", desc: "Unlock hot dogs. They cost 10% of goal, overfill energy today, and restore 50% max energy.", tag: "GLIZZY", cost: 100000, max: 1 },
+    grizlyGrill: { name: "GRIZLY GLIZZIES GRILL", desc: "Unlock hot dogs. They cost 10% of qouta, overfill energy today, and restore 50% max energy.", tag: "GLIZZY", cost: 100000, max: 1 },
     glizzyUpdates: { name: "GLIZZY UPDATES", desc: "+5% max-energy restored and +1 glizzy per day per stack.", tag: "GLIZZY", cost: 250000, ratio: 2.2 },
     gentryGoon: { name: "GENTRY GOON", desc: "Bullies the game dev into +1 of each cup type per day. This happens in real life so be careful.", tag: "GOON", cost: 5000000, max: 1, requires: ["koontzCups", "chenCup", "cupPrinter"] },
     copperGrail: { name: "COPPER GRAIL", desc: "All cup upgrades get a 50% bonus per stack. Costs 1 billion pennies per stack.", tag: "GRAIL", cost: 1000000000, requires: ["koontzCups", "chenCup", "cupPrinter", "refillBottoms", "gentryGoon"] },
@@ -505,15 +505,15 @@
     },
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
-      role: "goal-scaled controlled risk", expectedReturnRatio: 1.02, variance: 0.88,
+      role: "qouta-scaled controlled risk", expectedReturnRatio: 1.02, variance: 0.88,
       colors: ["#005f46", "#00ff9d"],
-      desc: "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
+      desc: "Wild certified distribution: 15% of the qouta up to 3x it. Averages about the qouta — but roughly a third of slabs come up short.",
     },
     lawsuit: {
       name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 8,
       role: "positive-edge true gamble", expectedReturnRatio: 1.2, variance: 2.4,
       colors: ["#561515", "#ffcf4a"],
-      desc: "True gamble: lose 40% of the goal or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
+      desc: "True gamble: lose 40% of the qouta or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
     },
     estate: {
       name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
@@ -528,7 +528,7 @@
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
-      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 20, unlockWeek: 3,
+      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
       role: "error-focused route", expectedReturnRatio: 1.01, variance: 0.76,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
@@ -640,7 +640,7 @@
 
   const PRESTIGE_PERKS = {
     copperBlood: { name: "Copper Blood", desc: "+5% penny value per level.", max: 20, cost: (n) => 4 + n * 3 },
-    raymondCredit: { name: "Raymond Credit", desc: "-3% weekly goals per level.", max: 10, cost: (n) => 6 + n * 4 },
+    raymondCredit: { name: "Raymond Credit", desc: "-3% weekly qoutas per level.", max: 10, cost: (n) => 6 + n * 4 },
     packMemory: { name: "Pack Memory", desc: "Start with better packs and unlock pack tiers earlier.", max: 5, cost: (n) => 10 + n * 8 },
     crewUnion: { name: "Crew Union", desc: "+1 worker XP per pack per level. Rank 1 also unlocks crew a week early.", max: 5, cost: (n) => 12 + n * 8 },
     marketLies: { name: "Market Lies", desc: "Marketing actions hit harder.", max: 10, cost: (n) => 8 + n * 5 },
@@ -683,7 +683,7 @@
       ],
     },
     raymond_favorites: {
-      name: "Raymond's Favorites", rewardText: "-5% weekly goals",
+      name: "Raymond's Favorites", rewardText: "-5% weekly qoutas",
       bonus: { goalDiscount: 0.05 },
       slots: [
         { id: "keys", label: "Key dates", count: 6, match: { key: true } },
@@ -713,7 +713,7 @@
     error_hunt: { name: "ERROR HUNT", desc: "More errors; error pennies sell for 20% more.", errorChance: 0.12, errorValue: 0.2 },
     red_weather: { name: "RED WEATHER", desc: "Red penny odds are sharply higher.", redChance: 0.0012 },
     copper_crazed: { name: "COPPER CRAZED", desc: "Copper is +15%; zinc is -25%.", copperValue: 1.15, zincValue: 0.75 },
-    raymonds_friend: { name: "RAYMOND'S FRIEND", desc: "Raymond lowers the weekly goal by 12%.", goal: 0.88 },
+    raymonds_friend: { name: "RAYMOND'S FRIEND", desc: "Raymond lowers the weekly qouta by 12%.", goal: 0.88 },
     raw_deal: { name: "RAW DEAL", desc: "Raw coins gain 30%; authenticated coins lose 10%.", rawValue: 1.3, authValue: 0.9 },
   };
 
@@ -824,7 +824,7 @@
     freeRedDrinkPack: { name: "FREE RED PACK WITH DRINKS", cost: 100, redCostFraction: 0.10, requires: "redPackOdds", desc: "Every day you buy an energy drink, you also get a free Red Pack.", branch: "red", tier: "B.2", freeRedPackOnDrink: true },
     redValue3: { name: "RED PENNY WORTH PART 3", cost: 500, redCost: 10000, requires: "redValue2", desc: "All permanent red penny value gains rise by 2% of total value.", branch: "red", tier: "A.3", valueMult: 0.02 },
     breakTheGame: { name: "BREAK THE GAME BUTTON", cost: 500, redCost: 10000, requires: "freeRedDrinkPack", desc: "Red Packs cost gold instead: current red pack cost x 500,000.", branch: "red", tier: "B.3", redPackGoldCost: 500000 },
-    redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly goal. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
+    redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly qouta. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
     redDollar: { name: "RED DOLLAR", cost: 2000, redCost: 25000, requiresAll: ["redValue1", "redPackOdds", "redValue2", "freeRedDrinkPack", "redValue3", "breakTheGame", "redGoalRisk"], desc: "Everything positive is worth 10x. Anything negative gets +1000 cents.", branch: "red", tier: "C.4", redDollar: true },
     kuntsButton: { name: "KUNT'S BUTTON", cost: 2, desc: "Press releases cost half as much and do 20% more.", branch: "market", tier: "A", pressCostMult: 0.5, pressPowerMult: 1.2 },
     freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
@@ -872,7 +872,7 @@
       cost: 500,
       max: 1,
       choiceGroup: "dollar-b",
-      desc: "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly goals fall a flat 5%.",
+      desc: "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly qoutas fall a flat 5%.",
     },
     georgeWashington: {
       name: "GEORGE WASHINGTON OWNED PEOPLE TILL THE DAY HE DIED",
@@ -903,7 +903,7 @@
     red_signal: { name: "RED SIGNAL", desc: "+0.035% red chance per stack.", tag: "RED", redChance: 0.00035 },
     bank_friend: { name: "BANK TELLER FRIEND", desc: "Cash packs cost 8% less per stack.", tag: "ECONOMY", packDiscount: 0.08 },
     floor_mattress: { name: "FLOOR MATTRESS", desc: "+8 maximum energy per stack.", tag: "ENERGY", energy: 8 },
-    fake_receipts: { name: "FAKE RECEIPTS", desc: "Raymond's weekly goal falls 6% per stack.", tag: "DEBT", goalDiscount: 0.06 },
+    fake_receipts: { name: "FAKE RECEIPTS", desc: "Raymond's weekly qouta falls 6% per stack.", tag: "DEBT", goalDiscount: 0.06 },
     raw_pipeline: { name: "RAW PIPELINE", desc: "Raw coins gain 20% value per stack.", tag: "RAW", rawValue: 0.2 },
     wrapper_twice: { name: "WRAPPER TWICE", desc: "Pack mastery value bonuses count 50% stronger.", tag: "MASTERY", masteryPower: 0.5 },
   };
@@ -2008,7 +2008,7 @@
       "perk.copperBlood.name": "Copper Blood",
       "perk.copperBlood.desc": "+5% penny value per level.",
       "perk.raymondCredit.name": "Raymond Credit",
-      "perk.raymondCredit.desc": "-3% weekly goals per level.",
+      "perk.raymondCredit.desc": "-3% weekly qoutas per level.",
       "perk.packMemory.name": "Pack Memory",
       "perk.packMemory.desc": "Start with better packs and unlock pack tiers earlier.",
       "perk.crewUnion.name": "Crew Union",
@@ -2069,9 +2069,9 @@
       "pack.premium.name": "PREMIUM",
       "pack.premium.desc": "Hand-picked mints. Good, not great.",
       "pack.certified.name": "CHIPPEDCOINS CERTIFIED",
-      "pack.certified.desc": "Wild certified distribution: 15% of the goal up to 3x it. Averages about the goal — but roughly a third of slabs come up short.",
+      "pack.certified.desc": "Wild certified distribution: 15% of the qouta up to 3x it. Averages about the qouta — but roughly a third of slabs come up short.",
       "pack.lawsuit.name": "LAW SUIT PACK",
-      "pack.lawsuit.desc": "True gamble: lose 40% of the goal or win up to 5× it. Slight positive edge, brutal variance.",
+      "pack.lawsuit.desc": "True gamble: lose 40% of the qouta or win up to 5× it. Slight positive edge, brutal variance.",
       "pack.estate.name": "ESTATE JAR",
       "pack.estate.desc": "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
       "pack.bankbox.name": "CEO PACK",
@@ -2117,7 +2117,7 @@
       "debt.weekDay": ({ week, day, days }) => `Week <b>${week}</b> — Day <b>${day} / ${days}</b> •`,
       "debt.energyLeft": "Energy left:",
       "debt.earned": ({ amount, pennies, rolls }) => `Earned this week: ${amount} (${pennies} pennies, ${rolls} rolls)`,
-      "debt.goal": ({ amount }) => `Raymond's goal is ${amount} when the week ends.`,
+      "debt.goal": ({ amount }) => `Raymond's qouta is ${amount} when the week ends.`,
       "debt.cash": ({ amount }) => `Current cash: ${amount}`,
       "debt.owed": ({ amount, streak }) => `Debt owed: ${amount} — debt streak ${streak}/2.`,
       "debt.redBoost": ({ mult }) => `— current value boost ${mult}x, kept through resets.`,
@@ -2337,7 +2337,7 @@
       "supply.refillBottoms.desc": "+2 to the capped amount of cups per day.",
       "supply.grizlyGrill.name": "GRIZLY GLIZZIES GRILL",
       "supply.grizlyGrill.tag": "GLIZZY",
-      "supply.grizlyGrill.desc": "Unlock hot dogs. They cost 10% of goal, overfill energy today, and restore 50% max energy.",
+      "supply.grizlyGrill.desc": "Unlock hot dogs. They cost 10% of qouta, overfill energy today, and restore 50% max energy.",
       "supply.glizzyUpdates.name": "GLIZZY UPDATES",
       "supply.glizzyUpdates.tag": "GLIZZY",
       "supply.glizzyUpdates.desc": "+5% max-energy restored and +1 glizzy per day per stack.",
@@ -2449,7 +2449,7 @@
       "draft.floor_mattress.desc": "+8 maximum energy per stack.",
       "draft.fake_receipts.name": "FAKE RECEIPTS",
       "draft.fake_receipts.tag": "DEBT",
-      "draft.fake_receipts.desc": "Raymond's weekly goal falls 6% per stack.",
+      "draft.fake_receipts.desc": "Raymond's weekly qouta falls 6% per stack.",
       "draft.raw_pipeline.name": "RAW PIPELINE",
       "draft.raw_pipeline.tag": "RAW",
       "draft.raw_pipeline.desc": "Raw coins gain 20% value per stack.",
@@ -2485,7 +2485,7 @@
       "dollarTree.raymondSmudge.desc": "Raymond- and Smudge-marked pennies gain 20% value and one free mark for every four marks they carry.",
       "dollarTree.neverWorkAgain.name": "NEVER WORK AGAIN",
       "dollarTree.neverWorkAgain.quote": "I'll stop working when I am dead, or die from a work tantrum related stroke",
-      "dollarTree.neverWorkAgain.desc": "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly goals fall a flat 5%.",
+      "dollarTree.neverWorkAgain.desc": "CEO packs are worth 3x and five arrive free each day. Pack buying is locked forever; weekly qoutas fall a flat 5%.",
       "dollarTree.georgeWashington.name": "GEORGE WASHINGTON OWNED PEOPLE TILL THE DAY HE DIED",
       "dollarTree.georgeWashington.desc": "Every Dollar in your wallet adds one free mark to every penny in every pack.",
       "dollarTree.oopsAllSmudge.name": "OOPS! ALL SMUDGE PENNIES",
@@ -2522,7 +2522,7 @@
       "mastery.up.breakTheGame.name": "BREAK THE GAME BUTTON",
       "mastery.up.breakTheGame.desc": "Red Packs cost gold instead: current red pack cost x 500,000.",
       "mastery.up.redGoalRisk.name": "RED DOLLAR SAFETY CLAUSE",
-      "mastery.up.redGoalRisk.desc": "Add 100% to the weekly goal. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.",
+      "mastery.up.redGoalRisk.desc": "Add 100% to the weekly qouta. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.",
       "mastery.up.redDollar.name": "RED DOLLAR",
       "mastery.up.redDollar.desc": "Everything positive is worth 10x. Anything negative gets +1000 cents.",
       "mastery.up.kuntsButton.name": "KUNT'S BUTTON",
@@ -2546,7 +2546,7 @@
       "term.bank_markup.name": "BANK MARKUP",
       "term.bank_markup.desc": "Cash packs cost 60% more.",
       "term.raymonds_share.name": "RAYMOND'S SHARE",
-      "term.raymonds_share.desc": "Weekly goals are 25% higher.",
+      "term.raymonds_share.desc": "Weekly qoutas are 25% higher.",
       "term.sealed_premium.name": "SEALED PREMIUM",
       "term.sealed_premium.desc": "Premium, certified and red packs are unavailable.",
       "term.hype_seizure.name": "HYPE SEIZURE",
@@ -2558,7 +2558,7 @@
       "term.copper_crazed.name": "COPPER CRAZED",
       "term.copper_crazed.desc": "Copper is +15%; zinc is -25%.",
       "term.raymonds_friend.name": "RAYMOND'S FRIEND",
-      "term.raymonds_friend.desc": "Raymond lowers the weekly goal by 12%.",
+      "term.raymonds_friend.desc": "Raymond lowers the weekly qouta by 12%.",
       "term.raw_deal.name": "RAW DEAL",
       "term.raw_deal.desc": "Raw coins gain 30%; authenticated coins lose 10%.",
     
@@ -7421,7 +7421,7 @@
     const goalMet = G.cash >= goal;
     topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly goal">
+      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
         <span class="goalbar${goalMet ? " met" : ""}">
           <span class="goalbar-fill" style="width:${goalPct}%"></span>
@@ -7732,7 +7732,7 @@
       return treeNode(level ? "owned" : G.draftPending ? "available" : "locked", t(`draft.${key}.tag`), `${t(`draft.${key}.name`)}${level ? ` ×${level}` : ""}`, t(`draft.${key}.desc`), "");
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.weeklyRoute"), t("tree.draftTitle"), t("tree.draftCopy"), t("shop.week", { n: G.week }))}
-      <div class="unlock-tree-root owned"><b>${escapeHtml(t("tree.permitDesk"))}</b><span>${escapeHtml(G.draftPending ? t("tree.choiceWaiting") : t("tree.filedThisWeek"))}</span>${G.draftPending ? `<button id="btn-run-draft">${escapeHtml(t("tree.choosePermit"))}</button>` : ""}</div>
+      <div class="permit-desk-panel ${G.draftPending ? "waiting" : "filed"}"><b>${escapeHtml(t("tree.permitDesk"))}</b><span>${escapeHtml(G.draftPending ? t("tree.choiceWaiting") : t("tree.filedThisWeek"))}</span>${G.draftPending ? `<button id="btn-run-draft">${escapeHtml(t("tree.choosePermit"))}</button>` : ""}</div>
       <div class="unlock-tree-grid branch-grid">${nodes}</div>`;
   }
 
@@ -7907,7 +7907,6 @@
     const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), active.has(key) ? t(`term.${key}.desc`) : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK }), "")).join("");
     root.innerHTML = `${treeHeader(t("tree.runRules"), t("tree.clauseTitle"), t("tree.clauseCopy"), t("tree.activeCount", { n: active.size }))}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
   }
-
   // ---- COUNTER screen ----
   let counterIdleSprite = null;
   screensCtl.registerScreen("counter", {
@@ -7966,7 +7965,7 @@
     [`${icon("pack")} BANK ROLLS`, `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}${icon("energy")}</b>. Other roll types show their own energy cost. When you're out of energy, END DAY and start fresh.`],
     [`${icon("penny")} READING PENNIES`, "Every penny has a Year, Grade, one or more Marks, an Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead."],
     [`${icon("cash")} COPPER SPREAD`, "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Bad rolls can flop; hot copper turns trash into margin."],
-    [`${icon("house")} RAYMOND'S GOAL`, `Raymond sets a weekly copper haul goal, then takes his cut at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}.`],
+    [`${icon("house")} RAYMOND'S QOUTA`, `Raymond sets a weekly copper haul qouta, then takes his cut at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}.`],
     [`${icon("redpenny2")} RED PENNIES`, "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond says he can't take these. Mostly."],
   ];
 
@@ -9793,7 +9792,7 @@
         <div style="margin-top:0.75rem;">${marketingActionsHtml(ns)}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</div><div style="font-family:'VT323';font-size:1.25rem;">0.85x — 1.55x + key bonus</div></div>
-          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S GOAL</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} due this week.</div></div>
+          <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">RAYMOND'S QOUTA</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(weeklyRent())} due this week.</div></div>
           <div class="pixel-border" style="background:#fff;padding:0.5rem;"><div style="font-family:'Press Start 2P';font-size:0.5rem;">BEST FIND</div><div style="font-family:'VT323';font-size:1.25rem;">${fmt$(G.bestFind)} — ${best ? escapeHtml(best.year) : "—"}</div></div>
         </div>
       </div>`;
@@ -9805,7 +9804,6 @@
     wireMarketingActions(scr.container.el, "market");
     paintIcons(scr.container.el);
   }
-
   // ---- CREW screen ----
   screensCtl.registerScreen("crew", {
     validStates: ["crew"],
@@ -9970,7 +9968,7 @@
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(t("crew.pennyCrew"))}</div>
             <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${escapeHtml(t("crew.crewBlurb"))}</div>
           </div>
-          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <div class="crew-header-actions" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <div class="chip">${icon("pipe")} ${G.pipes}</div>
             <div class="chip">${escapeHtml(t("crew.ready"))} ${readyCount}/${G.pennyWorkers.length}</div>
             <div class="chip">${escapeHtml(t("crew.budget"))} ${fmt$(totalBudget)}</div>
@@ -10597,7 +10595,7 @@
   const INTRO_LINES = [
     { id: "l1", text: "Listen, kid. The government stopped printing pennies, I am gonna get on top of this the Copper market is about to explode", nextId: "l2" },
     { id: "l2", text: "Banks still give rolls out at face value. Inside those rolls are old copper cents worth more than one cent to the right buyer.", nextId: "l3" },
-    { id: "l3", text: "You crack the rolls. I watch the copper market. Every week I set a haul goal. Miss it and the shortfall goes in the ledger.", nextId: "l4" },
+    { id: "l3", text: "You crack the rolls. I watch the copper market. Every week I set a haul qouta. Miss it and the shortfall goes in the ledger.", nextId: "l4" },
     { id: "l4", text: "YOU IN?", choices: [{ id: "yes", label: "YES, I'M IN", nextId: "l5" }] },
     { id: "l5", text: "Good. Bring me copper, key dates, and anything weird. The penny is dead. The penny market is awake." },
   ];
@@ -10775,7 +10773,7 @@
       const resultCopy = revealed
         ? playerTotal > raymondTotal
           ? `${fmt$(pot)} added to your cash.`
-          : `Next week's goal doubles. Raymond keeps the ${fmt$(pot)} pot.`
+          : `Next week's qouta doubles. Raymond keeps the ${fmt$(pot)} pot.`
         : "All packs have the same back. The money is inside.";
       wrap.innerHTML = `
         <div class="paper-bg pixel-border" style="width:min(38rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
@@ -11187,7 +11185,7 @@
     play("win"); shake(); flash();
 
     const goalPct = Math.min(100, Math.max(0, owed > 0 ? (cut / owed) * 100 : 100));
-    const resultState = shortfall > 0 ? "IN DEBT" : G.runVictory && finishedWeek >= 6 ? "RUN VICTORY" : "GOAL HIT";
+    const resultState = shortfall > 0 ? "IN DEBT" : G.runVictory && finishedWeek >= 6 ? "RUN VICTORY" : "QOUTA HIT";
     const resultClass = shortfall > 0 ? "debt" : "success";
     const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
     const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
@@ -11230,7 +11228,7 @@
 
         <div class="week-goal pixel-border">
           <div class="week-goal-head">
-            <div>${icon("goal")} RAYMOND'S GOAL</div>
+            <div>${icon("goal")} RAYMOND'S QOUTA</div>
             <b>${fmt$(cut)} / ${fmt$(owed)}</b>
           </div>
           <div class="week-goal-bar"><div style="width:${goalPct}%;"></div></div>
@@ -11256,7 +11254,7 @@
           ${duelResult ? `
             <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
               ${icon("pack", "spr-lg")}
-              <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "GOAL x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
+              <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "QOUTA x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
             </div>` : ""}
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
@@ -11274,7 +11272,7 @@
         ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
 
         <div class="week-next pixel-border">
-          <div><span>NEXT GOAL</span><b>${fmt$(G.weeklyGoal)}</b></div>
+          <div><span>NEXT QOUTA</span><b>${fmt$(G.weeklyGoal)}</b></div>
           <div><span>NEXT OBJECTIVE</span><b>${escapeHtml(G.lastWeeklySummary.nextObjective)}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
         </div>
 
