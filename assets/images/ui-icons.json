@@ -96,6 +96,42 @@
     "book": {
       "x": 352,
       "y": 0
+    },
+    "tab-open": {
+      "x": 368,
+      "y": 0
+    },
+    "tab-tree": {
+      "x": 384,
+      "y": 0
+    },
+    "tab-collection": {
+      "x": 400,
+      "y": 0
+    },
+    "tab-items": {
+      "x": 416,
+      "y": 0
+    },
+    "tab-shop": {
+      "x": 432,
+      "y": 0
+    },
+    "tab-crew": {
+      "x": 448,
+      "y": 0
+    },
+    "tab-debt": {
+      "x": 464,
+      "y": 0
+    },
+    "tab-leaderboard": {
+      "x": 480,
+      "y": 0
+    },
+    "tab-settings": {
+      "x": 496,
+      "y": 0
     }
   }
 }

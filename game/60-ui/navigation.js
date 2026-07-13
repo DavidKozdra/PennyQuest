@@ -42,8 +42,9 @@
       if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
       const label = t(tab.key);
-      b.textContent = tab.id === "collection" ? `${label} (${G.collection.length})`
+      const labelText = tab.id === "collection" ? `${label} (${G.collection.length})`
         : tab.id === "items" && G.dollars.length ? `${label} (${G.dollars.length})` : label;
+      b.innerHTML = `${icon(tab.icon)}<span>${escapeHtml(labelText)}</span>`;
       b.type = "button";
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
@@ -53,4 +54,3 @@
       tabrow.appendChild(b);
     }
   }
-

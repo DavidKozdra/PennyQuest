@@ -7,7 +7,7 @@
   height: 1rem;
   vertical-align: -0.2rem;
   background-image: url("ui-icons.png");
-  background-size: 23rem 1rem;
+  background-size: 32rem 1rem;
   background-repeat: no-repeat;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -26,145 +26,71 @@
   width: 3rem;
   height: 3rem;
   vertical-align: middle;
-  background-size: 69rem 3rem;
+  background-size: 96rem 3rem;
 }
 
-.spr-cash {
-  background-position: 0 0;
-}
-.spr-pack {
-  background-position: -1rem 0;
-}
-.spr-trophy {
-  background-position: -2rem 0;
-}
-.spr-calendar {
-  background-position: -3rem 0;
-}
-.spr-goal {
-  background-position: -4rem 0;
-}
-.spr-energy {
-  background-position: -5rem 0;
-}
-.spr-pipe {
-  background-position: -6rem 0;
-}
-.spr-moon {
-  background-position: -7rem 0;
-}
-.spr-hammer {
-  background-position: -8rem 0;
-}
-.spr-sleep {
-  background-position: -9rem 0;
-}
-.spr-bear {
-  background-position: -10rem 0;
-}
-.spr-penny {
-  background-position: -11rem 0;
-}
-.spr-redpenny2 {
-  background-position: -12rem 0;
-}
-.spr-card {
-  background-position: -13rem 0;
-}
-.spr-printer {
-  background-position: -14rem 0;
-}
-.spr-factory {
-  background-position: -15rem 0;
-}
-.spr-pick {
-  background-position: -16rem 0;
-}
-.spr-house {
-  background-position: -17rem 0;
-}
-.spr-bed {
-  background-position: -18rem 0;
-}
-.spr-briefcase {
-  background-position: -19rem 0;
-}
-.spr-drink {
-  background-position: -20rem 0;
-}
-.spr-megaphone {
-  background-position: -21rem 0;
-}
-.spr-book {
-  background-position: -22rem 0;
-}
+.spr-cash { background-position: 0 0; }
+.spr-pack { background-position: -1rem 0; }
+.spr-trophy { background-position: -2rem 0; }
+.spr-calendar { background-position: -3rem 0; }
+.spr-goal { background-position: -4rem 0; }
+.spr-energy { background-position: -5rem 0; }
+.spr-pipe { background-position: -6rem 0; }
+.spr-moon { background-position: -7rem 0; }
+.spr-hammer { background-position: -8rem 0; }
+.spr-sleep { background-position: -9rem 0; }
+.spr-bear { background-position: -10rem 0; }
+.spr-penny { background-position: -11rem 0; }
+.spr-redpenny2 { background-position: -12rem 0; }
+.spr-card { background-position: -13rem 0; }
+.spr-printer { background-position: -14rem 0; }
+.spr-factory { background-position: -15rem 0; }
+.spr-pick { background-position: -16rem 0; }
+.spr-house { background-position: -17rem 0; }
+.spr-bed { background-position: -18rem 0; }
+.spr-briefcase { background-position: -19rem 0; }
+.spr-drink { background-position: -20rem 0; }
+.spr-megaphone { background-position: -21rem 0; }
+.spr-book { background-position: -22rem 0; }
+.spr-tab-open { background-position: -23rem 0; }
+.spr-tab-tree { background-position: -24rem 0; }
+.spr-tab-collection { background-position: -25rem 0; }
+.spr-tab-items { background-position: -26rem 0; }
+.spr-tab-shop { background-position: -27rem 0; }
+.spr-tab-crew { background-position: -28rem 0; }
+.spr-tab-debt { background-position: -29rem 0; }
+.spr-tab-leaderboard { background-position: -30rem 0; }
+.spr-tab-settings { background-position: -31rem 0; }
 
-.spr-lg.spr-cash {
-  background-position: 0 0;
-}
-.spr-lg.spr-pack {
-  background-position: -3rem 0;
-}
-.spr-lg.spr-trophy {
-  background-position: -6rem 0;
-}
-.spr-lg.spr-calendar {
-  background-position: -9rem 0;
-}
-.spr-lg.spr-goal {
-  background-position: -12rem 0;
-}
-.spr-lg.spr-energy {
-  background-position: -15rem 0;
-}
-.spr-lg.spr-pipe {
-  background-position: -18rem 0;
-}
-.spr-lg.spr-moon {
-  background-position: -21rem 0;
-}
-.spr-lg.spr-hammer {
-  background-position: -24rem 0;
-}
-.spr-lg.spr-sleep {
-  background-position: -27rem 0;
-}
-.spr-lg.spr-bear {
-  background-position: -30rem 0;
-}
-.spr-lg.spr-penny {
-  background-position: -33rem 0;
-}
-.spr-lg.spr-redpenny2 {
-  background-position: -36rem 0;
-}
-.spr-lg.spr-card {
-  background-position: -39rem 0;
-}
-.spr-lg.spr-printer {
-  background-position: -42rem 0;
-}
-.spr-lg.spr-factory {
-  background-position: -45rem 0;
-}
-.spr-lg.spr-pick {
-  background-position: -48rem 0;
-}
-.spr-lg.spr-house {
-  background-position: -51rem 0;
-}
-.spr-lg.spr-bed {
-  background-position: -54rem 0;
-}
-.spr-lg.spr-briefcase {
-  background-position: -57rem 0;
-}
-.spr-lg.spr-drink {
-  background-position: -60rem 0;
-}
-.spr-lg.spr-megaphone {
-  background-position: -63rem 0;
-}
-.spr-lg.spr-book {
-  background-position: -66rem 0;
-}
+.spr-lg.spr-cash { background-position: 0 0; }
+.spr-lg.spr-pack { background-position: -3rem 0; }
+.spr-lg.spr-trophy { background-position: -6rem 0; }
+.spr-lg.spr-calendar { background-position: -9rem 0; }
+.spr-lg.spr-goal { background-position: -12rem 0; }
+.spr-lg.spr-energy { background-position: -15rem 0; }
+.spr-lg.spr-pipe { background-position: -18rem 0; }
+.spr-lg.spr-moon { background-position: -21rem 0; }
+.spr-lg.spr-hammer { background-position: -24rem 0; }
+.spr-lg.spr-sleep { background-position: -27rem 0; }
+.spr-lg.spr-bear { background-position: -30rem 0; }
+.spr-lg.spr-penny { background-position: -33rem 0; }
+.spr-lg.spr-redpenny2 { background-position: -36rem 0; }
+.spr-lg.spr-card { background-position: -39rem 0; }
+.spr-lg.spr-printer { background-position: -42rem 0; }
+.spr-lg.spr-factory { background-position: -45rem 0; }
+.spr-lg.spr-pick { background-position: -48rem 0; }
+.spr-lg.spr-house { background-position: -51rem 0; }
+.spr-lg.spr-bed { background-position: -54rem 0; }
+.spr-lg.spr-briefcase { background-position: -57rem 0; }
+.spr-lg.spr-drink { background-position: -60rem 0; }
+.spr-lg.spr-megaphone { background-position: -63rem 0; }
+.spr-lg.spr-book { background-position: -66rem 0; }
+.spr-lg.spr-tab-open { background-position: -69rem 0; }
+.spr-lg.spr-tab-tree { background-position: -72rem 0; }
+.spr-lg.spr-tab-collection { background-position: -75rem 0; }
+.spr-lg.spr-tab-items { background-position: -78rem 0; }
+.spr-lg.spr-tab-shop { background-position: -81rem 0; }
+.spr-lg.spr-tab-crew { background-position: -84rem 0; }
+.spr-lg.spr-tab-debt { background-position: -87rem 0; }
+.spr-lg.spr-tab-leaderboard { background-position: -90rem 0; }
+.spr-lg.spr-tab-settings { background-position: -93rem 0; }

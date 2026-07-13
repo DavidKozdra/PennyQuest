@@ -902,6 +902,10 @@ body.flash::before {
   z-index: 19;
 }
 .tabrow button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   font-size: 0.5625rem;
   padding: 0.5rem 0.625rem;
 }

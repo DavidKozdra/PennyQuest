@@ -117,7 +117,7 @@ describe("game contract", () => {
     const tabs = source.slice(source.indexOf("const TABS = ["), source.indexOf("const tabIsActive"));
 
     expect(tabs).not.toContain('state: "market"');
-    expect(tabs).toContain('{ id: "shop", state: "shop", key: "tab.shop" }');
+    expect(tabs).toMatch(/\{\s*id: "shop", state: "shop", key: "tab\.shop"[^}]*\}/);
     expect(source).toContain('state === "counter" && gsm.is("open")');
     expect(source).toContain('["market", "MARKET"]');
     expect(source).toContain('const marketPanel = marketPanelHtml("shop");');
