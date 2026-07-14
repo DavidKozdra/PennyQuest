@@ -15,7 +15,7 @@
  * Note: /sw.js and /index.html must be served no-cache at the edge (see _headers),
  * or the browser can keep handing back this very file's old version for ~24h.
  */
-const CACHE_VERSION = "pq-v3";
+const CACHE_VERSION = "pq-v4";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -36,6 +36,8 @@ const SHELL_ASSETS = [
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/maskable-512.png",
+  "./puzzle/game.html",
+  "./pattern.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -93,7 +95,7 @@ self.addEventListener("fetch", (event) => {
         try {
           const fresh = await fetch(request);
           const cache = await caches.open(SHELL_CACHE);
-          cache.put("./index.html", fresh.clone());
+          cache.put(request, fresh.clone());
           return fresh;
         } catch (err) {
           const cached =

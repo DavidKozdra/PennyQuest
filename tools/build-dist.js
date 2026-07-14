@@ -32,6 +32,8 @@ const INCLUDE = [
   "favicon.ico",
   "favicon.png",
   "favicon.svg",
+  "pattern.png",
+  "puzzle",
   "Koz_Engine_Lib",
   "assets",
 ];
