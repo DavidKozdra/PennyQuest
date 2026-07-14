@@ -14,7 +14,7 @@ const BOARD_KEY = "global";
 const MAX_SCORES = 25;
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 25;
-const SUBMIT_COOLDOWN_SECONDS = 20;
+const SUBMIT_COOLDOWN_SECONDS = 60;
 let memoryScores = [];
 const memoryCooldowns = new Map();
 

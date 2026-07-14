@@ -10155,7 +10155,9 @@
 
   // ---- LEADERBOARD screen ----
   const LEADERBOARD_API = "/api/leaderboard";
+  const LOCAL_LEADERBOARD_KEY = "pq-leaderboard-local-scores";
   const LEADERBOARD_PAGE_SIZE = 10;
+  const LEADERBOARD_MAX_SCORES = 25;
   const LEADERBOARD_OBJECTS = ["Tree", "Coin", "Roll", "Cottage", "Bank", "Pocket", "Copper", "Album", "Table", "Ledger", "Gumball", "Factory"];
   const LEADERBOARD_ADJECTIVES = ["Lover", "Hunter", "Wizard", "Captain", "Friend", "Bandit", "Scholar", "Keeper", "Dreamer", "Fan"];
   let leaderboardState = {
@@ -10199,6 +10201,78 @@
     return `${base}?${params}`;
   }
 
+  function cleanLeaderboardEntry(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      playerId: String(source.playerId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64),
+      name: String(source.name || "Tree Lover 2000").replace(/[^\w .'-]/g, "").replace(/\s+/g, " ").trim().slice(0, 20) || "Tree Lover 2000",
+      score: Math.max(0, Math.floor(Number(source.score) || 0)),
+      week: Math.max(1, Math.floor(Number(source.week) || 1)),
+      opened: Math.max(0, Math.floor(Number(source.opened) || 0)),
+      submittedAt: String(source.submittedAt || new Date().toISOString()),
+    };
+  }
+
+  function sortedLeaderboardScores(scores) {
+    return scores
+      .map(cleanLeaderboardEntry)
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || b.opened - a.opened || a.submittedAt.localeCompare(b.submittedAt))
+      .slice(0, LEADERBOARD_MAX_SCORES);
+  }
+
+  function readLocalLeaderboardScores() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_LEADERBOARD_KEY) || "[]");
+      return sortedLeaderboardScores(Array.isArray(parsed) ? parsed : []);
+    } catch (_error) {
+      return [];
+    }
+  }
+
+  function writeLocalLeaderboardScores(scores) {
+    localStorage.setItem(LOCAL_LEADERBOARD_KEY, JSON.stringify(sortedLeaderboardScores(scores)));
+  }
+
+  function localLeaderboardPayload(page, playerId, score) {
+    const scores = readLocalLeaderboardScores();
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const total = scores.length;
+    const totalPages = Math.max(1, Math.ceil(total / LEADERBOARD_PAGE_SIZE));
+    const currentPage = Math.min(safePage, totalPages);
+    const start = (currentPage - 1) * LEADERBOARD_PAGE_SIZE;
+    const playerIndex = scores.findIndex((entry) => entry.playerId && entry.playerId === playerId);
+    const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+    const scoreIndex = cleanScore > 0 ? scores.findIndex((entry) => entry.score <= cleanScore) : -1;
+    return {
+      scores: scores.slice(start, start + LEADERBOARD_PAGE_SIZE),
+      page: currentPage,
+      pageSize: LEADERBOARD_PAGE_SIZE,
+      total,
+      totalPages,
+      playerRank: playerIndex >= 0 ? playerIndex + 1 : (scoreIndex >= 0 ? scoreIndex + 1 : null),
+      writable: false,
+      error: "Online leaderboard unavailable. Showing scores saved on this browser.",
+    };
+  }
+
+  function saveLocalLeaderboardEntry(entry) {
+    const clean = cleanLeaderboardEntry(entry);
+    if (!clean.playerId || clean.score <= 0) return localLeaderboardPayload(leaderboardState.page, clean.playerId, clean.score);
+    const scores = readLocalLeaderboardScores();
+    const existingIndex = scores.findIndex((score) => score.playerId === clean.playerId);
+    if (existingIndex >= 0) {
+      const existing = scores[existingIndex];
+      scores[existingIndex] = clean.score >= existing.score
+        ? clean
+        : { ...existing, name: clean.name, week: Math.max(existing.week, clean.week), opened: Math.max(existing.opened, clean.opened), submittedAt: clean.submittedAt };
+    } else {
+      scores.push(clean);
+    }
+    writeLocalLeaderboardScores(scores);
+    return { ...localLeaderboardPayload(leaderboardState.page, clean.playerId, clean.score), entry: clean };
+  }
+
   screensCtl.registerScreen("leaderboard", {
     validStates: ["leaderboard"],
     create() {
@@ -10224,7 +10298,7 @@
       status,
       scores: Array.isArray(data.scores) ? data.scores : [],
       writable: Boolean(data.writable),
-      error: "",
+      error: String(data.error || ""),
       page: Math.max(1, Math.floor(Number(data.page) || 1)),
       totalPages: Math.max(1, Math.floor(Number(data.totalPages) || 1)),
       total: Math.max(0, Math.floor(Number(data.total) || 0)),
@@ -10315,7 +10389,8 @@
       if (!res.ok) throw new Error("Leaderboard request failed.");
       applyLeaderboardPayload(await res.json(), "ready");
     } catch (_error) {
-      leaderboardState = { ...leaderboardState, status: "error", scores: [], writable: false, error: "Leaderboard server connection failed." };
+      const identity = leaderboardIdentity();
+      applyLeaderboardPayload(localLeaderboardPayload(leaderboardState.page, identity.playerId, currentLeaderboardScore()), "ready");
     }
     renderLeaderboard();
   }
@@ -10340,7 +10415,8 @@
       localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
       play("cash");
     } catch (error) {
-      leaderboardState = { ...leaderboardState, status: "error", error: error.message || "Score was not posted." };
+      applyLeaderboardPayload(saveLocalLeaderboardEntry({ playerId: identity.playerId, name: clean, score: currentLeaderboardScore(), week: G.week, opened: G.totalOpened, submittedAt: new Date().toISOString() }), "ready");
+      localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
     }
     renderLeaderboard();
   }
