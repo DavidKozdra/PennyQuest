@@ -14,7 +14,9 @@ const BOARD_KEY = "global";
 const MAX_SCORES = 25;
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 25;
+const SUBMIT_COOLDOWN_SECONDS = 20;
 let memoryScores = [];
+const memoryCooldowns = new Map();
 
 function json(body, init = {}) {
   return new Response(JSON.stringify(body), {
@@ -108,6 +110,24 @@ async function writeScores(env, scores) {
   await env.LEADERBOARD.put(BOARD_KEY, JSON.stringify(scores));
 }
 
+async function isCoolingDown(env, playerId) {
+  const cooldownKey = `cooldown:${playerId}`;
+  if (!env.LEADERBOARD) {
+    const until = memoryCooldowns.get(cooldownKey) || 0;
+    return until > Date.now();
+  }
+  return Boolean(await env.LEADERBOARD.get(cooldownKey));
+}
+
+async function startCooldown(env, playerId) {
+  const cooldownKey = `cooldown:${playerId}`;
+  if (!env.LEADERBOARD) {
+    memoryCooldowns.set(cooldownKey, Date.now() + SUBMIT_COOLDOWN_SECONDS * 1000);
+    return;
+  }
+  await env.LEADERBOARD.put(cooldownKey, "1", { expirationTtl: SUBMIT_COOLDOWN_SECONDS });
+}
+
 async function handleLeaderboard(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -129,6 +149,10 @@ async function handleLeaderboard(request, env) {
   const entry = cleanEntry({ ...payload, submittedAt: new Date().toISOString() });
   if (entry.score <= 0) return json({ error: "Score must be positive" }, { status: 400 });
   if (!entry.playerId) return json({ error: "Player id is required" }, { status: 400 });
+  if (await isCoolingDown(env, entry.playerId)) {
+    return json({ error: "Too many submissions, please wait a moment." }, { status: 429 });
+  }
+  await startCooldown(env, entry.playerId);
 
   const scores = await readScores(env);
   const existingIndex = scores.findIndex((score) => score.playerId === entry.playerId);

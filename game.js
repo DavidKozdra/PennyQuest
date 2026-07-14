@@ -10208,7 +10208,9 @@
     },
     show() {
       renderLeaderboard();
-      if (currentLeaderboardScore() > 0) submitLeaderboardScore(leaderboardIdentity().name);
+      const score = currentLeaderboardScore();
+      const lastPosted = Math.floor(Number(localStorage.getItem("pq-leaderboard-last-posted")) || 0);
+      if (score > 0 && score > lastPosted) submitLeaderboardScore(leaderboardIdentity().name, true);
       else loadLeaderboard(leaderboardState.page || 1);
     },
   });
@@ -10318,7 +10320,7 @@
     renderLeaderboard();
   }
 
-  async function submitLeaderboardScore(name) {
+  async function submitLeaderboardScore(name, silent) {
     const identity = leaderboardIdentity();
     const clean = String(name || identity.name).trim().slice(0, 20) || randomLeaderboardName();
     localStorage.setItem("pq-leaderboard-name", clean);
@@ -10331,9 +10333,11 @@
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({ playerId: identity.playerId, name: clean, score: currentLeaderboardScore(), week: G.week, opened: G.totalOpened }),
       });
+      if (res.status === 429 && silent) return loadLeaderboard(leaderboardState.page || 1);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Score was not accepted.");
       applyLeaderboardPayload(data, "ready");
+      localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
       play("cash");
     } catch (error) {
       leaderboardState = { ...leaderboardState, status: "error", error: error.message || "Score was not posted." };
