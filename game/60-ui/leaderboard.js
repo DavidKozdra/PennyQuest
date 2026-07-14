@@ -53,7 +53,8 @@
     },
     show() {
       renderLeaderboard();
-      loadLeaderboard(leaderboardState.page || 1);
+      if (currentLeaderboardScore() > 0) submitLeaderboardScore(leaderboardIdentity().name);
+      else loadLeaderboard(leaderboardState.page || 1);
     },
   });
 
