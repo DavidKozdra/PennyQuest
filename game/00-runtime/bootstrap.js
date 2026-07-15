@@ -99,10 +99,12 @@
       // save/load
       loadSave, saveNow, saveApi,
       normalizeSavedPenny, normalizeContracts, normalizeContractStats,
+      normalizePatternShift,
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
       finiteNumber, escapeHtml,
+      patternBoardClear, ensurePatternShiftState, handlePatternShiftMessage,
       // progression
       resetRun, startOverAfterLoss,
       RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
@@ -135,6 +137,6 @@
   // ==== TEST HOOK END =======================================================
 
   renderTopbar(); renderTabs();
-  finishBootSplash();
+  finishBootSplash(!!demoState);
   requestAnimationFrame(loop);
 })();

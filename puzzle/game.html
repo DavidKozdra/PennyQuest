@@ -493,6 +493,42 @@
       .footer-rule { display: none; }
     }
 
+    body.embedded { background-color: #11100f; }
+    body.embedded .skip-link,
+    body.embedded .topbar,
+    body.embedded .mini-stats,
+    body.embedded .footer-rule { display: none; }
+    body.embedded .shell {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: clamp(10px, 2vw, 18px);
+    }
+    body.embedded .game-layout {
+      min-height: calc(100vh - 20px);
+      min-height: calc(100dvh - 20px);
+      padding: 0;
+      gap: clamp(18px, 3vw, 34px);
+    }
+    body.embedded .board-frame { box-shadow: 5px 5px 0 var(--shadow); }
+    body.embedded .side-panel { gap: 16px; }
+
+    body.reduced-motion *,
+    body.reduced-motion *::before,
+    body.reduced-motion *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+
+    @media (max-width: 760px) {
+      body.embedded .game-layout {
+        min-height: 0;
+        align-content: start;
+        gap: 18px;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         scroll-behavior: auto !important;
@@ -591,12 +627,16 @@
       const MOVE_PACK_COST = 10;
       const WIN_REWARD = 12;
       const SAVE_KEY = "pennyquest-pattern-shift-v1";
+      const EMBEDDED = new URLSearchParams(location.search).get("embed") === "collection";
+      const MESSAGE_VERSION = 1;
       const PIECES = [
         { name: "copper ring", spriteColumn: 0 },
         { name: "red penny", spriteColumn: 1 },
         { name: "Raymond", spriteColumn: 4 },
         { name: "lightning bolt", spriteColumn: 5 }
       ];
+
+      document.body.classList.toggle("embedded", EMBEDDED);
 
       const boardElement = document.querySelector("#pattern-board");
       const shellElement = document.querySelector("#game-shell");
@@ -618,6 +658,12 @@
       let isAnimating = false;
       let roundComplete = false;
       let notice = "";
+      let sessionId = "";
+      let initializedFromParent = false;
+      let purchasePending = false;
+      let dailyRewardClaimed = false;
+      let embeddedReward = null;
+      let embeddedSeed = 0;
 
       function loadState() {
         const defaults = { pennies: 30, solved: 0, streak: 0, bestStreak: 0, round: 1 };
@@ -637,6 +683,7 @@
       }
 
       function saveState() {
+        if (EMBEDDED) return;
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify(state));
         } catch (_error) {
@@ -663,8 +710,8 @@
         return values;
       }
 
-      function buildPuzzle(round) {
-        const rng = createRng((round * 2654435761) ^ Date.now());
+      function buildPuzzle(round, seed = Date.now()) {
+        const rng = createRng((round * 2654435761) ^ seed);
         const pieceOrder = shuffle([0, 1, 2, 3], rng);
         const rowDirection = rng() > 0.5 ? 1 : 3;
         const columnDirection = rowDirection === 1 ? 3 : 1;
@@ -790,7 +837,8 @@
         roundElement.textContent = `Pattern ${String(state.round).padStart(3, "0")}`;
         conflictCountElement.textContent = problemCount === 1 ? "1 problem pair" : `${problemCount} problem pairs`;
         conflictElement.classList.toggle("clear", problemCount === 0);
-        buyButton.disabled = state.pennies < MOVE_PACK_COST || roundComplete;
+        buyButton.disabled = state.pennies < MOVE_PACK_COST || roundComplete || purchasePending;
+        newButton.disabled = EMBEDDED && !dailyRewardClaimed;
 
         if (notice) {
           statusElement.innerHTML = notice;
@@ -799,7 +847,15 @@
 
         statusElement.classList.remove("fail");
         if (roundComplete) {
-          statusElement.innerHTML = `<strong>Pattern clear.</strong> +${WIN_REWARD} pennies.`;
+          if (EMBEDDED && embeddedReward === null) {
+            statusElement.innerHTML = "<strong>Pattern clear.</strong> Filing catalog bonus...";
+          } else if (EMBEDDED && embeddedReward > 0) {
+            statusElement.innerHTML = `<strong>Catalog bonus.</strong> +${embeddedReward} MP.`;
+          } else if (EMBEDDED) {
+            statusElement.innerHTML = "<strong>Practice clear.</strong> Daily bonus already filed.";
+          } else {
+            statusElement.innerHTML = `<strong>Pattern clear.</strong> +${WIN_REWARD} pennies.`;
+          }
         } else if (movesLeft === 0) {
           statusElement.classList.add("fail");
           statusElement.innerHTML = "<strong>Out of moves.</strong> Buy more or start a new pattern.";
@@ -820,6 +876,27 @@
             updateHud();
           }
         }, 1600);
+      }
+
+      function postToParent(type, payload = {}) {
+        if (!EMBEDDED || window.parent === window) return;
+        const targetOrigin = location.origin === "null" ? "*" : location.origin;
+        window.parent.postMessage(Object.assign({
+          source: "pattern-shift",
+          version: MESSAGE_VERSION,
+          type
+        }, payload), targetOrigin);
+      }
+
+      function syncEmbeddedState() {
+        if (!EMBEDDED || !initializedFromParent || !sessionId || board.length !== SIZE * SIZE) return;
+        postToParent("pattern-shift:state", {
+          sessionId,
+          board: board.slice(),
+          movesLeft,
+          round: state.round,
+          roundComplete
+        });
       }
 
       function chooseTile(index) {
@@ -876,12 +953,27 @@
           const conflicts = getConflicts(board);
           if (conflicts.pairs.length === 0) finishRound();
           renderBoard(secondIndex);
+          syncEmbeddedState();
         }, 190);
       }
 
       function finishRound() {
         if (roundComplete) return;
         roundComplete = true;
+        if (EMBEDDED) {
+          embeddedReward = null;
+          syncEmbeddedState();
+          postToParent("pattern-shift:complete", {
+            sessionId,
+            board: board.slice(),
+            movesLeft,
+            round: state.round
+          });
+          shellElement.classList.remove("win-flash");
+          void shellElement.offsetWidth;
+          shellElement.classList.add("win-flash");
+          return;
+        }
         state.pennies += WIN_REWARD;
         state.solved += 1;
         state.streak += 1;
@@ -895,7 +987,7 @@
       function startPuzzle() {
         if (!roundComplete && board.length) state.streak = 0;
         if (board.length) state.round += 1;
-        board = buildPuzzle(state.round);
+        board = buildPuzzle(state.round, EMBEDDED ? (embeddedSeed ^ Date.now()) : Date.now());
         movesLeft = STARTING_MOVES;
         selectedIndex = null;
         roundComplete = false;
@@ -904,6 +996,7 @@
         shellElement.classList.remove("win-flash");
         saveState();
         renderBoard();
+        syncEmbeddedState();
       }
 
       boardElement.addEventListener("click", (event) => {
@@ -932,6 +1025,12 @@
 
       buyButton.addEventListener("click", () => {
         if (roundComplete || state.pennies < MOVE_PACK_COST) return;
+        if (EMBEDDED) {
+          purchasePending = true;
+          updateHud();
+          postToParent("pattern-shift:buy-moves", { sessionId });
+          return;
+        }
         state.pennies -= MOVE_PACK_COST;
         movesLeft += MOVE_PACK_SIZE;
         saveState();
@@ -941,8 +1040,69 @@
 
       newButton.addEventListener("click", startPuzzle);
 
+      window.addEventListener("message", (event) => {
+        if (!EMBEDDED || event.source !== window.parent) return;
+        if (location.origin !== "null" && event.origin !== location.origin) return;
+        const message = event.data;
+        if (!message || typeof message !== "object" || message.source !== "penny-quest" || message.version !== MESSAGE_VERSION) return;
+
+        if (message.type === "pattern-shift:init") {
+          const saved = message.saved && typeof message.saved === "object" ? message.saved : {};
+          sessionId = String(message.sessionId || "");
+          embeddedSeed = Math.max(0, Math.floor(Number(message.seed) || 0)) >>> 0;
+          state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
+          state.round = Math.max(1, Math.floor(Number(saved.round) || 1));
+          dailyRewardClaimed = message.rewardClaimed === true;
+          document.body.classList.toggle("reduced-motion", message.reducedMotion === true);
+          board = Array.isArray(saved.board) && saved.board.length === SIZE * SIZE
+            && saved.board.every((piece) => Number.isInteger(piece) && piece >= 0 && piece < PIECES.length)
+            ? saved.board.slice()
+            : buildPuzzle(state.round, embeddedSeed);
+          const savedMoves = Number(saved.movesLeft);
+          movesLeft = Number.isFinite(savedMoves)
+            ? Math.max(0, Math.min(99, Math.floor(savedMoves)))
+            : STARTING_MOVES;
+          roundComplete = saved.roundComplete === true && getConflicts(board).pairs.length === 0;
+          embeddedReward = roundComplete && dailyRewardClaimed ? 0 : null;
+          purchasePending = false;
+          initializedFromParent = true;
+          selectedIndex = null;
+          renderBoard();
+          syncEmbeddedState();
+          if (roundComplete && !dailyRewardClaimed) {
+            postToParent("pattern-shift:complete", { sessionId, board: board.slice(), movesLeft, round: state.round });
+          }
+          return;
+        }
+
+        if (message.sessionId !== sessionId) return;
+        if (message.type === "pattern-shift:moves-granted") {
+          purchasePending = false;
+          state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
+          movesLeft = Math.min(99, movesLeft + Math.max(0, Math.floor(Number(message.movesAdded) || MOVE_PACK_SIZE)));
+          showNotice(`<strong>+${MOVE_PACK_SIZE} moves.</strong> Keep shifting.`);
+          renderBoard();
+          syncEmbeddedState();
+          return;
+        }
+        if (message.type === "pattern-shift:moves-denied") {
+          purchasePending = false;
+          state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
+          showNotice("<strong>Not enough cash.</strong>", true);
+          renderBoard();
+          return;
+        }
+        if (message.type === "pattern-shift:reward") {
+          dailyRewardClaimed = message.rewardClaimed === true;
+          embeddedReward = Math.max(0, Math.floor(Number(message.amount) || 0));
+          renderBoard();
+        }
+      });
+
       board = buildPuzzle(state.round);
       renderBoard();
+
+      if (EMBEDDED) postToParent("pattern-shift:ready");
 
       if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
         navigator.serviceWorker.register("../sw.js").catch(() => {});

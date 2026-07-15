@@ -28,6 +28,15 @@ describe("round trip", () => {
     core.G.redPennies = 33;
     core.G.lifetimeEarned = 987654;
     core.G.crewUnlocked = true;
+    core.G.patternShift = core.normalizePatternShift({
+      stamp: "7:2",
+      sessionId: "tray-session",
+      seed: 42,
+      board: Array.from({ length: 49 }, (_, index) => (Math.floor(index / 7) + index % 7) % 4),
+      movesLeft: 2,
+      round: 4,
+      purchases: 1,
+    });
     core.saveNow();
 
     // Fresh boot reading the save we just wrote.
@@ -40,6 +49,10 @@ describe("round trip", () => {
     expect(reloaded.G.redPennies).toBe(33);
     expect(reloaded.G.lifetimeEarned).toBe(987654);
     expect(reloaded.G.crewUnlocked).toBe(true);
+    expect(reloaded.G.patternShift.sessionId).toBe("tray-session");
+    expect(reloaded.G.patternShift.board).toHaveLength(49);
+    expect(reloaded.G.patternShift.movesLeft).toBe(2);
+    expect(reloaded.G.patternShift.purchases).toBe(1);
   });
 
   test("a collected penny survives the round trip with its value intact", () => {
@@ -154,6 +167,28 @@ describe("hostile and malformed saves", () => {
     for (const c of core.G.contracts) {
       expect(c.req && typeof c.req).toBe("object");
     }
+  });
+
+  test("a malformed sorting tray snapshot cannot poison the embedded puzzle", () => {
+    const core = bootWithSave({
+      v: 1,
+      patternShift: {
+        stamp: { bad: true },
+        sessionId: "x".repeat(500),
+        seed: Infinity,
+        board: Array.from({ length: 49 }, () => 99),
+        movesLeft: -40,
+        round: "never",
+        purchases: 9999,
+      },
+    });
+
+    expect(core.G.patternShift.board).toEqual([]);
+    expect(core.G.patternShift.movesLeft).toBe(0);
+    expect(core.G.patternShift.round).toBe(1);
+    expect(core.G.patternShift.purchases).toBe(99);
+    expect(core.G.patternShift.sessionId.length).toBeLessThanOrEqual(96);
+    expect(Number.isFinite(core.G.patternShift.seed)).toBe(true);
   });
 });
 

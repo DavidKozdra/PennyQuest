@@ -21,6 +21,7 @@
     draftPending: true,
     contracts: [],
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
+    patternShift: { stamp: "", sessionId: "", seed: 0, board: [], movesLeft: 5, round: 1, roundComplete: false, rewardClaimed: false, purchases: 0 },
     achievements: {},
     stats: {},
     charms: {},
@@ -119,6 +120,7 @@
           draftPending: G.draftPending,
           contracts: G.contracts,
           contractStats: G.contractStats,
+          patternShift: G.patternShift,
           achievements: G.achievements,
           stats: G.stats,
           charms: G.charms,
@@ -247,6 +249,24 @@
       generatedDay: Math.max(0, Math.floor(finiteNumber(source.generatedDay, 0))),
     };
   }
+  function normalizePatternShift(value) {
+    const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const board = Array.isArray(source.board) && source.board.length === 49
+      ? source.board.map((piece) => Math.floor(finiteNumber(piece, -1)))
+      : [];
+    const validBoard = board.length === 49 && board.every((piece) => piece >= 0 && piece <= 3) ? board : [];
+    return {
+      stamp: String(source.stamp || "").slice(0, 32),
+      sessionId: String(source.sessionId || "").slice(0, 96),
+      seed: Math.max(0, Math.floor(finiteNumber(source.seed, 0))) >>> 0,
+      board: validBoard,
+      movesLeft: Math.max(0, Math.min(99, Math.floor(finiteNumber(source.movesLeft, 5)))),
+      round: Math.max(1, Math.min(999999, Math.floor(finiteNumber(source.round, 1)))),
+      roundComplete: source.roundComplete === true,
+      rewardClaimed: source.rewardClaimed === true,
+      purchases: Math.max(0, Math.min(99, Math.floor(finiteNumber(source.purchases, 0)))),
+    };
+  }
   function normalizeSavedPenny(value, index) {
     if (!value || typeof value !== "object") return null;
     const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
@@ -315,6 +335,7 @@
       G.draftPending = data.draftPending == null ? true : !!data.draftPending;
       G.contracts = normalizeContracts(data.contracts);
       G.contractStats = normalizeContractStats(data.contractStats);
+      G.patternShift = normalizePatternShift(data.patternShift);
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
       G.charms = normalizeCharms(data.charms);

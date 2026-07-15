@@ -708,11 +708,16 @@
     requestAnimationFrame(tick);
     bootSplashStop = () => { stopped = true; };
   }
-  function finishBootSplash() {
+  function finishBootSplash(immediate = false) {
     const splash = document.getElementById("boot-splash");
     const fill = document.getElementById("boot-splash-fill");
     if (fill) fill.style.width = "100%";
     if (!splash) return;
+    if (immediate) {
+      if (bootSplashStop) bootSplashStop();
+      splash.remove();
+      return;
+    }
     setTimeout(() => splash.classList.add("done"), 650);
     setTimeout(() => {
       if (bootSplashStop) bootSplashStop();

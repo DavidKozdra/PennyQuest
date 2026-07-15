@@ -1504,6 +1504,7 @@
     draftPending: true,
     contracts: [],
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
+    patternShift: { stamp: "", sessionId: "", seed: 0, board: [], movesLeft: 5, round: 1, roundComplete: false, rewardClaimed: false, purchases: 0 },
     achievements: {},
     stats: {},
     charms: {},
@@ -1602,6 +1603,7 @@
           draftPending: G.draftPending,
           contracts: G.contracts,
           contractStats: G.contractStats,
+          patternShift: G.patternShift,
           achievements: G.achievements,
           stats: G.stats,
           charms: G.charms,
@@ -1730,6 +1732,24 @@
       generatedDay: Math.max(0, Math.floor(finiteNumber(source.generatedDay, 0))),
     };
   }
+  function normalizePatternShift(value) {
+    const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const board = Array.isArray(source.board) && source.board.length === 49
+      ? source.board.map((piece) => Math.floor(finiteNumber(piece, -1)))
+      : [];
+    const validBoard = board.length === 49 && board.every((piece) => piece >= 0 && piece <= 3) ? board : [];
+    return {
+      stamp: String(source.stamp || "").slice(0, 32),
+      sessionId: String(source.sessionId || "").slice(0, 96),
+      seed: Math.max(0, Math.floor(finiteNumber(source.seed, 0))) >>> 0,
+      board: validBoard,
+      movesLeft: Math.max(0, Math.min(99, Math.floor(finiteNumber(source.movesLeft, 5)))),
+      round: Math.max(1, Math.min(999999, Math.floor(finiteNumber(source.round, 1)))),
+      roundComplete: source.roundComplete === true,
+      rewardClaimed: source.rewardClaimed === true,
+      purchases: Math.max(0, Math.min(99, Math.floor(finiteNumber(source.purchases, 0)))),
+    };
+  }
   function normalizeSavedPenny(value, index) {
     if (!value || typeof value !== "object") return null;
     const grade = GRADES.find((entry) => entry.name === (value.grade && value.grade.name)) || GRADES[2];
@@ -1798,6 +1818,7 @@
       G.draftPending = data.draftPending == null ? true : !!data.draftPending;
       G.contracts = normalizeContracts(data.contracts);
       G.contractStats = normalizeContractStats(data.contractStats);
+      G.patternShift = normalizePatternShift(data.patternShift);
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
       G.charms = normalizeCharms(data.charms);
@@ -2132,6 +2153,10 @@
       "col.albums": "ALBUMS",
       "col.packMastery": "PACK MASTERY",
       "col.pennypedia": "PENNYPEDIA",
+      "col.sortingTray": "SORTING TRAY",
+      "col.sortingAvailable": "DAILY BONUS: 2 MP + 1 MP CLEAN",
+      "col.sortingClaimed": "DAILY BONUS CLAIMED",
+      "col.sortingOpen": "Open Sorting Tray in a new tab",
       "col.achievements": "ACHIEVEMENTS",
       "col.contracts": "CONTRACTS",
       "col.filter.ALL": "ALL",
@@ -2767,6 +2792,10 @@
       "col.albums": "ÁLBUMES",
       "col.packMastery": "MAESTRÍA DE PAQUETES",
       "col.pennypedia": "PENNYPEDIA",
+      "col.sortingTray": "BANDEJA DE ORDEN",
+      "col.sortingAvailable": "BONO DIARIO: 2 MP + 1 MP LIMPIO",
+      "col.sortingClaimed": "BONO DIARIO OBTENIDO",
+      "col.sortingOpen": "Abrir la bandeja de orden en otra pestaña",
       "col.achievements": "LOGROS",
       "col.contracts": "CONTRATOS",
       "col.filter.ALL": "TODO",
@@ -3402,6 +3431,10 @@
       "col.albums": "ALBUMS",
       "col.packMastery": "MAÎTRISE DES PACKS",
       "col.pennypedia": "PENNYPEDIA",
+      "col.sortingTray": "PLATEAU DE TRI",
+      "col.sortingAvailable": "BONUS QUOTIDIEN : 2 MP + 1 MP SANS EXTRA",
+      "col.sortingClaimed": "BONUS QUOTIDIEN OBTENU",
+      "col.sortingOpen": "Ouvrir le plateau de tri dans un nouvel onglet",
       "col.achievements": "SUCCÈS",
       "col.contracts": "CONTRATS",
       "col.filter.ALL": "TOUT",
@@ -4037,6 +4070,10 @@
       "col.albums": "ALBEN",
       "col.packMastery": "PACK-MEISTERSCHAFT",
       "col.pennypedia": "PENNYPEDIA",
+      "col.sortingTray": "SORTIERTABLETT",
+      "col.sortingAvailable": "TAGESBONUS: 2 MP + 1 MP OHNE EXTRAZÜGE",
+      "col.sortingClaimed": "TAGESBONUS ERHALTEN",
+      "col.sortingOpen": "Sortiertablett in neuem Tab öffnen",
       "col.achievements": "ERFOLGE",
       "col.contracts": "VERTRÄGE",
       "col.filter.ALL": "ALLE",
@@ -4672,6 +4709,10 @@
       "col.albums": "アルバム",
       "col.packMastery": "パック熟練度",
       "col.pennypedia": "ペニー図鑑",
+      "col.sortingTray": "仕分けトレイ",
+      "col.sortingAvailable": "デイリーボーナス: 2 MP + 追加なしで1 MP",
+      "col.sortingClaimed": "デイリーボーナス獲得済み",
+      "col.sortingOpen": "仕分けトレイを新しいタブで開く",
       "col.achievements": "実績",
       "col.contracts": "契約",
       "col.filter.ALL": "すべて",
@@ -7355,11 +7396,16 @@
     requestAnimationFrame(tick);
     bootSplashStop = () => { stopped = true; };
   }
-  function finishBootSplash() {
+  function finishBootSplash(immediate = false) {
     const splash = document.getElementById("boot-splash");
     const fill = document.getElementById("boot-splash-fill");
     if (fill) fill.style.width = "100%";
     if (!splash) return;
+    if (immediate) {
+      if (bootSplashStop) bootSplashStop();
+      splash.remove();
+      return;
+    }
     setTimeout(() => splash.classList.add("done"), 650);
     setTimeout(() => {
       if (bootSplashStop) bootSplashStop();
@@ -8982,19 +9028,191 @@
     show() { renderCollection(); },
   });
 
-  let collectionTab = "pennies";
+  let collectionTab = new URLSearchParams(location.search).get("collection") === "sorting-tray"
+    ? "sorting-tray"
+    : "pennies";
   let selectedMasteryPack = "standard";
+  const PATTERN_SHIFT_MESSAGE_VERSION = 1;
+  const PATTERN_SHIFT_MOVE_COST = 10;
+  const PATTERN_SHIFT_MOVE_PACK = 3;
+  const PATTERN_SHIFT_BASE_REWARD = 2;
+  let activePatternShiftFrame = null;
+
+  function patternShiftStamp() {
+    return `${Math.max(1, G.week)}:${Math.max(1, G.day)}`;
+  }
+
+  function ensurePatternShiftState() {
+    G.patternShift = normalizePatternShift(G.patternShift);
+    const stamp = patternShiftStamp();
+    if (G.patternShift.stamp === stamp && G.patternShift.sessionId) return G.patternShift;
+    const seed = ((Date.now() >>> 0) ^ Math.imul(G.week, 73856093) ^ Math.imul(G.day, 19349663)) >>> 0;
+    G.patternShift = normalizePatternShift({
+      stamp,
+      sessionId: `${stamp}-${Date.now().toString(36)}-${seed.toString(36)}`,
+      seed,
+      movesLeft: 5,
+      round: 1,
+    });
+    scheduleSave();
+    return G.patternShift;
+  }
+
+  function validPatternShiftBoard(value) {
+    return Array.isArray(value) && value.length === 49
+      && value.every((piece) => Number.isInteger(piece) && piece >= 0 && piece <= 3);
+  }
+
+  function patternBoardClear(value) {
+    if (!validPatternShiftBoard(value)) return false;
+    const size = 7;
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const index = row * size + column;
+        if (column < size - 1 && value[index] === value[index + 1]) return false;
+        if (row < size - 1 && value[index] === value[index + size]) return false;
+      }
+    }
+    return true;
+  }
+
+  function patternShiftTabLabel() {
+    const tray = ensurePatternShiftState();
+    return `${t("col.sortingTray")} ${tray.rewardClaimed ? "✓" : "•"}`;
+  }
+
+  function postToPatternShift(type, payload = {}) {
+    const frameWindow = activePatternShiftFrame && activePatternShiftFrame.contentWindow;
+    if (!frameWindow) return;
+    frameWindow.postMessage(Object.assign({
+      source: "penny-quest",
+      version: PATTERN_SHIFT_MESSAGE_VERSION,
+      type,
+    }, payload), window.location.origin);
+  }
+
+  function updatePatternShiftChrome() {
+    const tray = ensurePatternShiftState();
+    const status = document.querySelector("#sorting-tray-status");
+    if (status) {
+      status.textContent = tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable");
+      status.classList.toggle("claimed", tray.rewardClaimed);
+    }
+    const tab = document.querySelector('[data-collection-tab="sorting-tray"]');
+    if (tab) tab.textContent = patternShiftTabLabel();
+  }
+
+  function renderSortingTrayInto(root) {
+    const tray = ensurePatternShiftState();
+    root.innerHTML = `
+      <section class="sorting-tray-panel pixel-border">
+        <header class="sorting-tray-head">
+          <h2>${escapeHtml(t("col.sortingTray"))}</h2>
+          <div class="sorting-tray-head-actions">
+            <strong id="sorting-tray-status" class="${tray.rewardClaimed ? "claimed" : ""}">${escapeHtml(tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable"))}</strong>
+            <a class="sorting-tray-popout" href="puzzle/game.html" target="_blank" rel="noopener" title="${escapeHtml(t("col.sortingOpen"))}" aria-label="${escapeHtml(t("col.sortingOpen"))}">↗</a>
+          </div>
+        </header>
+        <iframe id="sorting-tray-frame" src="puzzle/game.html?embed=collection" title="${escapeHtml(t("col.sortingTray"))}"></iframe>
+      </section>`;
+    activePatternShiftFrame = root.querySelector("#sorting-tray-frame");
+  }
+
+  function handlePatternShiftMessage(event) {
+    if (!activePatternShiftFrame || event.source !== activePatternShiftFrame.contentWindow) return;
+    if (window.location.origin !== "null" && event.origin !== window.location.origin) return;
+    const message = event.data;
+    if (!message || typeof message !== "object" || message.source !== "pattern-shift" || message.version !== PATTERN_SHIFT_MESSAGE_VERSION) return;
+    const tray = ensurePatternShiftState();
+
+    if (message.type === "pattern-shift:ready") {
+      postToPatternShift("pattern-shift:init", {
+        sessionId: tray.sessionId,
+        seed: tray.seed,
+        cash: Math.max(0, G.cash),
+        locale: currentLocale(),
+        reducedMotion: !!G.settings.reduceMotion,
+        rewardClaimed: tray.rewardClaimed,
+        saved: {
+          board: tray.board.slice(),
+          movesLeft: tray.movesLeft,
+          round: tray.round,
+          roundComplete: tray.roundComplete,
+        },
+      });
+      return;
+    }
+
+    if (message.sessionId !== tray.sessionId) return;
+
+    if (message.type === "pattern-shift:state") {
+      if (!validPatternShiftBoard(message.board)) return;
+      tray.board = message.board.slice();
+      tray.movesLeft = Math.max(0, Math.min(99, Math.floor(Number(message.movesLeft) || 0)));
+      tray.round = Math.max(1, Math.min(999999, Math.floor(Number(message.round) || 1)));
+      tray.roundComplete = message.roundComplete === true && patternBoardClear(tray.board);
+      scheduleSave();
+      return;
+    }
+
+    if (message.type === "pattern-shift:buy-moves") {
+      if (tray.roundComplete || G.cash < PATTERN_SHIFT_MOVE_COST) {
+        postToPatternShift("pattern-shift:moves-denied", { sessionId: tray.sessionId, cash: Math.max(0, G.cash) });
+        return;
+      }
+      G.cash -= PATTERN_SHIFT_MOVE_COST;
+      tray.movesLeft = Math.min(99, tray.movesLeft + PATTERN_SHIFT_MOVE_PACK);
+      tray.purchases += 1;
+      saveNow();
+      renderTopbar();
+      play("buy");
+      postToPatternShift("pattern-shift:moves-granted", {
+        sessionId: tray.sessionId,
+        cash: G.cash,
+        movesAdded: PATTERN_SHIFT_MOVE_PACK,
+      });
+      return;
+    }
+
+    if (message.type === "pattern-shift:complete") {
+      if (!validPatternShiftBoard(message.board) || !patternBoardClear(message.board)) return;
+      tray.board = message.board.slice();
+      tray.roundComplete = true;
+      tray.movesLeft = Math.max(0, Math.min(99, Math.floor(Number(message.movesLeft) || 0)));
+      let reward = 0;
+      if (!tray.rewardClaimed) {
+        reward = PATTERN_SHIFT_BASE_REWARD + (tray.purchases === 0 ? 1 : 0);
+        tray.rewardClaimed = true;
+        G.packMasteryPoints += reward;
+        play("win");
+        toast(`${t("col.sortingTray")}: +${reward} MP.`);
+        renderTopbar();
+      }
+      saveNow();
+      updatePatternShiftChrome();
+      postToPatternShift("pattern-shift:reward", {
+        sessionId: tray.sessionId,
+        amount: reward,
+        rewardClaimed: tray.rewardClaimed,
+        masteryPoints: G.packMasteryPoints,
+      });
+    }
+  }
+
+  window.addEventListener("message", handlePatternShiftMessage);
 
   function renderCollection() {
     const scr = screensCtl.screens.collection; if (!scr || !scr.container) return;
     const el = scr.container.el;
     el.querySelector("#collection-head-kicker").textContent = t("col.headKicker");
     el.querySelector("#collection-head-title").textContent = t("col.headTitle");
+    activePatternShiftFrame = null;
     const tabs = [
       ["pennies", `${t("col.pennies")} (${G.collection.length})`],
       ["albums", t("col.albums")],
       ["pack-mastery", `${t("col.packMastery")} (${G.packMasteryPoints} MP)`],
       ["pennypedia", `${t("col.pennypedia")} (${Object.keys(normalizePennypedia(G.pennypedia).entries).length})`],
+      ["sorting-tray", patternShiftTabLabel()],
       ["achievements", `${t("col.achievements")} (${Object.values(normalizeAchievements(G.achievements)).filter((a) => a.completed).length}/${Object.keys(ACHIEVEMENT_DEFS).length})`],
       ["contracts", `${t("col.contracts")} (${G.contracts.length})`],
     ];
@@ -9004,6 +9222,7 @@
       const b = document.createElement("button");
       b.textContent = label;
       b.type = "button";
+      b.dataset.collectionTab = key;
       b.className = collectionTab === key ? "active" : "";
       b.setAttribute("aria-current", collectionTab === key ? "page" : "false");
       b.addEventListener("click", () => { collectionTab = key; play("pop"); renderCollection(); });
@@ -9013,6 +9232,7 @@
     if (collectionTab === "albums") { renderAlbumsInto(panel); return; }
     if (collectionTab === "pack-mastery") { renderPackMasteryInto(panel); return; }
     if (collectionTab === "pennypedia") { renderPennypediaInto(panel); return; }
+    if (collectionTab === "sorting-tray") { renderSortingTrayInto(panel); return; }
     if (collectionTab === "achievements") { renderAchievementsInto(panel); return; }
     if (collectionTab === "contracts") { ensureContracts(false); renderContractsInto(panel); return; }
     panel.innerHTML = `<div id="col-filters" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div><div id="col-grid" class="cards-3d"></div>`;
@@ -9141,7 +9361,6 @@
     wrap.querySelector("#pd-x").addEventListener("click", () => wrap.remove());
     overlayRoot.appendChild(wrap);
   }
-
   // ---- ITEMS screen ----
   screensCtl.registerScreen("items", {
     validStates: ["items"],
@@ -11747,6 +11966,7 @@
     G.draftPending = true;
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.patternShift = normalizePatternShift({});
     G.stats = resetRunStats(G.stats);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
@@ -11845,6 +12065,7 @@
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.patternShift = normalizePatternShift({});
     G.prestige = normalizePrestige({});
     G.achievements = normalizeAchievements({});
     G.stats = normalizeStats({});
@@ -12013,10 +12234,12 @@
       // save/load
       loadSave, saveNow, saveApi,
       normalizeSavedPenny, normalizeContracts, normalizeContractStats,
+      normalizePatternShift,
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
       finiteNumber, escapeHtml,
+      patternBoardClear, ensurePatternShiftState, handlePatternShiftMessage,
       // progression
       resetRun, startOverAfterLoss,
       RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
@@ -12049,6 +12272,6 @@
   // ==== TEST HOOK END =======================================================
 
   renderTopbar(); renderTabs();
-  finishBootSplash();
+  finishBootSplash(!!demoState);
   requestAnimationFrame(loop);
 })();

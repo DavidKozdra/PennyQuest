@@ -360,6 +360,7 @@
     G.draftPending = true;
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.patternShift = normalizePatternShift({});
     G.stats = resetRunStats(G.stats);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
@@ -458,6 +459,7 @@
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
+    G.patternShift = normalizePatternShift({});
     G.prestige = normalizePrestige({});
     G.achievements = normalizeAchievements({});
     G.stats = normalizeStats({});

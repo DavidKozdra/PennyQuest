@@ -1260,6 +1260,15 @@ body[data-state="menu"] .tabrow {
 .collection-side-tabs button.active { color: #fff; background: var(--accent); box-shadow: inset 0.22rem 0 0 #ffd166; }
 .collection-side-tabs button.active::after { position: absolute; top: 50%; right: 0.45rem; content: "▶"; color: #ffd166; transform: translateY(-50%); }
 .collection-panel { min-width: 0; }
+.sorting-tray-panel { overflow: hidden; color: #f4e4bc; background: #11100f; box-shadow: 0.25rem 0.25rem 0 #000; }
+.sorting-tray-head { min-height: 3.25rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.8rem; border-bottom: 0.15rem solid #000; background: #1a0f08; }
+.sorting-tray-head h2 { margin: 0; color: #fff4cf; font-family: "Press Start 2P", monospace; font-size: 0.7rem; letter-spacing: 0; }
+.sorting-tray-head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.55rem; }
+.sorting-tray-head strong { color: #64dfc6; font-family: "Press Start 2P", monospace; font-size: 0.42rem; line-height: 1.45; text-align: right; }
+.sorting-tray-head strong.claimed { color: #a89e87; }
+.sorting-tray-popout { width: 2.1rem; height: 2.1rem; flex: 0 0 auto; display: grid; place-items: center; border: 0.125rem solid #817662; border-radius: 0.2rem; color: #fff4cf; background: #11100f; box-shadow: 0.14rem 0.14rem 0 #000; font-family: monospace; font-size: 1.2rem; line-height: 1; text-decoration: none; }
+.sorting-tray-popout:hover { color: #11100f; background: #ffd21c; }
+.sorting-tray-panel iframe { display: block; width: 100%; height: min(48rem, 78dvh); min-height: 38rem; border: 0; background: #11100f; }
 
 /* ---- penny + roll ---- */
 .penny-circle {
@@ -3034,6 +3043,10 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   /* The ▶ marker points at the panel below, not to the right, once stacked. */
   .collection-side-tabs button.active::after { content: "▼"; }
   .collection-side-tabs button:hover { transform: none; }
+  .sorting-tray-head { align-items: flex-start; }
+  .sorting-tray-head-actions { min-width: 0; }
+  .sorting-tray-head strong { max-width: 10rem; }
+  .sorting-tray-panel iframe { height: 48rem; min-height: 0; }
   .wallet-grid { grid-template-columns:1fr; }
   .wallet-panel > header,.dollar-inventory > header,.items-panel-head,.gumball-head { align-items:flex-start; flex-direction:column; }
   .gumball-odds { grid-template-columns:repeat(2,minmax(0,1fr)); }

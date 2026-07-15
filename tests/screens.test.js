@@ -160,3 +160,66 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.G.openRoll).not.toBeNull();
   });
 });
+
+describe("Collection sorting tray", () => {
+  function openSortingTray() {
+    core.gsm.setState("collection");
+    const tab = document.querySelector('[data-collection-tab="sorting-tray"]');
+    expect(tab).not.toBeNull();
+    tab.click();
+    const frame = document.querySelector("#sorting-tray-frame");
+    expect(frame).not.toBeNull();
+    expect(frame.getAttribute("src")).toBe("puzzle/game.html?embed=collection");
+    return frame;
+  }
+
+  test("renders as a Collection section and charges main-game cash for moves", () => {
+    const frame = openSortingTray();
+    core.G.cash = 20;
+    const tray = core.G.patternShift;
+
+    core.handlePatternShiftMessage({
+      origin: window.location.origin,
+      source: frame.contentWindow,
+      data: {
+        source: "pattern-shift",
+        version: 1,
+        type: "pattern-shift:buy-moves",
+        sessionId: tray.sessionId,
+      },
+    });
+
+    expect(core.G.cash).toBe(10);
+    expect(core.G.patternShift.movesLeft).toBe(8);
+    expect(core.G.patternShift.purchases).toBe(1);
+  });
+
+  test("awards a clean daily clear once and rejects duplicate rewards", () => {
+    const frame = openSortingTray();
+    const tray = core.G.patternShift;
+    const clearBoard = Array.from({ length: 49 }, (_, index) => (
+      (Math.floor(index / 7) + index % 7) % 4
+    ));
+    const startingMp = core.G.packMasteryPoints;
+    const completion = {
+      origin: window.location.origin,
+      source: frame.contentWindow,
+      data: {
+        source: "pattern-shift",
+        version: 1,
+        type: "pattern-shift:complete",
+        sessionId: tray.sessionId,
+        board: clearBoard,
+        movesLeft: 1,
+      },
+    };
+
+    core.handlePatternShiftMessage(completion);
+    expect(core.G.packMasteryPoints).toBe(startingMp + 3);
+    expect(core.G.patternShift.rewardClaimed).toBe(true);
+    expect(core.patternBoardClear(clearBoard)).toBe(true);
+
+    core.handlePatternShiftMessage(completion);
+    expect(core.G.packMasteryPoints).toBe(startingMp + 3);
+  });
+});
