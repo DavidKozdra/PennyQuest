@@ -46,8 +46,10 @@
   ];
 
   function startIntro() {
+    playCutsceneMusic("assets/audio/Raymonds_Theme.mp3");
     tw.start(INTRO_LINES, {
       onComplete() {
+        stopCutsceneMusic();
         play("win"); flash(); shake();
         hasSave = true;
         scheduleSave();
@@ -58,6 +60,7 @@
 
   function skipIntro() {
     if (!tw.isOpen()) return;
+    stopCutsceneMusic();
     play("pop");
     tw.close();
   }
@@ -118,6 +121,7 @@
     if (typeof tw !== "undefined" && tw.isOpen()) tw.close();
     dismissTutorialForProgression();
     if (overlayRoot.querySelector(".crew-unlock-cutscene")) return;
+    playCutsceneMusic("assets/audio/Raymonds_Theme.mp3");
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap crew-unlock-cutscene";
     let step = 0;
@@ -141,7 +145,7 @@
           </div>
         </div>`;
       paintIcons(wrap);
-      const finish = () => { wrap.remove(); if (onDone) onDone(); };
+      const finish = () => { stopCutsceneMusic(); wrap.remove(); if (onDone) onDone(); };
       wrap.querySelector("#crew-cutscene-next").addEventListener("click", () => {
         play("pop");
         if (!last) { step += 1; render(); return; }

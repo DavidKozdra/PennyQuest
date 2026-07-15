@@ -5645,6 +5645,29 @@
   }
 
   // -------------------------------------------------------------------------
+  // Cutscene music — plain looping HTMLAudioElement, separate from the
+  // synthesized SFX above since it plays a real file over minutes, not a
+  // procedural blip. One handle at a time: starting a new track stops
+  // whatever cutscene music was already playing.
+  let cutsceneMusic = null;
+  function playCutsceneMusic(src, { loop = true, volume = 0.5 } = {}) {
+    if (G.settings.muteSfx) return;
+    try {
+      if (cutsceneMusic) { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; }
+      cutsceneMusic = new Audio(src);
+      cutsceneMusic.loop = loop;
+      cutsceneMusic.volume = Math.max(0, Math.min(1, volume * (G.settings.volume ?? 1)));
+      const p = cutsceneMusic.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_e) {}
+  }
+  function stopCutsceneMusic() {
+    if (!cutsceneMusic) return;
+    try { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; } catch (_e) {}
+    cutsceneMusic = null;
+  }
+
+  // -------------------------------------------------------------------------
   // Analytics — provider-agnostic, privacy-first, non-blocking.
   //
   // track(name, props) is called from a handful of funnel points (first crack,
@@ -10901,8 +10924,10 @@
   ];
 
   function startIntro() {
+    playCutsceneMusic("assets/audio/Raymonds_Theme.mp3");
     tw.start(INTRO_LINES, {
       onComplete() {
+        stopCutsceneMusic();
         play("win"); flash(); shake();
         hasSave = true;
         scheduleSave();
@@ -10913,6 +10938,7 @@
 
   function skipIntro() {
     if (!tw.isOpen()) return;
+    stopCutsceneMusic();
     play("pop");
     tw.close();
   }
@@ -10973,6 +10999,7 @@
     if (typeof tw !== "undefined" && tw.isOpen()) tw.close();
     dismissTutorialForProgression();
     if (overlayRoot.querySelector(".crew-unlock-cutscene")) return;
+    playCutsceneMusic("assets/audio/Raymonds_Theme.mp3");
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap crew-unlock-cutscene";
     let step = 0;
@@ -10996,7 +11023,7 @@
           </div>
         </div>`;
       paintIcons(wrap);
-      const finish = () => { wrap.remove(); if (onDone) onDone(); };
+      const finish = () => { stopCutsceneMusic(); wrap.remove(); if (onDone) onDone(); };
       wrap.querySelector("#crew-cutscene-next").addEventListener("click", () => {
         play("pop");
         if (!last) { step += 1; render(); return; }
