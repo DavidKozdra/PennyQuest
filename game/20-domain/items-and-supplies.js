@@ -334,6 +334,9 @@
   }
   function recordPennypedia(penny) {
     G.pennypedia = normalizePennypedia(G.pennypedia);
+    recordNormalizedPennypedia(penny);
+  }
+  function recordNormalizedPennypedia(penny) {
     const key = pennyTypeKey(penny);
     const now = Date.now();
     const old = G.pennypedia.entries[key] || {};

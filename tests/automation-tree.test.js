@@ -212,3 +212,44 @@ describe("MONKEY LUCK worker pack discount", () => {
     expect(core.G.pennyWorkers[0].energy).toBe(0);
   });
 });
+
+describe("crew pack-opening carry-over", () => {
+  function readyWorker(packKey = "standard") {
+    const cost = core.workerPackCost(packKey);
+    core.G.crewUnlocked = true;
+    core.G.week = Math.max(3, core.G.week);
+    core.G.pennyWorkers = [{
+      id: 1, name: "Test Monkey", enabled: true, packKey,
+      budget: cost, energy: core.packEnergyCost(packKey),
+      earned: 0, opened: 0, packsOpened: 0, xp: 0,
+      specialization: "", preset: "safe",
+    }];
+  }
+
+  test("crew opens advance the assigned pack's mastery and weekly pack totals", () => {
+    readyWorker("mold");
+    const masteryBefore = core.G.packMastery.mold || 0;
+    const rollsBefore = core.G.weekStats.rolls;
+
+    const report = core.processPennyCrew();
+
+    expect(report.packs).toBe(1);
+    expect(core.G.packMastery.mold).toBe(masteryBefore + 1);
+    expect(core.G.weekStats.rolls).toBe(rollsBefore + 1);
+    expect(core.G.weekStats.opened).toBe(core.PACKS.mold.size);
+    expect(core.G.stats.packTypesOpenedThisRun.mold).toBe(true);
+  });
+
+  test("global error-rate perks apply to pennies from crew-opened packs", () => {
+    readyWorker("standard");
+    // ERROR DESK is a player-wide pack perk. Enough stacks make the error roll
+    // deterministic, so this regression test does not depend on seeded luck.
+    core.G.runPerks.error_desk = 30;
+
+    const report = core.processPennyCrew();
+
+    expect(report.opened).toBe(core.PACKS.standard.size);
+    expect(core.G.weekStats.errors).toBe(core.PACKS.standard.size);
+    expect(core.G.collection.every((penny) => core.pennyMarkCount(penny) > 0)).toBe(true);
+  });
+});

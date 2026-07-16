@@ -382,7 +382,7 @@
     else gsm.setState("open");
   }
 
-  function collectWorkerPenny(p, worker) {
+  function collectWorkerPenny(p, worker, batch = null) {
     const up = effectiveWorkerUpgrades(worker);
     const baseValue = finalPennyValue(p);
     // Red pennies scale with the market like a player-collected red, but the
@@ -391,7 +391,7 @@
     // const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
     const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult() * runTermTotal("crewIncome", 1)));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
-    G.stats = normalizeStats(G.stats);
+    if (!batch) G.stats = normalizeStats(G.stats);
     G.cash += v;
     worker.earned += v;
     worker.opened += 1;
@@ -417,14 +417,20 @@
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
     if (v > G.weekStats.best) G.weekStats.best = v;
-    if (pipeRng.random() < (up.pipeBonus || 0) * (p.isCopper ? 1.35 : 1)) G.pipes += 1;
-    G.collection.unshift(kept);
-    trimCollection();
-    recordPennypedia(kept);
+    // A crew crack is still a real pack crack. Keep the player's normal pipe
+    // find rate, then layer the worker's Scrapper bonus on top of it.
+    if (pipeRng.random() < (PIPE_FIND_CHANCE + (up.pipeBonus || 0)) * (p.isCopper ? 1.35 : 1) * (p.isKey ? 2 : 1)) G.pipes += 1;
+    if (batch) batch.collected.push(kept);
+    else { G.collection.unshift(kept); trimCollection(); }
+    if (batch) recordNormalizedPennypedia(kept);
+    else recordPennypedia(kept);
     colCache.apply(kept, 1);
-    G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
-    refreshAlbumCompletion(true);
-    checkAchievements(true);
+    if (batch) batch.setDeltas.push({ cardId: setCardIdFor(p), count: 1 });
+    else {
+      G.setCounts = collectionModel.applyDelta(G.setCounts, [{ cardId: setCardIdFor(p), count: 1 }]);
+      refreshAlbumCompletion(true);
+      checkAchievements(true);
+    }
     return { value: v, red: p.isRed ? 1 : 0 };
   }
 
@@ -435,6 +441,9 @@
     // packs get bought instead of stranded in one monkey's pocket.
     balanceCrewBudgets();
     const report = { packs: 0, opened: 0, earned: 0, red: 0 };
+    const batch = { collected: [], setDeltas: [] };
+    G.stats = normalizeStats(G.stats);
+    G.pennypedia = normalizePennypedia(G.pennypedia);
     for (const worker of G.pennyWorkers) {
       if (!worker.enabled) continue;
       if (!PACKS[worker.packKey] || packCurrency(worker.packKey) !== "cash" || !packUnlocked(worker.packKey)) {
@@ -447,7 +456,6 @@
       worker.budget -= cost;
       worker.energy -= energy;
       worker.packsOpened += 1;
-      G.stats = normalizeStats(G.stats);
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;
       recordPackOpen(worker.packKey, false);
       G.weekStats.rolls += 1;
@@ -464,11 +472,20 @@
       }
       applyPrincessDollarAuto(pennies, seed);
       for (const penny of pennies) {
-        const kept = collectWorkerPenny(penny, worker);
+        const kept = collectWorkerPenny(penny, worker, batch);
         report.opened += 1;
         report.earned += kept.value;
         report.red += kept.red;
       }
+    }
+    if (batch.collected.length) {
+      // Match repeated unshift ordering while settling the expensive
+      // collection-wide work once for the entire crew shift.
+      G.collection.unshift(...batch.collected.reverse());
+      trimCollection();
+      G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+      refreshAlbumCompletion(true);
+      checkAchievements(true);
     }
     return report.packs > 0 ? report : null;
   }

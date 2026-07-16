@@ -508,6 +508,18 @@ describe("game contract", () => {
     expect((batchOpen.match(/toast\(/g) || []).length).toBe(1);
   });
 
+  test("crew settlement batches collection-wide work at end day", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const crew = source.slice(source.indexOf("function processPennyCrew()"), source.indexOf("function recoverPennyWorkers()"));
+
+    expect(crew).toContain("const batch = { collected: [], setDeltas: [] };");
+    expect(crew).toContain("collectWorkerPenny(penny, worker, batch)");
+    expect(crew).toContain("G.collection.unshift(...batch.collected.reverse());");
+    expect(crew).toContain("collectionModel.applyDelta(G.setCounts, batch.setDeltas)");
+    expect((crew.match(/refreshAlbumCompletion\(true\)/g) || []).length).toBe(1);
+    expect((crew.match(/checkAchievements\(true\)/g) || []).length).toBe(1);
+  });
+
   test("industry tree previews every node before the crew unlock", () => {
     const source = readFileSync(gamePath, "utf8");
     const industryTree = source.slice(source.indexOf("function renderIndustryTree(root)"), source.indexOf("function renderMasteryTree(root)"));

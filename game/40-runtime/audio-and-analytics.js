@@ -44,8 +44,11 @@
   // procedural blip. One handle at a time: starting a new track stops
   // whatever cutscene music was already playing.
   let cutsceneMusic = null;
+  // jsdom (the Jest DOM) ships a stub HTMLMediaElement whose play() always
+  // logs "not implemented" and rejects, so skip real playback under it.
+  const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "");
   function playCutsceneMusic(src, { loop = true, volume = 0.5 } = {}) {
-    if (G.settings.muteSfx) return;
+    if (G.settings.muteSfx || isJsdom) return;
     try {
       if (cutsceneMusic) { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; }
       cutsceneMusic = new Audio(src);
