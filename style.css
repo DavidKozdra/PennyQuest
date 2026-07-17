@@ -678,15 +678,14 @@ body.flash::before {
   padding: 1rem;
   background:
     radial-gradient(
-      circle at 50% 35%,
-      rgba(255, 107, 53, 0.22),
-      transparent 28rem
+      ellipse at 50% 24%,
+      rgba(255, 210, 142, 0.36),
+      transparent 30rem
     ),
-    repeating-radial-gradient(
-      circle at center,
-      #2a1a0f 0 1rem,
-      #1a0f08 1rem 2rem
-    );
+    linear-gradient(135deg, rgba(255, 239, 193, 0.06) 25%, transparent 25%) 0 0 / 0.75rem 0.75rem,
+    linear-gradient(315deg, rgba(64, 18, 4, 0.2) 25%, transparent 25%) 0 0 / 0.75rem 0.75rem,
+    #6f2c0d;
+  animation: tableGlow 4.5s ease-in-out infinite alternate;
   transition:
     opacity 260ms ease,
     visibility 260ms ease;
@@ -695,7 +694,33 @@ body.flash::before {
   opacity: 0;
   visibility: hidden;
 }
+.boot-splash-sprites {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.boot-splash-sprites .spr {
+  position: absolute;
+  opacity: 0;
+  filter: drop-shadow(0.16rem 0.2rem 0 rgba(67, 20, 5, 0.44));
+  animation: bootSpritePop 2s ease-in-out infinite;
+}
+.boot-splash-sprites .spr:nth-child(1) { top: 8%; left: 8%; animation-delay: 0ms; }
+.boot-splash-sprites .spr:nth-child(2) { top: 12%; right: 12%; animation-delay: 115ms; }
+.boot-splash-sprites .spr:nth-child(3) { top: 28%; left: 4%; animation-delay: 230ms; }
+.boot-splash-sprites .spr:nth-child(4) { top: 33%; right: 5%; animation-delay: 345ms; }
+.boot-splash-sprites .spr:nth-child(5) { top: 53%; left: 11%; animation-delay: 460ms; }
+.boot-splash-sprites .spr:nth-child(6) { top: 60%; right: 12%; animation-delay: 575ms; }
+.boot-splash-sprites .spr:nth-child(7) { bottom: 15%; left: 5%; animation-delay: 690ms; }
+.boot-splash-sprites .spr:nth-child(8) { bottom: 7%; left: 23%; animation-delay: 805ms; }
+.boot-splash-sprites .spr:nth-child(9) { bottom: 9%; right: 26%; animation-delay: 920ms; }
+.boot-splash-sprites .spr:nth-child(10) { bottom: 19%; right: 5%; animation-delay: 1035ms; }
+.boot-splash-sprites .spr:nth-child(11) { top: 7%; left: 38%; animation-delay: 1150ms; }
+.boot-splash-sprites .spr:nth-child(12) { bottom: 5%; right: 43%; animation-delay: 1265ms; }
 .boot-splash-panel {
+  position: relative;
+  z-index: 1;
   width: min(38rem, 92vw);
   padding: 1rem;
   overflow: hidden;
@@ -2008,6 +2033,11 @@ body[data-state="menu"] .tabrow {
     filter: brightness(1.16) saturate(1.16);
   }
 }
+@keyframes bootSpritePop {
+  0%, 12%, 100% { opacity: 0; transform: scale(0.25) rotate(-16deg); }
+  20%, 72% { opacity: 0.92; transform: scale(1) rotate(7deg); }
+  82% { opacity: 0; transform: scale(0.72) rotate(18deg); }
+}
 @keyframes filmGrainDrift {
   0% {
     background-position:
@@ -2534,6 +2564,11 @@ footer {
 body.reduce-motion .table-backdrop {
   animation: none;
   opacity: 0.12 !important;
+}
+body.reduce-motion .boot-splash-sprites .spr {
+  animation: none;
+  opacity: 0.55;
+  transform: none;
 }
 body.reduce-motion .pcard .holo {
   animation: none;
