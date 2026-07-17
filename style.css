@@ -788,10 +788,18 @@ body.flash::before {
 .app {
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   /* Respect notches / rounded corners on installed & fullscreen mobile. */
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   padding-bottom: env(safe-area-inset-bottom);
+}
+#screens {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 .topbar {
   position: sticky;
@@ -969,7 +977,9 @@ body.flash::before {
   display: none;
 }
 .screen.on {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 body[data-state="menu"] .topbar,
 body[data-state="menu"] .tabrow {
@@ -1295,12 +1305,14 @@ body[data-state="menu"] .tabrow {
 }
 .table-bg {
   position: relative;
+  flex: 1;
   background: var(--table);
   background-image: radial-gradient(
     rgba(0, 0, 0, 0.15) 0.0625rem,
     transparent 0.0625rem
   );
   background-size: 0.75rem 0.75rem;
+  min-height: 100% !important;
 }
 .settings-translate {
   top: 0.75rem;
