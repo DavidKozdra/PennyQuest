@@ -15,6 +15,7 @@
     { "path": "60-ui/shared.js", "role": "Shared UI effects, formatting, and HTML safety helpers" },
     { "path": "20-domain/pack-mastery.js", "role": "Pack mastery progression and upgrade tree rules" },
     { "path": "20-domain/items-and-supplies.js", "role": "Charms, dollars, supplies, run terms, and gumball rules" },
+    { "path": "20-domain/copper-bucket.js", "role": "Away-time copper collection, bucket upgrades, and return rewards" },
     { "path": "20-domain/progression-and-economy.js", "role": "Achievements, albums, market values, workers, contracts, and boot splash state" },
     { "path": "60-ui/app-shell.js", "role": "Screen controller, shell, and localization" },
     { "path": "60-ui/navigation.js", "role": "Top bar and tab navigation" },

@@ -425,6 +425,7 @@
     G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
     G.nextItemId = 1;
     G.dollarTree = normalizeDollarTree({});
+    G.copperBucket = normalizeCopperBucket({}, Date.now());
     G.gumballRolls = 0;
     G.gumballHistory = [];
     G.gumballLastResult = null;

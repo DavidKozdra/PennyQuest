@@ -10,6 +10,7 @@
       .filter((key) => owned[key] > 0 && branches.includes(PACK_MASTERY_UPGRADES[key].branch || "automation")).length;
     const counts = {
       draft: Object.values(normalizeRunPerks(G.runPerks)).filter((level) => level > 0).length,
+      bucket: Object.values(normalizeCopperBucket(G.copperBucket).upgrades).filter((level) => level > 0).length,
       supplies: Object.values(normalizeSupplyUpgrades(G.supplyUpgrades)).filter((level) => level > 0).length,
       mastery: ownedInBranches(["automation"]),
       red: ownedInBranches(["red"]),
@@ -21,7 +22,8 @@
     el.querySelector("#tree-sidebar-title").textContent = t("tree.categories");
     el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
     const panel = el.querySelector("#tree-category-panel");
-    if (treeCategory === "supplies") renderSupplyTree(panel);
+    if (treeCategory === "bucket") renderCopperBucketTree(panel);
+    else if (treeCategory === "supplies") renderSupplyTree(panel);
     else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation"]);
     else if (treeCategory === "red") renderMasteryTree(panel, ["red"], [t("tree.permanentBranch"), t("tree.redTitle"), t("tree.redCopy")]);
     else if (treeCategory === "dollars") renderDollarTree(panel);
@@ -33,6 +35,30 @@
 
   function treeHeader(kicker, title, copy, currency = "") {
     return `<header class="tree-panel-head"><div><span>${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2><p>${escapeHtml(copy)}</p></div>${currency ? `<strong>${escapeHtml(currency)}</strong>` : ""}</header>`;
+  }
+
+  function renderCopperBucketTree(root) {
+    G.copperBucket = normalizeCopperBucket(G.copperBucket);
+    const stats = copperBucketStats();
+    const nodes = Object.entries(COPPER_BUCKET_UPGRADE_DEFS).map(([key, def]) => {
+      const level = copperBucketLevel(key);
+      const unlocked = copperBucketUpgradeUnlocked(key);
+      const maxed = level >= def.max;
+      const cost = copperBucketUpgradeCost(key);
+      const state = level ? "owned" : unlocked ? "available" : "locked";
+      const requirements = treeRequirementText(def, COPPER_BUCKET_UPGRADE_DEFS, "Copper Bucket");
+      const desc = unlocked ? def.desc : `Requires ${requirements}. ${def.desc}`;
+      const action = `<button data-bucket-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < cost ? "disabled" : ""}>${escapeHtml(maxed ? "MAXED" : `${cost} MP`)}</button>`;
+      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}/${def.max}]` : ""}`, desc, action, treeConnectionAttrs(key, def));
+    }).join("");
+    root.innerHTML = `${treeHeader("AWAY EARNINGS", "COPPER BUCKET", "Free pennies collect while the game is closed or in the background. It is capped, predictable, and never replaces cracking packs.", `${G.packMasteryPoints} MP`)}
+      <div class="copper-bucket-dashboard pixel-border">
+        <div class="copper-bucket-mini" aria-hidden="true">¢</div>
+        <div><b>${stats.penniesPerMinute.toFixed(2)}¢ / MINUTE</b><span>${formatBucketDuration(stats.capacityMinutes)} capacity · ${fmt$(stats.capacityPennies)} when full</span></div>
+        <small>LIFETIME ${fmt$(G.copperBucket.lifetimeCollected)}</small>
+      </div>
+      <div class="unlock-tree-grid bucket-tree-grid" data-tree-connections>${nodes}</div>`;
+    drawTreeConnections(root);
   }
 
   function renderDraftTree(root) {

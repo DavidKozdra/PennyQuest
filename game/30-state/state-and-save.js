@@ -34,6 +34,7 @@
     gumballLastResult: null,
     dollarValueBonus: 1,
     neverWorkLastGrant: { week: 0, day: 0 },
+    copperBucket: { upgrades: {}, lastActiveAt: Date.now(), lifetimeCollected: 0 },
     supplyUpgrades: {},
     industryUpgrades: {},
     energyOverflow: 0,
@@ -133,6 +134,7 @@
           gumballLastResult: G.gumballLastResult,
           dollarValueBonus: G.dollarValueBonus,
           neverWorkLastGrant: G.neverWorkLastGrant,
+          copperBucket: G.copperBucket,
           supplyUpgrades: G.supplyUpgrades,
           industryUpgrades: G.industryUpgrades,
           energyOverflow: G.energyOverflow,
@@ -354,6 +356,7 @@
         : G.gumballHistory[0] || null;
       G.dollarValueBonus = Number(data.dollarValueBonus) === 1.5 ? 1.5 : 1;
       G.neverWorkLastGrant = Object.assign({ week: 0, day: 0 }, data.neverWorkLastGrant || {});
+      G.copperBucket = normalizeCopperBucket(data.copperBucket, Date.now());
       G.supplyUpgrades = normalizeSupplyUpgrades(data.supplyUpgrades);
       G.industryUpgrades = normalizeIndustryUpgrades(data.industryUpgrades);
       G.energyOverflow = Math.max(0, Math.floor(Number(data.energyOverflow) || 0));

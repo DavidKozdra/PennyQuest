@@ -68,6 +68,9 @@ port will restore your run.
 - **Dollar Tree** — permanent, mutually exclusive mastery branches that alter Gumball Dollar
   odds, distribute free marks, specialize Raymond/Smudge pennies, or permanently trade pack
   buying for five free triple-value CEO packs each day.
+- **Copper Bucket** — collects a capped trickle of free pennies while the game is closed or
+  backgrounded. Its permanent Tree branch upgrades collection speed and away-time capacity,
+  and a return popup shows exactly what accrued.
 
   ![Raymond's ledger](docs/screenshots/debt.png)
 

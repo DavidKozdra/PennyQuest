@@ -408,6 +408,17 @@
     },
   };
 
+  // Copper Bucket is the gentle away-time loop. Values stay small enough that
+  // opening packs remains the game, while returning players get a next action.
+  const COPPER_BUCKET_BASE_RATE = 1; // pennies per minute
+  const COPPER_BUCKET_BASE_CAPACITY_MINUTES = 4 * 60;
+  const COPPER_BUCKET_UPGRADE_DEFS = {
+    biggerBucket: { name: "BIGGER BUCKET", tag: "CAPACITY", desc: "+4 hours of away-time capacity per stack.", cost: 4, ratio: 2, max: 5 },
+    copperLid: { name: "COPPER LID", tag: "RATE", desc: "+25% pennies per minute per stack. Keeps Raymond's paws out.", cost: 6, ratio: 2, max: 4 },
+    pennyMagnet: { name: "PENNY MAGNET", tag: "RATE", desc: "+50% collection speed per stack.", cost: 15, ratio: 2, max: 3, requires: "copperLid" },
+    nightShift: { name: "NIGHT SHIFT", tag: "CAPSTONE", desc: "Double bucket capacity and add another +25% collection speed.", cost: 90, max: 1, requiresAll: ["biggerBucket", "pennyMagnet"] },
+  };
+
   // One permit is drafted each week. Stacking is intentional: a run that
   // commits to errors or raw coins should play differently from a broad build.
   const COPPER_DRAFT_DEFS = {

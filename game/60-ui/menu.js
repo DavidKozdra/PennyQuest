@@ -180,6 +180,7 @@
   // Second element is the i18n key; ids drive routing.
   const TREE_CATEGORIES = [
     ["draft", "tree.cat.draft"],
+    ["bucket", "tree.cat.bucket"],
     ["supplies", "tree.cat.supplies"],
     ["mastery", "tree.cat.mastery"],
     ["red", "tree.cat.red"],
@@ -214,6 +215,8 @@
         if (industryButton) buyIndustryUpgrade(industryButton.dataset.industryUpgrade);
         const dollarButton = event.target.closest("[data-dollar-upgrade]");
         if (dollarButton) buyDollarTreeUpgrade(dollarButton.dataset.dollarUpgrade);
+        const bucketButton = event.target.closest("[data-bucket-upgrade]");
+        if (bucketButton) buyCopperBucketUpgrade(bucketButton.dataset.bucketUpgrade);
       });
       return s;
     },

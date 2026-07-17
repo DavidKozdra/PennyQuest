@@ -2560,6 +2560,86 @@ body.large-text {
   font-size: 1.15em;
 }
 
+/* ---- copper bucket / away-time loop ---- */
+.copper-bucket-dashboard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0.9rem 0 1.2rem;
+  padding: 0.75rem;
+  color: #f4e4bc;
+  background: #174a46;
+}
+.copper-bucket-mini {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 2.7rem;
+  color: #2a160b;
+  border: 0.2rem solid #291308;
+  border-top: 0;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: linear-gradient(90deg, #7c3f20, #d88946 48%, #8b481f);
+  font-family: "Press Start 2P";
+  font-size: 1rem;
+}
+.copper-bucket-dashboard b,
+.copper-bucket-dashboard span { display: block; }
+.copper-bucket-dashboard b { color: #ffd166; font-family: "Press Start 2P"; font-size: 0.58rem; }
+.copper-bucket-dashboard span { margin-top: 0.3rem; font-size: 1.05rem; }
+.copper-bucket-dashboard small { font-family: "Press Start 2P"; font-size: 0.42rem; }
+.copper-bucket-return {
+  position: relative;
+  width: min(31rem, 100%);
+  padding: 1.1rem;
+  overflow: hidden;
+  color: #1a0f08;
+  text-align: center;
+  background: #f4e4bc;
+}
+.copper-bucket-art {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 0.2rem;
+  width: 8rem;
+  height: 5.5rem;
+  margin: 0 auto 0.8rem;
+  padding-bottom: 0.7rem;
+  color: #2a160b;
+  border: 0.32rem solid #291308;
+  border-top-width: 0.15rem;
+  border-radius: 0.4rem 0.4rem 1rem 1rem;
+  background: linear-gradient(90deg, #713617, #df8c48 48%, #8b481f);
+  box-shadow: inset 0.3rem 0 0 rgba(255,255,255,0.18), 0.35rem 0.35rem 0 #000;
+  font-family: "Press Start 2P";
+  font-size: 1.1rem;
+}
+.copper-bucket-art span:nth-child(2) { transform: translateY(-1rem); }
+.bucket-return-kicker { color: #7c3f20; font-family: "Press Start 2P"; font-size: 0.48rem; }
+.copper-bucket-return h2 { margin: 0.45rem 0 0; font-family: "Press Start 2P"; font-size: 0.9rem; line-height: 1.5; }
+.copper-bucket-return > strong { display: block; margin-top: 0.65rem; color: #008a5d; font-family: "Press Start 2P"; font-size: 1.6rem; }
+.copper-bucket-return p { margin: 0.65rem auto; max-width: 26rem; font-size: 1.2rem; line-height: 1.15; }
+.bucket-return-stats { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+.bucket-return-stats span { padding: 0.4rem; color: #f4e4bc; background: #1a0f08; font-family: "Press Start 2P"; font-size: 0.4rem; }
+.bucket-return-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; margin-top: 0.8rem; }
+.bucket-return-actions button:first-child { color: #1a0f08; background: #ffd166; }
+.bucket-return-actions button:last-child { color: #fff; background: #7c3f20; }
+.bucket-coin-rain { position: absolute; inset: 0; color: rgba(184,115,51,0.12); font-family: "Press Start 2P"; font-size: 3rem; letter-spacing: 1.5rem; transform: rotate(-12deg); pointer-events: none; }
+
+/* Safe-area padding protects installed PWAs; the later Tree media block owns
+   the post-definition mobile layout so cascade order stays unambiguous. */
+@media (max-width: 640px) {
+  .app { padding-bottom: env(safe-area-inset-bottom); }
+  .topbar { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+  .tabrow { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); scroll-snap-type: x proximity; }
+  .tabrow button { scroll-snap-align: start; }
+  .copper-bucket-dashboard { grid-template-columns: auto minmax(0, 1fr); }
+  .copper-bucket-dashboard small { grid-column: 1 / -1; }
+  .bucket-return-actions { grid-template-columns: 1fr; }
+}
+
 /* ---- weekly build draft and pack mastery ---- */
 .tree-screen { width: min(70rem, calc(100% - 1.5rem)); margin: 1rem auto; color: #1a0f08; }
 .tree-workspace { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 0.75rem; align-items: start; margin-top: 0.75rem; }
@@ -2973,19 +3053,24 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
 @keyframes masteryPulse { 50% { filter: brightness(1.18); } }
 
 @media (max-width: 700px) {
-  .tree-screen { width: calc(100% - 0.75rem); margin: 0.5rem auto; }
+  .tree-screen { width: 100%; margin: 0; }
   .tree-panel-head { align-items: flex-start; flex-direction: column; }
-  .tree-workspace { grid-template-columns: 9rem minmax(0, 1fr); gap: 0.45rem; }
-  #tree-category-tabs button { padding: 0.55rem 0.4rem; }
+  .tree-workspace { grid-template-columns: 1fr; gap: 0; margin-top: 0; }
+  .tree-sidebar { position: sticky; top: 0; z-index: 8; border-right: 0; border-left: 0; }
+  .tree-sidebar-title { display: none; }
+  #tree-category-tabs { display: flex; overflow-x: auto; gap: 0.35rem; padding: 0.45rem; scrollbar-width: none; }
+  #tree-category-tabs::-webkit-scrollbar { display: none; }
+  #tree-category-tabs button { flex: 0 0 auto; grid-template-columns: auto auto; min-height: 44px; padding: 0.55rem; white-space: nowrap; }
   #tree-category-tabs button span { font-size: 0.38rem; }
-  .tree-category-panel { padding: 0.6rem; }
+  .tree-category-panel { min-height: 0; padding: 0.6rem; border-right: 0; border-left: 0; }
   .unlock-tree-grid { grid-template-columns: 1fr; }
   .industry-tree-map { grid-template-columns: 1fr; }
   .industry-tree-map [data-industry-node] { grid-column: 1; grid-row: auto; }
   /* Narrow screens stack the lanes; the inline grid coords must give way. */
   .mastery-tree { grid-template-columns: 1fr; }
   .mastery-tree .unlock-node { grid-column: 1 !important; grid-row: auto !important; }
-  .unlock-tree-grid::before { right: 50%; left: auto; width: 0.18rem; height: 100%; }
+  .tree-connections,
+  .unlock-tree-grid::before { display: none; }
   .unlock-node::before { height: 1.3rem; }
   .permit-desk-panel { grid-template-columns: 1fr; }
   .permit-desk-panel button { grid-row: auto; grid-column: 1; width: 100%; }
@@ -3015,19 +3100,9 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   .dollar-tree-choice { grid-template-columns:1fr; }
 }
 
-/* Narrow phones: the side navs stack above their panel. A horizontal scroller
-   hides the off-screen tabs, so lay them out as a wrapping grid instead —
-   every section is visible and tappable without swiping. */
+/* Narrow phones stack collection filters; the Tree keeps its compact thumb
+   rail so adding future branches does not make a huge wall of buttons. */
 @media (max-width: 460px) {
-  .tree-workspace { grid-template-columns: 1fr; }
-  .tree-sidebar-title { display: none; }
-  #tree-category-tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: 0.3rem;
-  }
-  #tree-category-tabs button { padding: 0.6rem 0.45rem; }
-
   .collection-workspace { grid-template-columns: 1fr; }
   .collection-sidebar-head { display: none; }
   .collection-side-tabs {

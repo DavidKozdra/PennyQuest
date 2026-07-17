@@ -32,6 +32,7 @@
   G.dollars = normalizeDollars(G.dollars);
   G.wallet = normalizeWallet(G.wallet, G.dollars);
   G.dollarTree = normalizeDollarTree(G.dollarTree);
+  G.copperBucket = normalizeCopperBucket(G.copperBucket, Date.now());
   G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
   colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
   refreshAlbumCompletion(false);
@@ -103,6 +104,9 @@
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
+      normalizeCopperBucket, copperBucketLevel, copperBucketStats,
+      copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
+      calculateCopperBucketAccrual, collectCopperBucket,
       finiteNumber, escapeHtml,
       patternBoardClear, ensurePatternShiftState, handlePatternShiftMessage,
       // progression
@@ -138,5 +142,22 @@
 
   renderTopbar(); renderTabs();
   finishBootSplash(!!demoState);
+  const bucketReturn = hasSave && !demoState ? collectCopperBucket(Date.now()) : null;
+  if (bucketReturn && bucketReturn.pennies > 0) {
+    setTimeout(() => showCopperBucketReturn(bucketReturn), 1250);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      G.copperBucket.lastActiveAt = Date.now();
+      saveNow();
+      return;
+    }
+    const result = collectCopperBucket(Date.now());
+    if (result.pennies > 0) showCopperBucketReturn(result);
+  });
+  window.addEventListener("pagehide", () => {
+    G.copperBucket.lastActiveAt = Date.now();
+    saveNow();
+  });
   requestAnimationFrame(loop);
 })();

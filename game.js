@@ -894,6 +894,17 @@
     },
   };
 
+  // Copper Bucket is the gentle away-time loop. Values stay small enough that
+  // opening packs remains the game, while returning players get a next action.
+  const COPPER_BUCKET_BASE_RATE = 1; // pennies per minute
+  const COPPER_BUCKET_BASE_CAPACITY_MINUTES = 4 * 60;
+  const COPPER_BUCKET_UPGRADE_DEFS = {
+    biggerBucket: { name: "BIGGER BUCKET", tag: "CAPACITY", desc: "+4 hours of away-time capacity per stack.", cost: 4, ratio: 2, max: 5 },
+    copperLid: { name: "COPPER LID", tag: "RATE", desc: "+25% pennies per minute per stack. Keeps Raymond's paws out.", cost: 6, ratio: 2, max: 4 },
+    pennyMagnet: { name: "PENNY MAGNET", tag: "RATE", desc: "+50% collection speed per stack.", cost: 15, ratio: 2, max: 3, requires: "copperLid" },
+    nightShift: { name: "NIGHT SHIFT", tag: "CAPSTONE", desc: "Double bucket capacity and add another +25% collection speed.", cost: 90, max: 1, requiresAll: ["biggerBucket", "pennyMagnet"] },
+  };
+
   // One permit is drafted each week. Stacking is intentional: a run that
   // commits to errors or raw coins should play differently from a broad build.
   const COPPER_DRAFT_DEFS = {
@@ -1517,6 +1528,7 @@
     gumballLastResult: null,
     dollarValueBonus: 1,
     neverWorkLastGrant: { week: 0, day: 0 },
+    copperBucket: { upgrades: {}, lastActiveAt: Date.now(), lifetimeCollected: 0 },
     supplyUpgrades: {},
     industryUpgrades: {},
     energyOverflow: 0,
@@ -1616,6 +1628,7 @@
           gumballLastResult: G.gumballLastResult,
           dollarValueBonus: G.dollarValueBonus,
           neverWorkLastGrant: G.neverWorkLastGrant,
+          copperBucket: G.copperBucket,
           supplyUpgrades: G.supplyUpgrades,
           industryUpgrades: G.industryUpgrades,
           energyOverflow: G.energyOverflow,
@@ -1837,6 +1850,7 @@
         : G.gumballHistory[0] || null;
       G.dollarValueBonus = Number(data.dollarValueBonus) === 1.5 ? 1.5 : 1;
       G.neverWorkLastGrant = Object.assign({ week: 0, day: 0 }, data.neverWorkLastGrant || {});
+      G.copperBucket = normalizeCopperBucket(data.copperBucket, Date.now());
       G.supplyUpgrades = normalizeSupplyUpgrades(data.supplyUpgrades);
       G.industryUpgrades = normalizeIndustryUpgrades(data.industryUpgrades);
       G.energyOverflow = Math.max(0, Math.floor(Number(data.energyOverflow) || 0));
@@ -2391,6 +2405,7 @@
       "tree.available": "AVAILABLE",
       "tree.locked": "LOCKED",
       "tree.cat.draft": "COPPER DRAFT",
+      "tree.cat.bucket": "COPPER BUCKET",
       "tree.cat.supplies": "SUPPLY TREE",
       "tree.cat.mastery": "PACK TREE",
       "tree.cat.red": "RED PENNIES",
@@ -3030,6 +3045,7 @@
       "tree.available": "DISPONIBLE",
       "tree.locked": "BLOQUEADO",
       "tree.cat.draft": "RECLUTA DE COBRE",
+      "tree.cat.bucket": "CUBO DE COBRE",
       "tree.cat.supplies": "ÁRBOL DE SUMINISTROS",
       "tree.cat.mastery": "ÁRBOL DE PAQUETES",
       "tree.cat.red": "CENTAVOS ROJOS",
@@ -3669,6 +3685,7 @@
       "tree.available": "DISPONIBLE",
       "tree.locked": "VERROUILLÉ",
       "tree.cat.draft": "DRAFT DU CUIVRE",
+      "tree.cat.bucket": "SEAU DE CUIVRE",
       "tree.cat.supplies": "ARBRE DES FOURNITURES",
       "tree.cat.mastery": "ARBRE DES PACKS",
       "tree.cat.red": "CENTIMES ROUGES",
@@ -4308,6 +4325,7 @@
       "tree.available": "VERFÜGBAR",
       "tree.locked": "GESPERRT",
       "tree.cat.draft": "KUPFER-DRAFT",
+      "tree.cat.bucket": "KUPFEREIMER",
       "tree.cat.supplies": "VORRATSBAUM",
       "tree.cat.mastery": "PACK-BAUM",
       "tree.cat.red": "ROTE PENNYS",
@@ -4947,6 +4965,7 @@
       "tree.available": "取得可能",
       "tree.locked": "ロック中",
       "tree.cat.draft": "銅ドラフト",
+      "tree.cat.bucket": "銅のバケツ",
       "tree.cat.supplies": "補給ツリー",
       "tree.cat.mastery": "パックツリー",
       "tree.cat.red": "レッドペニー",
@@ -5205,6 +5224,7 @@
     "tree.available": "DISPONIVEL",
     "tree.locked": "BLOQUEADO",
     "tree.cat.draft": "DRAFT DE COBRE",
+    "tree.cat.bucket": "BALDE DE COBRE",
     "tree.cat.supplies": "ARVORE DE SUPRIMENTOS",
     "tree.cat.mastery": "ARVORE DE PACOTES",
     "tree.cat.red": "PENNIES VERMELHOS",
@@ -5330,6 +5350,7 @@
     "tree.available": "可用",
     "tree.locked": "已锁定",
     "tree.cat.draft": "铜许可",
+    "tree.cat.bucket": "铜桶",
     "tree.cat.supplies": "补给树",
     "tree.cat.mastery": "开包树",
     "tree.cat.red": "红便士",
@@ -5455,6 +5476,7 @@
     "tree.available": "사용 가능",
     "tree.locked": "잠김",
     "tree.cat.draft": "구리 허가",
+    "tree.cat.bucket": "구리 양동이",
     "tree.cat.supplies": "보급 트리",
     "tree.cat.mastery": "팩 트리",
     "tree.cat.red": "레드 페니",
@@ -6715,6 +6737,126 @@
       if (specimen.match(penny)) G.pennypedia.catalog[specimen.id] = true;
     }
   }
+  // -------------------------------------------------------------------------
+  // Copper Bucket: fair, capped away-time progression
+  // -------------------------------------------------------------------------
+  function normalizeCopperBucket(value, now = Date.now()) {
+    const source = value && typeof value === "object" ? value : {};
+    const upgrades = source.upgrades && typeof source.upgrades === "object" ? source.upgrades : {};
+    return {
+      upgrades: Object.fromEntries(Object.entries(COPPER_BUCKET_UPGRADE_DEFS).map(([key, def]) => [
+        key,
+        Math.min(def.max || Infinity, Math.max(0, Math.floor(Number(upgrades[key]) || 0))),
+      ])),
+      lastActiveAt: Math.max(0, Math.floor(Number(source.lastActiveAt) || now)),
+      lifetimeCollected: Math.max(0, Math.floor(Number(source.lifetimeCollected) || 0)),
+    };
+  }
+
+  function copperBucketLevel(key) {
+    return Math.max(0, Math.floor(Number(G.copperBucket?.upgrades?.[key]) || 0));
+  }
+
+  function copperBucketStats() {
+    const bigger = copperBucketLevel("biggerBucket");
+    const lid = copperBucketLevel("copperLid");
+    const magnet = copperBucketLevel("pennyMagnet");
+    const night = copperBucketLevel("nightShift");
+    const rate = COPPER_BUCKET_BASE_RATE * (1 + lid * 0.25 + magnet * 0.5 + night * 0.25);
+    const baseMinutes = COPPER_BUCKET_BASE_CAPACITY_MINUTES + bigger * 4 * 60;
+    return {
+      penniesPerMinute: rate,
+      capacityMinutes: baseMinutes * (night ? 2 : 1),
+      capacityPennies: Math.floor(rate * baseMinutes * (night ? 2 : 1)),
+    };
+  }
+
+  function copperBucketUpgradeUnlocked(key) {
+    const def = COPPER_BUCKET_UPGRADE_DEFS[key];
+    return !!def && treeRequirementsMet(def, copperBucketLevel);
+  }
+
+  function copperBucketUpgradeCost(key) {
+    const def = COPPER_BUCKET_UPGRADE_DEFS[key];
+    if (!def) return 0;
+    return Math.floor(def.cost * Math.pow(def.ratio || 1, copperBucketLevel(key)));
+  }
+
+  function buyCopperBucketUpgrade(key) {
+    const def = COPPER_BUCKET_UPGRADE_DEFS[key];
+    const level = copperBucketLevel(key);
+    if (!def || level >= def.max || !copperBucketUpgradeUnlocked(key)) return false;
+    const cost = copperBucketUpgradeCost(key);
+    if (G.packMasteryPoints < cost) return false;
+    G.packMasteryPoints -= cost;
+    G.copperBucket.upgrades[key] = level + 1;
+    play("buy");
+    toast(`${def.name} ${level + 1}/${def.max} installed.`);
+    scheduleSave();
+    refreshAll();
+    return true;
+  }
+
+  function calculateCopperBucketAccrual(from, to = Date.now()) {
+    const stats = copperBucketStats();
+    const elapsedMs = Math.max(0, Number(to) - Number(from));
+    const elapsedMinutes = Math.min(stats.capacityMinutes, elapsedMs / 60000);
+    return {
+      pennies: Math.max(0, Math.floor(elapsedMinutes * stats.penniesPerMinute)),
+      elapsedMs,
+      creditedMinutes: elapsedMinutes,
+      capped: elapsedMs / 60000 >= stats.capacityMinutes,
+      stats,
+    };
+  }
+
+  function collectCopperBucket(now = Date.now()) {
+    G.copperBucket = normalizeCopperBucket(G.copperBucket, now);
+    const result = calculateCopperBucketAccrual(G.copperBucket.lastActiveAt, now);
+    G.copperBucket.lastActiveAt = now;
+    if (!result.pennies) return result;
+    G.cash += result.pennies;
+    G.lifetimeEarned += result.pennies;
+    G.copperBucket.lifetimeCollected += result.pennies;
+    scheduleSave();
+    refreshAll();
+    return result;
+  }
+
+  function formatBucketDuration(minutes) {
+    const total = Math.max(1, Math.floor(minutes));
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
+    return hours ? `${hours}h ${mins}m` : `${mins}m`;
+  }
+
+  function showCopperBucketReturn(result) {
+    if (!result || result.pennies <= 0) return;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap copper-bucket-wrap";
+    wrap.innerHTML = `
+      <section class="copper-bucket-return pixel-border" role="dialog" aria-modal="true" aria-labelledby="bucket-return-title">
+        <div class="bucket-coin-rain" aria-hidden="true">¢ ¢ ¢</div>
+        <div class="copper-bucket-art" aria-hidden="true"><span>¢</span><span>¢</span><span>¢</span></div>
+        <div class="bucket-return-kicker">WELCOME BACK</div>
+        <h2 id="bucket-return-title">THE COPPER BUCKET WAS BUSY</h2>
+        <strong>+${fmt$(result.pennies)}</strong>
+        <p>It collected loose pennies for ${formatBucketDuration(result.creditedMinutes)} while you were away.${result.capped ? " The bucket filled up—upgrade its capacity in the Tree." : ""}</p>
+        <div class="bucket-return-stats"><span>${result.stats.penniesPerMinute.toFixed(2)}¢ / min</span><span>${formatBucketDuration(result.stats.capacityMinutes)} capacity</span></div>
+        <div class="bucket-return-actions">
+          <button id="bucket-claim" type="button">POCKET THE PENNIES</button>
+          <button id="bucket-tree" type="button">VIEW UPGRADES</button>
+        </div>
+      </section>`;
+    overlayRoot.appendChild(wrap);
+    const close = () => { play("coin"); wrap.remove(); };
+    wrap.querySelector("#bucket-claim").addEventListener("click", close);
+    wrap.querySelector("#bucket-tree").addEventListener("click", () => {
+      wrap.remove();
+      treeCategory = "bucket";
+      gsm.setState("run");
+    });
+  }
   function normalizeAchievements(value) {
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(ACHIEVEMENT_DEFS).map((key) => {
@@ -7724,6 +7866,7 @@
   // Second element is the i18n key; ids drive routing.
   const TREE_CATEGORIES = [
     ["draft", "tree.cat.draft"],
+    ["bucket", "tree.cat.bucket"],
     ["supplies", "tree.cat.supplies"],
     ["mastery", "tree.cat.mastery"],
     ["red", "tree.cat.red"],
@@ -7758,6 +7901,8 @@
         if (industryButton) buyIndustryUpgrade(industryButton.dataset.industryUpgrade);
         const dollarButton = event.target.closest("[data-dollar-upgrade]");
         if (dollarButton) buyDollarTreeUpgrade(dollarButton.dataset.dollarUpgrade);
+        const bucketButton = event.target.closest("[data-bucket-upgrade]");
+        if (bucketButton) buyCopperBucketUpgrade(bucketButton.dataset.bucketUpgrade);
       });
       return s;
     },
@@ -7775,6 +7920,7 @@
       .filter((key) => owned[key] > 0 && branches.includes(PACK_MASTERY_UPGRADES[key].branch || "automation")).length;
     const counts = {
       draft: Object.values(normalizeRunPerks(G.runPerks)).filter((level) => level > 0).length,
+      bucket: Object.values(normalizeCopperBucket(G.copperBucket).upgrades).filter((level) => level > 0).length,
       supplies: Object.values(normalizeSupplyUpgrades(G.supplyUpgrades)).filter((level) => level > 0).length,
       mastery: ownedInBranches(["automation"]),
       red: ownedInBranches(["red"]),
@@ -7786,7 +7932,8 @@
     el.querySelector("#tree-sidebar-title").textContent = t("tree.categories");
     el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
     const panel = el.querySelector("#tree-category-panel");
-    if (treeCategory === "supplies") renderSupplyTree(panel);
+    if (treeCategory === "bucket") renderCopperBucketTree(panel);
+    else if (treeCategory === "supplies") renderSupplyTree(panel);
     else if (treeCategory === "mastery") renderMasteryTree(panel, ["automation"]);
     else if (treeCategory === "red") renderMasteryTree(panel, ["red"], [t("tree.permanentBranch"), t("tree.redTitle"), t("tree.redCopy")]);
     else if (treeCategory === "dollars") renderDollarTree(panel);
@@ -7798,6 +7945,30 @@
 
   function treeHeader(kicker, title, copy, currency = "") {
     return `<header class="tree-panel-head"><div><span>${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2><p>${escapeHtml(copy)}</p></div>${currency ? `<strong>${escapeHtml(currency)}</strong>` : ""}</header>`;
+  }
+
+  function renderCopperBucketTree(root) {
+    G.copperBucket = normalizeCopperBucket(G.copperBucket);
+    const stats = copperBucketStats();
+    const nodes = Object.entries(COPPER_BUCKET_UPGRADE_DEFS).map(([key, def]) => {
+      const level = copperBucketLevel(key);
+      const unlocked = copperBucketUpgradeUnlocked(key);
+      const maxed = level >= def.max;
+      const cost = copperBucketUpgradeCost(key);
+      const state = level ? "owned" : unlocked ? "available" : "locked";
+      const requirements = treeRequirementText(def, COPPER_BUCKET_UPGRADE_DEFS, "Copper Bucket");
+      const desc = unlocked ? def.desc : `Requires ${requirements}. ${def.desc}`;
+      const action = `<button data-bucket-upgrade="${key}" ${maxed || !unlocked || G.packMasteryPoints < cost ? "disabled" : ""}>${escapeHtml(maxed ? "MAXED" : `${cost} MP`)}</button>`;
+      return treeNode(state, def.tag, `${def.name}${level ? ` [${level}/${def.max}]` : ""}`, desc, action, treeConnectionAttrs(key, def));
+    }).join("");
+    root.innerHTML = `${treeHeader("AWAY EARNINGS", "COPPER BUCKET", "Free pennies collect while the game is closed or in the background. It is capped, predictable, and never replaces cracking packs.", `${G.packMasteryPoints} MP`)}
+      <div class="copper-bucket-dashboard pixel-border">
+        <div class="copper-bucket-mini" aria-hidden="true">¢</div>
+        <div><b>${stats.penniesPerMinute.toFixed(2)}¢ / MINUTE</b><span>${formatBucketDuration(stats.capacityMinutes)} capacity · ${fmt$(stats.capacityPennies)} when full</span></div>
+        <small>LIFETIME ${fmt$(G.copperBucket.lifetimeCollected)}</small>
+      </div>
+      <div class="unlock-tree-grid bucket-tree-grid" data-tree-connections>${nodes}</div>`;
+    drawTreeConnections(root);
   }
 
   function renderDraftTree(root) {
@@ -12081,6 +12252,7 @@
     G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
     G.nextItemId = 1;
     G.dollarTree = normalizeDollarTree({});
+    G.copperBucket = normalizeCopperBucket({}, Date.now());
     G.gumballRolls = 0;
     G.gumballHistory = [];
     G.gumballLastResult = null;
@@ -12217,6 +12389,7 @@
   G.dollars = normalizeDollars(G.dollars);
   G.wallet = normalizeWallet(G.wallet, G.dollars);
   G.dollarTree = normalizeDollarTree(G.dollarTree);
+  G.copperBucket = normalizeCopperBucket(G.copperBucket, Date.now());
   G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
   colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
   refreshAlbumCompletion(false);
@@ -12288,6 +12461,9 @@
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
+      normalizeCopperBucket, copperBucketLevel, copperBucketStats,
+      copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
+      calculateCopperBucketAccrual, collectCopperBucket,
       finiteNumber, escapeHtml,
       patternBoardClear, ensurePatternShiftState, handlePatternShiftMessage,
       // progression
@@ -12323,5 +12499,22 @@
 
   renderTopbar(); renderTabs();
   finishBootSplash(!!demoState);
+  const bucketReturn = hasSave && !demoState ? collectCopperBucket(Date.now()) : null;
+  if (bucketReturn && bucketReturn.pennies > 0) {
+    setTimeout(() => showCopperBucketReturn(bucketReturn), 1250);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      G.copperBucket.lastActiveAt = Date.now();
+      saveNow();
+      return;
+    }
+    const result = collectCopperBucket(Date.now());
+    if (result.pennies > 0) showCopperBucketReturn(result);
+  });
+  window.addEventListener("pagehide", () => {
+    G.copperBucket.lastActiveAt = Date.now();
+    saveNow();
+  });
   requestAnimationFrame(loop);
 })();
