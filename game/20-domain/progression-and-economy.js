@@ -675,6 +675,7 @@
     G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
   }
   let bootSplashStop = null;
+  const BOOT_SPLASH_LOAD_MS = 650;
   function initBootSplash() {
     const marquee = document.getElementById("boot-splash-marquee");
     if (marquee) {
@@ -718,9 +719,10 @@
       splash.remove();
       return;
     }
-    setTimeout(() => splash.classList.add("done"), 650);
+    splash.classList.add("loading");
+    setTimeout(() => splash.classList.add("done"), BOOT_SPLASH_LOAD_MS);
     setTimeout(() => {
       if (bootSplashStop) bootSplashStop();
       splash.remove();
-    }, 1200);
+    }, BOOT_SPLASH_LOAD_MS + 550);
   }

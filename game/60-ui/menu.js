@@ -62,8 +62,15 @@
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
     const marqueeTrack = el.querySelector("#menu-marquee-track");
     if (marqueeTrack) {
-      const subtitle = t("menu.subtitle");
-      marqueeTrack.innerHTML = `<span>${escapeHtml(subtitle)}</span><span>${escapeHtml(subtitle)}</span>`;
+      const messages = [
+        ...t("menu.subtitle").split("//").map((message) => message.trim()).filter(Boolean),
+        "ATTACK ATTACK ATTACK",
+        "SUE ME DRUGGY",
+        "COPPER IS LIFE",
+        "RAYMOND IS WATCHING",
+      ];
+      const sequence = `<div class="main-menu-marquee-sequence">${messages.map((message, index) => `<span style="--word-delay:${index * 140}ms">${escapeHtml(message)}</span>`).join("")}</div>`;
+      marqueeTrack.innerHTML = `${sequence}${sequence}`;
     }
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
     el.querySelector("#menu-restart").textContent = t("menu.restart");

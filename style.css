@@ -676,6 +676,7 @@ body.flash::before {
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  --boot-load-duration: 650ms;
   background:
     radial-gradient(
       ellipse at 50% 24%,
@@ -704,20 +705,20 @@ body.flash::before {
   position: absolute;
   opacity: 0;
   filter: drop-shadow(0.16rem 0.2rem 0 rgba(67, 20, 5, 0.44));
-  animation: bootSpritePop 2s ease-in-out infinite;
 }
-.boot-splash-sprites .spr:nth-child(1) { top: 8%; left: 8%; animation-delay: 0ms; }
-.boot-splash-sprites .spr:nth-child(2) { top: 12%; right: 12%; animation-delay: 115ms; }
-.boot-splash-sprites .spr:nth-child(3) { top: 28%; left: 4%; animation-delay: 230ms; }
-.boot-splash-sprites .spr:nth-child(4) { top: 33%; right: 5%; animation-delay: 345ms; }
-.boot-splash-sprites .spr:nth-child(5) { top: 53%; left: 11%; animation-delay: 460ms; }
-.boot-splash-sprites .spr:nth-child(6) { top: 60%; right: 12%; animation-delay: 575ms; }
-.boot-splash-sprites .spr:nth-child(7) { bottom: 15%; left: 5%; animation-delay: 690ms; }
-.boot-splash-sprites .spr:nth-child(8) { bottom: 7%; left: 23%; animation-delay: 805ms; }
-.boot-splash-sprites .spr:nth-child(9) { bottom: 9%; right: 26%; animation-delay: 920ms; }
-.boot-splash-sprites .spr:nth-child(10) { bottom: 19%; right: 5%; animation-delay: 1035ms; }
-.boot-splash-sprites .spr:nth-child(11) { top: 7%; left: 38%; animation-delay: 1150ms; }
-.boot-splash-sprites .spr:nth-child(12) { bottom: 5%; right: 43%; animation-delay: 1265ms; }
+.boot-splash.loading .boot-splash-sprites .spr { animation: bootSpritePop 180ms ease-out var(--pop-delay) forwards; }
+.boot-splash-sprites .spr:nth-child(1) { top: 8%; left: 8%; --pop-delay: 0ms; }
+.boot-splash-sprites .spr:nth-child(2) { top: 12%; right: 12%; --pop-delay: 40ms; }
+.boot-splash-sprites .spr:nth-child(3) { top: 28%; left: 4%; --pop-delay: 80ms; }
+.boot-splash-sprites .spr:nth-child(4) { top: 33%; right: 5%; --pop-delay: 120ms; }
+.boot-splash-sprites .spr:nth-child(5) { top: 53%; left: 11%; --pop-delay: 160ms; }
+.boot-splash-sprites .spr:nth-child(6) { top: 60%; right: 12%; --pop-delay: 200ms; }
+.boot-splash-sprites .spr:nth-child(7) { bottom: 15%; left: 5%; --pop-delay: 240ms; }
+.boot-splash-sprites .spr:nth-child(8) { bottom: 7%; left: 23%; --pop-delay: 280ms; }
+.boot-splash-sprites .spr:nth-child(9) { bottom: 9%; right: 26%; --pop-delay: 320ms; }
+.boot-splash-sprites .spr:nth-child(10) { bottom: 19%; right: 5%; --pop-delay: 360ms; }
+.boot-splash-sprites .spr:nth-child(11) { top: 7%; left: 38%; --pop-delay: 400ms; }
+.boot-splash-sprites .spr:nth-child(12) { bottom: 5%; right: 43%; --pop-delay: 440ms; }
 .boot-splash-panel {
   position: relative;
   z-index: 1;
@@ -753,14 +754,17 @@ body.flash::before {
   border: 0.1875rem solid #000;
 }
 .boot-splash-bar > div {
-  width: 12%;
+  width: 0;
   height: 100%;
   background: repeating-linear-gradient(
     90deg,
     var(--mint) 0 0.75rem,
     var(--accent) 0.75rem 1.5rem
   );
-  animation: bootLoad 900ms ease-out forwards;
+  transition: width var(--boot-load-duration) ease-out;
+}
+.boot-splash.loading .boot-splash-bar > div {
+  width: 100%;
 }
 .boot-splash-marquee {
   margin-top: 0.875rem;
@@ -1161,9 +1165,18 @@ body[data-state="menu"] .tabrow {
   animation: menuMarquee 16s linear infinite;
   will-change: transform;
 }
-.main-menu-marquee-track span {
+.main-menu-marquee-sequence {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5rem;
+  padding: 0.85rem 5rem 0.85rem 0;
+}
+.main-menu-marquee-sequence span {
   display: block;
-  padding: 0.85rem 2rem;
+  padding: 0.28rem 0.4rem;
+  background: #2a1a0f;
+  box-shadow: 0.18rem 0.18rem 0 #000;
+  animation: marqueeWordFlicker 1.8s steps(2, end) var(--word-delay) infinite;
 }
 .menu-modal-card {
   width: min(38rem, calc(100vw - 2rem));
@@ -2240,11 +2253,6 @@ body[data-state="menu"] .tabrow {
 body.reduce-motion .crack-wave span {
   animation: none;
 }
-@keyframes bootLoad {
-  to {
-    width: 100%;
-  }
-}
 @keyframes bootMarquee {
   from {
     transform: translateX(0);
@@ -2259,6 +2267,23 @@ body.reduce-motion .crack-wave span {
   }
   to {
     transform: translateX(-50%);
+  }
+}
+@keyframes marqueeWordFlicker {
+  0%, 76%, 100% {
+    color: #ffb45f;
+    box-shadow: 0.18rem 0.18rem 0 #000;
+    transform: translate(0, 0);
+  }
+  82% {
+    color: #ffd166;
+    box-shadow: 0.3rem 0.3rem 0 #000, -0.08rem -0.08rem 0 #fff0c6;
+    transform: translate(-0.08rem, -0.08rem);
+  }
+  88% {
+    color: #ff6b35;
+    box-shadow: 0.08rem 0.3rem 0 #000;
+    transform: translate(0.1rem, 0);
   }
 }
 @keyframes thud {
@@ -2337,9 +2362,10 @@ footer {
   z-index: 2;
   text-align: center;
   padding: 0.875rem;
+  background: #1c0f06;
+  color: rgba(244, 228, 188, 0.5);
   font-family: "Press Start 2P";
   font-size: 0.4375rem;
-  opacity: 0.5;
 }
 #boot-error {
   position: fixed;
@@ -2566,7 +2592,7 @@ body.reduce-motion .table-backdrop {
   opacity: 0.12 !important;
 }
 body.reduce-motion .boot-splash-sprites .spr {
-  animation: none;
+  animation: none !important;
   opacity: 0.55;
   transform: none;
 }
@@ -2587,6 +2613,9 @@ body.reduce-motion .penny-rain i,
 body.reduce-motion .main-menu-title span,
 body.reduce-motion .main-menu-marquee-track {
   animation: none !important;
+}
+body.reduce-motion .main-menu-marquee-sequence span {
+  animation: none;
 }
 body.reduce-motion .penny-rain {
   opacity: 0.28;
