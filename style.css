@@ -1080,21 +1080,35 @@ body[data-state="menu"] .tabrow {
   letter-spacing: 0.08em;
 }
 .main-menu-title {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.18em 0.42em;
-  max-width: 100%;
-  margin: 0.85rem 0 0.65rem;
+  width: fit-content;
+  max-width: calc(100% - 0.5rem);
+  margin: 0.7rem auto 0.55rem;
+  padding: 0.24em 0.38em;
   font-family: "Press Start 2P", monospace;
   font-size: clamp(1.35rem, 7.6vw, 4.65rem);
   line-height: 1.05;
   letter-spacing: -0.08em;
-  color: #ffb45f;
+  color: #fff4cf;
   text-shadow:
-    0.08em 0.08em 0 #000,
-    0.13em 0.13em 0 #7c2d12,
-    0 0 1rem rgba(255, 179, 95, 0.5);
+    0.07em 0.07em 0 #1a0f08,
+    0.13em 0.13em 0 #5a240b,
+    0 0 0.55rem rgba(255, 228, 166, 0.7);
+}
+.main-menu-title::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.05em 0;
+  background: #74300f;
+  border: 0.08em solid #1a0f08;
+  box-shadow: 0.1em 0.1em 0 #1a0f08;
 }
 .main-menu-title-word {
   display: inline-flex;
@@ -2360,12 +2374,16 @@ body.reduce-motion .crack-wave span {
 footer {
   position: relative;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   padding: 0.875rem;
   background: #1c0f06;
   color: rgba(244, 228, 188, 0.5);
   font-family: "Press Start 2P";
   font-size: 0.4375rem;
+  min-height: 3.5rem;
 }
 #boot-error {
   position: fixed;
