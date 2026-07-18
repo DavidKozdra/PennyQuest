@@ -9,6 +9,8 @@
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
+    if (to === "menu") playCutsceneMusic("assets/audio/PennyRainMainTheme.mp3");
+    else stopCutsceneMusic();
   });
 
   let hasSave = loadSave();

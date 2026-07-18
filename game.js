@@ -7756,6 +7756,9 @@
         "SUE ME DRUGGY",
         "COPPER IS LIFE",
         "RAYMOND IS WATCHING",
+        "Public companies that need third party IR are not worth investing in",
+        "Parody law RULES", 
+        ""
       ];
       const sequence = `<div class="main-menu-marquee-sequence">${messages.map((message, index) => `<span style="--word-delay:${index * 140}ms">${escapeHtml(message)}</span>`).join("")}</div>`;
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
@@ -12375,6 +12378,8 @@
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
+    if (to === "menu") playCutsceneMusic("assets/audio/PennyRainMainTheme.mp3");
+    else stopCutsceneMusic();
   });
 
   let hasSave = loadSave();
