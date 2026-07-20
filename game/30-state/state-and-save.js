@@ -62,7 +62,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
+    settings: { volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
     weekStats: { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" },
     hype: 1,
     marketWeekStartHype: 1,
@@ -414,7 +414,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
+      G.settings = Object.assign({ volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = normalizeWeekStats(data.weekStats);
       return true;
     } catch (_e) { return false; }

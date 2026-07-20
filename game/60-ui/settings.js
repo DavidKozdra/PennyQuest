@@ -75,6 +75,13 @@
       </div>
       ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.musicVolume"))}</div>
+      <div style="display:flex;align-items:center;gap:0.625rem;">
+        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 1) * 100)}" style="flex:1;">
+        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 1) * 100)}%</span>
+      </div>
+      ${settingsToggleRow("set-mute-music", G.settings.muteMusic, t("settings.muteMusic"), t("settings.muteMusicHint"))}
+
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.soundTest"))}</div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button data-sound-test="pop">${escapeHtml(t("settings.soundClick"))}</button>
@@ -157,6 +164,18 @@
     }
     const mute = body.querySelector("#set-mute");
     if (mute) mute.addEventListener("change", (e) => { G.settings.muteSfx = e.target.checked; scheduleSave(); if (!e.target.checked) play("pop"); });
+
+    const musicVol = body.querySelector("#set-music-volume");
+    if (musicVol) {
+      musicVol.addEventListener("input", () => {
+        G.settings.musicVolume = musicVol.value / 100;
+        body.querySelector("#set-music-volume-num").textContent = `${musicVol.value}%`;
+        applyMusicVolume();
+        scheduleSave();
+      });
+    }
+    const muteMusic = body.querySelector("#set-mute-music");
+    if (muteMusic) muteMusic.addEventListener("change", (e) => { G.settings.muteMusic = e.target.checked; applyMusicVolume(); scheduleSave(); });
 
     const sc = body.querySelector("#set-scale");
     if (sc) sc.addEventListener("input", () => {

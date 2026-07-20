@@ -1555,7 +1555,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
+    settings: { volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
     weekStats: { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" },
     hype: 1,
     marketWeekStartHype: 1,
@@ -1907,7 +1907,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, muteSfx: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
+      G.settings = Object.assign({ volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = normalizeWeekStats(data.weekStats);
       return true;
     } catch (_e) { return false; }
@@ -1998,6 +1998,9 @@
       "settings.volume": "VOLUME",
       "settings.muteSfx": "Mute all sound effects",
       "settings.muteSfxHint": "Silences every click, crack and cash chime.",
+      "settings.musicVolume": "MUSIC VOLUME",
+      "settings.muteMusic": "Mute music",
+      "settings.muteMusicHint": "Silences background and cutscene music, separate from sound effects.",
       "settings.soundTest": "SOUND TEST",
       "settings.soundClick": "CLICK",
       "settings.soundCash": "CASH",
@@ -2650,6 +2653,9 @@
       "settings.volume": "VOLUMEN",
       "settings.muteSfx": "Silenciar todos los efectos de sonido",
       "settings.muteSfxHint": "Silencia cada clic, crujido y tintineo de caja.",
+      "settings.musicVolume": "VOLUMEN DE MÚSICA",
+      "settings.muteMusic": "Silenciar música",
+      "settings.muteMusicHint": "Silencia la música de fondo y de las escenas, aparte de los efectos de sonido.",
       "settings.soundTest": "PRUEBA DE SONIDO",
       "settings.soundClick": "CLIC",
       "settings.soundCash": "CAJA",
@@ -3290,6 +3296,9 @@
       "settings.volume": "VOLUME",
       "settings.muteSfx": "Couper tous les effets sonores",
       "settings.muteSfxHint": "Coupe chaque clic, craquement et tintement de caisse.",
+      "settings.musicVolume": "VOLUME DE LA MUSIQUE",
+      "settings.muteMusic": "Couper la musique",
+      "settings.muteMusicHint": "Coupe la musique de fond et des cinématiques, séparément des effets sonores.",
       "settings.soundTest": "TEST AUDIO",
       "settings.soundClick": "CLIC",
       "settings.soundCash": "CAISSE",
@@ -3930,6 +3939,9 @@
       "settings.volume": "LAUTSTÄRKE",
       "settings.muteSfx": "Alle Soundeffekte stummschalten",
       "settings.muteSfxHint": "Schaltet jeden Klick, jedes Knacken und Kassengeklingel stumm.",
+      "settings.musicVolume": "MUSIKLAUTSTÄRKE",
+      "settings.muteMusic": "Musik stummschalten",
+      "settings.muteMusicHint": "Schaltet Hintergrund- und Zwischensequenzmusik stumm, getrennt von den Soundeffekten.",
       "settings.soundTest": "SOUNDTEST",
       "settings.soundClick": "KLICK",
       "settings.soundCash": "KASSE",
@@ -4570,6 +4582,9 @@
       "settings.volume": "音量",
       "settings.muteSfx": "効果音をすべてミュート",
       "settings.muteSfxHint": "クリック音、開封音、レジ音をすべて消します。",
+      "settings.musicVolume": "音楽の音量",
+      "settings.muteMusic": "音楽をミュート",
+      "settings.muteMusicHint": "効果音とは別に、背景音楽とカットシーンの音楽を消します。",
       "settings.soundTest": "サウンドテスト",
       "settings.soundClick": "クリック",
       "settings.soundCash": "レジ",
@@ -5207,6 +5222,9 @@
     "settings.redPerks": "VANTAGENS VERMELHAS",
     "settings.volume": "VOLUME",
     "settings.muteSfx": "Silenciar todos os efeitos sonoros",
+    "settings.musicVolume": "VOLUME DA MUSICA",
+    "settings.muteMusic": "Silenciar musica",
+    "settings.muteMusicHint": "Silencia a musica de fundo e das cutscenes, separado dos efeitos sonoros.",
     "settings.soundTest": "TESTE DE SOM",
     "settings.soundClick": "CLIQUE",
     "settings.soundCash": "CAIXA",
@@ -5333,6 +5351,9 @@
     "settings.redPerks": "红色特权",
     "settings.volume": "音量",
     "settings.muteSfx": "静音所有音效",
+    "settings.musicVolume": "音乐音量",
+    "settings.muteMusic": "静音音乐",
+    "settings.muteMusicHint": "静音背景音乐和过场动画音乐，与音效分开控制。",
     "settings.soundTest": "声音测试",
     "settings.soundClick": "点击",
     "settings.soundCash": "收款",
@@ -5459,6 +5480,9 @@
     "settings.redPerks": "레드 특전",
     "settings.volume": "볼륨",
     "settings.muteSfx": "모든 효과음 끄기",
+    "settings.musicVolume": "음악 볼륨",
+    "settings.muteMusic": "음악 끄기",
+    "settings.muteMusicHint": "효과음과는 별도로 배경 음악과 컷씬 음악을 끕니다.",
     "settings.soundTest": "사운드 테스트",
     "settings.soundClick": "클릭",
     "settings.soundCash": "현금",
@@ -5671,16 +5695,22 @@
   // procedural blip. One handle at a time: starting a new track stops
   // whatever cutscene music was already playing.
   let cutsceneMusic = null;
+  let cutsceneMusicBaseVolume = 0.5;
   // jsdom (the Jest DOM) ships a stub HTMLMediaElement whose play() always
   // logs "not implemented" and rejects, so skip real playback under it.
   const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "");
+  // Music has its own volume/mute pair, independent of SFX (muteSfx/volume),
+  // so muting one doesn't silence the other. See applyMusicVolume() for how a
+  // track already playing picks up a slider change without restarting.
   function playCutsceneMusic(src, { loop = true, volume = 0.5 } = {}) {
-    if (G.settings.muteSfx || isJsdom) return;
+    if (isJsdom) return;
     try {
       if (cutsceneMusic) { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; }
       cutsceneMusic = new Audio(src);
       cutsceneMusic.loop = loop;
-      cutsceneMusic.volume = Math.max(0, Math.min(1, volume * (G.settings.volume ?? 1)));
+      cutsceneMusicBaseVolume = volume;
+      applyMusicVolume();
+      if (G.settings.muteMusic) return;
       const p = cutsceneMusic.play();
       if (p && typeof p.catch === "function") p.catch(() => {});
     } catch (_e) {}
@@ -5689,6 +5719,16 @@
     if (!cutsceneMusic) return;
     try { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; } catch (_e) {}
     cutsceneMusic = null;
+  }
+  // Called from the settings screen so dragging the music slider or toggling
+  // mute takes effect on the track already playing, not just the next one.
+  function applyMusicVolume() {
+    if (!cutsceneMusic) return;
+    try {
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
+      if (G.settings.muteMusic) cutsceneMusic.pause();
+      else if (cutsceneMusic.paused) { const p = cutsceneMusic.play(); if (p && typeof p.catch === "function") p.catch(() => {}); }
+    } catch (_e) {}
   }
 
   // -------------------------------------------------------------------------
@@ -10969,6 +11009,13 @@
       </div>
       ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
+      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.musicVolume"))}</div>
+      <div style="display:flex;align-items:center;gap:0.625rem;">
+        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 1) * 100)}" style="flex:1;">
+        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 1) * 100)}%</span>
+      </div>
+      ${settingsToggleRow("set-mute-music", G.settings.muteMusic, t("settings.muteMusic"), t("settings.muteMusicHint"))}
+
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.soundTest"))}</div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button data-sound-test="pop">${escapeHtml(t("settings.soundClick"))}</button>
@@ -11051,6 +11098,18 @@
     }
     const mute = body.querySelector("#set-mute");
     if (mute) mute.addEventListener("change", (e) => { G.settings.muteSfx = e.target.checked; scheduleSave(); if (!e.target.checked) play("pop"); });
+
+    const musicVol = body.querySelector("#set-music-volume");
+    if (musicVol) {
+      musicVol.addEventListener("input", () => {
+        G.settings.musicVolume = musicVol.value / 100;
+        body.querySelector("#set-music-volume-num").textContent = `${musicVol.value}%`;
+        applyMusicVolume();
+        scheduleSave();
+      });
+    }
+    const muteMusic = body.querySelector("#set-mute-music");
+    if (muteMusic) muteMusic.addEventListener("change", (e) => { G.settings.muteMusic = e.target.checked; applyMusicVolume(); scheduleSave(); });
 
     const sc = body.querySelector("#set-scale");
     if (sc) sc.addEventListener("input", () => {

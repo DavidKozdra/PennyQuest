@@ -44,16 +44,22 @@
   // procedural blip. One handle at a time: starting a new track stops
   // whatever cutscene music was already playing.
   let cutsceneMusic = null;
+  let cutsceneMusicBaseVolume = 0.5;
   // jsdom (the Jest DOM) ships a stub HTMLMediaElement whose play() always
   // logs "not implemented" and rejects, so skip real playback under it.
   const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "");
+  // Music has its own volume/mute pair, independent of SFX (muteSfx/volume),
+  // so muting one doesn't silence the other. See applyMusicVolume() for how a
+  // track already playing picks up a slider change without restarting.
   function playCutsceneMusic(src, { loop = true, volume = 0.5 } = {}) {
-    if (G.settings.muteSfx || isJsdom) return;
+    if (isJsdom) return;
     try {
       if (cutsceneMusic) { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; }
       cutsceneMusic = new Audio(src);
       cutsceneMusic.loop = loop;
-      cutsceneMusic.volume = Math.max(0, Math.min(1, volume * (G.settings.volume ?? 1)));
+      cutsceneMusicBaseVolume = volume;
+      applyMusicVolume();
+      if (G.settings.muteMusic) return;
       const p = cutsceneMusic.play();
       if (p && typeof p.catch === "function") p.catch(() => {});
     } catch (_e) {}
@@ -62,6 +68,16 @@
     if (!cutsceneMusic) return;
     try { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; } catch (_e) {}
     cutsceneMusic = null;
+  }
+  // Called from the settings screen so dragging the music slider or toggling
+  // mute takes effect on the track already playing, not just the next one.
+  function applyMusicVolume() {
+    if (!cutsceneMusic) return;
+    try {
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
+      if (G.settings.muteMusic) cutsceneMusic.pause();
+      else if (cutsceneMusic.paused) { const p = cutsceneMusic.play(); if (p && typeof p.catch === "function") p.catch(() => {}); }
+    } catch (_e) {}
   }
 
   // -------------------------------------------------------------------------
