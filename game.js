@@ -12378,8 +12378,10 @@
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
-    if (to === "menu") playCutsceneMusic("assets/audio/PennyRainMainTheme.mp3");
-    else stopCutsceneMusic();
+    if (to === "menu") {
+      const track = Math.random() < 0.5 ? "PennyRainMainTheme" : "laughing_rain";
+      playCutsceneMusic(`assets/audio/${track}.mp3`);
+    } else stopCutsceneMusic();
   });
 
   let hasSave = loadSave();
