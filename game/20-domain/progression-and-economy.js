@@ -388,9 +388,7 @@
   }
   function calculateWeeklyGoal(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
-    const baseGoal = w <= 3
-      ? FIRST_WEEK_GOAL + (w - 1) * EARLY_GOAL_WEEK_INCREMENT
-      : weeklyGoalForWeek(w);
+    const baseGoal = weeklyGoalForWeek(w);
     let albumDiscount = 0;
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
     const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));

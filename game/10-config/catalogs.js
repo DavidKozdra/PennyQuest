@@ -200,10 +200,9 @@
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
   // A transparent linear target: opening goal + a fixed amount for each week.
-  const FIRST_WEEK_GOAL = 1200;       // $12 in cents: reachable from the opening bankroll
+  const FIRST_WEEK_GOAL = 5000;       // $50 in cents
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 200000; // $2,000 in cents
-  const WEEKLY_GOAL_WEEK_INCREMENT = 39760; // public late-run schedule: week 6 lands exactly on the boss floor
-  const EARLY_GOAL_WEEK_INCREMENT = 300; // weeks 2-3 teach buildcraft before the late-run ramp
+  const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // +$390 for every week after week 1
   const RAYMOND_DUEL_INTERVAL = 9;
   const RAYMOND_DUEL_PICK_COUNT = 3;
   const RAYMOND_DUEL_TABLE_PACKS = 9;

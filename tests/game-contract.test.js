@@ -39,13 +39,21 @@ describe("game contract", () => {
     expect(intro).toContain("margin-left:auto");
     expect(intro).toContain('s.el.querySelector("#intro-skip").addEventListener("click", skipIntro);');
 
-    // renderIntro() re-runs on every revealed character. A SKIP button rebuilt in
-    // that path is destroyed between mousedown and mouseup, so the browser never
-    // emits a click and the button only works once the line has finished typing.
-    // It must live in the static markup and be wired once, in create().
+    // renderIntro() re-runs on every revealed character. A button rebuilt in that
+    // path is destroyed between mousedown and mouseup, so the browser never emits
+    // a click and the button only works once the line has finished typing. SKIP,
+    // and the advance/yes/no controls, must all live in the static markup and be
+    // wired once, in create() — renderIntro() may only toggle them.
+    expect(intro).toContain('id="intro-advance"');
+    expect(intro).toContain('id="intro-yes"');
+    expect(intro).toContain('id="intro-no"');
+    expect(intro).toContain('s.el.querySelector("#intro-advance").addEventListener("click"');
+    expect(intro).toContain('s.el.querySelector("#intro-yes").addEventListener("click"');
     const render = intro.slice(intro.indexOf("function renderIntro()"));
     expect(render).not.toContain("intro-skip");
-    expect(render).toContain('el.querySelector("#intro-actions")');
+    expect(render).not.toContain("createElement(\"button\")");
+    expect(render).not.toContain('el.querySelector("#intro-actions")');
+    expect(render).toContain('el.querySelector("#intro-advance")');
   });
 
   test("full restart clears permanent progress while run reset retains it", () => {

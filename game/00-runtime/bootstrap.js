@@ -4,15 +4,21 @@
   initBootSplash();
   const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
-  gsm.onChange((_from, to) => {
+  // Ambient music plays continuously across menu and gameplay screens rather
+  // than restarting on every tab change; "intro" is the only state that owns
+  // its own track (Raymond's Theme, started/stopped by intro.js), so ambient
+  // music yields to it and picks a fresh random track when the player returns.
+  gsm.onChange((from, to) => {
     document.body.dataset.state = to;
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
-    if (to === "menu") {
+    if (to === "intro") {
+      stopCutsceneMusic();
+    } else if (from === "intro" || from == null) {
       const track = Math.random() < 0.5 ? "PennyRainMainTheme" : "laughing_rain";
       playCutsceneMusic(`assets/audio/${track}.mp3`);
-    } else stopCutsceneMusic();
+    }
   });
 
   let hasSave = loadSave();

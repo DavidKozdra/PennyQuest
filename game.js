@@ -225,10 +225,9 @@
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
   // A transparent linear target: opening goal + a fixed amount for each week.
-  const FIRST_WEEK_GOAL = 1200;       // $12 in cents: reachable from the opening bankroll
+  const FIRST_WEEK_GOAL = 5000;       // $50 in cents
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 200000; // $2,000 in cents
-  const WEEKLY_GOAL_WEEK_INCREMENT = 39760; // public late-run schedule: week 6 lands exactly on the boss floor
-  const EARLY_GOAL_WEEK_INCREMENT = 300; // weeks 2-3 teach buildcraft before the late-run ramp
+  const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // +$390 for every week after week 1
   const RAYMOND_DUEL_INTERVAL = 9;
   const RAYMOND_DUEL_PICK_COUNT = 3;
   const RAYMOND_DUEL_TABLE_PACKS = 9;
@@ -7247,9 +7246,7 @@
   }
   function calculateWeeklyGoal(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
-    const baseGoal = w <= 3
-      ? FIRST_WEEK_GOAL + (w - 1) * EARLY_GOAL_WEEK_INCREMENT
-      : weeklyGoalForWeek(w);
+    const baseGoal = weeklyGoalForWeek(w);
     let albumDiscount = 0;
     try { albumDiscount = albumBonuses().goalDiscount || 0; } catch (_e) { albumDiscount = 0; }
     const discount = Math.min(0.6, prestigeLevel("raymondCredit") * 0.03 + albumDiscount + runPerkTotal("goalDiscount"));
@@ -11103,7 +11100,11 @@
                 <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">RAYMOND THE BEAR</div>
                 <div id="intro-text" class="typewriter" style="color:#2a1a0f;min-height:5.625rem;"></div>
                 <div id="intro-buttons" style="display:flex;gap:0.625rem;margin-top:0.875rem;flex-wrap:wrap;align-items:center;width:100%;">
-                  <div id="intro-actions" style="display:flex;gap:0.625rem;flex-wrap:wrap;align-items:center;"></div>
+                  <div id="intro-actions" style="display:flex;gap:0.625rem;flex-wrap:wrap;align-items:center;">
+                    <button id="intro-advance" type="button" style="display:none;"></button>
+                    <button id="intro-yes" type="button" style="display:none;background:var(--mint);">YES, I'M IN</button>
+                    <button id="intro-no" type="button" style="display:none;background:#ccc;" disabled title="Raymond doesn't accept no">NO</button>
+                  </div>
                   <button id="intro-skip" type="button" aria-label="Skip Raymond's opening cutscene" style="margin-left:auto;background:#1a0f08;color:#f4e4bc;">SKIP CUTSCENE</button>
                 </div>
                 <div style="margin-top:0.625rem;font-size:0.875rem;opacity:.7;color:#2a1a0f;">Raymond slams one heavy paw onto a roll of pennies. The table shakes.</div>
@@ -11114,8 +11115,12 @@
       paintIcons(s.el);
       // Wired once, and never re-created: renderIntro() runs on every revealed
       // character, and a button rebuilt between mousedown and mouseup never emits
-      // a click, so a rebuilt SKIP only worked once the line had finished typing.
+      // a click, so a button rebuilt mid-typing only worked once the line had
+      // finished typing. SKIP, and now SHOW LINE/NEXT/YES, all stay in the static
+      // markup and are only shown/hidden, never replaced, by renderIntro().
       s.el.querySelector("#intro-skip").addEventListener("click", skipIntro);
+      s.el.querySelector("#intro-advance").addEventListener("click", () => { tw.advance(); play("pop"); });
+      s.el.querySelector("#intro-yes").addEventListener("click", () => { tw.choose(0); play("pop"); });
       return s;
     },
     show() { renderIntro(); },
@@ -11159,31 +11164,26 @@
       ? `<strong style="font-family:'Press Start 2P';font-size:0.875rem;">“${snap.visibleText}”</strong>`
       : `“${snap.visibleText}”<span class="cursor">&nbsp;</span>`;
 
-    // Only the line-advance controls churn per character. The SKIP button lives in
-    // the static markup so it stays clickable while Raymond is still talking.
-    const btns = el.querySelector("#intro-actions");
-    btns.innerHTML = "";
+    // The advance/yes/no buttons are static markup wired once in create(); this
+    // only toggles which ones are visible so a click mid-typing never lands on a
+    // node that renderIntro() just tore down (see the note in create()).
+    const advanceBtn = el.querySelector("#intro-advance");
+    const yesBtn = el.querySelector("#intro-yes");
+    const noBtn = el.querySelector("#intro-no");
     if (!snap.isFullyTyped) {
-      const b = document.createElement("button");
-      b.textContent = "SHOW LINE ▶";
-      b.addEventListener("click", () => { tw.advance(); play("pop"); });
-      btns.appendChild(b);
+      advanceBtn.textContent = "SHOW LINE ▶";
+      advanceBtn.style.display = "";
+      yesBtn.style.display = "none";
+      noBtn.style.display = "none";
     } else if (isQuestion) {
-      const yes = document.createElement("button");
-      yes.textContent = "YES, I'M IN";
-      yes.style.background = "var(--mint)";
-      yes.addEventListener("click", () => { tw.choose(0); play("pop"); });
-      const no = document.createElement("button");
-      no.textContent = "NO";
-      no.disabled = true;
-      no.title = "Raymond doesn't accept no";
-      no.style.background = "#ccc";
-      btns.appendChild(yes); btns.appendChild(no);
+      advanceBtn.style.display = "none";
+      yesBtn.style.display = "";
+      noBtn.style.display = "";
     } else {
-      const b = document.createElement("button");
-      b.textContent = "NEXT ▶";
-      b.addEventListener("click", () => { tw.advance(); play("pop"); });
-      btns.appendChild(b);
+      advanceBtn.textContent = "NEXT ▶";
+      advanceBtn.style.display = "";
+      yesBtn.style.display = "none";
+      noBtn.style.display = "none";
     }
   }
   tw.onChange(() => { if (gsm.is("intro")) renderIntro(); });
@@ -12373,15 +12373,21 @@
   initBootSplash();
   const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
   for (const st of STATES) gsm.addState(st);
-  gsm.onChange((_from, to) => {
+  // Ambient music plays continuously across menu and gameplay screens rather
+  // than restarting on every tab change; "intro" is the only state that owns
+  // its own track (Raymond's Theme, started/stopped by intro.js), so ambient
+  // music yields to it and picks a fresh random track when the player returns.
+  gsm.onChange((from, to) => {
     document.body.dataset.state = to;
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
-    if (to === "menu") {
+    if (to === "intro") {
+      stopCutsceneMusic();
+    } else if (from === "intro" || from == null) {
       const track = Math.random() < 0.5 ? "PennyRainMainTheme" : "laughing_rain";
       playCutsceneMusic(`assets/audio/${track}.mp3`);
-    } else stopCutsceneMusic();
+    }
   });
 
   let hasSave = loadSave();

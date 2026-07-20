@@ -16,7 +16,7 @@ const packs = [
   ["smudge", 100000, 1.06, 0.9, 25],
 ];
 const week = Math.max(1, Number(process.argv[2]) || 3);
-const goal = Math.min(Number.MAX_SAFE_INTEGER, week <= 3 ? 1200 + (week - 1) * 300 : 1200 + (week - 1) * 39760);
+const goal = Math.min(Number.MAX_SAFE_INTEGER, 5000 + (week - 1) * 39000);
 const rows = packs.map(([id, baseCost, ratio, variance, energy]) => {
   const cost = id === "certified" ? Math.max(baseCost, Math.round(goal * 0.12)) : baseCost;
   return { id, cost, expectedValue: Math.round(cost * ratio), returnRatio: ratio, variance, energyCost: energy, dailyOpeningLimit: Math.floor(60 / energy) };
