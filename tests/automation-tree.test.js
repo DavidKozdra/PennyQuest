@@ -27,6 +27,7 @@ describe("cost curves", () => {
     expect(costCurve("studentBands")).toEqual([10, 50, 250, 1250, 6250]);
     expect(costCurve("preOpen")).toEqual([15, 30, 60, 120, 240]);
     expect(costCurve("anyPackOpen")).toEqual([150, 300, 600, 1200, 2400]);
+    expect(costCurve("coffeePunchCard")).toEqual([25, 50, 100, 200, 400]);
   });
 
   test("a flat-cost node is untouched by the ratio curve", () => {
@@ -51,6 +52,34 @@ describe("cost curves", () => {
     core.buyPackMasteryUpgrade("electricBands");
     expect(core.packMasteryUpgradeLevel("electricBands")).toBe(3);
     expect(core.G.packMasteryPoints).toBe(0);
+  });
+});
+
+describe("free coffee daily cap", () => {
+  beforeEach(() => {
+    core.G.packMasteryUpgrades.freeCoffee = 1;
+    core.G.noEnergyCapToday = true;
+    core.G.energy = 0;
+  });
+
+  test("all free-coffee sources share a base cap of three", () => {
+    expect(core.freeCoffeeDailyLimit()).toBe(3);
+    expect(core.grantFreeCoffee("test one")).toBe(true);
+    expect(core.grantFreeCoffee("test two")).toBe(true);
+    expect(core.grantFreeCoffee("test three")).toBe(true);
+    expect(core.grantFreeCoffee("blocked")).toBe(false);
+    expect(core.G.supplyUses.freeCoffees).toBe(3);
+  });
+
+  test("COFFEE PUNCH CARD adds one daily use per stack and caps at five stacks", () => {
+    core.G.packMasteryUpgrades.coffeePunchCard = 2;
+    expect(core.freeCoffeeDailyLimit()).toBe(5);
+    for (let i = 0; i < 5; i += 1) expect(core.grantFreeCoffee(`upgrade ${i}`)).toBe(true);
+    expect(core.grantFreeCoffee("blocked")).toBe(false);
+
+    core.G.packMasteryUpgrades = core.normalizePackMasteryUpgrades({ coffeePunchCard: 99 });
+    expect(core.packMasteryUpgradeLevel("coffeePunchCard")).toBe(5);
+    expect(core.freeCoffeeDailyLimit()).toBe(8);
   });
 });
 

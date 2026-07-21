@@ -518,17 +518,22 @@
     const lastStamp = (Math.max(1, last.week) - 1) * DAYS_PER_WEEK + Math.max(1, last.day);
     return currentStamp - lastStamp <= 7;
   }
-  function grantFreeCoffee(source, ignoreDailyLimit = false) {
+  function freeCoffeeDailyLimit() {
+    return 3 + packMasteryUpgradeLevel("coffeePunchCard");
+  }
+  function grantFreeCoffee(source, markAutoGrant = false) {
     if (!packMasteryUpgradeHas("freeCoffee")) return false;
-    if (!ignoreDailyLimit && isToday(G.freeCoffeeLastGranted)) return false;
+    G.supplyUses = normalizeSupplyUses(G.supplyUses);
+    if (G.supplyUses.freeCoffees >= freeCoffeeDailyLimit()) return false;
     const heal = Math.max(1, Math.round(currentEnergyMax() * 0.25));
     const before = G.energy;
     G.energy = normalizeEnergy(G.energy + heal);
     if (G.energy <= before) return false;
-    if (!ignoreDailyLimit) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
+    G.supplyUses.freeCoffees += 1;
+    if (markAutoGrant) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
     awardSmudgePenny("coffee");
     play("buy");
-    toast(`${icon("drink")} Free coffee${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
+    toast(`${icon("drink")} Free coffee ${G.supplyUses.freeCoffees}/${freeCoffeeDailyLimit()}${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
     scheduleSave();
     refreshAll();
     return true;
@@ -586,7 +591,7 @@
     if (!packMasteryUpgradeHas("freeCoffee")) return false;
     if (isToday(G.freeCoffeeLastGranted)) return false;
     if (G.energy > currentEnergyMax() * 0.15) return false;
-    return grantFreeCoffee(source || "auto");
+    return grantFreeCoffee(source || "auto", true);
   }
   function contractRewardMult() {
     return currentSeason().contract * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04));

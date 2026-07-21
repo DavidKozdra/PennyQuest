@@ -547,7 +547,7 @@ describe("game contract", () => {
     expect(source).toContain('requiresAll: ["kuntsButton", "freeCoffee", "hideSupply", "coffeeRaymond6", "smudgeGlizzy", "irFriends", "marketSetPrice", "suedForGlizzies"]');
     expect(source).toContain("Math.max(0, G.totalOpened) / 5000");
     expect(source).toContain("const hiddenCost = Math.floor(Math.max(0, G.cash) * 0.5);");
-    expect(source).toContain('grantFreeCoffee("six in the pack", true);');
+    expect(source).toContain('grantFreeCoffee("six in the pack");');
     expect(source).toContain("const payout = redDollarGain(10000);");
     expect(source).toContain('packMasteryUpgradeHas("smudgeGlizzy") && recentSmudgeSeen()');
     expect(source).toContain('packMasteryUpgradeHas("glizzyGentry") && G.supplyUses.glizzies === 1');

@@ -826,9 +826,10 @@
     redGoalRisk: { name: "RED DOLLAR SAFETY CLAUSE", cost: 1000, redCost: 10000, requiresAll: ["redValue3", "breakTheGame"], desc: "Add 100% to the weekly qouta. If you never go into debt, red pennies gain +10% value; debt makes Raymond demand a re-buy.", branch: "red", tier: "C.3", goalMult: 2, debtSafeBonus: 0.10, debtRisk: 0.70 },
     redDollar: { name: "RED DOLLAR", cost: 2000, redCost: 25000, requiresAll: ["redValue1", "redPackOdds", "redValue2", "freeRedDrinkPack", "redValue3", "breakTheGame", "redGoalRisk"], desc: "Everything positive is worth 10x. Anything negative gets +1000 cents.", branch: "red", tier: "C.4", redDollar: true },
     kuntsButton: { name: "KUNT'S BUTTON", cost: 2, desc: "Press releases cost half as much and do 20% more.", branch: "market", tier: "A", pressCostMult: 0.5, pressPowerMult: 1.2 },
-    freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
+    freeCoffee: { name: "FREE COFFEE", cost: 5, requires: "kuntsButton", desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy. All free coffee is capped at 3 per day.", branch: "market", tier: "B", coffeeEnergyMult: 0.25, coffeeAuto: true },
     hideSupply: { name: "GENIUS MOVE", cost: 50, requires: "kuntsButton", desc: "Hide supply in the Market tab for 50% of your cash. While hidden, market activity rises 1% per 5,000 pennies opened.", branch: "market", tier: "A.2", marketHide: true, marketActivity: 0.01 },
-    coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "freeCoffee", desc: "Every 6 pennies found in the same pack grants a free coffee.", branch: "market", tier: "B.2", coffeeOnSix: true },
+    coffeeRaymond6: { name: "FREE COFFEE ON SIX", cost: 10, requires: "freeCoffee", desc: "Every 6 pennies found in the same pack grants a free coffee, up to the daily cap.", branch: "market", tier: "B.2", coffeeOnSix: true },
+    coffeePunchCard: { name: "COFFEE PUNCH CARD", cost: 25, costRatio: 2, max: 5, requires: "coffeeRaymond6", desc: "+1 to the daily free-coffee cap per stack. Starts at 3; maximum 8.", branch: "market", tier: "B.5", freeCoffeeCap: 1 },
     smudgeGlizzy: { name: "SMUDGE GLIZZY", cost: 100, requires: "coffeeRaymond6", desc: "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.", branch: "market", tier: "B.3", smudgeGlizzy: true },
     irFriends: { name: "I HAVE FRIENDS IN IR", cost: 250, requires: "hideSupply", desc: "Market actions are half off the first time you press them each day.", branch: "market", tier: "A.3", marketFirstDiscount: 0.5 },
     marketSetPrice: { name: "SET THE PRICE", cost: 500, requires: "irFriends", desc: "Pick a market direction. Guess right and today's gains rise 15%; guess wrong and Raymond hands you $100 and a free copper printer.", branch: "market", tier: "A.4", marketBet: true },
@@ -2570,11 +2571,13 @@
       "mastery.up.kuntsButton.name": "KUNT'S BUTTON",
       "mastery.up.kuntsButton.desc": "Press releases cost half as much and do 20% more.",
       "mastery.up.freeCoffee.name": "FREE COFFEE",
-      "mastery.up.freeCoffee.desc": "+25% max energy. Auto-free coffee triggers once per day below 15% energy.",
+      "mastery.up.freeCoffee.desc": "+25% max energy. Auto-free coffee triggers once per day below 15% energy. All free coffee is capped at 3 per day.",
       "mastery.up.hideSupply.name": "GENIUS MOVE",
       "mastery.up.hideSupply.desc": "Hide supply in the Market tab for 50% of your cash. While hidden, market activity rises 1% per 5,000 pennies opened.",
       "mastery.up.coffeeRaymond6.name": "FREE COFFEE ON SIX",
-      "mastery.up.coffeeRaymond6.desc": "Every 6 pennies found in the same pack grants a free coffee.",
+      "mastery.up.coffeeRaymond6.desc": "Every 6 pennies found in the same pack grants a free coffee, up to the daily cap.",
+      "mastery.up.coffeePunchCard.name": "COFFEE PUNCH CARD",
+      "mastery.up.coffeePunchCard.desc": "+1 to the daily free-coffee cap per stack. Starts at 3; maximum 8.",
       "mastery.up.smudgeGlizzy.name": "SMUDGE GLIZZY",
       "mastery.up.smudgeGlizzy.desc": "Get one free Glizzy each day while you have found a Smudge penny in the last 7 days.",
       "mastery.up.irFriends.name": "I HAVE FRIENDS IN IR",
@@ -3213,11 +3216,13 @@
       "mastery.up.kuntsButton.name": "EL BOTÓN DE KUNT",
       "mastery.up.kuntsButton.desc": "Los comunicados de prensa cuestan la mitad y hacen un 20% más.",
       "mastery.up.freeCoffee.name": "CAFÉ GRATIS",
-      "mastery.up.freeCoffee.desc": "+25% de energía máxima. El café gratis automático se activa una vez al día por debajo del 15% de energía.",
+      "mastery.up.freeCoffee.desc": "+25% de energía máxima. El café gratis automático se activa una vez al día por debajo del 15% de energía. Todo café gratis tiene un límite de 3 al día.",
       "mastery.up.hideSupply.name": "JUGADA GENIAL",
       "mastery.up.hideSupply.desc": "Oculta suministro en la pestaña Mercado por el 50% de tu efectivo. Mientras esté oculto, la actividad del mercado sube un 1% por cada 5.000 centavos abiertos.",
       "mastery.up.coffeeRaymond6.name": "CAFÉ GRATIS AL SEIS",
-      "mastery.up.coffeeRaymond6.desc": "Cada 6 centavos encontrados en el mismo paquete conceden un café gratis.",
+      "mastery.up.coffeeRaymond6.desc": "Cada 6 centavos encontrados en el mismo paquete conceden un café gratis, hasta el límite diario.",
+      "mastery.up.coffeePunchCard.name": "TARJETA DE CAFÉ",
+      "mastery.up.coffeePunchCard.desc": "+1 al límite diario de café gratis por nivel. Empieza en 3; máximo 8.",
       "mastery.up.smudgeGlizzy.name": "PERRITO SMUDGE",
       "mastery.up.smudgeGlizzy.desc": "Consigue un perrito gratis cada día mientras hayas encontrado un centavo Smudge en los últimos 7 días.",
       "mastery.up.irFriends.name": "TENGO AMIGOS EN RR.II.",
@@ -3856,11 +3861,13 @@
       "mastery.up.kuntsButton.name": "LE BOUTON DE KUNT",
       "mastery.up.kuntsButton.desc": "Les communiqués de presse coûtent moitié moins et font 20 % de plus.",
       "mastery.up.freeCoffee.name": "CAFÉ GRATUIT",
-      "mastery.up.freeCoffee.desc": "+25 % d'énergie max. Le café gratuit automatique se déclenche une fois par jour sous 15 % d'énergie.",
+      "mastery.up.freeCoffee.desc": "+25 % d'énergie max. Le café gratuit automatique se déclenche une fois par jour sous 15 % d'énergie. Tout café gratuit est limité à 3 par jour.",
       "mastery.up.hideSupply.name": "COUP DE GÉNIE",
       "mastery.up.hideSupply.desc": "Cachez de l'offre dans l'onglet Marché pour 50 % de vos liquidités. Tant qu'elle est cachée, l'activité du marché monte de 1 % par tranche de 5 000 centimes ouverts.",
       "mastery.up.coffeeRaymond6.name": "CAFÉ GRATUIT TOUS LES SIX",
-      "mastery.up.coffeeRaymond6.desc": "Tous les 6 centimes trouvés dans le même pack donnent un café gratuit.",
+      "mastery.up.coffeeRaymond6.desc": "Tous les 6 centimes trouvés dans le même pack donnent un café gratuit, jusqu'à la limite quotidienne.",
+      "mastery.up.coffeePunchCard.name": "CARTE DE CAFÉ",
+      "mastery.up.coffeePunchCard.desc": "+1 à la limite quotidienne de cafés gratuits par niveau. Commence à 3 ; maximum 8.",
       "mastery.up.smudgeGlizzy.name": "HOT-DOG SMUDGE",
       "mastery.up.smudgeGlizzy.desc": "Recevez un hot-dog gratuit chaque jour tant que vous avez trouvé un centime Smudge dans les 7 derniers jours.",
       "mastery.up.irFriends.name": "J'AI DES AMIS EN RELATIONS INVESTISSEURS",
@@ -4499,11 +4506,13 @@
       "mastery.up.kuntsButton.name": "KUNTS KNOPF",
       "mastery.up.kuntsButton.desc": "Pressemitteilungen kosten halb so viel und wirken 20 % stärker.",
       "mastery.up.freeCoffee.name": "GRATIS KAFFEE",
-      "mastery.up.freeCoffee.desc": "+25 % maximale Energie. Der automatische Gratis-Kaffee löst einmal täglich unter 15 % Energie aus.",
+      "mastery.up.freeCoffee.desc": "+25 % maximale Energie. Der automatische Gratis-Kaffee löst einmal täglich unter 15 % Energie aus. Gratis-Kaffee ist auf 3 pro Tag begrenzt.",
       "mastery.up.hideSupply.name": "GENIALER ZUG",
       "mastery.up.hideSupply.desc": "Verstecke Angebot im Markt-Tab für 50 % deines Bargelds. Solange versteckt, steigt die Marktaktivität um 1 % je 5.000 geöffneter Pennys.",
       "mastery.up.coffeeRaymond6.name": "GRATIS KAFFEE BEI SECHS",
-      "mastery.up.coffeeRaymond6.desc": "Alle 6 im selben Pack gefundenen Pennys geben einen Gratis-Kaffee.",
+      "mastery.up.coffeeRaymond6.desc": "Alle 6 im selben Pack gefundenen Pennys geben einen Gratis-Kaffee, bis zum Tageslimit.",
+      "mastery.up.coffeePunchCard.name": "KAFFEE-STEMPELKARTE",
+      "mastery.up.coffeePunchCard.desc": "+1 auf das tägliche Gratis-Kaffee-Limit pro Stufe. Beginnt bei 3; maximal 8.",
       "mastery.up.smudgeGlizzy.name": "SMUDGE-HOTDOG",
       "mastery.up.smudgeGlizzy.desc": "Erhalte täglich einen Gratis-Hotdog, solange du in den letzten 7 Tagen einen Smudge-Penny gefunden hast.",
       "mastery.up.irFriends.name": "ICH HABE FREUNDE IN DER IR-ABTEILUNG",
@@ -5142,11 +5151,13 @@
       "mastery.up.kuntsButton.name": "クントのボタン",
       "mastery.up.kuntsButton.desc": "プレスリリースのコストが半額になり、効果が20%上がる。",
       "mastery.up.freeCoffee.name": "無料コーヒー",
-      "mastery.up.freeCoffee.desc": "最大エネルギー +25%。エネルギーが15%を下回ると、1日1回だけ自動で無料コーヒーが出る。",
+      "mastery.up.freeCoffee.desc": "最大エネルギー +25%。エネルギーが15%を下回ると、1日1回だけ自動で無料コーヒーが出る。無料コーヒーは1日3杯まで。",
       "mastery.up.hideSupply.name": "天才の一手",
       "mastery.up.hideSupply.desc": "所持金の50%を払い、市場タブで供給を隠す。隠している間、開封したペニー5,000枚ごとに市場活動が1%上昇。",
       "mastery.up.coffeeRaymond6.name": "6枚で無料コーヒー",
-      "mastery.up.coffeeRaymond6.desc": "同じパック内でペニーを6枚見つけるごとに、無料コーヒーが1杯。",
+      "mastery.up.coffeeRaymond6.desc": "同じパック内でペニーを6枚見つけるごとに、1日の上限まで無料コーヒーが1杯。",
+      "mastery.up.coffeePunchCard.name": "コーヒースタンプカード",
+      "mastery.up.coffeePunchCard.desc": "レベルごとに無料コーヒーの1日上限 +1。基本3杯、最大8杯。",
       "mastery.up.smudgeGlizzy.name": "スマッジ・グリジー",
       "mastery.up.smudgeGlizzy.desc": "直近7日以内にスマッジペニーを見つけていれば、毎日ホットドッグが1つ無料。",
       "mastery.up.irFriends.name": "IRに友人がいる",
@@ -6444,6 +6455,7 @@
     return {
       cups: Math.max(0, Math.floor(Number(source.cups) || 0)),
       glizzies: Math.max(0, Math.floor(Number(source.glizzies) || 0)),
+      freeCoffees: Math.max(0, Math.floor(Number(source.freeCoffees) || 0)),
     };
   }
   function supplyUpgradeLevel(key) {
@@ -6501,7 +6513,7 @@
     return Math.round(def.cost * Math.pow(def.ratio || 1, level));
   }
   function resetDailySupplies() {
-    G.supplyUses = { cups: 0, glizzies: 0 };
+    G.supplyUses = { cups: 0, glizzies: 0, freeCoffees: 0 };
     G.noEnergyCapToday = false;
   }
 
@@ -7430,17 +7442,22 @@
     const lastStamp = (Math.max(1, last.week) - 1) * DAYS_PER_WEEK + Math.max(1, last.day);
     return currentStamp - lastStamp <= 7;
   }
-  function grantFreeCoffee(source, ignoreDailyLimit = false) {
+  function freeCoffeeDailyLimit() {
+    return 3 + packMasteryUpgradeLevel("coffeePunchCard");
+  }
+  function grantFreeCoffee(source, markAutoGrant = false) {
     if (!packMasteryUpgradeHas("freeCoffee")) return false;
-    if (!ignoreDailyLimit && isToday(G.freeCoffeeLastGranted)) return false;
+    G.supplyUses = normalizeSupplyUses(G.supplyUses);
+    if (G.supplyUses.freeCoffees >= freeCoffeeDailyLimit()) return false;
     const heal = Math.max(1, Math.round(currentEnergyMax() * 0.25));
     const before = G.energy;
     G.energy = normalizeEnergy(G.energy + heal);
     if (G.energy <= before) return false;
-    if (!ignoreDailyLimit) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
+    G.supplyUses.freeCoffees += 1;
+    if (markAutoGrant) G.freeCoffeeLastGranted = { week: G.week, day: G.day };
     awardSmudgePenny("coffee");
     play("buy");
-    toast(`${icon("drink")} Free coffee${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
+    toast(`${icon("drink")} Free coffee ${G.supplyUses.freeCoffees}/${freeCoffeeDailyLimit()}${source ? ` (${source})` : ""}: +${G.energy - before}${icon("energy")}`, { html: true });
     scheduleSave();
     refreshAll();
     return true;
@@ -7498,7 +7515,7 @@
     if (!packMasteryUpgradeHas("freeCoffee")) return false;
     if (isToday(G.freeCoffeeLastGranted)) return false;
     if (G.energy > currentEnergyMax() * 0.15) return false;
-    return grantFreeCoffee(source || "auto");
+    return grantFreeCoffee(source || "auto", true);
   }
   function contractRewardMult() {
     return currentSeason().contract * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04));
@@ -8899,7 +8916,7 @@
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
     if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
-      grantFreeCoffee("six in the pack", true);
+      grantFreeCoffee("six in the pack");
     }
     if (p.isRed) {
       G.redPennies += 1;
@@ -12649,7 +12666,7 @@
       loadSave, saveNow, saveApi,
       normalizeSavedPenny, normalizeContracts, normalizeContractStats,
       normalizePatternShift,
-      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizeStats,
+      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
       normalizeCopperBucket, copperBucketLevel, copperBucketStats,
@@ -12677,6 +12694,7 @@
       dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
       processDollarTreeDaily, packBuyingLocked, applyPrincessDollarAuto, usePrincessDollarMark,
       ensureContracts, contractProgress, grantDebtReliefPack,
+      grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,

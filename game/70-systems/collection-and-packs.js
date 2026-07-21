@@ -21,7 +21,7 @@
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
     if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
-      grantFreeCoffee("six in the pack", true);
+      grantFreeCoffee("six in the pack");
     }
     if (p.isRed) {
       G.redPennies += 1;

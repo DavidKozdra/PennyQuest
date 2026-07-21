@@ -11,6 +11,7 @@
     return {
       cups: Math.max(0, Math.floor(Number(source.cups) || 0)),
       glizzies: Math.max(0, Math.floor(Number(source.glizzies) || 0)),
+      freeCoffees: Math.max(0, Math.floor(Number(source.freeCoffees) || 0)),
     };
   }
   function supplyUpgradeLevel(key) {
@@ -68,7 +69,7 @@
     return Math.round(def.cost * Math.pow(def.ratio || 1, level));
   }
   function resetDailySupplies() {
-    G.supplyUses = { cups: 0, glizzies: 0 };
+    G.supplyUses = { cups: 0, glizzies: 0, freeCoffees: 0 };
     G.noEnergyCapToday = false;
   }
 
