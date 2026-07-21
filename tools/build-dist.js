@@ -9,14 +9,21 @@
  * is deterministic — what's in dist/ is exactly what ships, nothing else.
  *
  * Usage: node tools/build-dist.js   (run before `wrangler deploy`)
- * Node builtins only — no dependencies.
  */
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const esbuild = require("esbuild");
 
 const ROOT = path.resolve(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
+
+// Large first-party scripts, minified in place after staging. Everything
+// else in INCLUDE ships as-is.
+const MINIFY = [
+  "game.js",
+  "Koz_Engine_Lib/Core/koz-engine.global.js",
+];
 
 // Exactly what the running game loads (see index.html + game.js). Files are
 // copied as-is; directories are copied recursively.
@@ -79,4 +86,19 @@ if (missing.length) {
   process.exit(1);
 }
 
+let savedBytes = 0;
+for (const item of MINIFY) {
+  const target = path.join(DIST, item);
+  const before = fs.statSync(target).size;
+  const result = esbuild.buildSync({
+    entryPoints: [target],
+    minify: true,
+    write: false,
+    logLevel: "warning",
+  });
+  fs.writeFileSync(target, result.outputFiles[0].contents);
+  savedBytes += before - fs.statSync(target).size;
+}
+
 console.log(`build-dist: staged ${countFiles(DIST)} files into dist/`);
+console.log(`build-dist: minified ${MINIFY.length} scripts, saved ${(savedBytes / 1024).toFixed(1)} KiB`);

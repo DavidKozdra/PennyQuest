@@ -7841,22 +7841,26 @@
           <button id="credits-close" type="button" aria-label="Close credits">×</button>
         </div>
         <div class="menu-modal-body">
-          <p>This game is based on a true story</p>
+          <p> This game is based on a true story</p>
+          
+      <p> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
+</p>
 
-          <p>“Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”</p>
+          <p> 
+                      Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
 
-          <p>Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge …</p>
+          Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
 
-          <p>Every Red Cent I make from this video game will go to him, better than every penny my whole family has so I feel overall like I got a good deal.</p>
+          Please be advised just by playing this game you edge everything closer to my death second by second as I age
+ </p>
+   <p> 
+          For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
 
-          <p>Please be advised just by playing this game you edge everything closer to my death second by second as I age</p>
+          Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
 
-          <p>For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE</p>
+          </p>
 
-          <p>Game Dedicated to Smudge I will miss you but your death was worth every penny :(</p>
-
-          <p>Design, game logic, penny economy, and Koz Engine integration by</p>
-          <p class="redacted-line"><span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
+          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
           <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
          
         </div>
