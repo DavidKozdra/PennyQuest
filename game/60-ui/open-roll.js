@@ -1,5 +1,10 @@
   // ---- OPEN screen ----
   let stampTimer = null, valueAnimToken = 0, advanceTimer = null;
+  // Hot-streak combo: pure juice, no economy impact. Counts consecutive "good"
+  // reveals (Mint/Mid grade, key, red, or a non-bad mark) within the roll
+  // currently on the table. A single flat/bad pull resets it to zero. Session
+  // state only — never saved, never touches penny value.
+  let comboCount = 0;
   screensCtl.registerScreen("open", {
     validStates: ["open"],
     create() {
@@ -17,8 +22,9 @@
           </div>
 
           <div id="open-active" style="max-width:56.25rem;margin:0 auto;position:relative;display:none;">
-            <div style="display:flex;justify-content:center;margin-bottom:0.625rem;">
+            <div style="display:flex;justify-content:center;align-items:center;gap:0.5rem;margin-bottom:0.625rem;flex-wrap:wrap;">
               <div id="open-roll-chip" class="roll-rect open-roll-chip"></div>
+              <div id="combo-badge" class="combo-badge" style="display:none;"></div>
             </div>
             <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:1.125rem;padding:1rem;flex-wrap:wrap;position:relative;min-height:20rem;">
               <div style="display:flex;flex-direction:column;align-items:center;gap:0.625rem;min-width:12.5rem;flex:0 0 auto;">
@@ -142,6 +148,7 @@
   function startCrackAnimation() {
     if (crackPlaying) return;
     crackPlaying = true;
+    comboCount = 0;
     paintCrackTitle();
     const canvas = openEls().el.querySelector("#crack-sprite");
     const packKey = G.openRoll ? G.openRoll.pack : "standard";
@@ -163,11 +170,20 @@
     });
   }
 
+  // A "good" pull keeps the streak alive; anything flat or bad breaks it.
+  function isGoodPull(p) {
+    if (p.isKey || p.isRed) return true;
+    if (p.grade && (p.grade.name === "Mint" || p.grade.name === "Mid")) return true;
+    return pennyMarks(p).some((mark) => !mark.bad);
+  }
+
   function revealPenny(index) {
     const roll = G.openRoll; if (!roll) return;
     roll.index = index;
     G.current = roll.pennies[index];
     const payoutValue = finalPennyValue(G.current);
+    comboCount = isGoodPull(G.current) ? comboCount + 1 : 0;
+    const comboScale = Math.min(2.5, 1 + comboCount * 0.15);
     if (payoutValue > 60) {
       play("jackpot"); shake();
       copperExplosion(openEls().el.querySelector("#pcard"));
@@ -175,8 +191,23 @@
       play("thud");
     } else {
       play("pop");
+      if (comboCount >= 3) {
+        if (comboCount % 5 === 0) shake();
+        burstAtEl(openEls().el.querySelector("#pcard"), { count: Math.round(10 * comboScale), color: "#ffd700", speed: 130 * comboScale, size: 4 });
+      }
     }
+    renderComboBadge();
     renderCurrentPenny();
+  }
+
+  function renderComboBadge() {
+    const badge = openEls().el.querySelector("#combo-badge");
+    if (!badge) return;
+    if (comboCount < 3) { badge.style.display = "none"; return; }
+    badge.style.display = "inline-block";
+    badge.textContent = `${comboCount}x STREAK`;
+    badge.style.animation = "none"; void badge.offsetWidth;
+    badge.style.animation = "casinoPop 320ms ease-out";
   }
 
   function usePrincessDollarMark(markValue) {

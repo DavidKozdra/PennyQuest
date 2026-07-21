@@ -7772,7 +7772,7 @@
     let index = 0;
     return title.split(" ").map((word) => {
       const letters = [...word].map((ch) => {
-        const delay = (index * 0.075).toFixed(3);
+        const delay = (index * 0.075).toFixed(4);
         index += 1;
         return `<span style="--i:${index};animation-delay:${delay}s;">${escapeHtml(ch)}</span>`;
       }).join("");
@@ -7787,16 +7787,29 @@
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
     const marqueeTrack = el.querySelector("#menu-marquee-track");
     if (marqueeTrack) {
-      const messages = [
+      let messages = [
         ...t("menu.subtitle").split("//").map((message) => message.trim()).filter(Boolean),
         "ATTACK ATTACK ATTACK",
-        "SUE ME DRUGGY",
+        "SUE ME Coke Head",
         "COPPER IS LIFE",
         "RAYMOND IS WATCHING",
-        "Public companies that need third party IR are not worth investing in",
+        "Good invests in dont need outside IR firms.",
         "Parody law RULES", 
-        ""
+        "Paul is a kunt",
+        "IT doesnt matter What we agreed to",
+        "Kiah is Princess ",
+        "GODDAMN IT GODDAMN IT",
+        "Its a learning lesson", 
+        "I founded this company totally true", 
+        "Raymond is a bad person",
+        "Every penny every penny"
       ];
+
+      messages = messages
+        .map((text) => ({ text, sort: Math.random() }))
+        .sort((a, b) => a.sort - b.sort)
+        .map((entry) => entry.text);
+
       const sequence = `<div class="main-menu-marquee-sequence">${messages.map((message, index) => `<span style="--word-delay:${index * 140}ms">${escapeHtml(message)}</span>`).join("")}</div>`;
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
     }
