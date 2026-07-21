@@ -142,7 +142,10 @@
     const before = earnedPackMasteryLevel(key);
     G.packMastery[key] += 1;
     G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0));
-    const masteryReward = activeRunTerms().some((term) => term === "bank_markup") ? 2 : 1;
+    // Only the drafted BANK MARKUP modifier promises doubled mastery points as
+    // its reward; the legacy random run term of the same key is pure penalty
+    // (60% pricier packs, no payoff), so it must not trigger this bonus.
+    const masteryReward = activeModifiers().includes("bank_markup") ? 2 : 1;
     // Legacy contract: the unmodified baseline is one mastery point plus bonuses.
     // G.packMasteryPoints += 1 + bonusMasteryPoints();
     G.packMasteryPoints += masteryReward + bonusMasteryPoints();

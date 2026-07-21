@@ -93,7 +93,11 @@
       }
       const list = Array.isArray(lines) ? lines : [lines];
       this.lines = list.map((entry) => this._normalizeLine(entry)).filter((entry) => entry.text);
-      this.lineById = new Map(this.lines.filter((entry) => entry.id).map((entry, index) => [entry.id, index]));
+      // Index against this.lines directly — filtering for id'd entries first and
+      // then mapping would number each id by its position among ONLY the id'd
+      // entries, not its real position in this.lines, so any nextId/startId jump
+      // would land on the wrong line whenever an id-less line appears before it.
+      this.lineById = new Map(this.lines.map((entry, index) => [entry.id, index]).filter(([id]) => id));
       if (!this.lines.length) {
         this.close();
         return false;

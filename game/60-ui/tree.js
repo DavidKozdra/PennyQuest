@@ -240,6 +240,18 @@
   function renderClauseTree(root) {
     const active = new Set(activeRunTerms());
     const available = G.week >= TERMS_START_WEEK;
-    const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), active.has(key) ? t(`term.${key}.desc`) : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK }), "")).join("");
+    // RUN_TERM_DEFS (legacy random clauses) and MODIFIER_DEFS (drafted cards)
+    // can share the same key with different effects/costs (e.g. bank_markup).
+    // When a clause is active, activeTermDef() resolves to whichever definition
+    // is actually in play — the drafted modifier if the player picked one,
+    // otherwise the legacy term — so its own desc/description is shown instead
+    // of always reading the legacy term's i18n copy regardless of which is live.
+    const nodes = Object.entries(RUN_TERM_DEFS).map(([key, term]) => {
+      const liveDef = active.has(key) ? (activeTermDef(key) || term) : term;
+      const desc = active.has(key)
+        ? (liveDef.desc || liveDef.description || t(`term.${key}.desc`))
+        : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK });
+      return treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), desc, "");
+    }).join("");
     root.innerHTML = `${treeHeader(t("tree.runRules"), t("tree.clauseTitle"), t("tree.clauseCopy"), t("tree.activeCount", { n: active.size }))}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
   }
