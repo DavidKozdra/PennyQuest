@@ -68,7 +68,7 @@
     roll.collected.push(kept);
     roll.collectedCents += kept.value;
     play("cash");
-    burstAtEl(el.querySelector("#pcard"), { count: 14, color: "#00ff9d", speed: 150 });
+    burstAtEl(el.querySelector("#pcard"), { count: 14, color: "#00ff9d", speed: 150, size: 11, glyph: "¢" });
     renderTopbar(); renderTabs(); scheduleSave();
 
     const next = roll.index + 1;

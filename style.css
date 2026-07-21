@@ -1419,6 +1419,45 @@ body[data-state="menu"] .tabrow {
   height: auto;
   padding: 0.3125rem;
 }
+
+.raymond-inspection {
+  --inspection-accent: #b87333;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 46rem;
+  margin: 0 auto 0.75rem;
+  padding: 0.55rem 0.8rem;
+  color: #f4e4bc;
+  background: #1a0f08;
+  border: 0.1875rem solid #000;
+  border-left: 0.5rem solid var(--inspection-accent);
+  box-shadow: 0.3rem 0.3rem 0 #000;
+}
+.raymond-inspection[data-tier="good"] { --inspection-accent: var(--mint); }
+.raymond-inspection[data-tier="rare"] { --inspection-accent: #9b5de5; }
+.raymond-inspection[data-tier="jackpot"],
+.raymond-inspection[data-tier="legendary"] { --inspection-accent: #ffd700; }
+.raymond-inspection[data-tier="red"] { --inspection-accent: #ff3b30; }
+.raymond-inspection[data-tier="trash"] { --inspection-accent: #777; }
+.raymond-inspection-portrait { flex: 0 0 auto; filter: drop-shadow(0.15rem 0.15rem 0 #000); }
+.raymond-inspection-copy { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; text-align: left; }
+.raymond-inspection-copy span { color: var(--inspection-accent); font-family: "Press Start 2P"; font-size: 0.5rem; line-height: 1.35; }
+.raymond-inspection-copy strong { font-family: "VT323"; font-size: 1.3rem; font-weight: normal; line-height: 1.05; }
+.raymond-inspection.arrive { animation: raymondInspectIn 320ms cubic-bezier(.2,1.4,.45,1); }
+@keyframes raymondInspectIn {
+  from { opacity: 0; transform: translateY(-0.5rem) rotate(-0.5deg); }
+  to { opacity: 1; transform: translateY(0) rotate(0); }
+}
+.pcard[data-tier="jackpot"], .pcard[data-tier="legendary"], .pcard[data-tier="red"] {
+  box-shadow: 0 0 0 0.25rem #000, 0 0 1.75rem var(--inspection-accent, #ffd700);
+}
+
+@media (max-width: 37.5rem) {
+  .raymond-inspection { align-items: flex-start; margin-bottom: 0.6rem; }
+  .raymond-inspection-portrait { transform: scale(.8); transform-origin: top left; width: 2.25rem; }
+  .raymond-inspection-copy strong { font-size: 1.1rem; }
+}
 .open-roll-chip .chip-plate {
   display: block;
   width: 100%;

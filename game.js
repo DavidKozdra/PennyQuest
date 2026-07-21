@@ -5796,6 +5796,7 @@
       color: o.color || "#00ff9d",
       gravity: o.gravity != null ? o.gravity : 260,
       drag: 0.97,
+      tag: o.glyph ? { glyph: String(o.glyph), outline: o.outline || "#1a0f08" } : null,
     });
   }
   function burstAtEl(el, opts) {
@@ -5806,16 +5807,16 @@
   let lastPointer = { x: innerWidth / 2, y: innerHeight / 2 };
   document.addEventListener("pointerdown", (e) => { lastPointer = { x: e.clientX, y: e.clientY }; });
   function moneyBurst() {
-    burstAt(lastPointer.x, lastPointer.y, { count: 18, color: "#00ff9d", speed: 160, size: 5 });
-    burstAt(lastPointer.x, lastPointer.y, { count: 8, color: "#ffd700", speed: 110, size: 4 });
+    burstAt(lastPointer.x, lastPointer.y, { count: 15, color: "#00ff9d", speed: 160, size: 12, glyph: "$" });
+    burstAt(lastPointer.x, lastPointer.y, { count: 9, color: "#ffd700", speed: 110, size: 10, glyph: "¢" });
   }
 
   function copperExplosion(el) {
     const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    burstAt(cx, cy, { count: 26, color: "#e8a75d", speed: 180 });
-    burstAt(cx, cy, { count: 14, color: "#ff6b35", speed: 120, size: 7 });
-    burstAt(cx, cy, { count: 10, color: "#00ff9d", speed: 220, size: 4 });
+    burstAt(cx, cy, { count: 24, color: "#e8a75d", speed: 180, size: 12, glyph: "¢" });
+    burstAt(cx, cy, { count: 12, color: "#ff6b35", speed: 120, size: 15, glyph: "¢" });
+    burstAt(cx, cy, { count: 8, color: "#00ff9d", speed: 220, size: 13, glyph: "$" });
   }
 
   let fxHadParticles = false;
@@ -5834,7 +5835,17 @@
       fxCtx.globalAlpha = p.alpha;
       fxCtx.fillStyle = p.color;
       const s = Math.max(2, Math.round(p.size));
-      fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+      if (p.tag && p.tag.glyph) {
+        fxCtx.font = `${s}px "Press Start 2P", monospace`;
+        fxCtx.textAlign = "center";
+        fxCtx.textBaseline = "middle";
+        fxCtx.lineWidth = Math.max(2, Math.round(s * 0.16));
+        fxCtx.strokeStyle = p.tag.outline;
+        fxCtx.strokeText(p.tag.glyph, Math.round(p.x), Math.round(p.y));
+        fxCtx.fillText(p.tag.glyph, Math.round(p.x), Math.round(p.y));
+      } else {
+        fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+      }
     });
     fxCtx.globalAlpha = 1;
   }
@@ -8485,6 +8496,13 @@
               <div id="open-roll-chip" class="roll-rect open-roll-chip"></div>
               <div id="combo-badge" class="combo-badge" style="display:none;"></div>
             </div>
+            <div id="raymond-inspection" class="raymond-inspection" aria-live="polite">
+              <div class="raymond-inspection-portrait">${pixelIcon("raymond", 2.5)}</div>
+              <div class="raymond-inspection-copy">
+                <span id="raymond-inspection-kicker">RAYMOND IS INSPECTING...</span>
+                <strong id="raymond-inspection-line"></strong>
+              </div>
+            </div>
             <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:1.125rem;padding:1rem;flex-wrap:wrap;position:relative;min-height:20rem;">
               <div style="display:flex;flex-direction:column;align-items:center;gap:0.625rem;min-width:12.5rem;flex:0 0 auto;">
                 <div class="pcard" id="pcard">
@@ -8636,6 +8654,48 @@
     return pennyMarks(p).some((mark) => !mark.bad);
   }
 
+  function pennyRevealTier(p) {
+    const value = finalPennyValue(p);
+    const marks = pennyMarks(p);
+    if (p.isRed) return { id: "red", label: "RED PENNY", rank: 5 };
+    if (p.isKey && marks.some((mark) => mark.rare)) return { id: "legendary", label: "IMPOSSIBLE FIND", rank: 5 };
+    if (p.isKey || value >= 500) return { id: "jackpot", label: "COPPER JACKPOT", rank: 4 };
+    if (marks.some((mark) => mark.rare) || value >= 100) return { id: "rare", label: "RARE FIND", rank: 3 };
+    if (isGoodPull(p) || value >= 25) return { id: "good", label: "KEEPER", rank: 2 };
+    if (p.value <= 1) return { id: "trash", label: "FACE VALUE", rank: 0 };
+    return { id: "ordinary", label: "CIRCULATED", rank: 1 };
+  }
+
+  function raymondPennyReaction(p) {
+    const tier = pennyRevealTier(p);
+    const marks = pennyMarks(p);
+    const mark = marks.find((entry) => entry.rare) || marks.find((entry) => !entry.bad) || marks[0];
+    const lines = {
+      red: ["Put that one somewhere I cannot reach it.", "Red. Illegal-looking. Beautiful.", "That penny has more job security than you."],
+      legendary: ["Do not breathe on it. Actually, stop breathing entirely.", "This is why I hired you. I mean exploited you.", "The copper market is about to hear me scream."],
+      jackpot: ["Now THAT is a penny with ambition.", "Nobody moves. I am calling three collectors and lying to all of them.", "Copper gold, kid. Try to look employable."],
+      rare: [mark ? `${mark.name}. Weird enough to be profitable.` : "Collectors love anything they have to squint at.", "That one goes under the good lamp.", "Ugly, unusual, valuable. My three favorite traits."],
+      good: ["Keep the rhythm. The roll is warming up.", "Not retirement money. Lunch money, maybe.", "A respectable little circle of copper."],
+      ordinary: ["It spends. That is the nicest thing I can say.", "Another soldier for the copper pile.", "One cent pretending it has a future."],
+      trash: ["The bank has robbed us of one cent.", "Put it with the emotional-support pennies.", "Technically money. Spiritually lint."],
+    };
+    const pool = lines[tier.id] || lines.ordinary;
+    const seed = (Number(p.year) || 0) + String(p.mint || "P").charCodeAt(0) + Math.round(finalPennyValue(p));
+    return { tier, line: pool[Math.abs(seed) % pool.length] };
+  }
+
+  function renderRaymondInspection(p) {
+    const box = openEls().el.querySelector("#raymond-inspection");
+    if (!box) return;
+    const reaction = raymondPennyReaction(p);
+    box.dataset.tier = reaction.tier.id;
+    box.querySelector("#raymond-inspection-kicker").textContent = reaction.tier.label;
+    box.querySelector("#raymond-inspection-line").textContent = `“${reaction.line}”`;
+    box.classList.remove("arrive");
+    void box.offsetWidth;
+    box.classList.add("arrive");
+  }
+
   function revealPenny(index) {
     const roll = G.openRoll; if (!roll) return;
     roll.index = index;
@@ -8652,7 +8712,7 @@
       play("pop");
       if (comboCount >= 3) {
         if (comboCount % 5 === 0) shake();
-        burstAtEl(openEls().el.querySelector("#pcard"), { count: Math.round(10 * comboScale), color: "#ffd700", speed: 130 * comboScale, size: 4 });
+        burstAtEl(openEls().el.querySelector("#pcard"), { count: Math.round(10 * comboScale), color: "#ffd700", speed: 130 * comboScale, size: 11, glyph: "¢" });
       }
     }
     renderComboBadge();
@@ -8708,6 +8768,9 @@
     if (!p || !roll) return;
     const el = openEls().el;
     const finalValue = finalPennyValue(p);
+    const revealTier = pennyRevealTier(p);
+    renderRaymondInspection(p);
+    el.dataset.revealTier = revealTier.id;
 
     const chip = el.querySelector("#open-roll-chip");
     const chipPack = PACKS[roll.pack] || PACKS.standard;
@@ -8728,6 +8791,7 @@
     face.style.animation = p.value <= 1 ? "thud 260ms ease-out" : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
     face.style.background = p.isRed ? "radial-gradient(circle at 30% 30%, #ff9a8a 0%, #cc3322 40%, #661111 100%)" : "";
     el.querySelector("#pcard").classList.toggle("rare", p.isKey || p.isRed || finalValue > 60);
+    el.querySelector("#pcard").dataset.tier = revealTier.id;
     const badge = el.querySelector("#key-badge");
     badge.style.display = (p.isKey || p.isRed) ? "block" : "none";
     badge.textContent = p.isRed ? "RED!" : "KEY!";
@@ -8882,7 +8946,7 @@
     roll.collected.push(kept);
     roll.collectedCents += kept.value;
     play("cash");
-    burstAtEl(el.querySelector("#pcard"), { count: 14, color: "#00ff9d", speed: 150 });
+    burstAtEl(el.querySelector("#pcard"), { count: 14, color: "#00ff9d", speed: 150, size: 11, glyph: "¢" });
     renderTopbar(); renderTabs(); scheduleSave();
 
     const next = roll.index + 1;

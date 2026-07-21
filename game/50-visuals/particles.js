@@ -19,6 +19,7 @@
       color: o.color || "#00ff9d",
       gravity: o.gravity != null ? o.gravity : 260,
       drag: 0.97,
+      tag: o.glyph ? { glyph: String(o.glyph), outline: o.outline || "#1a0f08" } : null,
     });
   }
   function burstAtEl(el, opts) {
@@ -29,16 +30,16 @@
   let lastPointer = { x: innerWidth / 2, y: innerHeight / 2 };
   document.addEventListener("pointerdown", (e) => { lastPointer = { x: e.clientX, y: e.clientY }; });
   function moneyBurst() {
-    burstAt(lastPointer.x, lastPointer.y, { count: 18, color: "#00ff9d", speed: 160, size: 5 });
-    burstAt(lastPointer.x, lastPointer.y, { count: 8, color: "#ffd700", speed: 110, size: 4 });
+    burstAt(lastPointer.x, lastPointer.y, { count: 15, color: "#00ff9d", speed: 160, size: 12, glyph: "$" });
+    burstAt(lastPointer.x, lastPointer.y, { count: 9, color: "#ffd700", speed: 110, size: 10, glyph: "¢" });
   }
 
   function copperExplosion(el) {
     const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    burstAt(cx, cy, { count: 26, color: "#e8a75d", speed: 180 });
-    burstAt(cx, cy, { count: 14, color: "#ff6b35", speed: 120, size: 7 });
-    burstAt(cx, cy, { count: 10, color: "#00ff9d", speed: 220, size: 4 });
+    burstAt(cx, cy, { count: 24, color: "#e8a75d", speed: 180, size: 12, glyph: "¢" });
+    burstAt(cx, cy, { count: 12, color: "#ff6b35", speed: 120, size: 15, glyph: "¢" });
+    burstAt(cx, cy, { count: 8, color: "#00ff9d", speed: 220, size: 13, glyph: "$" });
   }
 
   let fxHadParticles = false;
@@ -57,7 +58,17 @@
       fxCtx.globalAlpha = p.alpha;
       fxCtx.fillStyle = p.color;
       const s = Math.max(2, Math.round(p.size));
-      fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+      if (p.tag && p.tag.glyph) {
+        fxCtx.font = `${s}px "Press Start 2P", monospace`;
+        fxCtx.textAlign = "center";
+        fxCtx.textBaseline = "middle";
+        fxCtx.lineWidth = Math.max(2, Math.round(s * 0.16));
+        fxCtx.strokeStyle = p.tag.outline;
+        fxCtx.strokeText(p.tag.glyph, Math.round(p.x), Math.round(p.y));
+        fxCtx.fillText(p.tag.glyph, Math.round(p.x), Math.round(p.y));
+      } else {
+        fxCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+      }
     });
     fxCtx.globalAlpha = 1;
   }
