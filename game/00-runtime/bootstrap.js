@@ -141,9 +141,9 @@
       ensureContracts, contractProgress, grantDebtReliefPack,
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
-      normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, endDay,
+      normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
-      CRACK_ENERGY, ROLL_COST, PACK_MASTERY_UPGRADES, ACHIEVEMENT_DEFS,
+      CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization
       t, setLanguage, currentLocale, preferredLocale, LOCALES, STRINGS, TABS,

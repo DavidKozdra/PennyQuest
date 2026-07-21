@@ -11,18 +11,35 @@
   sounds.register("jackpot", { path: "synth:jackpot", volume: 0.26, meta: { seq: [[523, 0.15, "square", 0], [659, 0.15, "square", 80], [784, 0.15, "square", 160], [1047, 0.4, "square", 240]] } });
 
   let audioCtx = null;
+  const audioWarning = (label, error) => {
+    if (typeof console !== "undefined" && typeof console.warn === "function") {
+      console.warn(`[Penny Quest audio] ${label}`, error);
+    }
+  };
   function ensureAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) return null;
+    if (!audioCtx) audioCtx = new AudioContextCtor();
     return audioCtx;
+  }
+  function resumeAudio() {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== "suspended") return Promise.resolve(ctx);
+      const resumed = ctx.resume();
+      return resumed && typeof resumed.then === "function" ? resumed.then(() => ctx) : Promise.resolve(ctx);
+    } catch (error) {
+      audioWarning("Unable to start sound effects.", error);
+      return Promise.reject(error);
+    }
   }
   function play(id) {
     if (G.settings.muteSfx) return;
     if ((G.settings.volume ?? 1) <= 0) return;
     const def = sounds.get(id);
     if (!def) return;
-    try {
-      const ctx = ensureAudio();
+    resumeAudio().then((ctx) => {
+      if (!ctx) return;
       for (const [freq, dur, wave, delayMs] of def.meta.seq) {
         setTimeout(() => {
           try {
@@ -32,10 +49,10 @@
             gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(); osc.stop(ctx.currentTime + dur);
-          } catch (_e) {}
+          } catch (error) { audioWarning(`Unable to play “${id}”.`, error); }
         }, delayMs);
       }
-    } catch (_e) {}
+    }).catch(() => {});
   }
 
   // -------------------------------------------------------------------------
@@ -48,6 +65,22 @@
   // jsdom (the Jest DOM) ships a stub HTMLMediaElement whose play() always
   // logs "not implemented" and rejects, so skip real playback under it.
   const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "");
+  function requestMusicPlayback() {
+    if (!cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 1) <= 0) return Promise.resolve();
+    try {
+      const started = cutsceneMusic.play();
+      if (started && typeof started.catch === "function") {
+        return started.catch((error) => {
+          audioWarning("Music playback was blocked; waiting for player input.", error);
+          throw error;
+        });
+      }
+      return Promise.resolve();
+    } catch (error) {
+      audioWarning("Unable to start music.", error);
+      return Promise.reject(error);
+    }
+  }
   // Music has its own volume/mute pair, independent of SFX (muteSfx/volume),
   // so muting one doesn't silence the other. See applyMusicVolume() for how a
   // track already playing picks up a slider change without restarting.
@@ -58,11 +91,10 @@
       cutsceneMusic = new Audio(src);
       cutsceneMusic.loop = loop;
       cutsceneMusicBaseVolume = volume;
-      applyMusicVolume();
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
       if (G.settings.muteMusic) return;
-      const p = cutsceneMusic.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (_e) {}
+      requestMusicPlayback().catch(() => {});
+    } catch (error) { audioWarning("Unable to load music.", error); }
   }
   function stopCutsceneMusic() {
     if (!cutsceneMusic) return;
@@ -76,8 +108,28 @@
     try {
       cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
       if (G.settings.muteMusic) cutsceneMusic.pause();
-      else if (cutsceneMusic.paused) { const p = cutsceneMusic.play(); if (p && typeof p.catch === "function") p.catch(() => {}); }
-    } catch (_e) {}
+      else if (cutsceneMusic.paused) requestMusicPlayback().catch(() => {});
+    } catch (error) { audioWarning("Unable to update music playback.", error); }
+  }
+
+  // Browsers require media and Web Audio to begin inside a player gesture.
+  // The menu's initial music request happens during boot, so retry it here and
+  // resume the synth context before the gesture is released.
+  function unlockAudio() {
+    const contextReady = resumeAudio();
+    const musicReady = requestMusicPlayback();
+    Promise.allSettled([contextReady, musicReady]).then(() => {
+      const sfxReady = !audioCtx || audioCtx.state !== "suspended";
+      const musicReadyNow = !cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 1) <= 0 || !cutsceneMusic.paused;
+      if (sfxReady && musicReadyNow) {
+        document.removeEventListener("pointerdown", unlockAudio, true);
+        document.removeEventListener("keydown", unlockAudio, true);
+      }
+    });
+  }
+  if (!isJsdom) {
+    document.addEventListener("pointerdown", unlockAudio, true);
+    document.addEventListener("keydown", unlockAudio, true);
   }
 
   // -------------------------------------------------------------------------
@@ -123,4 +175,3 @@
     return { track, recent };
   })();
   function track(name, props) { analytics.track(name, props); }
-

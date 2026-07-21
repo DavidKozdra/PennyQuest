@@ -16,6 +16,9 @@
       <div style="font-family:'Press Start 2P';font-size:0.875rem;margin:0.625rem 0;color:#ff4444;">GAME OVER</div>
       <div style="font-family:'VT323';font-size:1.35rem;line-height:1.3;max-width:25rem;margin:0 auto;">
         Two debt weeks in a row. Raymond closes the ledger and takes the table.<br>
+            
+        This is a Learning Lesson
+
         Final debt: <b style="color:#ff6b6b;">${fmt$(G.debt)}</b>
       </div>
       <div style="margin-top:0.875rem;">
