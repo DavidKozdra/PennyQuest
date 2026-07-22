@@ -27,6 +27,11 @@ function crackAndReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
+  test("the main-menu music pool excludes the gameplay-only RedChip song", () => {
+    expect(core.ambientTracksForState("menu")).not.toContain(core.REDCHIP_GAMEPLAY_TRACK);
+    expect(core.ambientTracksForState("counter")).toContain(core.REDCHIP_GAMEPLAY_TRACK);
+  });
+
   test("progression cutscenes replace the tutorial instead of stacking behind it", () => {
     core.gsm.setState("counter");
     expect(document.querySelector("#tut-next")).not.toBeNull();

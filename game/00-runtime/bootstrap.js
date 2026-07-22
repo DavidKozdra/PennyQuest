@@ -30,9 +30,12 @@
     }
     playNextAmbientTrack();
   }
-  function playNextAmbientTrack() {
-    if (gsm.is("intro")) return;
-    const eligibleTracks = gsm.is("menu") ? MENU_MUSIC_TRACKS : AMBIENT_MUSIC_TRACKS;
+  function ambientTracksForState(state) {
+    return state === "menu" ? MENU_MUSIC_TRACKS : AMBIENT_MUSIC_TRACKS;
+  }
+  function playNextAmbientTrack(destinationState = gsm.getState()) {
+    if (destinationState === "intro") return;
+    const eligibleTracks = ambientTracksForState(destinationState);
     const choices = eligibleTracks.filter((track) => track !== lastAmbientTrack);
     const track = choices[Math.floor(Math.random() * choices.length)] || eligibleTracks[0];
     lastAmbientTrack = track;
@@ -60,10 +63,10 @@
       clearAmbientSilence();
       stopCutsceneMusic();
       activeAmbientTrack = null;
-      playNextAmbientTrack();
+      playNextAmbientTrack(to);
     } else if (from === "intro" || from == null) {
       clearAmbientSilence();
-      playNextAmbientTrack();
+      playNextAmbientTrack(to);
     }
   });
 
@@ -193,6 +196,7 @@
       packEconomyReport, simulateHeadlessBalance,
       // localization
       t, setLanguage, currentLocale, preferredLocale, LOCALES, STRINGS, TABS,
+      ambientTracksForState, REDCHIP_GAMEPLAY_TRACK,
     };
   }
   // ==== TEST HOOK END =======================================================
