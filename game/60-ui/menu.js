@@ -105,38 +105,38 @@
   function showCreditsModal() {
     play("pop");
     const wrap = document.createElement("div");
-    wrap.className = "modal-wrap";
+    wrap.className = "modal-wrap credits-modal";
     wrap.innerHTML = `
-      <div class="paper-bg pixel-border menu-modal-card">
+      <div class="paper-bg pixel-border menu-modal-card credits-modal-card" role="dialog" aria-modal="true" aria-labelledby="credits-title">
         <div class="menu-modal-head">
           <div>
             <div class="menu-modal-kicker">CREDITS</div>
-            <h2>RAYMOND'S PENNY QUEST</h2>
+            <h2 id="credits-title">RAYMOND'S PENNY QUEST</h2>
           </div>
           <button id="credits-close" type="button" aria-label="Close credits">×</button>
         </div>
-        <div class="menu-modal-body">
-          <p> This game is based on a true story</p>
+        <div class="menu-modal-body credits-modal-body">
+          <p class="credits-lede"> This game is based on a true story</p>
           
-      <p> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
+      <p class="credits-quote"> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
 </p>
 
-          <p> 
+          <p class="credits-statement">
                       Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
 
           Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
 
           Please be advised just by playing this game you edge everything closer to my death second by second as I age
  </p>
-   <p> 
+   <p class="credits-statement">
           For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
 
           Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
 
           </p>
 
-          <p>Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
-          <p>Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
+          <p class="credits-byline">Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
+          <p class="credits-coda">Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
          
         </div>
       </div>`;
