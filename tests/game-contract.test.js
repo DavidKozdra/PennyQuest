@@ -16,6 +16,20 @@ describe("game contract", () => {
     expect(result.stderr).toBe("");
   });
 
+  test("gameplay ambient rotation includes RedChip Is A Bad Company", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const audio = readFileSync(join(root, "assets", "audio", "RedChip_Is_A_BAD_COMPANY.mp3"));
+
+    expect(source).toContain('const REDCHIP_GAMEPLAY_TRACK = "assets/audio/RedChip_Is_A_BAD_COMPANY.mp3"');
+    expect(source).toContain("const AMBIENT_MUSIC_TRACKS = [...MENU_MUSIC_TRACKS, REDCHIP_GAMEPLAY_TRACK]");
+    expect(source).toContain('const eligibleTracks = gsm.is("menu") ? MENU_MUSIC_TRACKS : AMBIENT_MUSIC_TRACKS');
+    expect(source).toContain('to === "menu" && activeAmbientTrack === REDCHIP_GAMEPLAY_TRACK');
+    expect(source).toContain("const AMBIENT_SILENCE_CHANCE = 0.25");
+    expect(source).toContain("const AMBIENT_SILENCE_MS = 50_000");
+    expect(source).toContain("playCutsceneMusic(track, { loop: false, onEnded: scheduleNextAmbientTrack })");
+    expect(audio.length).toBeGreaterThan(0);
+  });
+
   test("Raymond intro is reachable on first launch and every full restart", () => {
     const source = readFileSync(gamePath, "utf8");
     const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));

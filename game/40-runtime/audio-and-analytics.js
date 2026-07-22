@@ -84,12 +84,18 @@
   // Music has its own volume/mute pair, independent of SFX (muteSfx/volume),
   // so muting one doesn't silence the other. See applyMusicVolume() for how a
   // track already playing picks up a slider change without restarting.
-  function playCutsceneMusic(src, { loop = true, volume = 0.5 } = {}) {
+  function playCutsceneMusic(src, { loop = true, volume = 0.5, onEnded = null } = {}) {
     if (isJsdom) return;
     try {
       if (cutsceneMusic) { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; }
       cutsceneMusic = new Audio(src);
       cutsceneMusic.loop = loop;
+      if (typeof onEnded === "function") {
+        const activeTrack = cutsceneMusic;
+        activeTrack.addEventListener("ended", () => {
+          if (cutsceneMusic === activeTrack) onEnded();
+        }, { once: true });
+      }
       cutsceneMusicBaseVolume = volume;
       cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
       if (G.settings.muteMusic) return;

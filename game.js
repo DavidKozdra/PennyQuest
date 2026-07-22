@@ -5746,12 +5746,18 @@
   // Music has its own volume/mute pair, independent of SFX (muteSfx/volume),
   // so muting one doesn't silence the other. See applyMusicVolume() for how a
   // track already playing picks up a slider change without restarting.
-  function playCutsceneMusic(src, { loop = true, volume = 0.5 } = {}) {
+  function playCutsceneMusic(src, { loop = true, volume = 0.5, onEnded = null } = {}) {
     if (isJsdom) return;
     try {
       if (cutsceneMusic) { cutsceneMusic.pause(); cutsceneMusic.currentTime = 0; }
       cutsceneMusic = new Audio(src);
       cutsceneMusic.loop = loop;
+      if (typeof onEnded === "function") {
+        const activeTrack = cutsceneMusic;
+        activeTrack.addEventListener("ended", () => {
+          if (cutsceneMusic === activeTrack) onEnded();
+        }, { once: true });
+      }
       cutsceneMusicBaseVolume = volume;
       cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
       if (G.settings.muteMusic) return;
@@ -12648,21 +12654,67 @@
   // -------------------------------------------------------------------------
   initBootSplash();
   const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
+  const REDCHIP_GAMEPLAY_TRACK = "assets/audio/RedChip_Is_A_BAD_COMPANY.mp3";
+  const MENU_MUSIC_TRACKS = [
+    "assets/audio/PennyRainMainTheme.mp3",
+    "assets/audio/laughing_rain.mp3",
+  ];
+  const AMBIENT_MUSIC_TRACKS = [...MENU_MUSIC_TRACKS, REDCHIP_GAMEPLAY_TRACK];
+  const AMBIENT_SILENCE_CHANCE = 0.25;
+  const AMBIENT_SILENCE_MS = 50_000;
+  let lastAmbientTrack = null;
+  let activeAmbientTrack = null;
+  let ambientSilenceTimer = null;
+  function clearAmbientSilence() {
+    if (ambientSilenceTimer) clearTimeout(ambientSilenceTimer);
+    ambientSilenceTimer = null;
+  }
+  function scheduleNextAmbientTrack() {
+    activeAmbientTrack = null;
+    if (gsm.is("intro")) return;
+    if (Math.random() < AMBIENT_SILENCE_CHANCE) {
+      ambientSilenceTimer = setTimeout(() => {
+        ambientSilenceTimer = null;
+        playNextAmbientTrack();
+      }, AMBIENT_SILENCE_MS);
+      return;
+    }
+    playNextAmbientTrack();
+  }
+  function playNextAmbientTrack() {
+    if (gsm.is("intro")) return;
+    const eligibleTracks = gsm.is("menu") ? MENU_MUSIC_TRACKS : AMBIENT_MUSIC_TRACKS;
+    const choices = eligibleTracks.filter((track) => track !== lastAmbientTrack);
+    const track = choices[Math.floor(Math.random() * choices.length)] || eligibleTracks[0];
+    lastAmbientTrack = track;
+    activeAmbientTrack = track;
+    playCutsceneMusic(track, { loop: false, onEnded: scheduleNextAmbientTrack });
+  }
   for (const st of STATES) gsm.addState(st);
   // Ambient music plays continuously across menu and gameplay screens rather
   // than restarting on every tab change; "intro" is the only state that owns
   // its own track (Raymond's Theme, started/stopped by intro.js), so ambient
-  // music yields to it and picks a fresh random track when the player returns.
+  // music yields to it. Gameplay tracks rotate when each song ends and never
+  // select the same track twice in a row. RedChip is gameplay-only; the main
+  // menu keeps the two original tracks. Between tracks there is a one-in-four
+  // chance of a 50-second quiet break.
   gsm.onChange((from, to) => {
     document.body.dataset.state = to;
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
     renderTabs();
     if (to === "intro") {
+      clearAmbientSilence();
       stopCutsceneMusic();
+      activeAmbientTrack = null;
+    } else if (to === "menu" && activeAmbientTrack === REDCHIP_GAMEPLAY_TRACK) {
+      clearAmbientSilence();
+      stopCutsceneMusic();
+      activeAmbientTrack = null;
+      playNextAmbientTrack();
     } else if (from === "intro" || from == null) {
-      const track = Math.random() < 0.5 ? "PennyRainMainTheme" : "laughing_rain";
-      playCutsceneMusic(`assets/audio/${track}.mp3`);
+      clearAmbientSilence();
+      playNextAmbientTrack();
     }
   });
 
