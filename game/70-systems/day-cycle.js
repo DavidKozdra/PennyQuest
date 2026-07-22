@@ -246,8 +246,45 @@
 
   let pendingWeekCarryover = null;
   let pendingWeekFullEnergy = null;
-  function endDay() {
+  function clearEndDayConfirmation(button) {
+    if (!button) return;
+    if (button._endDayConfirmTimer) clearTimeout(button._endDayConfirmTimer);
+    button._endDayConfirmTimer = null;
+    if (button.dataset.endDayOriginalHtml) button.innerHTML = button.dataset.endDayOriginalHtml;
+    if (button.dataset.endDayOriginalLabel) button.setAttribute("aria-label", button.dataset.endDayOriginalLabel);
+    else button.removeAttribute("aria-label");
+    button.classList.remove("end-day-confirming");
+    button.removeAttribute("aria-live");
+    delete button.dataset.endDayConfirm;
+    delete button.dataset.endDayOriginalHtml;
+    delete button.dataset.endDayOriginalLabel;
+  }
+
+  function confirmFullEnergyEndDay(button) {
+    if (!button) return true;
+    if (button.dataset.endDayConfirm === "armed") {
+      clearEndDayConfirmation(button);
+      return true;
+    }
+    button.dataset.endDayConfirm = "armed";
+    button.dataset.endDayOriginalHtml = button.innerHTML;
+    button.dataset.endDayOriginalLabel = button.getAttribute("aria-label") || "";
+    button.classList.add("end-day-confirming");
+    button.setAttribute("aria-live", "polite");
+    button.setAttribute("aria-label", "Full energy. Click again to confirm ending the day.");
+    button.innerHTML = `FULL ENERGY — CLICK AGAIN TO CONFIRM ${icon("moon")}`;
+    paintIcons(button);
+    play("thud");
+    button._endDayConfirmTimer = setTimeout(() => clearEndDayConfirmation(button), 4500);
+    return false;
+  }
+
+  function endDay(event) {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    const trigger = event && event.currentTarget && event.currentTarget.tagName === "BUTTON"
+      ? event.currentTarget
+      : null;
+    if (G.energy >= currentEnergyMax() && !confirmFullEnergyEndDay(trigger)) return;
     const carryover = energyCharmCarryover();
     const endedWithFullEnergy = G.energy >= currentEnergyMax();
     const dayStartHype = Math.max(0.75, Number(G.marketDayStartHype) || G.hype);

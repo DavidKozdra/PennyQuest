@@ -82,6 +82,24 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.gsm.getState()).toBe("counter");
   });
 
+  test("ending at full energy requires a second click on the same button", () => {
+    core.G.settings.tutorialSeen = true;
+    core.G.energy = core.ENERGY_MAX;
+    core.gsm.setState("counter");
+    const endDayButton = document.querySelector("#btn-end-day");
+
+    endDayButton.click();
+
+    expect(core.G.day).toBe(1);
+    expect(endDayButton.textContent).toContain("FULL ENERGY — CLICK AGAIN TO CONFIRM");
+    expect(endDayButton.classList.contains("end-day-confirming")).toBe(true);
+
+    endDayButton.click();
+
+    expect(core.G.day).toBe(2);
+    expect(endDayButton.classList.contains("end-day-confirming")).toBe(false);
+  });
+
   test("resting refills energy and day-start automation leaves a playable reserve", () => {
     // Regression: PRE OPEN used to consume all of a rest's refill before the
     // counter rendered, making it look as though REST had not restored energy.

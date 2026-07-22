@@ -1235,6 +1235,15 @@ body[data-state="menu"] .tabrow {
 .menu-modal-body p {
   margin: 0.55rem 0;
 }
+.end-day-confirming {
+  color: #fff8dc !important;
+  border-color: #2a0d05 !important;
+  background: #b83220 !important;
+  box-shadow:
+    0.25rem 0.25rem 0 #000,
+    inset 0 0 0 0.125rem #ffb45f !important;
+  line-height: 1.45;
+}
 .credits-modal-card {
   width: min(42rem, calc(100vw - 2rem));
   padding: 0;
