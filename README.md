@@ -13,9 +13,8 @@ No image assets for gameplay — coins, icons, and effects are all drawn or spri
 
 ## Running the game
 
-The game is a static site, but it loads engine modules and `data/game-content.json` over
-`fetch`, so it must be **served over HTTP** — opening `index.html` from `file://` will show
-Raymond's "can't find his engine" error.
+The game is a static site, but it loads engine modules over HTTP, so opening `index.html`
+from `file://` will show Raymond's "can't find his engine" error.
 
 ```sh
 python3 -m http.server 8000
@@ -24,6 +23,11 @@ python3 -m http.server 8000
 
 Any static file server works. Progress is saved to `localStorage`, so the same origin and
 port will restore your run.
+
+The production build is an offline-first PWA. Its service worker installs only after the
+complete gameplay bundle—including local fonts, engine modules, the sorting puzzle, icons,
+and music—is cached successfully. Run `npm run build` to stage that bundle in `dist/`; the
+build derives a new cache version from the shipped files so updates remain atomic.
 
 ## How it plays
 

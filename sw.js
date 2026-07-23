@@ -1,56 +1,65 @@
 /*
- * Raymond's Penny Quest — service worker.
+ * Raymond's Penny Quest — offline-first service worker.
  *
- * Strategy:
- *  - Precache the core app shell at install so the game boots offline.
- *  - Navigations: network-first, fall back to the cached shell (offline / flaky net).
- *  - Same-origin code (JS/CSS): network-first, cache only as an offline fallback.
- *    These must match the HTML that references them, so a stale copy is a bug, not
- *    a speedup — serving cache-first here means players run the previous deploy.
- *  - Same-origin static assets (images, fonts, audio, JSON): stale-while-revalidate.
- *    Content, not code — a one-load-old image is fine, and this keeps boot fast.
- *  - Cross-origin (Google Fonts): cache-first, cached opaquely on first success.
- *
- * Bump CACHE_VERSION on any release so old caches are cleared on activate.
- * Note: /sw.js and /index.html must be served no-cache at the edge (see _headers),
- * or the browser can keep handing back this very file's old version for ~24h.
+ * Every file required by gameplay is downloaded before this worker installs.
+ * Once installed, same-origin reads are cache-first, so starting and playing
+ * the game never depend on network availability. A new production build gets
+ * a content-derived cache version (in tools/build-dist.js), keeping each
+ * release atomic: HTML, code, engine modules, fonts, images, and music always
+ * move to the new version together.
  */
-const CACHE_VERSION = "pq-v5";
-const SHELL_CACHE = `${CACHE_VERSION}-shell`;
+const CACHE_VERSION = "pq-dev-v6"; // @build-cache-version
+const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
-// Core files the game needs to boot. Engine modules and other assets are cached
-// lazily on first request (see stale-while-revalidate below), so this list only
-// needs the guaranteed-critical shell.
-const SHELL_ASSETS = [
+// build-dist.js validates and rewrites this manifest in the production bundle.
+// Keep the source copy complete as well so local HTTP testing works offline.
+const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./game.js",
   "./manifest.webmanifest",
+  "./favicon.ico",
+  "./favicon.png",
+  "./favicon.svg",
+  "./pattern.png",
+  "./puzzle/game.html",
   "./Koz_Engine_Lib/Core/koz-engine.global.js",
+  "./Koz_Engine_Lib/World/seededRng.js",
+  "./Koz_Engine_Lib/Core/gameStateManager.js",
+  "./Koz_Engine_Lib/Core/uiScreenController.js",
+  "./Koz_Engine_Lib/SaveLoad/storageDrivers.js",
+  "./Koz_Engine_Lib/SaveLoad/saveApi.js",
+  "./Koz_Engine_Lib/Economy/stagedAcquisition.js",
+  "./Koz_Engine_Lib/Card/cardSchema.js",
+  "./Koz_Engine_Lib/Card/collectionModel.js",
+  "./Koz_Engine_Lib/Items/itemFactory.js",
+  "./Koz_Engine_Lib/VisualFX/particleSystemCore.js",
+  "./Koz_Engine_Lib/UI/typewriterDialogue.js",
+  "./Koz_Engine_Lib/Audio/soundRegistry.js",
   "./assets/images/ui-icons.css",
   "./assets/images/ui-icons.png",
-  "./favicon.svg",
-  "./favicon.png",
+  "./assets/fonts/press-start-2p.ttf",
+  "./assets/fonts/vt323.ttf",
+  "./assets/audio/PennyRainMainTheme.mp3",
+  "./assets/audio/Raymonds_Theme.mp3",
+  "./assets/audio/RedChip_Is_A_BAD_COMPANY.mp3",
+  "./assets/audio/laughing_rain.mp3",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
-  "./assets/icons/maskable-512.png",
-  "./puzzle/game.html",
-  "./pattern.png",
-];
+  "./assets/icons/maskable-192.png",
+  "./assets/icons/maskable-512.png"
+]; // @build-precache-assets
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      // Add individually so one 404 doesn't abort the whole install.
-      await Promise.all(
-        SHELL_ASSETS.map((url) =>
-          cache.add(new Request(url, { cache: "reload" })).catch((err) => {
-            console.warn("[sw] shell precache miss:", url, err);
-          })
-        )
+      const cache = await caches.open(APP_CACHE);
+      // Intentionally all-or-nothing: an incomplete cache must never become the
+      // active offline build.
+      await cache.addAll(
+        PRECACHE_ASSETS.map((url) => new Request(url, { cache: "reload" }))
       );
       await self.skipWaiting();
     })()
@@ -63,7 +72,7 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key !== SHELL_CACHE && key !== RUNTIME_CACHE)
+          .filter((key) => key !== APP_CACHE && key !== RUNTIME_CACHE)
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
@@ -71,98 +80,83 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Allow the page to trigger an immediate update swap.
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
-const FONT_HOSTS = new Set(["fonts.googleapis.com", "fonts.gstatic.com"]);
+function parseRangeHeader(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header || "");
+  if (!match) return null;
 
-// Code must stay in lockstep with the HTML that loads it; assets need not.
-const isCodeAsset = (pathname) => /\.(?:js|mjs|css)$/i.test(pathname);
+  let start;
+  let end;
+  if (match[1] === "") {
+    const suffixLength = Number(match[2]);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) return null;
+    start = Math.max(0, size - suffixLength);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === "" ? size - 1 : Number(match[2]);
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || end < start) {
+    return null;
+  }
+  return { start, end: Math.min(end, size - 1) };
+}
+
+async function cachedResponse(request, response) {
+  const rangeHeader = request.headers.get("range");
+  if (!rangeHeader || response.status !== 200) return response;
+
+  const bytes = await response.arrayBuffer();
+  const range = parseRangeHeader(rangeHeader, bytes.byteLength);
+  if (!range) {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${bytes.byteLength}` },
+    });
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Content-Length", String(range.end - range.start + 1));
+  headers.set("Content-Range", `bytes ${range.start}-${range.end}/${bytes.byteLength}`);
+  return new Response(bytes.slice(range.start, range.end + 1), {
+    status: 206,
+    statusText: "Partial Content",
+    headers,
+  });
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Navigations: network-first so new deploys show up, cached shell offline.
-  if (request.mode === "navigate") {
-    event.respondWith(
-      (async () => {
-        try {
-          const fresh = await fetch(request);
-          const cache = await caches.open(SHELL_CACHE);
-          cache.put(request, fresh.clone());
-          return fresh;
-        } catch (err) {
-          const cached =
-            (await caches.match(request)) ||
-            (await caches.match("./index.html")) ||
-            (await caches.match("./"));
-          if (cached) return cached;
-          throw err;
-        }
-      })()
-    );
-    return;
-  }
-
-  // Google Fonts: cache-first (fonts are versioned/immutable).
-  if (FONT_HOSTS.has(url.hostname)) {
-    event.respondWith(
-      (async () => {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        try {
-          const resp = await fetch(request);
-          const cache = await caches.open(RUNTIME_CACHE);
-          cache.put(request, resp.clone());
-          return resp;
-        } catch (err) {
-          return cached || Response.error();
-        }
-      })()
-    );
-    return;
-  }
-
-  if (url.origin !== self.location.origin) return;
-
-  // Same-origin code: network-first. The cache is an offline fallback only, never
-  // the fast path — a stale game.js against a fresh index.html is a broken game.
-  if (isCodeAsset(url.pathname)) {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(RUNTIME_CACHE);
-        try {
-          const fresh = await fetch(request);
-          if (fresh && fresh.ok) cache.put(request, fresh.clone());
-          return fresh;
-        } catch (err) {
-          const cached = await cache.match(request);
-          if (cached) return cached;
-          throw err;
-        }
-      })()
-    );
-    return;
-  }
-
-  // Same-origin static assets: stale-while-revalidate.
   event.respondWith(
     (async () => {
-      const cache = await caches.open(RUNTIME_CACHE);
-      const cached = await cache.match(request);
-      const network = fetch(request)
-        .then((resp) => {
-          if (resp && resp.ok) cache.put(request, resp.clone());
-          return resp;
-        })
-        .catch(() => null);
-      return cached || (await network) || Response.error();
+      // Ignore query strings for static files and PWA start_url parameters.
+      const cached = await caches.match(request, { ignoreSearch: true });
+      if (cached) return cachedResponse(request, cached);
+
+      try {
+        const fresh = await fetch(request);
+        if (fresh && fresh.ok && fresh.status === 200) {
+          const cache = await caches.open(RUNTIME_CACHE);
+          await cache.put(request, fresh.clone());
+        }
+        return fresh;
+      } catch (error) {
+        if (request.mode === "navigate") {
+          const shell = await caches.match("./index.html");
+          if (shell) return shell;
+        }
+        throw error;
+      }
     })()
   );
 });

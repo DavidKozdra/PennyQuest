@@ -13,6 +13,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const esbuild = require("esbuild");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -71,6 +72,52 @@ function countFiles(dir) {
   return n;
 }
 
+function finalizeOfflineBuild() {
+  const swPath = path.join(DIST, "sw.js");
+  let swSource = fs.readFileSync(swPath, "utf8");
+  const manifestMatch = swSource.match(
+    /const PRECACHE_ASSETS = (\[[\s\S]*?\]); \/\/ @build-precache-assets/
+  );
+  if (!manifestMatch) {
+    throw new Error("build-dist: sw.js is missing its precache manifest marker");
+  }
+
+  const precacheAssets = JSON.parse(manifestMatch[1]);
+  const localAssets = precacheAssets
+    .filter((asset) => asset !== "./")
+    .map((asset) => asset.replace(/^\.\//, ""));
+  const missingOfflineAssets = localAssets.filter(
+    (asset) => !fs.existsSync(path.join(DIST, asset))
+  );
+  if (missingOfflineAssets.length) {
+    throw new Error(
+      `build-dist: offline manifest references missing files: ${missingOfflineAssets.join(", ")}`
+    );
+  }
+
+  // Any changed offline asset produces a changed sw.js, so browsers install a
+  // fresh, internally consistent cache without relying on a manual version bump.
+  const hash = crypto.createHash("sha256");
+  for (const asset of localAssets.sort()) {
+    hash.update(asset);
+    hash.update("\0");
+    hash.update(fs.readFileSync(path.join(DIST, asset)));
+    hash.update("\0");
+  }
+  const cacheVersion = `pq-${hash.digest("hex").slice(0, 12)}`;
+  const versionPattern =
+    /const CACHE_VERSION = "pq-dev-v6"; \/\/ @build-cache-version/;
+  if (!versionPattern.test(swSource)) {
+    throw new Error("build-dist: sw.js is missing its cache-version marker");
+  }
+  swSource = swSource.replace(
+    versionPattern,
+    `const CACHE_VERSION = "${cacheVersion}"; // @build-cache-version`
+  );
+  fs.writeFileSync(swPath, swSource);
+  return { cacheVersion, precacheCount: precacheAssets.length };
+}
+
 rmrf(DIST);
 fs.mkdirSync(DIST, { recursive: true });
 
@@ -100,5 +147,10 @@ for (const item of MINIFY) {
   savedBytes += before - fs.statSync(target).size;
 }
 
+const offlineBuild = finalizeOfflineBuild();
+
 console.log(`build-dist: staged ${countFiles(DIST)} files into dist/`);
 console.log(`build-dist: minified ${MINIFY.length} scripts, saved ${(savedBytes / 1024).toFixed(1)} KiB`);
+console.log(
+  `build-dist: ${offlineBuild.cacheVersion} precaches ${offlineBuild.precacheCount} offline assets`
+);
