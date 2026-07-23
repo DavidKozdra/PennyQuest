@@ -42,11 +42,14 @@
     return t(`gumball.title.${key}`);
   }
 
-  function gumballOutcomeVisual(outcome, compact = false) {
+  function gumballOutcomeVisual(result, compact = false) {
+    const outcome = typeof result === "string" ? result : result && result.outcome;
     if (outcome === "dollar") {
       return `<span class="mini-dollar gumball-dollar-visual ${compact ? "compact" : ""}" role="img" aria-label="Dollar">$1</span>`;
     }
-    const iconKey = outcome === "bundle" ? "pack" : outcome === "item" ? "penny" : "sleep";
+    const iconKey = outcome === "item" && result && result.itemKind === "charm" && CHARM_DEFS[result.itemType]
+      ? CHARM_DEFS[result.itemType].icon
+      : outcome === "bundle" ? "pack" : outcome === "item" ? "penny" : "sleep";
     return `<span class="gumball-icon-visual ${compact ? "compact" : ""}">${icon(iconKey, compact ? "" : "spr-lg")}</span>`;
   }
 
@@ -55,6 +58,11 @@
     if (outcome === "bundle") return t("gumball.hint.bundle", { n: GUMBALL_PACK_BUNDLE_SIZE });
     if (outcome === "item") return t("gumball.hint.item");
     return t("gumball.hint.nothing");
+  }
+  function gumballResultEffect(result) {
+    if (result && result.itemKind === "charm" && CHARM_DEFS[result.itemType]) return charmDesc(result.itemType);
+    if (result && result.itemKind === "dollar" && DOLLAR_DEFS[result.itemType]) return dollarDesc(result.itemType);
+    return gumballOutcomeHint(result && result.outcome);
   }
 
   function renderShop() {
@@ -194,11 +202,11 @@
           </div>
           <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
           ${gumballLastResult ? `<article class="gumball-result ${gumballLastResult.outcome}" aria-live="polite">
-            <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult.outcome)}</div>
-            <div><span>${escapeHtml(t("gumball.lastDrop"))} · ${escapeHtml(gumballOutcomeTitle(gumballLastResult.outcome))}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${escapeHtml(gumballOutcomeHint(gumballLastResult.outcome))}</small></div>
+            <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult)}</div>
+            <div><span>${escapeHtml(t("gumball.lastDrop"))} · ${escapeHtml(gumballOutcomeTitle(gumballLastResult.outcome))}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${escapeHtml(gumballResultEffect(gumballLastResult))}</small></div>
           </article>` : ""}
         </div>
-        <div class="gumball-ledger pixel-border"><span>${escapeHtml(t("gumball.recentDrops", { n: G.gumballRolls }))}</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${escapeHtml(gumballOutcomeTitle(entry.outcome))}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>${escapeHtml(t("gumball.noRolls"))}</p>`}</div>
+        <div class="gumball-ledger pixel-border"><span>${escapeHtml(t("gumball.recentDrops", { n: G.gumballRolls }))}</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry, true)}<div><b>${escapeHtml(gumballOutcomeTitle(entry.outcome))}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>${escapeHtml(t("gumball.noRolls"))}</p>`}</div>
       </section>`;
     const marketPanel = marketPanelHtml("shop");
     const panelByTab = {

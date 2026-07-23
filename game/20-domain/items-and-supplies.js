@@ -59,7 +59,10 @@
   }
   function supplyUpgradeUnlocked(key) {
     const def = SUPPLY_UPGRADE_DEFS[key];
-    return treeRequirementsMet(def, supplyUpgradeLevel);
+    // FREE COFFEE is the bridge from the Mastery Market branch into the
+    // cash-funded Supplies tree. It is intentionally outside SUPPLY_UPGRADE_DEFS,
+    // so keep this cross-tree prerequisite explicit instead of faking a node.
+    return packMasteryUpgradeHas("freeCoffee") && treeRequirementsMet(def, supplyUpgradeLevel);
   }
   function supplyUpgradeCost(key) {
     const def = SUPPLY_UPGRADE_DEFS[key];
@@ -71,6 +74,136 @@
   function resetDailySupplies() {
     G.supplyUses = { cups: 0, glizzies: 0, freeCoffees: 0 };
     G.noEnergyCapToday = false;
+  }
+
+  // ---- Printer parts ------------------------------------------------------
+  function normalizePrinterParts(value) {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    return value.map((part) => {
+      if (!part || !PRINTER_PART_DEFS[part.type]) return null;
+      const id = String(part.id || "");
+      if (!id || seen.has(id)) return null;
+      seen.add(id);
+      return { id, type: part.type, acquiredWeek: Math.max(1, Math.floor(Number(part.acquiredWeek) || 1)), acquiredDay: Math.max(1, Math.floor(Number(part.acquiredDay) || 1)) };
+    }).filter(Boolean);
+  }
+  function nextPrinterPartIdFrom(parts) {
+    return (Array.isArray(parts) ? parts : []).reduce((next, part) => {
+      const match = /(?:^|-)\s*(\d+)$/.exec(String(part && part.id || ""));
+      return Math.max(next, match ? Number(match[1]) + 1 : 1);
+    }, 1);
+  }
+  function normalizePrinterRig(value, parts = G.printerParts) {
+    const ids = new Set((Array.isArray(parts) ? parts : []).map((part) => part.id));
+    const source = Array.isArray(value) ? value : [];
+    const used = new Set();
+    return Array.from({ length: PRINTER_RIG_SIZE }, (_, index) => {
+      if (index === PRINTER_RIG_CORE_SLOT) return null;
+      const id = String(source[index] || "");
+      if (!id || !ids.has(id) || used.has(id)) return null;
+      used.add(id);
+      return id;
+    });
+  }
+  function printerRigUnlocked() { return Math.max(0, Number(G.printers) || 0) > 0; }
+  function printerRigNeighbors(index) {
+    const row = Math.floor(index / 3); const col = index % 3;
+    return [[row - 1, col], [row + 1, col], [row, col - 1], [row, col + 1]]
+      .filter(([r, c]) => r >= 0 && r < 3 && c >= 0 && c < 3).map(([r, c]) => r * 3 + c);
+  }
+  function connectedPrinterRigSlots() {
+    const rig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const connected = new Set([PRINTER_RIG_CORE_SLOT]); const queue = [PRINTER_RIG_CORE_SLOT];
+    while (queue.length) {
+      const index = queue.shift();
+      for (const next of printerRigNeighbors(index)) {
+        if (connected.has(next) || !rig[next]) continue;
+        connected.add(next); queue.push(next);
+      }
+    }
+    connected.delete(PRINTER_RIG_CORE_SLOT);
+    return connected;
+  }
+  function printerRigStats() {
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const byId = Object.fromEntries(G.printerParts.map((part) => [part.id, part]));
+    const connected = connectedPrinterRigSlots();
+    const active = [...connected].map((slot) => ({ slot, part: byId[G.printerRig[slot]], def: PRINTER_PART_DEFS[byId[G.printerRig[slot]] && byId[G.printerRig[slot]].type] })).filter((entry) => entry.part && entry.def);
+    let output = 0; let heat = 0; let flatPennies = 0; let qualityLenses = 0;
+    const functionalSlots = new Set();
+    for (const { def, slot } of active) {
+      if (def.requiresAdjacent && !printerRigNeighbors(slot).some((near) => {
+        const neighbor = byId[G.printerRig[near]];
+        return connected.has(near) && neighbor && neighbor.type === def.requiresAdjacent;
+      })) continue;
+      functionalSlots.add(slot);
+      output += Number(def.output) || 0; heat += Number(def.heat) || 0; flatPennies += Math.max(0, Number(def.flatPennies) || 0);
+      if (def.payoutChance && def.payoutMult) qualityLenses += 1;
+    }
+    heat = Math.max(0, heat);
+    return { output, heat, flatPennies, qualityLenses, activeSlots: connected, functionalSlots, activeCount: functionalSlots.size, offline: heat >= 8, throttled: heat >= 5 && heat < 8 };
+  }
+  function previewPrinterRigPennies(basePennies = printerPenniesPerDay()) {
+    const stats = printerRigStats();
+    if (stats.offline) return { pennies: 0, raw: 0, ...stats };
+    const raw = Math.max(0, Number(basePennies) || 0) * (1 + stats.output) * (stats.throttled ? 0.9 : 1) + stats.flatPennies;
+    return { pennies: Math.floor(raw), raw, ...stats };
+  }
+  function resolvePrinterRigPennies(basePennies = printerPenniesPerDay(), random = () => marketRng.random()) {
+    const preview = previewPrinterRigPennies(basePennies);
+    if (preview.offline) return { pennies: 0, bonus: 0, ...preview };
+    let raw = preview.raw; let qualityBoosted = false;
+    for (let index = 0; index < preview.qualityLenses; index += 1) {
+      if (random() < PRINTER_PART_DEFS.qualityLens.payoutChance) { raw *= PRINTER_PART_DEFS.qualityLens.payoutMult; qualityBoosted = true; }
+    }
+    const carried = Math.max(0, Number(G.printerPennyRemainder) || 0);
+    const pennies = Math.max(0, Math.floor(raw + carried));
+    G.printerPennyRemainder = Math.max(0, raw + carried - pennies);
+    return { ...preview, pennies, bonus: Math.max(0, pennies - Math.floor(basePennies)), raw, qualityBoosted };
+  }
+  function createPrinterPart(type) {
+    const key = PRINTER_PART_DEFS[type] ? type : "intake";
+    const id = `part-${Math.max(1, Math.floor(Number(G.nextPrinterPartId) || 1))}`;
+    G.nextPrinterPartId = Math.max(1, Math.floor(Number(G.nextPrinterPartId) || 1)) + 1;
+    return { id, type: key, acquiredWeek: G.week, acquiredDay: G.day };
+  }
+  function grantPrinterPart(type) { G.printerParts = normalizePrinterParts(G.printerParts); const part = createPrinterPart(type); G.printerParts.push(part); return part; }
+  function rollPrinterPart(random = () => itemRng.random()) {
+    const rarity = random() < 0.25 ? "RARE" : "COMMON";
+    const pool = Object.entries(PRINTER_PART_DEFS).filter(([, def]) => def.rarity === rarity);
+    const [type] = pool[Math.floor(random() * pool.length)] || Object.entries(PRINTER_PART_DEFS)[0];
+    return grantPrinterPart(type);
+  }
+  function printerPartFindChance() { return Math.min(0.5, PRINTER_PART_FIND_CHANCE + BLUEPRINT_CHARM_PART_CHANCE * charmLogBonus("blueprintCharm")); }
+  function tryFindPrinterPart({ manual = false, paid = false, random = () => itemRng.random() } = {}) {
+    if (!manual || !paid || !printerRigUnlocked() || random() >= printerPartFindChance()) return null;
+    return rollPrinterPart(random);
+  }
+  function placePrinterPart(id, slot) {
+    if (!printerRigUnlocked()) return false;
+    G.printerParts = normalizePrinterParts(G.printerParts); G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const partId = String(id || ""); const index = Math.floor(Number(slot));
+    if (index < 0 || index >= PRINTER_RIG_SIZE || index === PRINTER_RIG_CORE_SLOT || !G.printerParts.some((part) => part.id === partId)) return false;
+    G.printerRig = G.printerRig.map((current) => current === partId ? null : current); G.printerRig[index] = partId; scheduleSave(); return true;
+  }
+  function removePrinterPartFromRig(slot) {
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const index = Math.floor(Number(slot)); if (index < 0 || index >= PRINTER_RIG_SIZE || !G.printerRig[index]) return false;
+    G.printerRig[index] = null; scheduleSave(); return true;
+  }
+  function scrapPrinterPart(id) {
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    const partId = String(id || ""); const at = G.printerParts.findIndex((part) => part.id === partId); if (at < 0) return null;
+    const part = G.printerParts[at]; const def = PRINTER_PART_DEFS[part.type];
+    G.printerParts.splice(at, 1); G.printerRig = normalizePrinterRig(G.printerRig.map((current) => current === partId ? null : current), G.printerParts);
+    G.printerScrap = Math.max(0, Math.floor(Number(G.printerScrap) || 0)) + (def.scrap || 1); scheduleSave(); return part;
+  }
+  function craftCommonPrinterPart(random = () => itemRng.random()) {
+    const cost = 10; if (Math.max(0, Number(G.printerScrap) || 0) < cost) return null;
+    G.printerScrap -= cost; const pool = Object.entries(PRINTER_PART_DEFS).filter(([, def]) => def.rarity === "COMMON");
+    const [type] = pool[Math.floor(random() * pool.length)] || pool[0]; const part = grantPrinterPart(type); scheduleSave(); return part;
   }
 
   function nextDollarType() {
@@ -171,11 +304,14 @@
     G.gumballRolls = Math.max(0, Math.floor(Number(G.gumballRolls) || 0)) + 1;
     const outcome = gumballOutcomeForRoll(forcedRoll == null ? itemRng.random() : forcedRoll);
     let label = "Nothing. The machine keeps the MP.";
+    let itemKind = "";
+    let itemType = "";
     if (outcome === "item") {
       const keys = Object.keys(CHARM_DEFS);
       const key = keys[Math.floor(itemRng.random() * keys.length)] || keys[0];
       const count = grantCharm(key);
       label = `${CHARM_DEFS[key].name}${count > 1 ? ` ×${count}` : ""}`;
+      itemKind = "charm"; itemType = key;
     } else if (outcome === "bundle") {
       const packs = grantGumballPackBundle();
       const counts = packs.reduce((out, key) => Object.assign(out, { [key]: (out[key] || 0) + 1 }), {});
@@ -183,8 +319,9 @@
     } else if (outcome === "dollar") {
       const dollar = grantDollar();
       label = `${DOLLAR_DEFS[dollar.type].name}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
+      itemKind = "dollar"; itemType = dollar.type;
     }
-    const result = { outcome, label, week: G.week, day: G.day };
+    const result = { outcome, label, itemKind, itemType, week: G.week, day: G.day };
     G.gumballLastResult = result;
     G.gumballHistory = normalizeGumballHistory([result, ...normalizeGumballHistory(G.gumballHistory)]);
     play(outcome === "nothing" ? "thud" : outcome === "dollar" ? "jackpot" : "win");

@@ -83,6 +83,20 @@ describe("free coffee daily cap", () => {
   });
 });
 
+describe("Free Coffee supplies gateway", () => {
+  test("Free Coffee is required before the Supplies tree opens", () => {
+    expect(core.supplyUpgradeUnlocked("koontzCups")).toBe(false);
+    core.G.packMasteryUpgrades.freeCoffee = 1;
+    core.G.cash = 500000;
+    expect(core.supplyUpgradeUnlocked("koontzCups")).toBe(true);
+
+    core.gsm.setState("run");
+    document.querySelector('[data-tree-category="supplies"]').click();
+    expect(document.querySelector(".unlock-tree-root").textContent).toContain("FREE COFFEE");
+    expect(document.querySelector('[data-supply-upgrade="koontzCups"]').disabled).toBe(false);
+  });
+});
+
 describe("ELECTRIC RUBBER BANDS", () => {
   test("shaves 15% of pack energy per stack, floored at 1 and never zero", () => {
     const base = core.PACKS.standard.energy;

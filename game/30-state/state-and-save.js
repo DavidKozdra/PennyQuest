@@ -50,6 +50,8 @@
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
     redPennies: 0, printers: 0, printerTune: 0,
+    printerParts: [], printerRig: Array.from({ length: PRINTER_RIG_SIZE }, () => null), printerScrap: 0,
+    nextPrinterPartId: 1, printerPennyRemainder: 0,
     factories: 0, factoryLevel: 0, mines: 0, mineLevel: 0,
     pressReleasesThisWeek: 0, trumpsThisWeek: 0, irFirmsThisWeek: 0,
     beddingLevel: 0,
@@ -157,6 +159,8 @@
           lifetimeEarned: G.lifetimeEarned,
           week: G.week, day: G.day, energy: G.energy,
           redPennies: G.redPennies, printers: G.printers, printerTune: G.printerTune,
+          printerParts: G.printerParts, printerRig: G.printerRig, printerScrap: G.printerScrap,
+          nextPrinterPartId: G.nextPrinterPartId, printerPennyRemainder: G.printerPennyRemainder,
           factories: G.factories, factoryLevel: G.factoryLevel, mines: G.mines, mineLevel: G.mineLevel,
           beddingLevel: G.beddingLevel, weekStats: G.weekStats,
           redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
@@ -218,6 +222,8 @@
       return {
         outcome,
         label: String(entry.label || "Nothing"),
+        itemKind: entry.itemKind === "charm" || entry.itemKind === "dollar" ? entry.itemKind : "",
+        itemType: typeof entry.itemType === "string" ? entry.itemType : "",
         week: Math.max(1, Math.floor(Number(entry.week) || 1)),
         day: Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(entry.day) || 1))),
       };
@@ -403,6 +409,11 @@
       // output. Carrying it over as the count keeps their pennies/day identical.
       G.printers = Math.max(0, Math.floor(Number(data.printers) || 0));
       G.printerTune = Math.max(0, Math.floor(Number(data.printerTune) || 0));
+      G.printerParts = normalizePrinterParts(data.printerParts);
+      G.printerRig = normalizePrinterRig(data.printerRig, G.printerParts);
+      G.printerScrap = Math.max(0, Math.floor(Number(data.printerScrap) || 0));
+      G.nextPrinterPartId = Math.max(nextPrinterPartIdFrom(G.printerParts), Math.floor(Number(data.nextPrinterPartId) || 1));
+      G.printerPennyRemainder = Math.max(0, Number(data.printerPennyRemainder) || 0) % 1;
       G.factories = Math.max(0, Math.floor(Number(data.factories) || 0));
       G.factoryLevel = Math.max(0, Math.floor(Number(data.factoryLevel) || 0));
       G.mines = Math.max(0, Math.floor(Number(data.mines) || 0));

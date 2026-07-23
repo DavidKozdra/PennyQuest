@@ -102,6 +102,8 @@
   G.charms = normalizeCharms(G.charms);
   G.dollars = normalizeDollars(G.dollars);
   G.wallet = normalizeWallet(G.wallet, G.dollars);
+  G.printerParts = normalizePrinterParts(G.printerParts);
+  G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
   G.dollarTree = normalizeDollarTree(G.dollarTree);
   G.copperBucket = normalizeCopperBucket(G.copperBucket, Date.now());
   G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
@@ -159,7 +161,7 @@
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
-      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, WALLET_SIZE,
+      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, WALLET_SIZE,
       GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
@@ -175,6 +177,7 @@
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
+      normalizePrinterParts, normalizePrinterRig, printerRigUnlocked, printerRigStats, previewPrinterRigPennies, resolvePrinterRigPennies,
       normalizeCopperBucket, copperBucketLevel, copperBucketStats,
       copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
       calculateCopperBucketAccrual, collectCopperBucket,
@@ -195,6 +198,8 @@
       packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
       PACK_MASTERY_UPGRADES,
       grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
+      grantPrinterPart, rollPrinterPart, tryFindPrinterPart, printerPartFindChance, placePrinterPart, removePrinterPartFromRig, scrapPrinterPart, craftCommonPrinterPart,
+      supplyUpgradeUnlocked,
       walletDollars, walletDollarCount, hasWalletDollar,
       gumballOdds, gumballOutcomeForRoll, rollGumball,
       dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
@@ -207,6 +212,7 @@
       ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
       SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
       AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
+      MAGNET_CHARM_EXTRA_PENNY_CHANCE, BLUEPRINT_CHARM_PART_CHANCE, PRINTER_PART_FIND_CHANCE, PRINTER_RIG_SIZE, PRINTER_RIG_CORE_SLOT,
       energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,

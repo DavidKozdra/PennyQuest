@@ -216,6 +216,7 @@
       s.el.addEventListener("click", (event) => {
         const categoryButton = event.target.closest("[data-tree-category]");
         if (categoryButton) { treeCategory = categoryButton.dataset.treeCategory; play("pop"); renderTree(); return; }
+        if (event.target.closest("[data-go-supply-coffee]")) { treeCategory = "market"; play("pop"); renderTree(); return; }
         if (event.target.closest("#btn-run-draft")) showCopperDraft();
         const supplyButton = event.target.closest("[data-supply-upgrade]");
         if (supplyButton) buySupplyUpgrade(supplyButton.dataset.supplyUpgrade);

@@ -56,6 +56,17 @@ describe("Gumball Machine", () => {
     expect(document.querySelector(".gumball-result.bundle .spr-pack")).not.toBeNull();
     expect(document.querySelector(".gumball-ledger-row.dollar .gumball-dollar-visual")).not.toBeNull();
   });
+
+  test("explains the actual Charm effect in the latest gumball result", () => {
+    core.gsm.setState("shop");
+    document.querySelector('[data-shop-tab="gumball"]').click();
+    core.G.packMasteryPoints = 5;
+    const result = core.rollGumball(0);
+    expect(result.itemKind).toBe("charm");
+    expect(core.CHARM_DEFS[result.itemType]).toBeDefined();
+    expect(document.querySelector(".gumball-result small").textContent).toContain(core.CHARM_DEFS[result.itemType].desc);
+    expect(document.querySelector(".gumball-result-visual .spr")).not.toBeNull();
+  });
 });
 
 describe("wallet and Charms", () => {
@@ -154,6 +165,47 @@ describe("wallet and Charms", () => {
     expect(reloaded.G.dollars[0].marks.map((mark) => mark.name)).toEqual(["Smudge Mark", "Raymond Mark"]);
     expect(reloaded.G.wallet).toContain(dollar.id);
     expect(reloaded.G.dollarTree.raymondSmudge).toBe(1);
+  });
+});
+
+describe("Printer Parts", () => {
+  test("only core-connected parts contribute to a rig, and conditional heads need an Intake", () => {
+    core.G.printers = 1;
+    const intake = core.grantPrinterPart("intake");
+    const motor = core.grantPrinterPart("motor");
+    const head = core.grantPrinterPart("printHead");
+    const looseCoil = core.grantPrinterPart("copperCoil");
+    expect(core.placePrinterPart(intake.id, 1)).toBe(true);
+    expect(core.placePrinterPart(motor.id, 3)).toBe(true);
+    expect(core.placePrinterPart(head.id, 0)).toBe(true);
+    expect(core.placePrinterPart(looseCoil.id, 8)).toBe(true);
+
+    const stats = core.printerRigStats();
+    expect(stats.activeCount).toBe(3);
+    expect(stats.output).toBeCloseTo(0.35, 8);
+    expect(stats.flatPennies).toBe(0);
+    expect(core.previewPrinterRigPennies(2).raw).toBeCloseTo(2.7, 8);
+  });
+
+  test("Heat can shut down the rig, and scrapping removes an installed part", () => {
+    core.G.printers = 1;
+    const motors = Array.from({ length: 4 }, () => core.grantPrinterPart("motor"));
+    [1, 3, 5, 7].forEach((slot, index) => core.placePrinterPart(motors[index].id, slot));
+    expect(core.printerRigStats().offline).toBe(true);
+    expect(core.resolvePrinterRigPennies(10, () => 1).pennies).toBe(0);
+    expect(core.scrapPrinterPart(motors[0].id).type).toBe("motor");
+    expect(core.G.printerScrap).toBe(2);
+    expect(core.G.printerRig).not.toContain(motors[0].id);
+  });
+
+  test("parts only drop from eligible manual paid packs and Blueprint Charm raises the chance", () => {
+    core.G.printers = 1;
+    expect(core.tryFindPrinterPart({ manual: false, paid: true, random: () => 0 })).toBeNull();
+    expect(core.tryFindPrinterPart({ manual: true, paid: false, random: () => 0 })).toBeNull();
+    expect(core.printerPartFindChance()).toBeCloseTo(0.05, 8);
+    core.grantCharm("blueprintCharm");
+    expect(core.printerPartFindChance()).toBeCloseTo(0.08, 8);
+    expect(core.tryFindPrinterPart({ manual: true, paid: true, random: () => 0 })).not.toBeNull();
   });
 });
 

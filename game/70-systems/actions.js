@@ -365,7 +365,7 @@
     G.stats = resetRunStats(G.stats);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
+    G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
     // After the week reset — see the same note in startOverAfterLoss(). A prestige
     // reset always happens late in a run, so computing this first would give every
     // fresh run a goal inflated by the terms the player just walked away from.
@@ -443,7 +443,7 @@
     G.draftPending = true;
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
+    G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
     // Must come after the week reset: calculateWeeklyGoal() takes the week as an
     // argument but its run-term multiplier reads the live G.week through
     // activeRunTerms(). Computed any earlier, a player who lost on week 3+ would

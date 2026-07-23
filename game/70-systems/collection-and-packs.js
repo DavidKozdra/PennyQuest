@@ -383,11 +383,19 @@
     // still 0 here — it's incremented per revealed penny below/in the open screen.
     const firstEverCrack = (G.totalOpened || 0) === 0 && !G.stats.welcomeRollUsed;
     if (firstEverCrack) { G.stats.welcomeRollUsed = true; track("first_crack", { pack: key }); }
+    const pennies = firstEverCrack
+      ? generateWelcomeRoll(seed, G.upgrades, key)
+      : generateRoll(seed, G.upgrades, key);
+    const magnetChance = MAGNET_CHARM_EXTRA_PENNY_CHANCE * charmLogBonus("magnetCharm");
+    if (packCurrency(key) === "cash" && magnetChance > 0 && itemRng.random() < Math.min(0.5, magnetChance)) {
+      pennies.push(generatePenny(seed, pennies.length + 1000, G.upgrades, null, key));
+      toast(`${icon("penny")} MAGNET CHARM pulled in one extra penny.`, { html: true });
+    }
+    const part = tryFindPrinterPart({ manual: true, paid: packCurrency(key) === "cash" });
+    if (part) toast(`${icon("printer")} PRINTER PART FOUND: ${PRINTER_PART_DEFS[part.type].name}.`, { html: true });
     G.openRoll = {
       seed, pack: key,
-      pennies: firstEverCrack
-        ? generateWelcomeRoll(seed, G.upgrades, key)
-        : generateRoll(seed, G.upgrades, key),
+      pennies,
       index: 0, collected: [], collectedCents: 0,
       phase: "crack", princessUsed: false,
     };

@@ -135,6 +135,9 @@
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const MASTERY_CHARM_BONUS_CHANCE = 0.10;
   const MASTERY_DOLLAR_BONUS_CHANCE = 0.10;
+  const MAGNET_CHARM_EXTRA_PENNY_CHANCE = 0.06;
+  const BLUEPRINT_CHARM_PART_CHANCE = 0.03;
+  const PRINTER_PART_FIND_CHANCE = 0.05;
   const RAYMOND_MARK_CHANCE = 0.01;
 
   function CharmItem(props) { Object.assign(this, props); }
@@ -160,6 +163,8 @@
     blazeCharm: { name: "BLAZE CHARM", icon: "energy", desc: "Lowers Raymond's weekly quota by 3%.", tags: ["charm", "quota"] },
     redChippedCharm: { name: "RED CHIPPED CHARM", icon: "redpenny2", desc: "Red pennies are 1% more common.", tags: ["charm", "red"] },
     masteryCharm: { name: "MASTERY CHARM", icon: "trophy", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["charm", "mastery"] },
+    magnetCharm: { name: "MAGNET CHARM", icon: "penny", desc: "Manually opened paid packs have a 6% chance to contain one extra random penny.", tags: ["charm", "packs"] },
+    blueprintCharm: { name: "BLUEPRINT CHARM", icon: "printer", desc: "Raises the chance of finding a printer part in an eligible pack by 3 percentage points.", tags: ["charm", "printer"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)
@@ -237,6 +242,16 @@
   const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
   const PRINTER_PENNIES_PER_DAY = 2;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
+  const PRINTER_RIG_SIZE = 9;
+  const PRINTER_RIG_CORE_SLOT = 4;
+  const PRINTER_PART_DEFS = {
+    intake: { name: "COPPER INTAKE", rarity: "COMMON", icon: "pipe", output: 0.08, heat: 0, scrap: 2, desc: "+8% printer output." },
+    motor: { name: "BELT MOTOR", rarity: "COMMON", icon: "energy", output: 0.12, heat: 2, scrap: 2, desc: "+12% printer output. +2 Heat." },
+    printHead: { name: "PRINT HEAD", rarity: "RARE", icon: "printer", output: 0.15, heat: 0, scrap: 5, requiresAdjacent: "intake", desc: "+15% output while adjacent to a Copper Intake." },
+    coolingFan: { name: "COOLING FAN", rarity: "COMMON", icon: "snow", output: 0, heat: -3, scrap: 2, desc: "Removes 3 Heat." },
+    qualityLens: { name: "QUALITY LENS", rarity: "RARE", icon: "magnifier", output: 0, heat: 0, payoutChance: 0.10, payoutMult: 1.5, scrap: 5, desc: "10% chance for nightly printer output to increase by 50%." },
+    copperCoil: { name: "COPPER COIL", rarity: "COMMON", icon: "copper", output: 0, heat: 0, flatPennies: 1, scrap: 2, desc: "+1 penny each night." },
+  };
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const PREMIUM_ROLL_MIN = 200;
   const PREMIUM_ROLL_MAX = 4000;
@@ -1584,6 +1599,8 @@
     bestFind: 0, totalOpened: 0, lifetimeEarned: 0,
     week: 1, day: 1, energy: ENERGY_MAX,
     redPennies: 0, printers: 0, printerTune: 0,
+    printerParts: [], printerRig: Array.from({ length: PRINTER_RIG_SIZE }, () => null), printerScrap: 0,
+    nextPrinterPartId: 1, printerPennyRemainder: 0,
     factories: 0, factoryLevel: 0, mines: 0, mineLevel: 0,
     pressReleasesThisWeek: 0, trumpsThisWeek: 0, irFirmsThisWeek: 0,
     beddingLevel: 0,
@@ -1691,6 +1708,8 @@
           lifetimeEarned: G.lifetimeEarned,
           week: G.week, day: G.day, energy: G.energy,
           redPennies: G.redPennies, printers: G.printers, printerTune: G.printerTune,
+          printerParts: G.printerParts, printerRig: G.printerRig, printerScrap: G.printerScrap,
+          nextPrinterPartId: G.nextPrinterPartId, printerPennyRemainder: G.printerPennyRemainder,
           factories: G.factories, factoryLevel: G.factoryLevel, mines: G.mines, mineLevel: G.mineLevel,
           beddingLevel: G.beddingLevel, weekStats: G.weekStats,
           redPackDaily: G.redPackDaily, redPackLastBought: G.redPackLastBought,
@@ -1752,6 +1771,8 @@
       return {
         outcome,
         label: String(entry.label || "Nothing"),
+        itemKind: entry.itemKind === "charm" || entry.itemKind === "dollar" ? entry.itemKind : "",
+        itemType: typeof entry.itemType === "string" ? entry.itemType : "",
         week: Math.max(1, Math.floor(Number(entry.week) || 1)),
         day: Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(entry.day) || 1))),
       };
@@ -1937,6 +1958,11 @@
       // output. Carrying it over as the count keeps their pennies/day identical.
       G.printers = Math.max(0, Math.floor(Number(data.printers) || 0));
       G.printerTune = Math.max(0, Math.floor(Number(data.printerTune) || 0));
+      G.printerParts = normalizePrinterParts(data.printerParts);
+      G.printerRig = normalizePrinterRig(data.printerRig, G.printerParts);
+      G.printerScrap = Math.max(0, Math.floor(Number(data.printerScrap) || 0));
+      G.nextPrinterPartId = Math.max(nextPrinterPartIdFrom(G.printerParts), Math.floor(Number(data.nextPrinterPartId) || 1));
+      G.printerPennyRemainder = Math.max(0, Number(data.printerPennyRemainder) || 0) % 1;
       G.factories = Math.max(0, Math.floor(Number(data.factories) || 0));
       G.factoryLevel = Math.max(0, Math.floor(Number(data.factoryLevel) || 0));
       G.mines = Math.max(0, Math.floor(Number(data.mines) || 0));
@@ -6634,7 +6660,10 @@
   }
   function supplyUpgradeUnlocked(key) {
     const def = SUPPLY_UPGRADE_DEFS[key];
-    return treeRequirementsMet(def, supplyUpgradeLevel);
+    // FREE COFFEE is the bridge from the Mastery Market branch into the
+    // cash-funded Supplies tree. It is intentionally outside SUPPLY_UPGRADE_DEFS,
+    // so keep this cross-tree prerequisite explicit instead of faking a node.
+    return packMasteryUpgradeHas("freeCoffee") && treeRequirementsMet(def, supplyUpgradeLevel);
   }
   function supplyUpgradeCost(key) {
     const def = SUPPLY_UPGRADE_DEFS[key];
@@ -6646,6 +6675,136 @@
   function resetDailySupplies() {
     G.supplyUses = { cups: 0, glizzies: 0, freeCoffees: 0 };
     G.noEnergyCapToday = false;
+  }
+
+  // ---- Printer parts ------------------------------------------------------
+  function normalizePrinterParts(value) {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    return value.map((part) => {
+      if (!part || !PRINTER_PART_DEFS[part.type]) return null;
+      const id = String(part.id || "");
+      if (!id || seen.has(id)) return null;
+      seen.add(id);
+      return { id, type: part.type, acquiredWeek: Math.max(1, Math.floor(Number(part.acquiredWeek) || 1)), acquiredDay: Math.max(1, Math.floor(Number(part.acquiredDay) || 1)) };
+    }).filter(Boolean);
+  }
+  function nextPrinterPartIdFrom(parts) {
+    return (Array.isArray(parts) ? parts : []).reduce((next, part) => {
+      const match = /(?:^|-)\s*(\d+)$/.exec(String(part && part.id || ""));
+      return Math.max(next, match ? Number(match[1]) + 1 : 1);
+    }, 1);
+  }
+  function normalizePrinterRig(value, parts = G.printerParts) {
+    const ids = new Set((Array.isArray(parts) ? parts : []).map((part) => part.id));
+    const source = Array.isArray(value) ? value : [];
+    const used = new Set();
+    return Array.from({ length: PRINTER_RIG_SIZE }, (_, index) => {
+      if (index === PRINTER_RIG_CORE_SLOT) return null;
+      const id = String(source[index] || "");
+      if (!id || !ids.has(id) || used.has(id)) return null;
+      used.add(id);
+      return id;
+    });
+  }
+  function printerRigUnlocked() { return Math.max(0, Number(G.printers) || 0) > 0; }
+  function printerRigNeighbors(index) {
+    const row = Math.floor(index / 3); const col = index % 3;
+    return [[row - 1, col], [row + 1, col], [row, col - 1], [row, col + 1]]
+      .filter(([r, c]) => r >= 0 && r < 3 && c >= 0 && c < 3).map(([r, c]) => r * 3 + c);
+  }
+  function connectedPrinterRigSlots() {
+    const rig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const connected = new Set([PRINTER_RIG_CORE_SLOT]); const queue = [PRINTER_RIG_CORE_SLOT];
+    while (queue.length) {
+      const index = queue.shift();
+      for (const next of printerRigNeighbors(index)) {
+        if (connected.has(next) || !rig[next]) continue;
+        connected.add(next); queue.push(next);
+      }
+    }
+    connected.delete(PRINTER_RIG_CORE_SLOT);
+    return connected;
+  }
+  function printerRigStats() {
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const byId = Object.fromEntries(G.printerParts.map((part) => [part.id, part]));
+    const connected = connectedPrinterRigSlots();
+    const active = [...connected].map((slot) => ({ slot, part: byId[G.printerRig[slot]], def: PRINTER_PART_DEFS[byId[G.printerRig[slot]] && byId[G.printerRig[slot]].type] })).filter((entry) => entry.part && entry.def);
+    let output = 0; let heat = 0; let flatPennies = 0; let qualityLenses = 0;
+    const functionalSlots = new Set();
+    for (const { def, slot } of active) {
+      if (def.requiresAdjacent && !printerRigNeighbors(slot).some((near) => {
+        const neighbor = byId[G.printerRig[near]];
+        return connected.has(near) && neighbor && neighbor.type === def.requiresAdjacent;
+      })) continue;
+      functionalSlots.add(slot);
+      output += Number(def.output) || 0; heat += Number(def.heat) || 0; flatPennies += Math.max(0, Number(def.flatPennies) || 0);
+      if (def.payoutChance && def.payoutMult) qualityLenses += 1;
+    }
+    heat = Math.max(0, heat);
+    return { output, heat, flatPennies, qualityLenses, activeSlots: connected, functionalSlots, activeCount: functionalSlots.size, offline: heat >= 8, throttled: heat >= 5 && heat < 8 };
+  }
+  function previewPrinterRigPennies(basePennies = printerPenniesPerDay()) {
+    const stats = printerRigStats();
+    if (stats.offline) return { pennies: 0, raw: 0, ...stats };
+    const raw = Math.max(0, Number(basePennies) || 0) * (1 + stats.output) * (stats.throttled ? 0.9 : 1) + stats.flatPennies;
+    return { pennies: Math.floor(raw), raw, ...stats };
+  }
+  function resolvePrinterRigPennies(basePennies = printerPenniesPerDay(), random = () => marketRng.random()) {
+    const preview = previewPrinterRigPennies(basePennies);
+    if (preview.offline) return { pennies: 0, bonus: 0, ...preview };
+    let raw = preview.raw; let qualityBoosted = false;
+    for (let index = 0; index < preview.qualityLenses; index += 1) {
+      if (random() < PRINTER_PART_DEFS.qualityLens.payoutChance) { raw *= PRINTER_PART_DEFS.qualityLens.payoutMult; qualityBoosted = true; }
+    }
+    const carried = Math.max(0, Number(G.printerPennyRemainder) || 0);
+    const pennies = Math.max(0, Math.floor(raw + carried));
+    G.printerPennyRemainder = Math.max(0, raw + carried - pennies);
+    return { ...preview, pennies, bonus: Math.max(0, pennies - Math.floor(basePennies)), raw, qualityBoosted };
+  }
+  function createPrinterPart(type) {
+    const key = PRINTER_PART_DEFS[type] ? type : "intake";
+    const id = `part-${Math.max(1, Math.floor(Number(G.nextPrinterPartId) || 1))}`;
+    G.nextPrinterPartId = Math.max(1, Math.floor(Number(G.nextPrinterPartId) || 1)) + 1;
+    return { id, type: key, acquiredWeek: G.week, acquiredDay: G.day };
+  }
+  function grantPrinterPart(type) { G.printerParts = normalizePrinterParts(G.printerParts); const part = createPrinterPart(type); G.printerParts.push(part); return part; }
+  function rollPrinterPart(random = () => itemRng.random()) {
+    const rarity = random() < 0.25 ? "RARE" : "COMMON";
+    const pool = Object.entries(PRINTER_PART_DEFS).filter(([, def]) => def.rarity === rarity);
+    const [type] = pool[Math.floor(random() * pool.length)] || Object.entries(PRINTER_PART_DEFS)[0];
+    return grantPrinterPart(type);
+  }
+  function printerPartFindChance() { return Math.min(0.5, PRINTER_PART_FIND_CHANCE + BLUEPRINT_CHARM_PART_CHANCE * charmLogBonus("blueprintCharm")); }
+  function tryFindPrinterPart({ manual = false, paid = false, random = () => itemRng.random() } = {}) {
+    if (!manual || !paid || !printerRigUnlocked() || random() >= printerPartFindChance()) return null;
+    return rollPrinterPart(random);
+  }
+  function placePrinterPart(id, slot) {
+    if (!printerRigUnlocked()) return false;
+    G.printerParts = normalizePrinterParts(G.printerParts); G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const partId = String(id || ""); const index = Math.floor(Number(slot));
+    if (index < 0 || index >= PRINTER_RIG_SIZE || index === PRINTER_RIG_CORE_SLOT || !G.printerParts.some((part) => part.id === partId)) return false;
+    G.printerRig = G.printerRig.map((current) => current === partId ? null : current); G.printerRig[index] = partId; scheduleSave(); return true;
+  }
+  function removePrinterPartFromRig(slot) {
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    const index = Math.floor(Number(slot)); if (index < 0 || index >= PRINTER_RIG_SIZE || !G.printerRig[index]) return false;
+    G.printerRig[index] = null; scheduleSave(); return true;
+  }
+  function scrapPrinterPart(id) {
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    const partId = String(id || ""); const at = G.printerParts.findIndex((part) => part.id === partId); if (at < 0) return null;
+    const part = G.printerParts[at]; const def = PRINTER_PART_DEFS[part.type];
+    G.printerParts.splice(at, 1); G.printerRig = normalizePrinterRig(G.printerRig.map((current) => current === partId ? null : current), G.printerParts);
+    G.printerScrap = Math.max(0, Math.floor(Number(G.printerScrap) || 0)) + (def.scrap || 1); scheduleSave(); return part;
+  }
+  function craftCommonPrinterPart(random = () => itemRng.random()) {
+    const cost = 10; if (Math.max(0, Number(G.printerScrap) || 0) < cost) return null;
+    G.printerScrap -= cost; const pool = Object.entries(PRINTER_PART_DEFS).filter(([, def]) => def.rarity === "COMMON");
+    const [type] = pool[Math.floor(random() * pool.length)] || pool[0]; const part = grantPrinterPart(type); scheduleSave(); return part;
   }
 
   function nextDollarType() {
@@ -6746,11 +6905,14 @@
     G.gumballRolls = Math.max(0, Math.floor(Number(G.gumballRolls) || 0)) + 1;
     const outcome = gumballOutcomeForRoll(forcedRoll == null ? itemRng.random() : forcedRoll);
     let label = "Nothing. The machine keeps the MP.";
+    let itemKind = "";
+    let itemType = "";
     if (outcome === "item") {
       const keys = Object.keys(CHARM_DEFS);
       const key = keys[Math.floor(itemRng.random() * keys.length)] || keys[0];
       const count = grantCharm(key);
       label = `${CHARM_DEFS[key].name}${count > 1 ? ` ×${count}` : ""}`;
+      itemKind = "charm"; itemType = key;
     } else if (outcome === "bundle") {
       const packs = grantGumballPackBundle();
       const counts = packs.reduce((out, key) => Object.assign(out, { [key]: (out[key] || 0) + 1 }), {});
@@ -6758,8 +6920,9 @@
     } else if (outcome === "dollar") {
       const dollar = grantDollar();
       label = `${DOLLAR_DEFS[dollar.type].name}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
+      itemKind = "dollar"; itemType = dollar.type;
     }
-    const result = { outcome, label, week: G.week, day: G.day };
+    const result = { outcome, label, itemKind, itemType, week: G.week, day: G.day };
     G.gumballLastResult = result;
     G.gumballHistory = normalizeGumballHistory([result, ...normalizeGumballHistory(G.gumballHistory)]);
     play(outcome === "nothing" ? "thud" : outcome === "dollar" ? "jackpot" : "win");
@@ -8130,6 +8293,7 @@
       s.el.addEventListener("click", (event) => {
         const categoryButton = event.target.closest("[data-tree-category]");
         if (categoryButton) { treeCategory = categoryButton.dataset.treeCategory; play("pop"); renderTree(); return; }
+        if (event.target.closest("[data-go-supply-coffee]")) { treeCategory = "market"; play("pop"); renderTree(); return; }
         if (event.target.closest("#btn-run-draft")) showCopperDraft();
         const supplyButton = event.target.closest("[data-supply-upgrade]");
         if (supplyButton) buySupplyUpgrade(supplyButton.dataset.supplyUpgrade);
@@ -8222,17 +8386,25 @@
 
   function renderSupplyTree(root) {
     G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
+    const coffeeUnlocked = packMasteryUpgradeHas("freeCoffee");
     const nodes = Object.entries(SUPPLY_UPGRADE_DEFS).map(([key, def]) => {
       const level = supplyUpgradeLevel(key);
       const unlocked = supplyUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
-      const needs = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
+      const localNeeds = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
+      const needs = coffeeUnlocked ? localNeeds : `${t("mastery.up.freeCoffee.name")} + ${localNeeds}`;
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${escapeHtml(maxed ? t("shop.owned") : fmt$(cost))}</button>`;
       return treeNode(state, t(`supply.${key}.tag`), `${t(`supply.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }), action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
     }).join("");
-    root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
+    root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}
+      <div class="unlock-tree-root ${coffeeUnlocked ? "owned" : "locked"}">
+        <b>${escapeHtml(t("mastery.up.freeCoffee.name"))}</b>
+        <span>${escapeHtml(t("mastery.up.freeCoffee.desc"))}</span>
+        ${coffeeUnlocked ? "" : `<button data-go-supply-coffee>${escapeHtml(t("tree.cat.market"))}</button>`}
+      </div>
+      <div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
     drawTreeConnections(root);
   }
 
@@ -9436,11 +9608,19 @@
     // still 0 here — it's incremented per revealed penny below/in the open screen.
     const firstEverCrack = (G.totalOpened || 0) === 0 && !G.stats.welcomeRollUsed;
     if (firstEverCrack) { G.stats.welcomeRollUsed = true; track("first_crack", { pack: key }); }
+    const pennies = firstEverCrack
+      ? generateWelcomeRoll(seed, G.upgrades, key)
+      : generateRoll(seed, G.upgrades, key);
+    const magnetChance = MAGNET_CHARM_EXTRA_PENNY_CHANCE * charmLogBonus("magnetCharm");
+    if (packCurrency(key) === "cash" && magnetChance > 0 && itemRng.random() < Math.min(0.5, magnetChance)) {
+      pennies.push(generatePenny(seed, pennies.length + 1000, G.upgrades, null, key));
+      toast(`${icon("penny")} MAGNET CHARM pulled in one extra penny.`, { html: true });
+    }
+    const part = tryFindPrinterPart({ manual: true, paid: packCurrency(key) === "cash" });
+    if (part) toast(`${icon("printer")} PRINTER PART FOUND: ${PRINTER_PART_DEFS[part.type].name}.`, { html: true });
     G.openRoll = {
       seed, pack: key,
-      pennies: firstEverCrack
-        ? generateWelcomeRoll(seed, G.upgrades, key)
-        : generateRoll(seed, G.upgrades, key),
+      pennies,
       index: 0, collected: [], collectedCents: 0,
       phase: "crack", princessUsed: false,
     };
@@ -9954,6 +10134,7 @@
 
   let itemsTab = "wallet";
   let selectedDollarId = "";
+  let selectedPrinterPartId = "";
 
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
@@ -9967,6 +10148,9 @@
     G.charms = normalizeCharms(G.charms);
     G.dollars = normalizeDollars(G.dollars);
     G.wallet = normalizeWallet(G.wallet, G.dollars);
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    if (itemsTab === "printer" && !printerRigUnlocked()) itemsTab = "wallet";
     if (selectedDollarId && !G.dollars.some((dollar) => dollar.id === selectedDollarId && !G.wallet.includes(dollar.id))) selectedDollarId = "";
     const el = scr.container.el;
     el.querySelector("#items-head-kicker").textContent = t("items.headKicker");
@@ -9975,16 +10159,19 @@
     const tabs = [
       ["wallet", `${t("items.wallet")} (${walletDollarCount()}/${WALLET_SIZE})`],
       ["charms", `${t("items.charms")} (${charmCount})`],
+      ...(printerRigUnlocked() ? [["printer", `PRINTER RIG (${G.printerParts.length})`]] : []),
     ];
     el.querySelector("#items-tabs").innerHTML = tabs.map(([key, label]) => `<button data-items-tab="${key}" class="${itemsTab === key ? "active" : ""}" aria-current="${itemsTab === key ? "page" : "false"}">${label}</button>`).join("");
     el.querySelectorAll("[data-items-tab]").forEach((button) => button.addEventListener("click", () => {
       itemsTab = button.dataset.itemsTab;
       selectedDollarId = "";
+      selectedPrinterPartId = "";
       play("pop");
       renderItems();
     }));
     const panel = el.querySelector("#items-panel");
     if (itemsTab === "charms") renderCharmsInto(panel);
+    else if (itemsTab === "printer") renderPrinterRigInto(panel);
     else renderWalletInto(panel);
     paintIcons(el);
   }
@@ -10070,6 +10257,66 @@
       const slot = G.wallet.indexOf(id);
       if (slot >= 0) { removeDollarFromWallet(slot); finishEdit(); }
     });
+  }
+
+  function renderPrinterRigInto(root) {
+    if (!root) return;
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    if (selectedPrinterPartId && !G.printerParts.some((part) => part.id === selectedPrinterPartId)) selectedPrinterPartId = "";
+    const unlocked = printerRigUnlocked();
+    const byId = Object.fromEntries(G.printerParts.map((part) => [part.id, part]));
+    const stats = printerRigStats();
+    const preview = previewPrinterRigPennies();
+    const slots = Array.from({ length: PRINTER_RIG_SIZE }, (_, index) => {
+      if (index === PRINTER_RIG_CORE_SLOT) return `<div class="printer-rig-slot core"><span>CORE</span><b>${icon("printer", "spr-lg")}</b><small>CONNECT PARTS</small></div>`;
+      const id = G.printerRig[index]; const part = byId[id]; const def = part && PRINTER_PART_DEFS[part.type];
+      const functional = stats.functionalSlots.has(index);
+      return `<button class="printer-rig-slot ${part ? "filled" : "empty"} ${part && !functional ? "inactive" : ""}" data-printer-slot="${index}" ${unlocked ? "" : "disabled"} ${part ? `draggable="true" data-printer-part="${escapeHtml(part.id)}"` : ""}>
+        ${part ? `<span>${escapeHtml(def.rarity)}${functional ? "" : " · INACTIVE"}</span><b>${icon(def.icon, "spr-lg")} ${escapeHtml(def.name)}</b><small>${escapeHtml(def.desc)}</small>` : `<span>SLOT ${index + 1}</span><b>${escapeHtml(selectedPrinterPartId ? "INSTALL HERE" : "EMPTY")}</b><small>${escapeHtml(selectedPrinterPartId ? "Click or drop selected part" : "Drop a part here")}</small>`}
+      </button>`;
+    }).join("");
+    const parts = G.printerParts.map((part) => {
+      const def = PRINTER_PART_DEFS[part.type]; const slot = G.printerRig.indexOf(part.id); const selected = selectedPrinterPartId === part.id;
+      return `<article class="printer-part-card ${slot >= 0 ? "installed" : ""} ${selected ? "selected" : ""}" data-printer-pick="${escapeHtml(part.id)}" draggable="true">
+        <span>${escapeHtml(def.rarity)}${slot >= 0 ? ` · GRID ${slot + 1}` : ""}</span><h3>${icon(def.icon)} ${escapeHtml(def.name)}</h3><p>${escapeHtml(def.desc)}</p><small>Scrap: ${def.scrap}</small><button data-printer-scrap="${escapeHtml(part.id)}">SCRAP</button>
+      </article>`;
+    }).join("");
+    root.innerHTML = `
+      <section class="printer-rig-panel pixel-border ${unlocked ? "" : "locked"}">
+        <header><div><span>PACK-BUILT INDUSTRY</span><h2>PRINTER RIG</h2><p>${unlocked ? "Drag parts into the grid. Only parts connected to the Core work; Heat can throttle or shut down tonight's payout." : "Buy your first copper printer in the Shop to unlock the rig."}</p></div><strong>${unlocked ? `${stats.activeCount}/8` : "LOCKED"}</strong></header>
+        <div class="printer-rig-status"><span>Tonight: <b>${preview.offline ? "OFFLINE" : `${preview.pennies}+ pennies`}</b></span><span>Output: <b>+${Math.round(stats.output * 100)}%</b></span><span>Heat: <b class="${stats.offline ? "danger" : stats.throttled ? "warning" : ""}">${stats.heat}/8</b></span><span>Scrap: <b>${G.printerScrap || 0}</b></span></div>
+        <div class="printer-rig-grid">${slots}</div>
+        <p class="printer-rig-note">5+ Heat: −10% output. 8+ Heat: offline. Fractional output is saved for future nights.</p>
+      </section>
+      <section class="printer-part-inventory pixel-border" data-printer-inventory-drop>
+        <header><div><span>PART LOCKER</span><h2>PRINTER PARTS</h2><p>Manual paid packs can find parts. Scrap duplicates to craft a Common replacement.</p></div><button data-printer-craft ${G.printerScrap >= 10 ? "" : "disabled"}>CRAFT COMMON · 10 SCRAP</button></header>
+        <div class="printer-part-grid">${parts || `<div class="items-empty">No parts yet. Keep cracking paid packs.</div>`}</div>
+      </section>`;
+    const finish = () => { selectedPrinterPartId = ""; play("pop"); scheduleSave(); renderItems(); };
+    root.querySelectorAll("[data-printer-pick]").forEach((card) => {
+      card.addEventListener("click", (event) => {
+        if (event.target.closest("[data-printer-scrap]")) return;
+        const id = card.dataset.printerPick; const slot = G.printerRig.indexOf(id);
+        if (slot >= 0) { removePrinterPartFromRig(slot); finish(); return; }
+        selectedPrinterPartId = selectedPrinterPartId === id ? "" : id; play("pop"); renderItems();
+      });
+      card.addEventListener("dragstart", (event) => event.dataTransfer && event.dataTransfer.setData("application/x-pq-printer-part", card.dataset.printerPick));
+    });
+    root.querySelectorAll("[data-printer-scrap]").forEach((button) => button.addEventListener("click", () => {
+      const part = scrapPrinterPart(button.dataset.printerScrap); if (part) { toast(`Scrapped ${PRINTER_PART_DEFS[part.type].name}.`); finish(); }
+    }));
+    root.querySelectorAll("[data-printer-slot]").forEach((slot) => {
+      const index = Number(slot.dataset.printerSlot);
+      slot.addEventListener("dragover", (event) => event.preventDefault());
+      slot.addEventListener("drop", (event) => { event.preventDefault(); const id = event.dataTransfer && event.dataTransfer.getData("application/x-pq-printer-part"); if (id && placePrinterPart(id, index)) finish(); });
+      slot.addEventListener("dragstart", (event) => { const id = slot.dataset.printerPart; if (id && event.dataTransfer) event.dataTransfer.setData("application/x-pq-printer-part", id); });
+      slot.addEventListener("click", () => { if (selectedPrinterPartId && placePrinterPart(selectedPrinterPartId, index)) finish(); else if (G.printerRig[index]) { removePrinterPartFromRig(index); finish(); } });
+    });
+    root.querySelector("[data-printer-craft]").addEventListener("click", () => { const part = craftCommonPrinterPart(); if (part) { toast(`Crafted ${PRINTER_PART_DEFS[part.type].name}.`); finish(); } });
+    const drop = root.querySelector("[data-printer-inventory-drop]");
+    drop.addEventListener("dragover", (event) => event.preventDefault());
+    drop.addEventListener("drop", (event) => { event.preventDefault(); const id = event.dataTransfer && event.dataTransfer.getData("application/x-pq-printer-part"); const slot = G.printerRig.indexOf(id); if (slot >= 0) { removePrinterPartFromRig(slot); finish(); } });
   }
 
   function renderCharmsInto(root) {
@@ -10277,11 +10524,14 @@
     return t(`gumball.title.${key}`);
   }
 
-  function gumballOutcomeVisual(outcome, compact = false) {
+  function gumballOutcomeVisual(result, compact = false) {
+    const outcome = typeof result === "string" ? result : result && result.outcome;
     if (outcome === "dollar") {
       return `<span class="mini-dollar gumball-dollar-visual ${compact ? "compact" : ""}" role="img" aria-label="Dollar">$1</span>`;
     }
-    const iconKey = outcome === "bundle" ? "pack" : outcome === "item" ? "penny" : "sleep";
+    const iconKey = outcome === "item" && result && result.itemKind === "charm" && CHARM_DEFS[result.itemType]
+      ? CHARM_DEFS[result.itemType].icon
+      : outcome === "bundle" ? "pack" : outcome === "item" ? "penny" : "sleep";
     return `<span class="gumball-icon-visual ${compact ? "compact" : ""}">${icon(iconKey, compact ? "" : "spr-lg")}</span>`;
   }
 
@@ -10290,6 +10540,11 @@
     if (outcome === "bundle") return t("gumball.hint.bundle", { n: GUMBALL_PACK_BUNDLE_SIZE });
     if (outcome === "item") return t("gumball.hint.item");
     return t("gumball.hint.nothing");
+  }
+  function gumballResultEffect(result) {
+    if (result && result.itemKind === "charm" && CHARM_DEFS[result.itemType]) return charmDesc(result.itemType);
+    if (result && result.itemKind === "dollar" && DOLLAR_DEFS[result.itemType]) return dollarDesc(result.itemType);
+    return gumballOutcomeHint(result && result.outcome);
   }
 
   function renderShop() {
@@ -10429,11 +10684,11 @@
           </div>
           <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
           ${gumballLastResult ? `<article class="gumball-result ${gumballLastResult.outcome}" aria-live="polite">
-            <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult.outcome)}</div>
-            <div><span>${escapeHtml(t("gumball.lastDrop"))} · ${escapeHtml(gumballOutcomeTitle(gumballLastResult.outcome))}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${escapeHtml(gumballOutcomeHint(gumballLastResult.outcome))}</small></div>
+            <div class="gumball-result-visual">${gumballOutcomeVisual(gumballLastResult)}</div>
+            <div><span>${escapeHtml(t("gumball.lastDrop"))} · ${escapeHtml(gumballOutcomeTitle(gumballLastResult.outcome))}</span><b>${escapeHtml(gumballLastResult.label)}</b><small>${escapeHtml(gumballResultEffect(gumballLastResult))}</small></div>
           </article>` : ""}
         </div>
-        <div class="gumball-ledger pixel-border"><span>${escapeHtml(t("gumball.recentDrops", { n: G.gumballRolls }))}</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry.outcome, true)}<div><b>${escapeHtml(gumballOutcomeTitle(entry.outcome))}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>${escapeHtml(t("gumball.noRolls"))}</p>`}</div>
+        <div class="gumball-ledger pixel-border"><span>${escapeHtml(t("gumball.recentDrops", { n: G.gumballRolls }))}</span>${gumballHistory.map((entry) => `<div class="gumball-ledger-row ${entry.outcome}">${gumballOutcomeVisual(entry, true)}<div><b>${escapeHtml(gumballOutcomeTitle(entry.outcome))}</b><span>${escapeHtml(entry.label)}</span></div><small>W${entry.week}D${entry.day}</small></div>`).join("") || `<p>${escapeHtml(t("gumball.noRolls"))}</p>`}</div>
       </section>`;
     const marketPanel = marketPanelHtml("shop");
     const panelByTab = {
@@ -11903,12 +12158,14 @@
     const dayStartHype = Math.max(0.75, Number(G.marketDayStartHype) || G.hype);
     let dayIncome = 0;
     if (G.printers > 0) {
-      const minted = printerPenniesPerDay();
+      const printerPayout = resolvePrinterRigPennies(printerPenniesPerDay());
+      const minted = printerPayout.pennies;
       const income = redDollarGain(minted * PRINTER_PENNY_VALUE);
       G.cash += income;
       dayIncome += income;
       G.lifetimeEarned += income;
-      toast(`${icon("printer")} Printers made ${minted} pennies → Raymond paid ${fmt$(income)}`, { html: true });
+      const rigNote = printerPayout.offline ? " · RIG OVERHEATED" : printerPayout.qualityBoosted ? " · QUALITY LENS HIT" : printerPayout.bonus > 0 ? ` · rig +${printerPayout.bonus}` : "";
+      toast(`${icon("printer")} Printers made ${minted} pennies → Raymond paid ${fmt$(income)}${rigNote}`, { html: true });
     }
     if (G.factories > 0) {
       const income = redDollarGain(factoryDailyIncome());
@@ -12612,7 +12869,7 @@
     G.stats = resetRunStats(G.stats);
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
+    G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
     // After the week reset — see the same note in startOverAfterLoss(). A prestige
     // reset always happens late in a run, so computing this first would give every
     // fresh run a goal inflated by the terms the player just walked away from.
@@ -12690,7 +12947,7 @@
     G.draftPending = true;
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
-    G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
+    G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
     // Must come after the week reset: calculateWeeklyGoal() takes the week as an
     // argument but its run-term multiplier reads the live G.week through
     // activeRunTerms(). Computed any earlier, a player who lost on week 3+ would
@@ -12884,6 +13141,8 @@
   G.charms = normalizeCharms(G.charms);
   G.dollars = normalizeDollars(G.dollars);
   G.wallet = normalizeWallet(G.wallet, G.dollars);
+  G.printerParts = normalizePrinterParts(G.printerParts);
+  G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
   G.dollarTree = normalizeDollarTree(G.dollarTree);
   G.copperBucket = normalizeCopperBucket(G.copperBucket, Date.now());
   G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
@@ -12941,7 +13200,7 @@
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
-      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, WALLET_SIZE,
+      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, WALLET_SIZE,
       GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
@@ -12957,6 +13216,7 @@
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
+      normalizePrinterParts, normalizePrinterRig, printerRigUnlocked, printerRigStats, previewPrinterRigPennies, resolvePrinterRigPennies,
       normalizeCopperBucket, copperBucketLevel, copperBucketStats,
       copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
       calculateCopperBucketAccrual, collectCopperBucket,
@@ -12977,6 +13237,8 @@
       packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
       PACK_MASTERY_UPGRADES,
       grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
+      grantPrinterPart, rollPrinterPart, tryFindPrinterPart, printerPartFindChance, placePrinterPart, removePrinterPartFromRig, scrapPrinterPart, craftCommonPrinterPart,
+      supplyUpgradeUnlocked,
       walletDollars, walletDollarCount, hasWalletDollar,
       gumballOdds, gumballOutcomeForRoll, rollGumball,
       dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
@@ -12989,6 +13251,7 @@
       ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
       SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
       AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
+      MAGNET_CHARM_EXTRA_PENNY_CHANCE, BLUEPRINT_CHARM_PART_CHANCE, PRINTER_PART_FIND_CHANCE, PRINTER_RIG_SIZE, PRINTER_RIG_CORE_SLOT,
       energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,

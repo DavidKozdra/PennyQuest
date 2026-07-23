@@ -290,12 +290,14 @@
     const dayStartHype = Math.max(0.75, Number(G.marketDayStartHype) || G.hype);
     let dayIncome = 0;
     if (G.printers > 0) {
-      const minted = printerPenniesPerDay();
+      const printerPayout = resolvePrinterRigPennies(printerPenniesPerDay());
+      const minted = printerPayout.pennies;
       const income = redDollarGain(minted * PRINTER_PENNY_VALUE);
       G.cash += income;
       dayIncome += income;
       G.lifetimeEarned += income;
-      toast(`${icon("printer")} Printers made ${minted} pennies → Raymond paid ${fmt$(income)}`, { html: true });
+      const rigNote = printerPayout.offline ? " · RIG OVERHEATED" : printerPayout.qualityBoosted ? " · QUALITY LENS HIT" : printerPayout.bonus > 0 ? ` · rig +${printerPayout.bonus}` : "";
+      toast(`${icon("printer")} Printers made ${minted} pennies → Raymond paid ${fmt$(income)}${rigNote}`, { html: true });
     }
     if (G.factories > 0) {
       const income = redDollarGain(factoryDailyIncome());

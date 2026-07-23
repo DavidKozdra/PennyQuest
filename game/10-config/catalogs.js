@@ -110,6 +110,9 @@
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const MASTERY_CHARM_BONUS_CHANCE = 0.10;
   const MASTERY_DOLLAR_BONUS_CHANCE = 0.10;
+  const MAGNET_CHARM_EXTRA_PENNY_CHANCE = 0.06;
+  const BLUEPRINT_CHARM_PART_CHANCE = 0.03;
+  const PRINTER_PART_FIND_CHANCE = 0.05;
   const RAYMOND_MARK_CHANCE = 0.01;
 
   function CharmItem(props) { Object.assign(this, props); }
@@ -135,6 +138,8 @@
     blazeCharm: { name: "BLAZE CHARM", icon: "energy", desc: "Lowers Raymond's weekly quota by 3%.", tags: ["charm", "quota"] },
     redChippedCharm: { name: "RED CHIPPED CHARM", icon: "redpenny2", desc: "Red pennies are 1% more common.", tags: ["charm", "red"] },
     masteryCharm: { name: "MASTERY CHARM", icon: "trophy", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["charm", "mastery"] },
+    magnetCharm: { name: "MAGNET CHARM", icon: "penny", desc: "Manually opened paid packs have a 6% chance to contain one extra random penny.", tags: ["charm", "packs"] },
+    blueprintCharm: { name: "BLUEPRINT CHARM", icon: "printer", desc: "Raises the chance of finding a printer part in an eligible pack by 3 percentage points.", tags: ["charm", "printer"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)
@@ -212,6 +217,16 @@
   const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
   const PRINTER_PENNIES_PER_DAY = 2;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
+  const PRINTER_RIG_SIZE = 9;
+  const PRINTER_RIG_CORE_SLOT = 4;
+  const PRINTER_PART_DEFS = {
+    intake: { name: "COPPER INTAKE", rarity: "COMMON", icon: "pipe", output: 0.08, heat: 0, scrap: 2, desc: "+8% printer output." },
+    motor: { name: "BELT MOTOR", rarity: "COMMON", icon: "energy", output: 0.12, heat: 2, scrap: 2, desc: "+12% printer output. +2 Heat." },
+    printHead: { name: "PRINT HEAD", rarity: "RARE", icon: "printer", output: 0.15, heat: 0, scrap: 5, requiresAdjacent: "intake", desc: "+15% output while adjacent to a Copper Intake." },
+    coolingFan: { name: "COOLING FAN", rarity: "COMMON", icon: "snow", output: 0, heat: -3, scrap: 2, desc: "Removes 3 Heat." },
+    qualityLens: { name: "QUALITY LENS", rarity: "RARE", icon: "magnifier", output: 0, heat: 0, payoutChance: 0.10, payoutMult: 1.5, scrap: 5, desc: "10% chance for nightly printer output to increase by 50%." },
+    copperCoil: { name: "COPPER COIL", rarity: "COMMON", icon: "copper", output: 0, heat: 0, flatPennies: 1, scrap: 2, desc: "+1 penny each night." },
+  };
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const PREMIUM_ROLL_MIN = 200;
   const PREMIUM_ROLL_MAX = 4000;

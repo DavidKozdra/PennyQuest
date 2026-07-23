@@ -3332,6 +3332,26 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
 .charm-card p { margin: 0.4rem 0; font-size: 1.05rem; line-height: 1.05; }
 .charm-card small { color: #99f2d4; font-size: 0.85rem; }
 
+/* ---- Printer parts ---- */
+.printer-rig-panel,.printer-part-inventory { padding:.85rem; color:#1a0f08; background:#ead9ac; }
+.printer-part-inventory { margin-top:.8rem; }
+.printer-rig-panel > header,.printer-part-inventory > header { display:flex; justify-content:space-between; gap:.8rem; align-items:center; border-bottom:.15rem solid #8c5a34; padding-bottom:.7rem; }
+.printer-rig-panel header span,.printer-part-inventory header span { color:#765139; font-family:"Press Start 2P",monospace; font-size:.4rem; }
+.printer-rig-panel header h2,.printer-part-inventory header h2 { margin:.3rem 0 0; font-family:"Press Start 2P",monospace; font-size:.75rem; line-height:1.4; }
+.printer-rig-panel header p,.printer-part-inventory header p { max-width:36rem; margin:.35rem 0 0; color:#68442d; font-size:1rem; line-height:1.1; }
+.printer-rig-panel header strong { padding:.5rem; color:#00ff9d; border:.12rem solid #000; background:#1a0f08; font-family:"Press Start 2P",monospace; font-size:.55rem; }
+.printer-rig-panel.locked { opacity:.66; filter:grayscale(.45); }
+.printer-rig-status { display:flex; flex-wrap:wrap; gap:.4rem; margin:.7rem 0; }
+.printer-rig-status span { padding:.35rem .45rem; color:#f4e4bc; border:.1rem solid #000; background:#2a1a0f; font-size:.95rem; }
+.printer-rig-status .danger { color:#ff6b6b; }.printer-rig-status .warning { color:#ffd166; }
+.printer-rig-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; max-width:42rem; margin:0 auto; }
+.printer-rig-slot { display:flex; min-height:7.4rem; padding:.5rem; flex-direction:column; justify-content:center; text-align:left; color:#f4e4bc; border:.13rem solid #000; background:#234d55; }
+.printer-rig-slot.empty { color:#6a5138; border-style:dashed; background:rgba(255,255,255,.35); }.printer-rig-slot.core { display:flex; min-height:7.4rem; padding:.5rem; flex-direction:column; align-items:center; justify-content:center; color:#ffd166; border:.18rem solid #000; background:#6f3c22; text-align:center; }
+.printer-rig-slot.filled { background:#174a46; }.printer-rig-slot.inactive { opacity:.54; background:#514642; }.printer-rig-slot > span { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.3rem; line-height:1.35; }.printer-rig-slot > b { margin-top:.35rem; font-family:"Press Start 2P",monospace; font-size:.45rem; line-height:1.45; }.printer-rig-slot > small { margin-top:.35rem; font-family:"VT323",monospace; font-size:.9rem; line-height:1; }
+.printer-rig-note { margin:.65rem 0 0; color:#68442d; font-size:.95rem; }
+.printer-part-inventory > header button { align-self:center; background:#315a2d; color:#fff; font-size:.44rem; }.printer-part-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:.55rem; margin-top:.7rem; }
+.printer-part-card { min-width:0; padding:.65rem; color:#f4e4bc; border:.14rem solid #000; background:#2a1a0f; cursor:pointer; }.printer-part-card.installed { background:#174a46; }.printer-part-card.selected { outline:.22rem solid #ff8fcb; animation:masteryPulse 900ms ease-in-out infinite; }.printer-part-card > span { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.3rem; }.printer-part-card h3 { margin:.45rem 0 0; font-family:"Press Start 2P",monospace; font-size:.52rem; line-height:1.4; }.printer-part-card p { min-height:2.5rem; margin:.35rem 0; font-family:"VT323",monospace; font-size:1rem; line-height:1.05; }.printer-part-card small { color:#c9b995; font-size:.8rem; }.printer-part-card button { display:block; width:100%; margin-top:.55rem; background:#8d3c2c; color:#fff; font-size:.4rem; }
+
 /* ---- Gumball shop ---- */
 .gumball-panel { display: grid; grid-template-columns: 12rem minmax(0,1fr); gap: 0.8rem; align-items: center; }
 .gumball-machine { position: relative; width: 11rem; margin: 0 auto; padding: 0.65rem; background: #b62f2f; }

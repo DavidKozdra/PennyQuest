@@ -20,6 +20,7 @@
 
   let itemsTab = "wallet";
   let selectedDollarId = "";
+  let selectedPrinterPartId = "";
 
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
@@ -33,6 +34,9 @@
     G.charms = normalizeCharms(G.charms);
     G.dollars = normalizeDollars(G.dollars);
     G.wallet = normalizeWallet(G.wallet, G.dollars);
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    if (itemsTab === "printer" && !printerRigUnlocked()) itemsTab = "wallet";
     if (selectedDollarId && !G.dollars.some((dollar) => dollar.id === selectedDollarId && !G.wallet.includes(dollar.id))) selectedDollarId = "";
     const el = scr.container.el;
     el.querySelector("#items-head-kicker").textContent = t("items.headKicker");
@@ -41,16 +45,19 @@
     const tabs = [
       ["wallet", `${t("items.wallet")} (${walletDollarCount()}/${WALLET_SIZE})`],
       ["charms", `${t("items.charms")} (${charmCount})`],
+      ...(printerRigUnlocked() ? [["printer", `PRINTER RIG (${G.printerParts.length})`]] : []),
     ];
     el.querySelector("#items-tabs").innerHTML = tabs.map(([key, label]) => `<button data-items-tab="${key}" class="${itemsTab === key ? "active" : ""}" aria-current="${itemsTab === key ? "page" : "false"}">${label}</button>`).join("");
     el.querySelectorAll("[data-items-tab]").forEach((button) => button.addEventListener("click", () => {
       itemsTab = button.dataset.itemsTab;
       selectedDollarId = "";
+      selectedPrinterPartId = "";
       play("pop");
       renderItems();
     }));
     const panel = el.querySelector("#items-panel");
     if (itemsTab === "charms") renderCharmsInto(panel);
+    else if (itemsTab === "printer") renderPrinterRigInto(panel);
     else renderWalletInto(panel);
     paintIcons(el);
   }
@@ -136,6 +143,66 @@
       const slot = G.wallet.indexOf(id);
       if (slot >= 0) { removeDollarFromWallet(slot); finishEdit(); }
     });
+  }
+
+  function renderPrinterRigInto(root) {
+    if (!root) return;
+    G.printerParts = normalizePrinterParts(G.printerParts);
+    G.printerRig = normalizePrinterRig(G.printerRig, G.printerParts);
+    if (selectedPrinterPartId && !G.printerParts.some((part) => part.id === selectedPrinterPartId)) selectedPrinterPartId = "";
+    const unlocked = printerRigUnlocked();
+    const byId = Object.fromEntries(G.printerParts.map((part) => [part.id, part]));
+    const stats = printerRigStats();
+    const preview = previewPrinterRigPennies();
+    const slots = Array.from({ length: PRINTER_RIG_SIZE }, (_, index) => {
+      if (index === PRINTER_RIG_CORE_SLOT) return `<div class="printer-rig-slot core"><span>CORE</span><b>${icon("printer", "spr-lg")}</b><small>CONNECT PARTS</small></div>`;
+      const id = G.printerRig[index]; const part = byId[id]; const def = part && PRINTER_PART_DEFS[part.type];
+      const functional = stats.functionalSlots.has(index);
+      return `<button class="printer-rig-slot ${part ? "filled" : "empty"} ${part && !functional ? "inactive" : ""}" data-printer-slot="${index}" ${unlocked ? "" : "disabled"} ${part ? `draggable="true" data-printer-part="${escapeHtml(part.id)}"` : ""}>
+        ${part ? `<span>${escapeHtml(def.rarity)}${functional ? "" : " · INACTIVE"}</span><b>${icon(def.icon, "spr-lg")} ${escapeHtml(def.name)}</b><small>${escapeHtml(def.desc)}</small>` : `<span>SLOT ${index + 1}</span><b>${escapeHtml(selectedPrinterPartId ? "INSTALL HERE" : "EMPTY")}</b><small>${escapeHtml(selectedPrinterPartId ? "Click or drop selected part" : "Drop a part here")}</small>`}
+      </button>`;
+    }).join("");
+    const parts = G.printerParts.map((part) => {
+      const def = PRINTER_PART_DEFS[part.type]; const slot = G.printerRig.indexOf(part.id); const selected = selectedPrinterPartId === part.id;
+      return `<article class="printer-part-card ${slot >= 0 ? "installed" : ""} ${selected ? "selected" : ""}" data-printer-pick="${escapeHtml(part.id)}" draggable="true">
+        <span>${escapeHtml(def.rarity)}${slot >= 0 ? ` · GRID ${slot + 1}` : ""}</span><h3>${icon(def.icon)} ${escapeHtml(def.name)}</h3><p>${escapeHtml(def.desc)}</p><small>Scrap: ${def.scrap}</small><button data-printer-scrap="${escapeHtml(part.id)}">SCRAP</button>
+      </article>`;
+    }).join("");
+    root.innerHTML = `
+      <section class="printer-rig-panel pixel-border ${unlocked ? "" : "locked"}">
+        <header><div><span>PACK-BUILT INDUSTRY</span><h2>PRINTER RIG</h2><p>${unlocked ? "Drag parts into the grid. Only parts connected to the Core work; Heat can throttle or shut down tonight's payout." : "Buy your first copper printer in the Shop to unlock the rig."}</p></div><strong>${unlocked ? `${stats.activeCount}/8` : "LOCKED"}</strong></header>
+        <div class="printer-rig-status"><span>Tonight: <b>${preview.offline ? "OFFLINE" : `${preview.pennies}+ pennies`}</b></span><span>Output: <b>+${Math.round(stats.output * 100)}%</b></span><span>Heat: <b class="${stats.offline ? "danger" : stats.throttled ? "warning" : ""}">${stats.heat}/8</b></span><span>Scrap: <b>${G.printerScrap || 0}</b></span></div>
+        <div class="printer-rig-grid">${slots}</div>
+        <p class="printer-rig-note">5+ Heat: −10% output. 8+ Heat: offline. Fractional output is saved for future nights.</p>
+      </section>
+      <section class="printer-part-inventory pixel-border" data-printer-inventory-drop>
+        <header><div><span>PART LOCKER</span><h2>PRINTER PARTS</h2><p>Manual paid packs can find parts. Scrap duplicates to craft a Common replacement.</p></div><button data-printer-craft ${G.printerScrap >= 10 ? "" : "disabled"}>CRAFT COMMON · 10 SCRAP</button></header>
+        <div class="printer-part-grid">${parts || `<div class="items-empty">No parts yet. Keep cracking paid packs.</div>`}</div>
+      </section>`;
+    const finish = () => { selectedPrinterPartId = ""; play("pop"); scheduleSave(); renderItems(); };
+    root.querySelectorAll("[data-printer-pick]").forEach((card) => {
+      card.addEventListener("click", (event) => {
+        if (event.target.closest("[data-printer-scrap]")) return;
+        const id = card.dataset.printerPick; const slot = G.printerRig.indexOf(id);
+        if (slot >= 0) { removePrinterPartFromRig(slot); finish(); return; }
+        selectedPrinterPartId = selectedPrinterPartId === id ? "" : id; play("pop"); renderItems();
+      });
+      card.addEventListener("dragstart", (event) => event.dataTransfer && event.dataTransfer.setData("application/x-pq-printer-part", card.dataset.printerPick));
+    });
+    root.querySelectorAll("[data-printer-scrap]").forEach((button) => button.addEventListener("click", () => {
+      const part = scrapPrinterPart(button.dataset.printerScrap); if (part) { toast(`Scrapped ${PRINTER_PART_DEFS[part.type].name}.`); finish(); }
+    }));
+    root.querySelectorAll("[data-printer-slot]").forEach((slot) => {
+      const index = Number(slot.dataset.printerSlot);
+      slot.addEventListener("dragover", (event) => event.preventDefault());
+      slot.addEventListener("drop", (event) => { event.preventDefault(); const id = event.dataTransfer && event.dataTransfer.getData("application/x-pq-printer-part"); if (id && placePrinterPart(id, index)) finish(); });
+      slot.addEventListener("dragstart", (event) => { const id = slot.dataset.printerPart; if (id && event.dataTransfer) event.dataTransfer.setData("application/x-pq-printer-part", id); });
+      slot.addEventListener("click", () => { if (selectedPrinterPartId && placePrinterPart(selectedPrinterPartId, index)) finish(); else if (G.printerRig[index]) { removePrinterPartFromRig(index); finish(); } });
+    });
+    root.querySelector("[data-printer-craft]").addEventListener("click", () => { const part = craftCommonPrinterPart(); if (part) { toast(`Crafted ${PRINTER_PART_DEFS[part.type].name}.`); finish(); } });
+    const drop = root.querySelector("[data-printer-inventory-drop]");
+    drop.addEventListener("dragover", (event) => event.preventDefault());
+    drop.addEventListener("drop", (event) => { event.preventDefault(); const id = event.dataTransfer && event.dataTransfer.getData("application/x-pq-printer-part"); const slot = G.printerRig.indexOf(id); if (slot >= 0) { removePrinterPartFromRig(slot); finish(); } });
   }
 
   function renderCharmsInto(root) {

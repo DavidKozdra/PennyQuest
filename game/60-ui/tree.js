@@ -74,17 +74,25 @@
 
   function renderSupplyTree(root) {
     G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
+    const coffeeUnlocked = packMasteryUpgradeHas("freeCoffee");
     const nodes = Object.entries(SUPPLY_UPGRADE_DEFS).map(([key, def]) => {
       const level = supplyUpgradeLevel(key);
       const unlocked = supplyUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
-      const needs = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
+      const localNeeds = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
+      const needs = coffeeUnlocked ? localNeeds : `${t("mastery.up.freeCoffee.name")} + ${localNeeds}`;
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${escapeHtml(maxed ? t("shop.owned") : fmt$(cost))}</button>`;
       return treeNode(state, t(`supply.${key}.tag`), `${t(`supply.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }), action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
     }).join("");
-    root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}<div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
+    root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}
+      <div class="unlock-tree-root ${coffeeUnlocked ? "owned" : "locked"}">
+        <b>${escapeHtml(t("mastery.up.freeCoffee.name"))}</b>
+        <span>${escapeHtml(t("mastery.up.freeCoffee.desc"))}</span>
+        ${coffeeUnlocked ? "" : `<button data-go-supply-coffee>${escapeHtml(t("tree.cat.market"))}</button>`}
+      </div>
+      <div class="unlock-tree-grid supply-tree-grid" data-tree-connections>${nodes}</div>`;
     drawTreeConnections(root);
   }
 
