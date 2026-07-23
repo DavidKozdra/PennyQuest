@@ -233,7 +233,7 @@
     // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
     const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
     const masteryLevel = packMasteryLevel(pk);
-    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar);
     const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
     const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;

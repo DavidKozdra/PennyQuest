@@ -57,6 +57,10 @@ describe("weekly goal", () => {
 });
 
 describe("upgrade costs", () => {
+  test("starts at 1¢, then $1, then doubles forever", () => {
+    expect([0, 1, 2, 3, 4, 5].map(core.upgradeCost)).toEqual([1, 100, 200, 400, 800, 1600]);
+  });
+
   test("cost strictly increases with level and never goes non-positive", () => {
     let prev = 0;
     for (let lvl = 0; lvl < 20; lvl += 1) {

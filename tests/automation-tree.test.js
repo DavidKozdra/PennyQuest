@@ -97,6 +97,18 @@ describe("Free Coffee supplies gateway", () => {
   });
 });
 
+describe("weekly Mastery rewards", () => {
+  test("each weekly summary grants the finished week times ten MP", () => {
+    core.G.week = 3;
+    core.G.cash = 1_000_000;
+    core.G.crewUnlocked = true;
+    core.G.packMasteryPoints = 0;
+    core.endWeek();
+    expect(core.G.packMasteryPoints).toBe(30);
+    expect(core.G.lastWeeklySummary.weeklyMastery).toEqual({ base: 30, awarded: 30 });
+  });
+});
+
 describe("ELECTRIC RUBBER BANDS", () => {
   test("shaves 15% of pack energy per stack, floored at 1 and never zero", () => {
     const base = core.PACKS.standard.energy;

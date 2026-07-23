@@ -55,34 +55,27 @@
     itemFactory.createLibrary(KEY_DATE_DEFS, PennyKeyDate)
   );
 
-  // Shop upgrades: engine registry for the defs, stagedAcquisition for the
-  // first five costs. Levels are endless; past the staged table the cost keeps
-  // compounding at UPGRADE_COST_RATIO so late levels stay a real decision.
-  const UPGRADE_LEVEL_SOFTCAP = 5;   // first tier that stagedAcquisition covers
-  const UPGRADE_COST_RATIO = 2.6;    // steeper than the old 2.2
+  // Shop tool costs make the first purchase feel immediate: 1¢, then $1, then
+  // the price doubles forever ($2, $4, $8 ...).
+  const UPGRADE_LEVEL_SOFTCAP = 2;
+  const UPGRADE_COST_RATIO = 2;
   const UPGRADE_EFFECTS = {
-    magnifier: 0.030,  // was 0.045 error chance/lvl
-    gloves:    0.055,  // was 0.08 grade roll/lvl
-    grader:    0.080,  // was 0.12 auth threshold/lvl
-    radar:     0.020,  // was 0.03 key chance/lvl (premium band)
+    magnifier: 0.060,  // +6 percentage points error chance/lvl
+    gloves:    0.120,  // +12 percentage points grade roll/lvl
+    grader:    0.150,  // -15 percentage points auth threshold/lvl
+    radar:     0.020,  // +2 percentage points key chance/lvl
   };
   function UpgradeDef(props) { Object.assign(this, props); }
   const UPGRADE_DEFS = {
-    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +3% error chance/lvl",  icon: "magnifier" },
-    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +5.5% grade roll/lvl", icon: "gloves" },
-    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -8% auth threshold/lvl",        icon: "receipt" },
+    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +6% error chance/lvl",  icon: "magnifier" },
+    gloves:    { name: "Cheap Coin Gloves",          desc: "Improves condition. +12% grade roll/lvl", icon: "gloves" },
+    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -15% auth threshold/lvl",        icon: "receipt" },
     radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +2% key chance/lvl",             icon: "radar" },
   };
   const upgradeRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(UPGRADE_DEFS, UpgradeDef)
   );
-  const UPGRADE_COSTS = computeStageCosts({
-    baseValue: 200,
-    stages: Array.from({ length: UPGRADE_LEVEL_SOFTCAP }, (_, i) => ({
-      key: String(i),
-      ratio: Math.pow(UPGRADE_COST_RATIO, i),
-    })),
-  });
+  const UPGRADE_COSTS = Object.freeze({ 0: 1, 1: 100 });
   function upgradeCost(level) {
     const lvl = Math.max(0, Math.floor(level));
     if (UPGRADE_COSTS[String(lvl)] != null) return UPGRADE_COSTS[String(lvl)];

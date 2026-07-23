@@ -443,6 +443,8 @@
       return;
     }
     const finishedWeek = G.week;
+    const weeklyMasteryBase = finishedWeek * 10;
+    const weeklyMasteryAwarded = gainMasteryPoints(weeklyMasteryBase);
     const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
     const weeklyRed = finishedWeek;
     const red = earnedRed + weeklyRed;
@@ -479,6 +481,7 @@
       modifierChoice,
       treeChoices: chosenTree,
       crewContribution: { earned: Math.max(0, Number(s.crewEarned) || 0), workers: G.pennyWorkers.length },
+      weeklyMastery: { base: weeklyMasteryBase, awarded: weeklyMasteryAwarded },
       bestPack: s.bestPack || "standard",
       bestFind: Math.max(0, s.best || 0),
       nextObjective: finishedWeek < 6 ? `Reach week ${finishedWeek + 1} with a clear debt ledger.` : finishedWeek === 6 ? "Choose overdrive or prestige from your next build." : `Survive overdrive week ${Math.min(10, finishedWeek + 1)}.`,
@@ -589,6 +592,10 @@
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
             <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""}</small></div>
+          </div>
+          <div class="week-red-card pixel-border hot">
+            ${icon("trophy", "spr-lg")}
+            <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} × 10 MP${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
           </div>
         </div>
 

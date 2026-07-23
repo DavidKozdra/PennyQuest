@@ -80,34 +80,27 @@
     itemFactory.createLibrary(KEY_DATE_DEFS, PennyKeyDate)
   );
 
-  // Shop upgrades: engine registry for the defs, stagedAcquisition for the
-  // first five costs. Levels are endless; past the staged table the cost keeps
-  // compounding at UPGRADE_COST_RATIO so late levels stay a real decision.
-  const UPGRADE_LEVEL_SOFTCAP = 5;   // first tier that stagedAcquisition covers
-  const UPGRADE_COST_RATIO = 2.6;    // steeper than the old 2.2
+  // Shop tool costs make the first purchase feel immediate: 1¢, then $1, then
+  // the price doubles forever ($2, $4, $8 ...).
+  const UPGRADE_LEVEL_SOFTCAP = 2;
+  const UPGRADE_COST_RATIO = 2;
   const UPGRADE_EFFECTS = {
-    magnifier: 0.030,  // was 0.045 error chance/lvl
-    gloves:    0.055,  // was 0.08 grade roll/lvl
-    grader:    0.080,  // was 0.12 auth threshold/lvl
-    radar:     0.020,  // was 0.03 key chance/lvl (premium band)
+    magnifier: 0.060,  // +6 percentage points error chance/lvl
+    gloves:    0.120,  // +12 percentage points grade roll/lvl
+    grader:    0.150,  // -15 percentage points auth threshold/lvl
+    radar:     0.020,  // +2 percentage points key chance/lvl
   };
   function UpgradeDef(props) { Object.assign(this, props); }
   const UPGRADE_DEFS = {
-    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +3% error chance/lvl",  icon: "magnifier" },
-    gloves:    { name: "Cheap Coin Gloves",          desc: "Slightly improves condition. +5.5% grade roll/lvl", icon: "gloves" },
-    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -8% auth threshold/lvl",        icon: "receipt" },
+    magnifier: { name: "Better Magnifier",           desc: "+error detection & value. +6% error chance/lvl",  icon: "magnifier" },
+    gloves:    { name: "Cheap Coin Gloves",          desc: "Improves condition. +12% grade roll/lvl", icon: "gloves" },
+    grader:    { name: "Suspicious Grader Contact",  desc: "Better auth odds. -15% auth threshold/lvl",        icon: "receipt" },
     radar:     { name: "Raymond's Copper Radar",     desc: "+old penny odds. +2% key chance/lvl",             icon: "radar" },
   };
   const upgradeRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(UPGRADE_DEFS, UpgradeDef)
   );
-  const UPGRADE_COSTS = computeStageCosts({
-    baseValue: 200,
-    stages: Array.from({ length: UPGRADE_LEVEL_SOFTCAP }, (_, i) => ({
-      key: String(i),
-      ratio: Math.pow(UPGRADE_COST_RATIO, i),
-    })),
-  });
+  const UPGRADE_COSTS = Object.freeze({ 0: 1, 1: 100 });
   function upgradeCost(level) {
     const lvl = Math.max(0, Math.floor(level));
     if (UPGRADE_COSTS[String(lvl)] != null) return UPGRADE_COSTS[String(lvl)];
@@ -1210,7 +1203,7 @@
     // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
     const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
     const masteryLevel = packMasteryLevel(pk);
-    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * (premium ? UPGRADE_EFFECTS.radar : 0.0035));
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar);
     const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
     const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
@@ -2436,11 +2429,11 @@
       "gumball.hint.item": "Charm effects are active as soon as you own it.",
       "gumball.hint.nothing": "The machine kept the mastery points.",
       "tool.magnifier.name": "Better Magnifier",
-      "tool.magnifier.desc": "+error detection & value. +3% error chance/lvl",
+      "tool.magnifier.desc": "+error detection & value. +6% error chance/lvl",
       "tool.gloves.name": "Cheap Coin Gloves",
-      "tool.gloves.desc": "Slightly improves condition. +5.5% grade roll/lvl",
+      "tool.gloves.desc": "Improves condition. +12% grade roll/lvl",
       "tool.grader.name": "Suspicious Grader Contact",
-      "tool.grader.desc": "Better auth odds. -8% auth threshold/lvl",
+      "tool.grader.desc": "Better auth odds. -15% auth threshold/lvl",
       "tool.radar.name": "Raymond's Copper Radar",
       "tool.radar.desc": "+old penny odds. +2% key chance/lvl",
       "supply.koontzCups.name": "KOONTZ CUPS",
@@ -3081,11 +3074,11 @@
       "gumball.hint.item": "Los efectos del amuleto se activan en cuanto lo tienes.",
       "gumball.hint.nothing": "La máquina se quedó con los puntos de maestría.",
       "tool.magnifier.name": "Mejor lupa",
-      "tool.magnifier.desc": "+detección de errores y valor. +3% de prob. de error por nivel",
+      "tool.magnifier.desc": "+detección de errores y valor. +6% de prob. de error por nivel",
       "tool.gloves.name": "Guantes baratos para monedas",
-      "tool.gloves.desc": "Mejora ligeramente el estado. +5.5% de tirada de grado por nivel",
+      "tool.gloves.desc": "Mejora el estado. +12% de tirada de grado por nivel",
       "tool.grader.name": "Contacto de tasador sospechoso",
-      "tool.grader.desc": "Mejores probabilidades de verificación. -8% de umbral por nivel",
+      "tool.grader.desc": "Mejores probabilidades de verificación. -15% de umbral por nivel",
       "tool.radar.name": "Radar de cobre de Raymond",
       "tool.radar.desc": "+prob. de centavos antiguos. +2% de prob. de clave por nivel",
       "supply.koontzCups.name": "VASOS KOONTZ",
@@ -3726,11 +3719,11 @@
       "gumball.hint.item": "Les effets du charme sont actifs dès que vous le possédez.",
       "gumball.hint.nothing": "La machine a gardé les points de maîtrise.",
       "tool.magnifier.name": "Meilleure loupe",
-      "tool.magnifier.desc": "+détection d'erreurs et valeur. +3 % de chance d'erreur/niv",
+      "tool.magnifier.desc": "+détection d'erreurs et valeur. +6 % de chance d'erreur/niv",
       "tool.gloves.name": "Gants à pièces bon marché",
-      "tool.gloves.desc": "Améliore légèrement l'état. +5,5 % au jet d'état/niv",
+      "tool.gloves.desc": "Améliore l'état. +12 % au jet d'état/niv",
       "tool.grader.name": "Contact d'un expert louche",
-      "tool.grader.desc": "Meilleures chances de certification. -8 % de seuil/niv",
+      "tool.grader.desc": "Meilleures chances de certification. -15 % de seuil/niv",
       "tool.radar.name": "Radar à cuivre de Raymond",
       "tool.radar.desc": "+chances de vieux centimes. +2 % de chance de clé/niv",
       "supply.koontzCups.name": "GOBELETS KOONTZ",
@@ -4371,11 +4364,11 @@
       "gumball.hint.item": "Talisman-Effekte wirken, sobald du ihn besitzt.",
       "gumball.hint.nothing": "Der Automat hat die Meisterschaftspunkte behalten.",
       "tool.magnifier.name": "Bessere Lupe",
-      "tool.magnifier.desc": "+Fehlererkennung & Wert. +3 % Fehlerchance/Stufe",
+      "tool.magnifier.desc": "+Fehlererkennung & Wert. +6 % Fehlerchance/Stufe",
       "tool.gloves.name": "Billige Münzhandschuhe",
-      "tool.gloves.desc": "Verbessert den Zustand leicht. +5,5 % Zustandswurf/Stufe",
+      "tool.gloves.desc": "Verbessert den Zustand. +12 % Zustandswurf/Stufe",
       "tool.grader.name": "Zwielichtiger Gutachter-Kontakt",
-      "tool.grader.desc": "Bessere Prüfchancen. -8 % Prüfschwelle/Stufe",
+      "tool.grader.desc": "Bessere Prüfchancen. -15 % Prüfschwelle/Stufe",
       "tool.radar.name": "Raymonds Kupferradar",
       "tool.radar.desc": "+Chance auf alte Pennys. +2 % Schlüsselchance/Stufe",
       "supply.koontzCups.name": "KOONTZ-BECHER",
@@ -5016,11 +5009,11 @@
       "gumball.hint.item": "チャームの効果は入手した時点で有効になる。",
       "gumball.hint.nothing": "マシンが熟練度ポイントを飲み込んだ。",
       "tool.magnifier.name": "高性能ルーペ",
-      "tool.magnifier.desc": "+エラー検出と価値。レベルごとにエラー確率 +3%",
+      "tool.magnifier.desc": "+エラー検出と価値。レベルごとにエラー確率 +6%",
       "tool.gloves.name": "安物のコイン手袋",
-      "tool.gloves.desc": "状態がやや良くなる。レベルごとに状態判定 +5.5%",
+      "tool.gloves.desc": "状態が良くなる。レベルごとに状態判定 +12%",
       "tool.grader.name": "怪しい鑑定士のコネ",
-      "tool.grader.desc": "鑑定の確率が上がる。レベルごとに鑑定閾値 -8%",
+      "tool.grader.desc": "鑑定の確率が上がる。レベルごとに鑑定閾値 -15%",
       "tool.radar.name": "レイモンドの銅レーダー",
       "tool.radar.desc": "+旧ペニーの確率。レベルごとにキー確率 +2%",
       "supply.koontzCups.name": "クーンツ・カップ",
@@ -12311,6 +12304,8 @@
       return;
     }
     const finishedWeek = G.week;
+    const weeklyMasteryBase = finishedWeek * 10;
+    const weeklyMasteryAwarded = gainMasteryPoints(weeklyMasteryBase);
     const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
     const weeklyRed = finishedWeek;
     const red = earnedRed + weeklyRed;
@@ -12347,6 +12342,7 @@
       modifierChoice,
       treeChoices: chosenTree,
       crewContribution: { earned: Math.max(0, Number(s.crewEarned) || 0), workers: G.pennyWorkers.length },
+      weeklyMastery: { base: weeklyMasteryBase, awarded: weeklyMasteryAwarded },
       bestPack: s.bestPack || "standard",
       bestFind: Math.max(0, s.best || 0),
       nextObjective: finishedWeek < 6 ? `Reach week ${finishedWeek + 1} with a clear debt ledger.` : finishedWeek === 6 ? "Choose overdrive or prestige from your next build." : `Survive overdrive week ${Math.min(10, finishedWeek + 1)}.`,
@@ -12457,6 +12453,10 @@
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
             <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""}</small></div>
+          </div>
+          <div class="week-red-card pixel-border hot">
+            ${icon("trophy", "spr-lg")}
+            <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} × 10 MP${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
           </div>
         </div>
 
