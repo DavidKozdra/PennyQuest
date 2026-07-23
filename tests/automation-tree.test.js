@@ -94,6 +94,8 @@ describe("Free Coffee supplies gateway", () => {
     document.querySelector('[data-tree-category="supplies"]').click();
     expect(document.querySelector(".unlock-tree-root").textContent).toContain("FREE COFFEE");
     expect(document.querySelector('[data-supply-upgrade="koontzCups"]').disabled).toBe(false);
+    document.querySelector('[data-tree-category="market"]').click();
+    expect(document.querySelector('[data-mastery-upgrade="freeCoffee"]').closest(".unlock-node").textContent).toContain("SUPPLY TREE");
   });
 });
 

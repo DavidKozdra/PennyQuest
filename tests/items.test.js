@@ -120,6 +120,16 @@ describe("wallet and Charms", () => {
     expect(new Set(core.G.wallet).size).toBe(6);
   });
 
+  test("Princess is GOD LEVEL and GOD LEVEL Dollars can be active together", () => {
+    const princess = core.grantDollar("princess", []);
+    const allWork = core.grantDollar("allWork", []);
+    expect(core.dollarRarity(princess.type)).toBe("GOD LEVEL");
+    expect(core.G.wallet).toContain(princess.id);
+    expect(core.G.wallet).toContain(allWork.id);
+    expect(core.placeDollarInWallet(allWork.id, 1)).toBe(true);
+    expect(core.G.wallet).toContain(princess.id);
+  });
+
   test("Energy Charm carries 75% of above-cap energy into tomorrow", () => {
     core.grantCharm("energyCharm");
     core.G.energy = 100;
@@ -242,17 +252,20 @@ describe("Dollar effects", () => {
     expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "standard" })).toBe(107);
   });
 
-  test("Princess adds one chosen mark only once in a manual pack", () => {
+  test("Princess offers three random marks and adds one chosen option only once in a manual pack", () => {
     core.grantDollar("princess", []);
     core.G.packs.standard += 1;
     core.G.energy = 100;
     core.crackRoll("standard");
     core.G.openRoll.phase = "reveal";
     core.G.current = core.G.openRoll.pennies[0];
+    const options = core.princessDollarOptions();
+    expect(options).toHaveLength(3);
+    expect(new Set(options).size).toBe(3);
     const before = core.pennyMarkCount(core.G.current);
-    expect(core.usePrincessDollarMark("Double Die Obverse")).toBe(true);
+    expect(core.usePrincessDollarMark(options[0])).toBe(true);
     expect(core.pennyMarkCount(core.G.current)).toBe(before + 1);
-    expect(core.usePrincessDollarMark("Smudge Mark")).toBe(false);
+    expect(core.usePrincessDollarMark(options[1])).toBe(false);
   });
 
   test("OOPS makes Smudge the first mark on every penny", () => {

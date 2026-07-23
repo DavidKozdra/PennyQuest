@@ -71,17 +71,19 @@
     const slots = wallet.map((id, index) => {
       const dollar = id && byId[id];
       if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>${escapeHtml(t("items.slot", { n: index + 1 }))}</span><b>${escapeHtml(selectedDollarId ? t("items.placeHere") : t("items.empty"))}</b><small>${escapeHtml(selectedDollarId ? t("items.clickToEquip") : t("items.winFromGumball"))}</small></button>`;
-      return `<button class="wallet-slot filled" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
-        <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
+      const rarity = dollarRarity(dollar.type);
+      return `<button class="wallet-slot filled rarity-${rarity.toLowerCase().replace(/\s+/g, "-")}" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
+        <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))} · ${escapeHtml(rarity)}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
       </button>`;
     }).join("");
     const inventory = dollars.map((dollar) => {
       const slot = wallet.indexOf(dollar.id);
       const selected = selectedDollarId === dollar.id;
+      const rarity = dollarRarity(dollar.type);
       const badge = slot >= 0 ? t("items.activeSlot", { n: slot + 1 }) : selected ? t("items.selectASlot") : t("items.inventory");
       const hint = slot >= 0 ? t("items.clickToUnequip") : selected ? t("items.clickAWalletSlot") : t("items.clickToPlace");
-      return `<button class="dollar-inventory-card ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
-        <span>${escapeHtml(badge)}</span>
+      return `<button class="dollar-inventory-card rarity-${rarity.toLowerCase().replace(/\s+/g, "-")} ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
+        <span>${escapeHtml(badge)} · ${escapeHtml(rarity)}</span>
         <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(dollarName(dollar.type))}</b></div>
         <q>${escapeHtml(dollarQuote(dollar.type))}</q><p>${escapeHtml(dollarDesc(dollar.type))}</p>
         <div class="item-marks">${itemMarkBadges(dollar.marks)}</div>

@@ -75,20 +75,21 @@
   function renderSupplyTree(root) {
     G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
     const coffeeUnlocked = packMasteryUpgradeHas("freeCoffee");
+    const coffeeGateway = `${t("tree.cat.market")} · ${t("mastery.up.freeCoffee.name")}`;
     const nodes = Object.entries(SUPPLY_UPGRADE_DEFS).map(([key, def]) => {
       const level = supplyUpgradeLevel(key);
       const unlocked = supplyUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
       const localNeeds = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
-      const needs = coffeeUnlocked ? localNeeds : `${t("mastery.up.freeCoffee.name")} + ${localNeeds}`;
+      const needs = coffeeUnlocked ? localNeeds : `${coffeeGateway} + ${localNeeds}`;
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${escapeHtml(maxed ? t("shop.owned") : fmt$(cost))}</button>`;
       return treeNode(state, t(`supply.${key}.tag`), `${t(`supply.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }), action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}
       <div class="unlock-tree-root ${coffeeUnlocked ? "owned" : "locked"}">
-        <b>${escapeHtml(t("mastery.up.freeCoffee.name"))}</b>
+        <b>${escapeHtml(coffeeGateway)}</b>
         <span>${escapeHtml(t("mastery.up.freeCoffee.desc"))}</span>
         ${coffeeUnlocked ? "" : `<button data-go-supply-coffee>${escapeHtml(t("tree.cat.market"))}</button>`}
       </div>
@@ -225,7 +226,8 @@
         const at = masteryTierCoords(def.tier);
         const placement = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
         const attrs = treeConnectionAttrs(key, def, placement);
-        return treeNode(state, def.branch ? def.branch.toUpperCase() : t("tree.system"), `${t(`mastery.up.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`mastery.up.${key}.desc`) : `${t("shop.requires", { req: reqText })}.`, action, attrs);
+        const name = `${t(`mastery.up.${key}.name`)}${key === "freeCoffee" ? ` → ${t("tree.cat.supplies")}` : ""}${level ? ` [${level}]` : ""}`;
+        return treeNode(state, def.branch ? def.branch.toUpperCase() : t("tree.system"), name, unlocked ? t(`mastery.up.${key}.desc`) : `${t("shop.requires", { req: reqText })}.`, action, attrs);
       }).join("");
       // Lanes = how many letters this branch actually uses, so a 2-lane branch
       // doesn't render with a dead third column.

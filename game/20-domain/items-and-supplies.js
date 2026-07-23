@@ -241,7 +241,8 @@
     G.wallet = normalizeWallet(G.wallet, G.dollars);
     const dollarId = String(id || "");
     const index = Math.max(0, Math.min(WALLET_SIZE - 1, Math.floor(Number(slot) || 0)));
-    if (!G.dollars.some((dollar) => dollar.id === dollarId)) return false;
+    const dollar = G.dollars.find((entry) => entry.id === dollarId);
+    if (!dollar) return false;
     G.wallet = G.wallet.map((current) => current === dollarId ? null : current);
     G.wallet[index] = dollarId;
     scheduleSave();
@@ -261,7 +262,7 @@
     const dollar = createDollar(type, marks);
     G.dollars.push(dollar);
     const empty = G.wallet.findIndex((id) => !id);
-    if (empty >= 0) G.wallet[empty] = dollar.id;
+    if (empty >= 0) placeDollarInWallet(dollar.id, empty);
     return dollar;
   }
   function grantCharm(key) {
@@ -318,7 +319,7 @@
       label = Object.entries(counts).map(([key, count]) => `${PACKS[key].name} ×${count}`).join(" · ");
     } else if (outcome === "dollar") {
       const dollar = grantDollar();
-      label = `${DOLLAR_DEFS[dollar.type].name}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
+      label = `${DOLLAR_DEFS[dollar.type].name} · ${dollarRarity(dollar.type)}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
       itemKind = "dollar"; itemType = dollar.type;
     }
     const result = { outcome, label, itemKind, itemType, week: G.week, day: G.day };

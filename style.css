@@ -3296,6 +3296,8 @@ button.copper-draft-card {
 .wallet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
 .wallet-grid.locked { opacity: 0.62; filter: grayscale(0.5); }
 button.wallet-slot { position: relative; display: flex; min-width: 0; min-height: 12rem; padding: 0.65rem; flex-direction: column; align-items: stretch; text-align: left; color: #f4e4bc; border-color: #000; background: #174a46; }
+button.wallet-slot.rarity-rare,.dollar-inventory-card.rarity-rare { box-shadow: inset 0 0 0 .12rem #8bbcff; }
+button.wallet-slot.rarity-god-level,.dollar-inventory-card.rarity-god-level { color:#fff6c8; border-color:#ffd166; background:#5a3a7a; box-shadow:inset 0 0 0 .14rem #fff0a6, .16rem .16rem 0 #1a0f08; }
 button.wallet-slot.empty { justify-content: center; text-align: center; color: #6a5138; border: 0.18rem dashed #8c6b48; background: rgba(255,255,255,0.32); box-shadow: none; }
 .wallet-slot > span { color: #ffd166; font-family: "Press Start 2P", monospace; font-size: 0.34rem; line-height: 1.4; }
 .wallet-slot > b { margin-top: 0.35rem; overflow-wrap: anywhere; font-family: "Press Start 2P", monospace; font-size: 0.48rem; line-height: 1.4; }

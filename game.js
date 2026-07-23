@@ -128,6 +128,7 @@
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const MASTERY_CHARM_BONUS_CHANCE = 0.10;
   const MASTERY_DOLLAR_BONUS_CHANCE = 0.10;
+  const PRINCESS_DOLLAR_CHOICES = 3;
   const MAGNET_CHARM_EXTRA_PENNY_CHANCE = 0.06;
   const BLUEPRINT_CHARM_PART_CHANCE = 0.03;
   const PRINTER_PART_FIND_CHANCE = 0.05;
@@ -169,31 +170,35 @@
       name: "ALL WORK AND NO PLAY DOLLAR",
       quote: "Full battery. Empty calendar.",
       desc: "End a day at full energy to make pennies worth 1.5x the next day.",
+      rarity: "GOD LEVEL",
       tags: ["dollar", "energy", "value"],
     },
     smudgeDollar: {
       name: "DOLLAR OF SMUDGE",
       quote: "Usually used to buy Churu.",
       desc: "+1% copper price this week for every Smudge penny found this week.",
+      rarity: "RARE",
       tags: ["dollar", "smudge", "market"],
     },
     plainSimple: {
       name: "PLAIN AND SIMPLE",
       quote: "One more mark cannot hurt.",
       desc: "Pennies below Week - 3 marks have a 15% chance to gain a free mark.",
+      rarity: "RARE",
       tags: ["dollar", "mark", "roll"],
     },
     princess: {
       name: "PRINCESS DOLLAR",
       quote: "Girl math money power",
-      desc: "Once per pack, choose one free mark for the penny currently on the table.",
+      desc: "Once per pack, choose one free mark from three random options for the penny on the table.",
+      rarity: "GOD LEVEL",
       tags: ["dollar", "choice", "mark"],
     },
-    trumpDollar: { name: "TRUMP DOLLAR", quote: "The market loves a loud little lie.", desc: "Market manipulation costs 30% less.", tags: ["dollar", "market", "discount"] },
-    redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", tags: ["dollar", "red", "value"] },
-    treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", tags: ["dollar", "tree", "mastery"] },
-    printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", tags: ["dollar", "printer", "industry"] },
-    masteryDollar: { name: "MASTERY DOLLAR", quote: "One more point, for the collection.", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["dollar", "mastery"] },
+    trumpDollar: { name: "TRUMP DOLLAR", quote: "The market loves a loud little lie.", desc: "Market manipulation costs 30% less.", rarity: "COMMON", tags: ["dollar", "market", "discount"] },
+    redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", rarity: "COMMON", tags: ["dollar", "red", "value"] },
+    treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", rarity: "GOD LEVEL", tags: ["dollar", "tree", "mastery"] },
+    printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", rarity: "RARE", tags: ["dollar", "printer", "industry"] },
+    masteryDollar: { name: "MASTERY DOLLAR", quote: "One more point, for the collection.", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", rarity: "RARE", tags: ["dollar", "mastery"] },
   };
   const dollarRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)
@@ -1073,9 +1078,15 @@
       };
     }).filter(Boolean);
   }
+  function dollarRarity(type) {
+    return DOLLAR_DEFS[type] && ["COMMON", "RARE", "GOD LEVEL"].includes(DOLLAR_DEFS[type].rarity)
+      ? DOLLAR_DEFS[type].rarity : "COMMON";
+  }
+  function isGodLevelDollar(type) { return dollarRarity(type) === "GOD LEVEL"; }
   function normalizeWallet(value, dollars = G.dollars) {
     const dollarList = Array.isArray(dollars) ? dollars : [];
-    const validIds = new Set(dollarList.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => String(dollar.id)));
+    const byId = Object.fromEntries(dollarList.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => [String(dollar.id), dollar]));
+    const validIds = new Set(Object.keys(byId));
     const used = new Set();
     const source = Array.isArray(value) ? value : [];
     return Array.from({ length: WALLET_SIZE }, (_, index) => {
@@ -2297,7 +2308,7 @@
       "dollar.plainSimple.desc": "Pennies below Week - 3 marks have a 15% chance to gain a free mark.",
       "dollar.princess.name": "PRINCESS DOLLAR",
       "dollar.princess.quote": "Girl math money power",
-      "dollar.princess.desc": "Once per pack, choose one free mark for the penny currently on the table.",
+      "dollar.princess.desc": "Once per pack, choose one free mark from three random options for the penny currently on the table.",
       "charm.energyCharm.name": "ENERGY CHARM",
       "charm.energyCharm.desc": "Carries 75% of energy above your maximum into the next day.",
       "charm.smudgeCharm.name": "SMUDGE CHARM",
@@ -2942,7 +2953,7 @@
       "dollar.plainSimple.desc": "Los centavos por debajo de Semana - 3 marcas tienen un 15% de ganar una marca gratis.",
       "dollar.princess.name": "DÓLAR PRINCESA",
       "dollar.princess.quote": "El poder del dinero con matemáticas de chica",
-      "dollar.princess.desc": "Una vez por paquete, elige una marca gratis para el centavo que está en la mesa.",
+      "dollar.princess.desc": "Una vez por paquete, elige una marca gratis entre tres opciones aleatorias para el centavo que está en la mesa.",
       "charm.energyCharm.name": "AMULETO DE ENERGÍA",
       "charm.energyCharm.desc": "Traslada al día siguiente el 75% de la energía por encima de tu máximo.",
       "charm.smudgeCharm.name": "AMULETO DE SMUDGE",
@@ -3587,7 +3598,7 @@
       "dollar.plainSimple.desc": "Les centimes sous Semaine - 3 marques ont 15 % de chance de gagner une marque gratuite.",
       "dollar.princess.name": "DOLLAR PRINCESSE",
       "dollar.princess.quote": "La puissance des maths de fille",
-      "dollar.princess.desc": "Une fois par pack, choisissez une marque gratuite pour le centime sur la table.",
+      "dollar.princess.desc": "Une fois par pack, choisissez une marque gratuite parmi trois options aléatoires pour le centime sur la table.",
       "charm.energyCharm.name": "CHARME D'ÉNERGIE",
       "charm.energyCharm.desc": "Reporte 75 % de l'énergie au-dessus de votre maximum au lendemain.",
       "charm.smudgeCharm.name": "CHARME DE SMUDGE",
@@ -4232,7 +4243,7 @@
       "dollar.plainSimple.desc": "Pennys unter Woche - 3 Zeichen haben 15 % Chance auf ein Gratis-Zeichen.",
       "dollar.princess.name": "PRINZESSINNEN-DOLLAR",
       "dollar.princess.quote": "Girl-Math-Geldpower",
-      "dollar.princess.desc": "Einmal pro Pack: Wähle ein Gratis-Zeichen für den Penny auf dem Tisch.",
+      "dollar.princess.desc": "Einmal pro Pack: Wähle ein Gratis-Zeichen aus drei zufälligen Optionen für den Penny auf dem Tisch.",
       "charm.energyCharm.name": "ENERGIE-TALISMAN",
       "charm.energyCharm.desc": "Überträgt 75 % der Energie über deinem Maximum in den nächsten Tag.",
       "charm.smudgeCharm.name": "SMUDGE-TALISMAN",
@@ -4877,7 +4888,7 @@
       "dollar.plainSimple.desc": "「週 - 3」未満の刻印のペニーは、15%の確率で無料の刻印を得る。",
       "dollar.princess.name": "プリンセスダラー",
       "dollar.princess.quote": "ガール算の金銭パワー",
-      "dollar.princess.desc": "パックにつき1回、テーブル上のペニーに無料の刻印を1つ選べる。",
+      "dollar.princess.desc": "パックにつき1回、テーブル上のペニーに無料の刻印をランダムな3択から1つ選べる。",
       "charm.energyCharm.name": "エナジーチャーム",
       "charm.energyCharm.desc": "最大値を超えたエネルギーの75%を翌日へ持ち越す。",
       "charm.smudgeCharm.name": "スマッジチャーム",
@@ -6835,7 +6846,8 @@
     G.wallet = normalizeWallet(G.wallet, G.dollars);
     const dollarId = String(id || "");
     const index = Math.max(0, Math.min(WALLET_SIZE - 1, Math.floor(Number(slot) || 0)));
-    if (!G.dollars.some((dollar) => dollar.id === dollarId)) return false;
+    const dollar = G.dollars.find((entry) => entry.id === dollarId);
+    if (!dollar) return false;
     G.wallet = G.wallet.map((current) => current === dollarId ? null : current);
     G.wallet[index] = dollarId;
     scheduleSave();
@@ -6855,7 +6867,7 @@
     const dollar = createDollar(type, marks);
     G.dollars.push(dollar);
     const empty = G.wallet.findIndex((id) => !id);
-    if (empty >= 0) G.wallet[empty] = dollar.id;
+    if (empty >= 0) placeDollarInWallet(dollar.id, empty);
     return dollar;
   }
   function grantCharm(key) {
@@ -6912,7 +6924,7 @@
       label = Object.entries(counts).map(([key, count]) => `${PACKS[key].name} ×${count}`).join(" · ");
     } else if (outcome === "dollar") {
       const dollar = grantDollar();
-      label = `${DOLLAR_DEFS[dollar.type].name}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
+      label = `${DOLLAR_DEFS[dollar.type].name} · ${dollarRarity(dollar.type)}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
       itemKind = "dollar"; itemType = dollar.type;
     }
     const result = { outcome, label, itemKind, itemType, week: G.week, day: G.day };
@@ -8380,20 +8392,21 @@
   function renderSupplyTree(root) {
     G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
     const coffeeUnlocked = packMasteryUpgradeHas("freeCoffee");
+    const coffeeGateway = `${t("tree.cat.market")} · ${t("mastery.up.freeCoffee.name")}`;
     const nodes = Object.entries(SUPPLY_UPGRADE_DEFS).map(([key, def]) => {
       const level = supplyUpgradeLevel(key);
       const unlocked = supplyUpgradeUnlocked(key);
       const maxed = !!def.max && level >= def.max;
       const cost = supplyUpgradeCost(key);
       const localNeeds = treeRequirementText(def, SUPPLY_UPGRADE_DEFS, t("tree.startsAtCounter"));
-      const needs = coffeeUnlocked ? localNeeds : `${t("mastery.up.freeCoffee.name")} + ${localNeeds}`;
+      const needs = coffeeUnlocked ? localNeeds : `${coffeeGateway} + ${localNeeds}`;
       const state = level ? "owned" : unlocked ? "available" : "locked";
       const action = `<button data-supply-upgrade="${key}" ${maxed || !unlocked || G.cash < cost ? "disabled" : ""}>${escapeHtml(maxed ? t("shop.owned") : fmt$(cost))}</button>`;
       return treeNode(state, t(`supply.${key}.tag`), `${t(`supply.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }), action, treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`));
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}
       <div class="unlock-tree-root ${coffeeUnlocked ? "owned" : "locked"}">
-        <b>${escapeHtml(t("mastery.up.freeCoffee.name"))}</b>
+        <b>${escapeHtml(coffeeGateway)}</b>
         <span>${escapeHtml(t("mastery.up.freeCoffee.desc"))}</span>
         ${coffeeUnlocked ? "" : `<button data-go-supply-coffee>${escapeHtml(t("tree.cat.market"))}</button>`}
       </div>
@@ -8530,7 +8543,8 @@
         const at = masteryTierCoords(def.tier);
         const placement = at ? ` style="grid-column:${at.col};grid-row:${at.row};"` : "";
         const attrs = treeConnectionAttrs(key, def, placement);
-        return treeNode(state, def.branch ? def.branch.toUpperCase() : t("tree.system"), `${t(`mastery.up.${key}.name`)}${level ? ` [${level}]` : ""}`, unlocked ? t(`mastery.up.${key}.desc`) : `${t("shop.requires", { req: reqText })}.`, action, attrs);
+        const name = `${t(`mastery.up.${key}.name`)}${key === "freeCoffee" ? ` → ${t("tree.cat.supplies")}` : ""}${level ? ` [${level}]` : ""}`;
+        return treeNode(state, def.branch ? def.branch.toUpperCase() : t("tree.system"), name, unlocked ? t(`mastery.up.${key}.desc`) : `${t("shop.requires", { req: reqText })}.`, action, attrs);
       }).join("");
       // Lanes = how many letters this branch actually uses, so a 2-lane branch
       // doesn't render with a dead third column.
@@ -9072,6 +9086,8 @@
   function usePrincessDollarMark(markValue) {
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal" || !G.current || roll.princessUsed || !hasWalletDollar("princess")) return false;
+    const options = princessDollarOptions(roll);
+    if (!options.includes(markDefinition(markValue).name)) return false;
     if (!addPennyMark(G.current, markValue)) return false;
     roll.princessUsed = true;
     balanceSmudgeRoll(roll.pennies);
@@ -9082,16 +9098,30 @@
     return true;
   }
 
+  function princessDollarOptions(roll = G.openRoll) {
+    if (!roll) return [];
+    if (Array.isArray(roll.princessOptions) && roll.princessOptions.length) return roll.princessOptions;
+    const pool = bonusMarkPool().map((mark) => mark.name);
+    const rng = new SeededStream((roll.seed >>> 0) ^ fnv1a(`princess-options-${roll.index || 0}`));
+    for (let index = pool.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(rng.random() * (index + 1));
+      [pool[index], pool[swap]] = [pool[swap], pool[index]];
+    }
+    roll.princessOptions = pool.slice(0, Math.min(PRINCESS_DOLLAR_CHOICES, pool.length));
+    return roll.princessOptions;
+  }
+
   function showPrincessMarkPicker() {
     const roll = G.openRoll;
     if (!roll || roll.princessUsed || !G.current || !hasWalletDollar("princess")) return;
+    const options = princessDollarOptions(roll);
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap princess-mark-modal";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border princess-mark-picker">
-        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE ONE FREE MARK</h2></div><button data-princess-close>×</button></div>
-        <p>This mark goes on the penny currently on Raymond's table. One choice per pack.</p>
-        <div class="princess-mark-grid">${bonusMarkPool().map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
+        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE 1 OF ${options.length} FREE MARKS</h2></div><button data-princess-close>×</button></div>
+        <p>Princess pulled ${options.length} random marks from the six available. One choice per pack.</p>
+        <div class="princess-mark-grid">${options.map((name) => markDefinition(name)).filter(Boolean).map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.querySelector("[data-princess-close]").addEventListener("click", () => wrap.remove());
@@ -10178,17 +10208,19 @@
     const slots = wallet.map((id, index) => {
       const dollar = id && byId[id];
       if (!dollar) return `<button class="wallet-slot empty" data-wallet-slot="${index}" ${unlocked ? "" : "disabled"}><span>${escapeHtml(t("items.slot", { n: index + 1 }))}</span><b>${escapeHtml(selectedDollarId ? t("items.placeHere") : t("items.empty"))}</b><small>${escapeHtml(selectedDollarId ? t("items.clickToEquip") : t("items.winFromGumball"))}</small></button>`;
-      return `<button class="wallet-slot filled" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
-        <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
+      const rarity = dollarRarity(dollar.type);
+      return `<button class="wallet-slot filled rarity-${rarity.toLowerCase().replace(/\s+/g, "-")}" data-wallet-slot="${index}" data-wallet-dollar="${escapeHtml(dollar.id)}" draggable="true">
+        <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))} · ${escapeHtml(rarity)}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
       </button>`;
     }).join("");
     const inventory = dollars.map((dollar) => {
       const slot = wallet.indexOf(dollar.id);
       const selected = selectedDollarId === dollar.id;
+      const rarity = dollarRarity(dollar.type);
       const badge = slot >= 0 ? t("items.activeSlot", { n: slot + 1 }) : selected ? t("items.selectASlot") : t("items.inventory");
       const hint = slot >= 0 ? t("items.clickToUnequip") : selected ? t("items.clickAWalletSlot") : t("items.clickToPlace");
-      return `<button class="dollar-inventory-card ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
-        <span>${escapeHtml(badge)}</span>
+      return `<button class="dollar-inventory-card rarity-${rarity.toLowerCase().replace(/\s+/g, "-")} ${slot >= 0 ? "equipped" : ""} ${selected ? "selected" : ""}" data-dollar-pick="${escapeHtml(dollar.id)}" draggable="true">
+        <span>${escapeHtml(badge)} · ${escapeHtml(rarity)}</span>
         <div class="dollar-card-head"><div class="mini-dollar">$1</div><b>${escapeHtml(dollarName(dollar.type))}</b></div>
         <q>${escapeHtml(dollarQuote(dollar.type))}</q><p>${escapeHtml(dollarDesc(dollar.type))}</p>
         <div class="item-marks">${itemMarkBadges(dollar.marks)}</div>
@@ -13200,7 +13232,7 @@
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
-      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, WALLET_SIZE,
+      CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
       GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
@@ -13215,7 +13247,7 @@
       normalizePatternShift,
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats,
-      normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree,
+      normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree, dollarRarity, isGodLevelDollar,
       normalizePrinterParts, normalizePrinterRig, printerRigUnlocked, printerRigStats, previewPrinterRigPennies, resolvePrinterRigPennies,
       normalizeCopperBucket, copperBucketLevel, copperBucketStats,
       copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
@@ -13243,6 +13275,7 @@
       gumballOdds, gumballOutcomeForRoll, rollGumball,
       dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
       processDollarTreeDaily, packBuyingLocked, applyPrincessDollarAuto, usePrincessDollarMark,
+      princessDollarOptions,
       ensureContracts, contractProgress, grantDebtReliefPack,
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,

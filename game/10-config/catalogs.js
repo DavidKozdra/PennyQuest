@@ -103,6 +103,7 @@
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const MASTERY_CHARM_BONUS_CHANCE = 0.10;
   const MASTERY_DOLLAR_BONUS_CHANCE = 0.10;
+  const PRINCESS_DOLLAR_CHOICES = 3;
   const MAGNET_CHARM_EXTRA_PENNY_CHANCE = 0.06;
   const BLUEPRINT_CHARM_PART_CHANCE = 0.03;
   const PRINTER_PART_FIND_CHANCE = 0.05;
@@ -144,31 +145,35 @@
       name: "ALL WORK AND NO PLAY DOLLAR",
       quote: "Full battery. Empty calendar.",
       desc: "End a day at full energy to make pennies worth 1.5x the next day.",
+      rarity: "GOD LEVEL",
       tags: ["dollar", "energy", "value"],
     },
     smudgeDollar: {
       name: "DOLLAR OF SMUDGE",
       quote: "Usually used to buy Churu.",
       desc: "+1% copper price this week for every Smudge penny found this week.",
+      rarity: "RARE",
       tags: ["dollar", "smudge", "market"],
     },
     plainSimple: {
       name: "PLAIN AND SIMPLE",
       quote: "One more mark cannot hurt.",
       desc: "Pennies below Week - 3 marks have a 15% chance to gain a free mark.",
+      rarity: "RARE",
       tags: ["dollar", "mark", "roll"],
     },
     princess: {
       name: "PRINCESS DOLLAR",
       quote: "Girl math money power",
-      desc: "Once per pack, choose one free mark for the penny currently on the table.",
+      desc: "Once per pack, choose one free mark from three random options for the penny on the table.",
+      rarity: "GOD LEVEL",
       tags: ["dollar", "choice", "mark"],
     },
-    trumpDollar: { name: "TRUMP DOLLAR", quote: "The market loves a loud little lie.", desc: "Market manipulation costs 30% less.", tags: ["dollar", "market", "discount"] },
-    redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", tags: ["dollar", "red", "value"] },
-    treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", tags: ["dollar", "tree", "mastery"] },
-    printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", tags: ["dollar", "printer", "industry"] },
-    masteryDollar: { name: "MASTERY DOLLAR", quote: "One more point, for the collection.", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["dollar", "mastery"] },
+    trumpDollar: { name: "TRUMP DOLLAR", quote: "The market loves a loud little lie.", desc: "Market manipulation costs 30% less.", rarity: "COMMON", tags: ["dollar", "market", "discount"] },
+    redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", rarity: "COMMON", tags: ["dollar", "red", "value"] },
+    treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", rarity: "GOD LEVEL", tags: ["dollar", "tree", "mastery"] },
+    printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", rarity: "RARE", tags: ["dollar", "printer", "industry"] },
+    masteryDollar: { name: "MASTERY DOLLAR", quote: "One more point, for the collection.", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", rarity: "RARE", tags: ["dollar", "mastery"] },
   };
   const dollarRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)

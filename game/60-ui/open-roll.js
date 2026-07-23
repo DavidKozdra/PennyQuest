@@ -262,6 +262,8 @@
   function usePrincessDollarMark(markValue) {
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal" || !G.current || roll.princessUsed || !hasWalletDollar("princess")) return false;
+    const options = princessDollarOptions(roll);
+    if (!options.includes(markDefinition(markValue).name)) return false;
     if (!addPennyMark(G.current, markValue)) return false;
     roll.princessUsed = true;
     balanceSmudgeRoll(roll.pennies);
@@ -272,16 +274,30 @@
     return true;
   }
 
+  function princessDollarOptions(roll = G.openRoll) {
+    if (!roll) return [];
+    if (Array.isArray(roll.princessOptions) && roll.princessOptions.length) return roll.princessOptions;
+    const pool = bonusMarkPool().map((mark) => mark.name);
+    const rng = new SeededStream((roll.seed >>> 0) ^ fnv1a(`princess-options-${roll.index || 0}`));
+    for (let index = pool.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(rng.random() * (index + 1));
+      [pool[index], pool[swap]] = [pool[swap], pool[index]];
+    }
+    roll.princessOptions = pool.slice(0, Math.min(PRINCESS_DOLLAR_CHOICES, pool.length));
+    return roll.princessOptions;
+  }
+
   function showPrincessMarkPicker() {
     const roll = G.openRoll;
     if (!roll || roll.princessUsed || !G.current || !hasWalletDollar("princess")) return;
+    const options = princessDollarOptions(roll);
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap princess-mark-modal";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border princess-mark-picker">
-        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE ONE FREE MARK</h2></div><button data-princess-close>×</button></div>
-        <p>This mark goes on the penny currently on Raymond's table. One choice per pack.</p>
-        <div class="princess-mark-grid">${bonusMarkPool().map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
+        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE 1 OF ${options.length} FREE MARKS</h2></div><button data-princess-close>×</button></div>
+        <p>Princess pulled ${options.length} random marks from the six available. One choice per pack.</p>
+        <div class="princess-mark-grid">${options.map((name) => markDefinition(name)).filter(Boolean).map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.querySelector("[data-princess-close]").addEventListener("click", () => wrap.remove());

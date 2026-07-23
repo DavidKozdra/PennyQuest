@@ -103,9 +103,15 @@
       };
     }).filter(Boolean);
   }
+  function dollarRarity(type) {
+    return DOLLAR_DEFS[type] && ["COMMON", "RARE", "GOD LEVEL"].includes(DOLLAR_DEFS[type].rarity)
+      ? DOLLAR_DEFS[type].rarity : "COMMON";
+  }
+  function isGodLevelDollar(type) { return dollarRarity(type) === "GOD LEVEL"; }
   function normalizeWallet(value, dollars = G.dollars) {
     const dollarList = Array.isArray(dollars) ? dollars : [];
-    const validIds = new Set(dollarList.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => String(dollar.id)));
+    const byId = Object.fromEntries(dollarList.filter((dollar) => dollar && DOLLAR_DEFS[dollar.type]).map((dollar) => [String(dollar.id), dollar]));
+    const validIds = new Set(Object.keys(byId));
     const used = new Set();
     const source = Array.isArray(value) ? value : [];
     return Array.from({ length: WALLET_SIZE }, (_, index) => {
