@@ -57,6 +57,25 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector('[data-tab="tree"]').classList).not.toContain("tree-attention");
   });
 
+  test("Crew and Items use the notifier for unresolved work", () => {
+    core.G.crewUnlocked = true;
+    core.gsm.setState("counter");
+    expect(document.querySelector('[data-tab="crew"]').classList).toContain("tab-notifier");
+
+    document.querySelector('[data-tab="crew"]').click();
+    expect(document.querySelector('[data-tab="crew"]').classList).not.toContain("tab-notifier");
+
+    core.G.pennyWorkers = [{ enabled: true, packKey: "standard", budget: 0 }];
+    core.gsm.setState("collection");
+    expect(document.querySelector('[data-tab="crew"]').classList).toContain("tab-notifier");
+
+    core.G.pennyWorkers = [];
+    core.grantDollar("plainSimple", []);
+    core.G.wallet = Array.from({ length: core.WALLET_SIZE }, () => null);
+    core.gsm.setState("items");
+    expect(document.querySelector('[data-tab="items"]').classList).toContain("tab-notifier");
+  });
+
   test("the main-menu music pool excludes the gameplay-only RedChip song", () => {
     expect(core.ambientTracksForState("menu")).not.toContain(core.REDCHIP_GAMEPLAY_TRACK);
     expect(core.ambientTracksForState("counter")).toContain(core.REDCHIP_GAMEPLAY_TRACK);

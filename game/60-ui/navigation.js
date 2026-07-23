@@ -40,6 +40,9 @@
     if (gsm.is("lost") || gsm.is("menu")) return;
     const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
     const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
+    const crewNeedsBudget = G.pennyWorkers.some((worker) => worker.enabled && worker.budget < workerPackCost(worker.packKey));
+    const promptCrew = G.crewUnlocked && (!G.crewVisited || crewNeedsBudget);
+    const promptItems = G.dollars.length > 0 && walletDollarCount() === 0;
     for (const tab of TABS) {
       if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
@@ -59,6 +62,10 @@
       }
       if (tab.id === "tree" && promptTree) {
         b.classList.add("tree-attention");
+        b.setAttribute("aria-label", `${label} (!)`);
+      }
+      if ((tab.id === "crew" && promptCrew) || (tab.id === "items" && promptItems)) {
+        b.classList.add("tab-notifier");
         b.setAttribute("aria-label", `${label} (!)`);
       }
       b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });

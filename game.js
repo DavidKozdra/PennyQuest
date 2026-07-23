@@ -1532,6 +1532,7 @@
     cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: 0,
     shopVisited: false,
     treeVisited: false,
+    crewVisited: false,
     autoCharmLastOpenedAt: Date.now(),
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
     packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
@@ -1634,6 +1635,7 @@
           v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
           shopVisited: G.shopVisited,
           treeVisited: G.treeVisited,
+          crewVisited: G.crewVisited,
           autoCharmLastOpenedAt: G.autoCharmLastOpenedAt,
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
           collection: G.collection.slice(0, COLLECTION_MAX),
@@ -1838,6 +1840,7 @@
       G.cash = finiteNumber(data.cash, STARTING_CASH);
       G.shopVisited = data.shopVisited === true;
       G.treeVisited = data.treeVisited === true;
+      G.crewVisited = data.crewVisited === true;
       G.autoCharmLastOpenedAt = Math.max(0, Number(data.autoCharmLastOpenedAt) || Date.now());
       G.packs = normalizePackInventory(data.packs);
       if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
@@ -7844,6 +7847,9 @@
     if (gsm.is("lost") || gsm.is("menu")) return;
     const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
     const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
+    const crewNeedsBudget = G.pennyWorkers.some((worker) => worker.enabled && worker.budget < workerPackCost(worker.packKey));
+    const promptCrew = G.crewUnlocked && (!G.crewVisited || crewNeedsBudget);
+    const promptItems = G.dollars.length > 0 && walletDollarCount() === 0;
     for (const tab of TABS) {
       if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
@@ -7863,6 +7869,10 @@
       }
       if (tab.id === "tree" && promptTree) {
         b.classList.add("tree-attention");
+        b.setAttribute("aria-label", `${label} (!)`);
+      }
+      if ((tab.id === "crew" && promptCrew) || (tab.id === "items" && promptItems)) {
+        b.classList.add("tab-notifier");
         b.setAttribute("aria-label", `${label} (!)`);
       }
       b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
@@ -12606,6 +12616,7 @@
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.shopVisited = false;
     G.treeVisited = false;
+    G.crewVisited = false;
     G.autoCharmLastOpenedAt = Date.now();
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
@@ -12798,6 +12809,10 @@
     }
     if (to === "run" && !G.treeVisited) {
       G.treeVisited = true;
+      scheduleSave();
+    }
+    if (to === "crew" && !G.crewVisited) {
+      G.crewVisited = true;
       scheduleSave();
     }
     renderTabs();

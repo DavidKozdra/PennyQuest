@@ -980,13 +980,14 @@ body.flash::before {
   justify-content: center;
   gap: 0.35rem;
   font-size: 0.5625rem;
-  padding: 0.5rem 0.625rem;
+  padding: 0.5rem 0.6875rem;
 }
 .tabrow button.active {
   background: var(--accent);
   color: white;
 }
-.tabrow button.shop-attention {
+.tabrow button.shop-attention,
+.tabrow button.tab-notifier {
   position: relative;
   color: #1a0f08;
   background: #ffd166;
@@ -998,7 +999,9 @@ body.flash::before {
   background: #8fffd2;
   animation: shopTabAttention 900ms steps(2, end) infinite;
 }
-.tabrow button.shop-attention::after {
+.tabrow button.shop-attention::after,
+.tabrow button.tree-attention::after,
+.tabrow button.tab-notifier::after {
   display: grid;
   width: 1.15rem;
   height: 1.15rem;
@@ -2670,8 +2673,7 @@ footer {
        ~11px on a narrow phone, which would shrink rem-based targets well under
        the ~44px tap minimum. Use absolute px so tabs stay thumb-friendly. */
     min-height: 44px;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+    padding: 0.5rem;
     white-space: nowrap;
   }
   .main-menu {
@@ -2882,7 +2884,8 @@ body.reduce-motion .penny-rain i,
 body.reduce-motion .main-menu-title span,
 body.reduce-motion .main-menu-marquee-track,
 body.reduce-motion .tabrow button.shop-attention,
-body.reduce-motion .tabrow button.tree-attention {
+body.reduce-motion .tabrow button.tree-attention,
+body.reduce-motion .tabrow button.tab-notifier {
   animation: none !important;
 }
 body.reduce-motion .main-menu-marquee-sequence span {

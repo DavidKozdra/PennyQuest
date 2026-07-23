@@ -62,6 +62,10 @@
       G.treeVisited = true;
       scheduleSave();
     }
+    if (to === "crew" && !G.crewVisited) {
+      G.crewVisited = true;
+      scheduleSave();
+    }
     renderTabs();
     if (to === "intro") {
       clearAmbientSilence();
