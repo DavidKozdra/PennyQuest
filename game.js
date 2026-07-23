@@ -113,6 +113,7 @@
   // but only the six placed in the wallet are active.
   const WALLET_SIZE = 6;
   const GUMBALL_COST_MP = 5;
+  const DOLLAR_GUMBALL_RARITY_ODDS = Object.freeze({ COMMON: 0.65, RARE: 0.30, "GOD LEVEL": 0.05 });
   const GUMBALL_PACK_BUNDLE_SIZE = 3;
   const ENERGY_CHARM_CARRY_RATE = 0.75;
   const ENERGY_CHARM_RETAIN_CHANCE = 0.05;
@@ -6811,9 +6812,18 @@
     const [type] = pool[Math.floor(random() * pool.length)] || pool[0]; const part = grantPrinterPart(type); scheduleSave(); return part;
   }
 
-  function nextDollarType() {
-    const keys = Object.keys(DOLLAR_DEFS);
-    return keys[Math.floor(itemRng.random() * keys.length)] || keys[0];
+  function dollarGumballRarityForRoll(value) {
+    const roll = Math.max(0, Math.min(0.999999999, Number(value) || 0));
+    if (roll < DOLLAR_GUMBALL_RARITY_ODDS.COMMON) return "COMMON";
+    if (roll < DOLLAR_GUMBALL_RARITY_ODDS.COMMON + DOLLAR_GUMBALL_RARITY_ODDS.RARE) return "RARE";
+    return "GOD LEVEL";
+  }
+  function nextDollarType(random = () => itemRng.random()) {
+    const rarity = dollarGumballRarityForRoll(random());
+    const pool = Object.keys(DOLLAR_DEFS).filter((key) => dollarRarity(key) === rarity);
+    const fallback = Object.keys(DOLLAR_DEFS).filter((key) => dollarRarity(key) === "COMMON");
+    const choices = pool.length ? pool : fallback;
+    return choices[Math.floor(random() * choices.length)] || choices[0];
   }
   function rollDollarMarks() {
     const roll = itemRng.random();
@@ -10704,7 +10714,7 @@
           <div class="gumball-odds">
             <div><b>${Math.round(gumball.item * 100)}%</b><span>${escapeHtml(t("gumball.charmItem"))}</span></div>
             <div><b>${Math.round(gumball.bundle * 100)}%</b><span>${escapeHtml(t("gumball.title.bundle"))}</span></div>
-            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}</span></div>
+            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}<small>${Math.round(DOLLAR_GUMBALL_RARITY_ODDS.COMMON * 100)}% COMMON · ${Math.round(DOLLAR_GUMBALL_RARITY_ODDS.RARE * 100)}% RARE · ${Math.round(DOLLAR_GUMBALL_RARITY_ODDS["GOD LEVEL"] * 100)}% GOD</small></span></div>
             <div><b>${Math.round(gumball.nothing * 100)}%</b><span>${escapeHtml(t("gumball.nothing"))}</span></div>
           </div>
           <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
@@ -13233,7 +13243,7 @@
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
-      GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
+      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packUnlocked,
@@ -13268,7 +13278,7 @@
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
       PACK_MASTERY_UPGRADES,
-      grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
+      grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet, dollarGumballRarityForRoll, nextDollarType,
       grantPrinterPart, rollPrinterPart, tryFindPrinterPart, printerPartFindChance, placePrinterPart, removePrinterPartFromRig, scrapPrinterPart, craftCommonPrinterPart,
       supplyUpgradeUnlocked,
       walletDollars, walletDollarCount, hasWalletDollar,

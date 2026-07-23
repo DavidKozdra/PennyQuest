@@ -3381,6 +3381,7 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
 .gumball-odds b,.gumball-odds span { display:block; }
 .gumball-odds b { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.62rem; }
 .gumball-odds span { margin-top:.25rem; font-size:.75rem; }
+.gumball-odds small { display:block; margin-top:.18rem; color:#b7c9bc; font-family:"VT323",monospace; font-size:.78rem; line-height:1; }
 #shop-gumball-roll { width:100%; margin-top:.6rem; color:#1a0f08; background:#ffd166; }
 .gumball-result { display:grid; grid-template-columns:3.75rem minmax(0,1fr); gap:.55rem; align-items:center; margin-top:.55rem; padding:.55rem; color:#f4e4bc; border:.12rem solid #000; background:#174a46; }
 .gumball-result.bundle { background:#254b73; }

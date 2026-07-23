@@ -14,6 +14,14 @@ beforeEach(() => {
 });
 
 describe("Gumball Machine", () => {
+  test("uses Common, Rare, and GOD LEVEL Dollar pools on Dollar outcomes", () => {
+    expect(core.DOLLAR_GUMBALL_RARITY_ODDS).toEqual({ COMMON: 0.65, RARE: 0.30, "GOD LEVEL": 0.05 });
+    expect(core.dollarGumballRarityForRoll(0.649)).toBe("COMMON");
+    expect(core.dollarGumballRarityForRoll(0.65)).toBe("RARE");
+    expect(core.dollarGumballRarityForRoll(0.95)).toBe("GOD LEVEL");
+    expect(core.dollarRarity(core.nextDollarType(() => 0.99))).toBe("GOD LEVEL");
+  });
+
   test("uses the requested 50/20/20/10 base table and charges 5 MP", () => {
     expect(core.gumballOdds()).toEqual({ item: 0.5, bundle: 0.2, dollar: 0.2, nothing: 0.1 });
     expect(core.gumballOutcomeForRoll(0.49)).toBe("item");

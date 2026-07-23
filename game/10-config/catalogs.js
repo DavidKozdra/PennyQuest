@@ -88,6 +88,7 @@
   // but only the six placed in the wallet are active.
   const WALLET_SIZE = 6;
   const GUMBALL_COST_MP = 5;
+  const DOLLAR_GUMBALL_RARITY_ODDS = Object.freeze({ COMMON: 0.65, RARE: 0.30, "GOD LEVEL": 0.05 });
   const GUMBALL_PACK_BUNDLE_SIZE = 3;
   const ENERGY_CHARM_CARRY_RATE = 0.75;
   const ENERGY_CHARM_RETAIN_CHANCE = 0.05;

@@ -197,7 +197,7 @@
           <div class="gumball-odds">
             <div><b>${Math.round(gumball.item * 100)}%</b><span>${escapeHtml(t("gumball.charmItem"))}</span></div>
             <div><b>${Math.round(gumball.bundle * 100)}%</b><span>${escapeHtml(t("gumball.title.bundle"))}</span></div>
-            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}</span></div>
+            <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}<small>${Math.round(DOLLAR_GUMBALL_RARITY_ODDS.COMMON * 100)}% COMMON · ${Math.round(DOLLAR_GUMBALL_RARITY_ODDS.RARE * 100)}% RARE · ${Math.round(DOLLAR_GUMBALL_RARITY_ODDS["GOD LEVEL"] * 100)}% GOD</small></span></div>
             <div><b>${Math.round(gumball.nothing * 100)}%</b><span>${escapeHtml(t("gumball.nothing"))}</span></div>
           </div>
           <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>

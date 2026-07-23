@@ -206,9 +206,18 @@
     const [type] = pool[Math.floor(random() * pool.length)] || pool[0]; const part = grantPrinterPart(type); scheduleSave(); return part;
   }
 
-  function nextDollarType() {
-    const keys = Object.keys(DOLLAR_DEFS);
-    return keys[Math.floor(itemRng.random() * keys.length)] || keys[0];
+  function dollarGumballRarityForRoll(value) {
+    const roll = Math.max(0, Math.min(0.999999999, Number(value) || 0));
+    if (roll < DOLLAR_GUMBALL_RARITY_ODDS.COMMON) return "COMMON";
+    if (roll < DOLLAR_GUMBALL_RARITY_ODDS.COMMON + DOLLAR_GUMBALL_RARITY_ODDS.RARE) return "RARE";
+    return "GOD LEVEL";
+  }
+  function nextDollarType(random = () => itemRng.random()) {
+    const rarity = dollarGumballRarityForRoll(random());
+    const pool = Object.keys(DOLLAR_DEFS).filter((key) => dollarRarity(key) === rarity);
+    const fallback = Object.keys(DOLLAR_DEFS).filter((key) => dollarRarity(key) === "COMMON");
+    const choices = pool.length ? pool : fallback;
+    return choices[Math.floor(random() * choices.length)] || choices[0];
   }
   function rollDollarMarks() {
     const roll = itemRng.random();
