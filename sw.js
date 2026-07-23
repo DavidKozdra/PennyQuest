@@ -12,8 +12,9 @@ const CACHE_VERSION = "pq-dev-v6"; // @build-cache-version
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
-// build-dist.js validates and rewrites this manifest in the production bundle.
-// Keep the source copy complete as well so local HTTP testing works offline.
+// This source list supports local HTTP testing. build-dist.js replaces it with
+// every file in the staged production bundle, so new shipped assets are added
+// to the production offline cache automatically.
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",

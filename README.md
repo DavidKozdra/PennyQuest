@@ -27,7 +27,8 @@ port will restore your run.
 The production build is an offline-first PWA. Its service worker installs only after the
 complete gameplay bundle—including local fonts, engine modules, the sorting puzzle, icons,
 and music—is cached successfully. Run `npm run build` to stage that bundle in `dist/`; the
-build derives a new cache version from the shipped files so updates remain atomic.
+build automatically precaches every shipped file and derives a new cache version from those
+files, so new assets require no service-worker edits and updates remain atomic.
 
 ## How it plays
 

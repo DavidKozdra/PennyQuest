@@ -18,6 +18,8 @@ const esbuild = require("esbuild");
 
 const ROOT = path.resolve(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
+const DIST_ONLY_FILES = new Set(["sw.js", "_headers"]);
+const DEV_ONLY_EXTENSIONS = new Set([".ase"]);
 
 // Large first-party scripts, minified in place after staging. Everything
 // else in INCLUDE ships as-is.
@@ -58,6 +60,7 @@ function copyRecursive(src, dest) {
       copyRecursive(path.join(src, entry), path.join(dest, entry));
     }
   } else {
+    if (DEV_ONLY_EXTENSIONS.has(path.extname(src).toLowerCase())) return;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(src, dest);
   }
@@ -72,6 +75,19 @@ function countFiles(dir) {
   return n;
 }
 
+function collectRelativeFiles(dir, base = dir) {
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const absolutePath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectRelativeFiles(absolutePath, base));
+    } else {
+      files.push(path.relative(base, absolutePath).split(path.sep).join("/"));
+    }
+  }
+  return files;
+}
+
 function finalizeOfflineBuild() {
   const swPath = path.join(DIST, "sw.js");
   let swSource = fs.readFileSync(swPath, "utf8");
@@ -82,23 +98,23 @@ function finalizeOfflineBuild() {
     throw new Error("build-dist: sw.js is missing its precache manifest marker");
   }
 
-  const precacheAssets = JSON.parse(manifestMatch[1]);
-  const localAssets = precacheAssets
-    .filter((asset) => asset !== "./")
-    .map((asset) => asset.replace(/^\.\//, ""));
-  const missingOfflineAssets = localAssets.filter(
-    (asset) => !fs.existsSync(path.join(DIST, asset))
+  // The production manifest is generated from the bundle itself. Any new file
+  // that is staged for deployment automatically becomes available offline.
+  // sw.js is the controller rather than app content, while _headers is consumed
+  // by the host and is not a browser-readable asset.
+  const localAssets = collectRelativeFiles(DIST)
+    .filter((asset) => !DIST_ONLY_FILES.has(asset))
+    .sort();
+  const precacheAssets = ["./", ...localAssets.map((asset) => `./${asset}`)];
+  swSource = swSource.replace(
+    manifestMatch[1],
+    JSON.stringify(precacheAssets, null, 2)
   );
-  if (missingOfflineAssets.length) {
-    throw new Error(
-      `build-dist: offline manifest references missing files: ${missingOfflineAssets.join(", ")}`
-    );
-  }
 
   // Any changed offline asset produces a changed sw.js, so browsers install a
   // fresh, internally consistent cache without relying on a manual version bump.
   const hash = crypto.createHash("sha256");
-  for (const asset of localAssets.sort()) {
+  for (const asset of localAssets) {
     hash.update(asset);
     hash.update("\0");
     hash.update(fs.readFileSync(path.join(DIST, asset)));
