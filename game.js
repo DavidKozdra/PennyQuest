@@ -188,6 +188,10 @@
       desc: "Once per pack, choose one free mark for the penny currently on the table.",
       tags: ["dollar", "choice", "mark"],
     },
+    trumpDollar: { name: "TRUMP DOLLAR", quote: "The market loves a loud little lie.", desc: "Market manipulation costs 30% less.", tags: ["dollar", "market", "discount"] },
+    redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", tags: ["dollar", "red", "value"] },
+    treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", tags: ["dollar", "tree", "mastery"] },
+    printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", tags: ["dollar", "printer", "industry"] },
   };
   const dollarRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)
@@ -417,14 +421,14 @@
   // Endless printer scaling. `count` is how many printers you own, `tune` is
   // how well each one runs.
   function printerCost(count) {
-    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)));
+    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
   }
   function printerTuneCost(tune) {
-    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)));
+    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
   }
   function printerPenniesPerPrinter(tune = G.printerTune) {
     const t = Math.max(0, Math.floor(tune || 0));
-    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t) * printerOutputMult());
+    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t) * printerOutputMult() * (hasWalletDollar("printedDollar") ? 1.2 : 1));
   }
   function printerPenniesPerDay(count = G.printers, tune = G.printerTune) {
     const c = Math.max(0, Math.floor(count || 0));
@@ -459,15 +463,15 @@
   function pressReleaseCost(bought = G.pressReleasesThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
     const purchaseDiscount = packMasteryUpgradeHas("kuntsButton") ? 0.5 : 1;
-    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * purchaseDiscount);
+    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * purchaseDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
   }
   function trumpCost(bought = G.trumpsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)) * firstActionDiscount);
+    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
   }
   function irFirmCost(bought = G.irFirmsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)) * firstActionDiscount);
+    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
   }
   function marketActionDiscountUsedToday() {
     const last = G.marketActionDiscountLast || { week: 0, day: 0 };
@@ -1124,8 +1128,8 @@
   function dollarTreeCost(key) {
     const def = DOLLAR_TREE_DEFS[key];
     if (!def) return 0;
-    if (key === "makeItRain") return 1 + dollarTreeLevel(key) * 5;
-    return Math.max(0, Math.floor(Number(def.cost) || 0));
+    const base = key === "makeItRain" ? 1 + dollarTreeLevel(key) * 5 : Math.max(0, Math.floor(Number(def.cost) || 0));
+    return Math.max(0, base - (hasWalletDollar("treeDollar") ? 1 : 0));
   }
 
   function pennyStream(rollSeed, index) {
@@ -7376,6 +7380,9 @@
     const debtSafe = packMasteryUpgradeHas("redGoalRisk") && G.debt <= 0 ? 0.10 : 0;
     return (1 + Math.min(0.35, red * 0.002) + Math.min(0.35, Math.log1p(red) * 0.025) + debtSafe) * redPackValueMult();
   }
+  function redDollarValueMult() {
+    return hasWalletDollar("redDollar") ? 1.2 : 1;
+  }
   function dollarPennyValueMultiplier(penny) {
     let mult = Number(G.dollarValueBonus) === 1.5 ? 1.5 : 1;
     if (hasWalletDollar("smudgeDollar") && penny && penny.isCopper) {
@@ -7386,7 +7393,7 @@
   }
   function finalPennyValue(penny) {
     if (penny.fixedValue) {
-      const base = Number(penny.value) || 0;
+      const base = Math.round((Number(penny.value) || 0) * (penny.isRed ? redDollarValueMult() : 1));
       const dollarAdjusted = base > 0 ? Math.round(base * dollarPennyValueMultiplier(penny)) : base;
       return redPackDollarAdjust(dollarAdjusted);
     }
@@ -12912,7 +12919,7 @@
       GUMBALL_COST_MP, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
-      finalPennyValue, redPennyValueMult, redDollarGain, packCost, packUnlocked,
+      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packUnlocked,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
       certifiedRollTarget, lawsuitRollTarget, premiumRollTarget,
@@ -12941,7 +12948,7 @@
       gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
-      packEnergyCost, workerPackCost, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
+      packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
       PACK_MASTERY_UPGRADES,
       grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
       walletDollars, walletDollarCount, hasWalletDollar,

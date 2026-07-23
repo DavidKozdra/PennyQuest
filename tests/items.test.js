@@ -142,6 +142,23 @@ describe("wallet and Charms", () => {
 });
 
 describe("Dollar effects", () => {
+  test("new Dollars discount markets and trees, boost reds, and improve printers", () => {
+    const marketCost = core.pressReleaseCost();
+    core.grantDollar("trumpDollar", []);
+    expect(core.pressReleaseCost()).toBe(Math.round(marketCost * 0.7));
+
+    core.grantDollar("redDollar", []);
+    expect(core.finalPennyValue({ fixedValue: true, isRed: true, value: 100 })).toBe(120);
+
+    core.grantDollar("treeDollar", []);
+    expect(core.dollarTreeCost("makeItRain")).toBe(0);
+
+    const printedBase = core.printerCost(0);
+    core.grantDollar("printedDollar", []);
+    expect(core.printerCost(0)).toBe(Math.round(printedBase * 0.8));
+    expect(core.printerPenniesPerPrinter(1)).toBe(5);
+  });
+
   test("All Work and No Play primes the next day's 1.5 value bonus", () => {
     core.grantDollar("allWork", []);
     core.setNextDayDollarBonus(true);

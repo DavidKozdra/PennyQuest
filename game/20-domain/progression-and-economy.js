@@ -351,6 +351,9 @@
     const debtSafe = packMasteryUpgradeHas("redGoalRisk") && G.debt <= 0 ? 0.10 : 0;
     return (1 + Math.min(0.35, red * 0.002) + Math.min(0.35, Math.log1p(red) * 0.025) + debtSafe) * redPackValueMult();
   }
+  function redDollarValueMult() {
+    return hasWalletDollar("redDollar") ? 1.2 : 1;
+  }
   function dollarPennyValueMultiplier(penny) {
     let mult = Number(G.dollarValueBonus) === 1.5 ? 1.5 : 1;
     if (hasWalletDollar("smudgeDollar") && penny && penny.isCopper) {
@@ -361,7 +364,7 @@
   }
   function finalPennyValue(penny) {
     if (penny.fixedValue) {
-      const base = Number(penny.value) || 0;
+      const base = Math.round((Number(penny.value) || 0) * (penny.isRed ? redDollarValueMult() : 1));
       const dollarAdjusted = base > 0 ? Math.round(base * dollarPennyValueMultiplier(penny)) : base;
       return redPackDollarAdjust(dollarAdjusted);
     }

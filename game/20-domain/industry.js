@@ -71,14 +71,14 @@
   // Endless printer scaling. `count` is how many printers you own, `tune` is
   // how well each one runs.
   function printerCost(count) {
-    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)));
+    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
   }
   function printerTuneCost(tune) {
-    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)));
+    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
   }
   function printerPenniesPerPrinter(tune = G.printerTune) {
     const t = Math.max(0, Math.floor(tune || 0));
-    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t) * printerOutputMult());
+    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t) * printerOutputMult() * (hasWalletDollar("printedDollar") ? 1.2 : 1));
   }
   function printerPenniesPerDay(count = G.printers, tune = G.printerTune) {
     const c = Math.max(0, Math.floor(count || 0));
@@ -113,15 +113,15 @@
   function pressReleaseCost(bought = G.pressReleasesThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
     const purchaseDiscount = packMasteryUpgradeHas("kuntsButton") ? 0.5 : 1;
-    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * purchaseDiscount);
+    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * purchaseDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
   }
   function trumpCost(bought = G.trumpsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)) * firstActionDiscount);
+    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
   }
   function irFirmCost(bought = G.irFirmsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)) * firstActionDiscount);
+    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
   }
   function marketActionDiscountUsedToday() {
     const last = G.marketActionDiscountLast || { week: 0, day: 0 };

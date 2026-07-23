@@ -163,6 +163,10 @@
       desc: "Once per pack, choose one free mark for the penny currently on the table.",
       tags: ["dollar", "choice", "mark"],
     },
+    trumpDollar: { name: "TRUMP DOLLAR", quote: "The market loves a loud little lie.", desc: "Market manipulation costs 30% less.", tags: ["dollar", "market", "discount"] },
+    redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", tags: ["dollar", "red", "value"] },
+    treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", tags: ["dollar", "tree", "mastery"] },
+    printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", tags: ["dollar", "printer", "industry"] },
   };
   const dollarRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)

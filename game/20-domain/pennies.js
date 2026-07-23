@@ -170,8 +170,8 @@
   function dollarTreeCost(key) {
     const def = DOLLAR_TREE_DEFS[key];
     if (!def) return 0;
-    if (key === "makeItRain") return 1 + dollarTreeLevel(key) * 5;
-    return Math.max(0, Math.floor(Number(def.cost) || 0));
+    const base = key === "makeItRain" ? 1 + dollarTreeLevel(key) * 5 : Math.max(0, Math.floor(Number(def.cost) || 0));
+    return Math.max(0, base - (hasWalletDollar("treeDollar") ? 1 : 0));
   }
 
   function pennyStream(rollSeed, index) {
