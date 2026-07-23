@@ -54,6 +54,14 @@
     document.body.dataset.state = to;
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
+    if (to === "shop" && !G.shopVisited) {
+      G.shopVisited = true;
+      scheduleSave();
+    }
+    if (to === "run" && !G.treeVisited) {
+      G.treeVisited = true;
+      scheduleSave();
+    }
     renderTabs();
     if (to === "intro") {
       clearAmbientSilence();
@@ -191,7 +199,7 @@
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
-      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization

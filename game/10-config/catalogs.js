@@ -199,6 +199,8 @@
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
+  const SHOP_PROMPT_CASH = 5_000;    // $50 in cents
+  const TREE_PROMPT_MP = 10;
   // A transparent linear target: opening goal + a fixed amount for each week.
   const FIRST_WEEK_GOAL = 5000;       // $50 in cents
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 200000; // $2,000 in cents

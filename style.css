@@ -986,6 +986,43 @@ body.flash::before {
   background: var(--accent);
   color: white;
 }
+.tabrow button.shop-attention {
+  position: relative;
+  color: #1a0f08;
+  background: #ffd166;
+  animation: shopTabAttention 900ms steps(2, end) infinite;
+}
+.tabrow button.tree-attention {
+  position: relative;
+  color: #1a0f08;
+  background: #8fffd2;
+  animation: shopTabAttention 900ms steps(2, end) infinite;
+}
+.tabrow button.shop-attention::after {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.1rem;
+  place-items: center;
+  color: #fff;
+  border: 0.125rem solid #000;
+  background: #ff4444;
+  content: "!";
+  font-family: "Press Start 2P";
+  font-size: 0.55rem;
+  line-height: 1;
+  box-shadow: 0.1rem 0.1rem 0 #000;
+}
+@keyframes shopTabAttention {
+  0%, 100% {
+    box-shadow: 0.125rem 0.125rem 0 #000, 0 0 0 0 #ffd166;
+    transform: translateY(0);
+  }
+  50% {
+    box-shadow: 0.125rem 0.125rem 0 #000, 0 0 0 0.25rem #ff6b35;
+    transform: translateY(-0.1rem);
+  }
+}
 
 .screen {
   display: none;
@@ -2843,7 +2880,9 @@ body.reduce-motion .brand canvas,
 body.reduce-motion .brand .brand-wave span,
 body.reduce-motion .penny-rain i,
 body.reduce-motion .main-menu-title span,
-body.reduce-motion .main-menu-marquee-track {
+body.reduce-motion .main-menu-marquee-track,
+body.reduce-motion .tabrow button.shop-attention,
+body.reduce-motion .tabrow button.tree-attention {
   animation: none !important;
 }
 body.reduce-motion .main-menu-marquee-sequence span {

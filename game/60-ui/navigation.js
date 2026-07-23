@@ -38,6 +38,8 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
+    const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
+    const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
     for (const tab of TABS) {
       if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
@@ -46,10 +48,19 @@
         : tab.id === "items" && G.dollars.length ? `${label} (${G.dollars.length})` : label;
       b.innerHTML = `${icon(tab.icon)}<span>${escapeHtml(labelText)}</span>`;
       b.type = "button";
+      b.dataset.tab = tab.id;
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
       if (tabIsActive(tab.state)) b.classList.add("active");
+      if (tab.id === "shop" && promptShop) {
+        b.classList.add("shop-attention");
+        b.setAttribute("aria-label", `${label} (!)`);
+      }
+      if (tab.id === "tree" && promptTree) {
+        b.classList.add("tree-attention");
+        b.setAttribute("aria-label", `${label} (!)`);
+      }
       b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
       tabrow.appendChild(b);
     }

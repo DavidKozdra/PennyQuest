@@ -27,6 +27,36 @@ function crackAndReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
+  test("the Shop tab highlights at $50 until the player opens it", () => {
+    core.G.cash = core.SHOP_PROMPT_CASH - 1;
+    core.gsm.setState("counter");
+    expect(document.querySelector('[data-tab="shop"]').classList).not.toContain("shop-attention");
+
+    core.G.cash = core.SHOP_PROMPT_CASH;
+    core.gsm.setState("collection");
+    const shopTab = document.querySelector('[data-tab="shop"]');
+    expect(shopTab.classList).toContain("shop-attention");
+    expect(core.G.shopVisited).toBe(false);
+
+    shopTab.click();
+    expect(core.gsm.getState()).toBe("shop");
+    expect(core.G.shopVisited).toBe(true);
+    expect(document.querySelector('[data-tab="shop"]').classList).not.toContain("shop-attention");
+  });
+
+  test("the Tree tab highlights at 10 MP until the player opens it", () => {
+    core.G.packMasteryPoints = core.TREE_PROMPT_MP;
+    core.gsm.setState("collection");
+    const treeTab = document.querySelector('[data-tab="tree"]');
+    expect(treeTab.classList).toContain("tree-attention");
+    expect(core.G.treeVisited).toBe(false);
+
+    treeTab.click();
+    expect(core.gsm.getState()).toBe("run");
+    expect(core.G.treeVisited).toBe(true);
+    expect(document.querySelector('[data-tab="tree"]').classList).not.toContain("tree-attention");
+  });
+
   test("the main-menu music pool excludes the gameplay-only RedChip song", () => {
     expect(core.ambientTracksForState("menu")).not.toContain(core.REDCHIP_GAMEPLAY_TRACK);
     expect(core.ambientTracksForState("counter")).toContain(core.REDCHIP_GAMEPLAY_TRACK);

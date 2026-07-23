@@ -224,6 +224,8 @@
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
+  const SHOP_PROMPT_CASH = 5_000;    // $50 in cents
+  const TREE_PROMPT_MP = 10;
   // A transparent linear target: opening goal + a fixed amount for each week.
   const FIRST_WEEK_GOAL = 5000;       // $50 in cents
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 200000; // $2,000 in cents
@@ -1498,6 +1500,8 @@
   // -------------------------------------------------------------------------
   const G = {
     cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: 0,
+    shopVisited: false,
+    treeVisited: false,
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
     packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
     collection: [],
@@ -1597,6 +1601,8 @@
       try {
         saveApi.save({
           v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
+          shopVisited: G.shopVisited,
+          treeVisited: G.treeVisited,
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
           collection: G.collection.slice(0, COLLECTION_MAX),
           setCounts: G.setCounts,
@@ -1798,6 +1804,8 @@
       const data = saveApi.load();
       if (!data) return false;
       G.cash = finiteNumber(data.cash, STARTING_CASH);
+      G.shopVisited = data.shopVisited === true;
+      G.treeVisited = data.treeVisited === true;
       G.packs = normalizePackInventory(data.packs);
       if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
       if (data.premiumRolls) G.packs.premium += Math.max(0, Math.floor(finiteNumber(data.premiumRolls, 0)));
@@ -7722,12 +7730,13 @@
   // lookup. Order here is the on-screen order.
   const TABS = [
     { id: "openPacks", state: "counter", key: "tab.openPacks", icon: "tab-open" },
-    { id: "tree", state: "run", key: "tab.tree", icon: "tab-tree" },
-    { id: "collection", state: "collection", key: "tab.collection", icon: "tab-collection" },
-    { id: "items", state: "items", key: "tab.items", icon: "tab-items" },
+
     { id: "shop", state: "shop", key: "tab.shop", icon: "tab-shop" },
+    { id: "tree", state: "run", key: "tab.tree", icon: "tab-tree" },
+    { id: "items", state: "items", key: "tab.items", icon: "tab-items" },
     { id: "crew", state: "crew", key: "tab.crew", icon: "tab-crew" },
     { id: "debt", state: "debt", key: "tab.debt", icon: "tab-debt" },
+    { id: "collection", state: "collection", key: "tab.collection", icon: "tab-collection" },
     { id: "leaderboard", state: "leaderboard", key: "tab.leaderboard", icon: "tab-leaderboard" },
     { id: "settings", state: "settings", key: "tab.settings", icon: "tab-settings" },
   ];
@@ -7795,6 +7804,8 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
+    const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
+    const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
     for (const tab of TABS) {
       if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
@@ -7803,10 +7814,19 @@
         : tab.id === "items" && G.dollars.length ? `${label} (${G.dollars.length})` : label;
       b.innerHTML = `${icon(tab.icon)}<span>${escapeHtml(labelText)}</span>`;
       b.type = "button";
+      b.dataset.tab = tab.id;
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
       if (tabIsActive(tab.state)) b.classList.add("active");
+      if (tab.id === "shop" && promptShop) {
+        b.classList.add("shop-attention");
+        b.setAttribute("aria-label", `${label} (!)`);
+      }
+      if (tab.id === "tree" && promptTree) {
+        b.classList.add("tree-attention");
+        b.setAttribute("aria-label", `${label} (!)`);
+      }
       b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
       tabrow.appendChild(b);
     }
@@ -12521,6 +12541,8 @@
   function startOverAfterLoss() {
     const settings = Object.assign({}, G.settings);
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
+    G.shopVisited = false;
+    G.treeVisited = false;
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
@@ -12705,6 +12727,14 @@
     document.body.dataset.state = to;
     screensRoot.setAttribute("aria-label", `${to.replace(/^\w/, (ch) => ch.toUpperCase())} screen`);
     screensCtl.onStateChange(to);
+    if (to === "shop" && !G.shopVisited) {
+      G.shopVisited = true;
+      scheduleSave();
+    }
+    if (to === "run" && !G.treeVisited) {
+      G.treeVisited = true;
+      scheduleSave();
+    }
     renderTabs();
     if (to === "intro") {
       clearAmbientSilence();
@@ -12842,7 +12872,7 @@
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
-      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, DAYS_PER_WEEK,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization

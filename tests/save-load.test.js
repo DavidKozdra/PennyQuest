@@ -28,6 +28,8 @@ describe("round trip", () => {
     core.G.redPennies = 33;
     core.G.lifetimeEarned = 987654;
     core.G.crewUnlocked = true;
+    core.G.shopVisited = true;
+    core.G.treeVisited = true;
     core.G.patternShift = core.normalizePatternShift({
       stamp: "7:2",
       sessionId: "tray-session",
@@ -49,6 +51,8 @@ describe("round trip", () => {
     expect(reloaded.G.redPennies).toBe(33);
     expect(reloaded.G.lifetimeEarned).toBe(987654);
     expect(reloaded.G.crewUnlocked).toBe(true);
+    expect(reloaded.G.shopVisited).toBe(true);
+    expect(reloaded.G.treeVisited).toBe(true);
     expect(reloaded.G.patternShift.sessionId).toBe("tray-session");
     expect(reloaded.G.patternShift.board).toHaveLength(49);
     expect(reloaded.G.patternShift.movesLeft).toBe(2);
