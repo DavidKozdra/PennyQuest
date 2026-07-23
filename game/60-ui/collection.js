@@ -173,7 +173,7 @@
       if (!tray.rewardClaimed) {
         reward = PATTERN_SHIFT_BASE_REWARD + (tray.purchases === 0 ? 1 : 0);
         tray.rewardClaimed = true;
-        G.packMasteryPoints += reward;
+        gainMasteryPoints(reward);
         play("win");
         toast(`${t("col.sortingTray")}: +${reward} MP.`);
         renderTopbar();

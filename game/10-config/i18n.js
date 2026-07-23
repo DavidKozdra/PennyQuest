@@ -3721,9 +3721,12 @@
   const packName = (id) => t(`pack.${id}.name`);
   const packDesc = (id) => t(`pack.${id}.desc`);
   const masteryRankName = (level) => t(`mastery.${level - 1}`);
-  const dollarName = (type) => t(`dollar.${type}.name`);
-  const dollarDesc = (type) => t(`dollar.${type}.desc`);
-  const dollarQuote = (type) => t(`dollar.${type}.quote`);
+  // The original four Dollars are localized; newer collectible Dollars use
+  // their catalog copy until localized variants are added.
+  const LOCALIZED_DOLLAR_TYPES = new Set(["allWork", "smudgeDollar", "plainSimple", "princess"]);
+  const dollarName = (type) => DOLLAR_DEFS[type] && !LOCALIZED_DOLLAR_TYPES.has(type) ? DOLLAR_DEFS[type].name : t(`dollar.${type}.name`);
+  const dollarDesc = (type) => DOLLAR_DEFS[type] && !LOCALIZED_DOLLAR_TYPES.has(type) ? DOLLAR_DEFS[type].desc : t(`dollar.${type}.desc`);
+  const dollarQuote = (type) => DOLLAR_DEFS[type] && !LOCALIZED_DOLLAR_TYPES.has(type) ? DOLLAR_DEFS[type].quote : t(`dollar.${type}.quote`);
   const charmName = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].name : t(`charm.${id}.name`);
   const charmDesc = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].desc : t(`charm.${id}.desc`);
   const currentQuote = () => t(`quote.${Math.max(0, Number(G.quoteIndex) || 0) % 9}`);

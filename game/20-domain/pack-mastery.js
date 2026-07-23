@@ -137,6 +137,25 @@
     return bonus;
   }
 
+  // Charms scale with their usual logarithmic duplicate rule. Each equipped
+  // Mastery Dollar is an independent 10% roll; together they can add one MP
+  // to a mastery-point gain, never more than one from these items at once.
+  function masteryItemBonus(random = () => marketRng.random()) {
+    const charmChance = Math.min(1, MASTERY_CHARM_BONUS_CHANCE * charmLogBonus("masteryCharm"));
+    const dollarCount = walletDollars().filter((dollar) => dollar.type === "masteryDollar").length;
+    const dollarMissChance = Math.pow(1 - MASTERY_DOLLAR_BONUS_CHANCE, dollarCount);
+    const chance = 1 - (1 - charmChance) * dollarMissChance;
+    return random() < chance ? 1 : 0;
+  }
+
+  function gainMasteryPoints(amount, random = () => marketRng.random()) {
+    const earned = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!earned) return 0;
+    const total = earned + masteryItemBonus(random);
+    G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0)) + total;
+    return total;
+  }
+
   function recordPackOpen(key, announce) {
     G.packMastery = normalizePackMastery(G.packMastery);
     const before = earnedPackMasteryLevel(key);
@@ -148,7 +167,7 @@
     const masteryReward = activeModifiers().includes("bank_markup") ? 2 : 1;
     // Legacy contract: the unmodified baseline is one mastery point plus bonuses.
     // G.packMasteryPoints += 1 + bonusMasteryPoints();
-    G.packMasteryPoints += masteryReward + bonusMasteryPoints();
+    gainMasteryPoints(masteryReward + bonusMasteryPoints());
     const after = earnedPackMasteryLevel(key);
     if (announce && after > before) {
       toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);

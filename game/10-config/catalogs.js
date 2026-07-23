@@ -108,6 +108,8 @@
   const AUTO_CHARM_INTERVAL_MS = 60_000;
   const BLAZE_CHARM_GOAL_DISCOUNT = 0.03;
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
+  const MASTERY_CHARM_BONUS_CHANCE = 0.10;
+  const MASTERY_DOLLAR_BONUS_CHANCE = 0.10;
   const RAYMOND_MARK_CHANCE = 0.01;
 
   function CharmItem(props) { Object.assign(this, props); }
@@ -132,6 +134,7 @@
     autoCharm: { name: "AUTO CHARM", icon: "calendar", desc: "Automatically opens three random pennies every minute.", tags: ["charm", "automation"] },
     blazeCharm: { name: "BLAZE CHARM", icon: "energy", desc: "Lowers Raymond's weekly quota by 3%.", tags: ["charm", "quota"] },
     redChippedCharm: { name: "RED CHIPPED CHARM", icon: "redpenny2", desc: "Red pennies are 1% more common.", tags: ["charm", "red"] },
+    masteryCharm: { name: "MASTERY CHARM", icon: "trophy", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["charm", "mastery"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)
@@ -167,6 +170,7 @@
     redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", tags: ["dollar", "red", "value"] },
     treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", tags: ["dollar", "tree", "mastery"] },
     printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", tags: ["dollar", "printer", "industry"] },
+    masteryDollar: { name: "MASTERY DOLLAR", quote: "One more point, for the collection.", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["dollar", "mastery"] },
   };
   const dollarRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)

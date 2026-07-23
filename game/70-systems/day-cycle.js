@@ -457,7 +457,7 @@
       G.pipes += CREW_UNLOCK_PIPE_GRANT;
       // Seed the Industry tree so its first node is affordable the moment the
       // crew exists, instead of making the player grind MP before it does anything.
-      G.packMasteryPoints += CREW_UNLOCK_MASTERY_GRANT;
+      gainMasteryPoints(CREW_UNLOCK_MASTERY_GRANT);
     }
     G.runVictory = !!G.runVictory || (finishedWeek >= 6 && shortfall <= 0 && G.debt <= 0);
     G.prestigeEligible = !!G.runVictory;

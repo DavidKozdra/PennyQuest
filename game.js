@@ -133,6 +133,8 @@
   const AUTO_CHARM_INTERVAL_MS = 60_000;
   const BLAZE_CHARM_GOAL_DISCOUNT = 0.03;
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
+  const MASTERY_CHARM_BONUS_CHANCE = 0.10;
+  const MASTERY_DOLLAR_BONUS_CHANCE = 0.10;
   const RAYMOND_MARK_CHANCE = 0.01;
 
   function CharmItem(props) { Object.assign(this, props); }
@@ -157,6 +159,7 @@
     autoCharm: { name: "AUTO CHARM", icon: "calendar", desc: "Automatically opens three random pennies every minute.", tags: ["charm", "automation"] },
     blazeCharm: { name: "BLAZE CHARM", icon: "energy", desc: "Lowers Raymond's weekly quota by 3%.", tags: ["charm", "quota"] },
     redChippedCharm: { name: "RED CHIPPED CHARM", icon: "redpenny2", desc: "Red pennies are 1% more common.", tags: ["charm", "red"] },
+    masteryCharm: { name: "MASTERY CHARM", icon: "trophy", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["charm", "mastery"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)
@@ -192,6 +195,7 @@
     redDollar: { name: "RED DOLLAR", quote: "Red means Raymond cannot have it.", desc: "Red pennies are worth 20% more.", tags: ["dollar", "red", "value"] },
     treeDollar: { name: "TREE DOLLAR", quote: "One MP fell off the branch.", desc: "Dollar Tree upgrades cost 1 less MP.", tags: ["dollar", "tree", "mastery"] },
     printedDollar: { name: "PRINTED DOLLAR", quote: "Raymond says the ink is probably fine.", desc: "Copper printers cost 20% less and produce 20% more.", tags: ["dollar", "printer", "industry"] },
+    masteryDollar: { name: "MASTERY DOLLAR", quote: "One more point, for the collection.", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["dollar", "mastery"] },
   };
   const dollarRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(DOLLAR_DEFS, DollarItem)
@@ -5687,9 +5691,12 @@
   const packName = (id) => t(`pack.${id}.name`);
   const packDesc = (id) => t(`pack.${id}.desc`);
   const masteryRankName = (level) => t(`mastery.${level - 1}`);
-  const dollarName = (type) => t(`dollar.${type}.name`);
-  const dollarDesc = (type) => t(`dollar.${type}.desc`);
-  const dollarQuote = (type) => t(`dollar.${type}.quote`);
+  // The original four Dollars are localized; newer collectible Dollars use
+  // their catalog copy until localized variants are added.
+  const LOCALIZED_DOLLAR_TYPES = new Set(["allWork", "smudgeDollar", "plainSimple", "princess"]);
+  const dollarName = (type) => DOLLAR_DEFS[type] && !LOCALIZED_DOLLAR_TYPES.has(type) ? DOLLAR_DEFS[type].name : t(`dollar.${type}.name`);
+  const dollarDesc = (type) => DOLLAR_DEFS[type] && !LOCALIZED_DOLLAR_TYPES.has(type) ? DOLLAR_DEFS[type].desc : t(`dollar.${type}.desc`);
+  const dollarQuote = (type) => DOLLAR_DEFS[type] && !LOCALIZED_DOLLAR_TYPES.has(type) ? DOLLAR_DEFS[type].quote : t(`dollar.${type}.quote`);
   const charmName = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].name : t(`charm.${id}.name`);
   const charmDesc = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].desc : t(`charm.${id}.desc`);
   const currentQuote = () => t(`quote.${Math.max(0, Number(G.quoteIndex) || 0) % 9}`);
@@ -6499,6 +6506,25 @@
     return bonus;
   }
 
+  // Charms scale with their usual logarithmic duplicate rule. Each equipped
+  // Mastery Dollar is an independent 10% roll; together they can add one MP
+  // to a mastery-point gain, never more than one from these items at once.
+  function masteryItemBonus(random = () => marketRng.random()) {
+    const charmChance = Math.min(1, MASTERY_CHARM_BONUS_CHANCE * charmLogBonus("masteryCharm"));
+    const dollarCount = walletDollars().filter((dollar) => dollar.type === "masteryDollar").length;
+    const dollarMissChance = Math.pow(1 - MASTERY_DOLLAR_BONUS_CHANCE, dollarCount);
+    const chance = 1 - (1 - charmChance) * dollarMissChance;
+    return random() < chance ? 1 : 0;
+  }
+
+  function gainMasteryPoints(amount, random = () => marketRng.random()) {
+    const earned = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!earned) return 0;
+    const total = earned + masteryItemBonus(random);
+    G.packMasteryPoints = Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0)) + total;
+    return total;
+  }
+
   function recordPackOpen(key, announce) {
     G.packMastery = normalizePackMastery(G.packMastery);
     const before = earnedPackMasteryLevel(key);
@@ -6510,7 +6536,7 @@
     const masteryReward = activeModifiers().includes("bank_markup") ? 2 : 1;
     // Legacy contract: the unmodified baseline is one mastery point plus bonuses.
     // G.packMasteryPoints += 1 + bonusMasteryPoints();
-    G.packMasteryPoints += masteryReward + bonusMasteryPoints();
+    gainMasteryPoints(masteryReward + bonusMasteryPoints());
     const after = earnedPackMasteryLevel(key);
     if (announce && after > before) {
       toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);
@@ -9728,7 +9754,7 @@
       if (!tray.rewardClaimed) {
         reward = PATTERN_SHIFT_BASE_REWARD + (tray.purchases === 0 ? 1 : 0);
         tray.rewardClaimed = true;
-        G.packMasteryPoints += reward;
+        gainMasteryPoints(reward);
         play("win");
         toast(`${t("col.sortingTray")}: +${reward} MP.`);
         renderTopbar();
@@ -12044,7 +12070,7 @@
       G.pipes += CREW_UNLOCK_PIPE_GRANT;
       // Seed the Industry tree so its first node is affordable the moment the
       // crew exists, instead of making the player grind MP before it does anything.
-      G.packMasteryPoints += CREW_UNLOCK_MASTERY_GRANT;
+      gainMasteryPoints(CREW_UNLOCK_MASTERY_GRANT);
     }
     G.runVictory = !!G.runVictory || (finishedWeek >= 6 && shortfall <= 0 && G.debt <= 0);
     G.prestigeEligible = !!G.runVictory;
@@ -12948,7 +12974,7 @@
       gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, collectAllAndContinue, finishRoll, showRollSummary,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
-      packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel,
+      packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
       PACK_MASTERY_UPGRADES,
       grantCharm, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet,
       walletDollars, walletDollarCount, hasWalletDollar,
@@ -12962,7 +12988,7 @@
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
       ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
       SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
-      AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE,
+      AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
       energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,

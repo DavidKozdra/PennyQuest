@@ -61,7 +61,7 @@ describe("Gumball Machine", () => {
 describe("wallet and Charms", () => {
   test("the charm catalog includes the new passive charms", () => {
     expect(Object.keys(core.CHARM_DEFS)).toEqual(expect.arrayContaining([
-      "energyCharm", "smudgeCharm", "errorCharm", "bananaCharm", "snowCharm", "foleyCharm", "packPrincessCharm", "autoCharm", "blazeCharm", "redChippedCharm",
+      "energyCharm", "smudgeCharm", "errorCharm", "bananaCharm", "snowCharm", "foleyCharm", "packPrincessCharm", "autoCharm", "blazeCharm", "redChippedCharm", "masteryCharm",
     ]));
     for (const key of ["errorCharm", "bananaCharm", "snowCharm", "foleyCharm"]) core.grantCharm(key);
     core.gsm.setState("items");
@@ -79,6 +79,22 @@ describe("wallet and Charms", () => {
     core.G.charms.packPrincessCharm = 3;
     expect(core.charmLogBonus("packPrincessCharm")).toBeCloseTo(2, 8);
     expect(core.charmLogBonus("packPrincessCharm")).toBeGreaterThan(one);
+  });
+
+  test("Mastery Charm and equipped Mastery Dollars can add one bonus MP", () => {
+    expect(core.masteryItemBonus(() => 0)).toBe(0);
+
+    core.grantCharm("masteryCharm");
+    expect(core.masteryItemBonus(() => 0.09)).toBe(1);
+    expect(core.masteryItemBonus(() => 0.10)).toBe(0);
+
+    core.grantDollar("masteryDollar", []);
+    expect(core.masteryItemBonus(() => 0.18)).toBe(1);
+    expect(core.masteryItemBonus(() => 0.19)).toBe(0);
+
+    core.G.packMasteryPoints = 0;
+    expect(core.gainMasteryPoints(3, () => 0)).toBe(4);
+    expect(core.G.packMasteryPoints).toBe(4);
   });
 
   test("auto-places only six Dollars and supports remove/place editing", () => {
