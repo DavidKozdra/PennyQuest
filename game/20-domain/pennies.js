@@ -72,6 +72,16 @@
     try { return !!CHARM_DEFS[key] && Math.max(0, Number(G.charms && G.charms[key]) || 0) > 0; }
     catch (_error) { return false; }
   }
+  function charmStacks(key) {
+    try { return Math.max(0, Math.floor(Number(G.charms && G.charms[key]) || 0)); }
+    catch (_error) { return 0; }
+  }
+  // Duplicate charms remain useful without scaling linearly: one copy gives
+  // the full listed bonus, and each additional copy adds a smaller log2 step.
+  function charmLogBonus(key) {
+    const stacks = charmStacks(key);
+    return stacks > 0 ? Math.log2(stacks + 1) : 0;
+  }
   function normalizeDollarMarks(value) {
     return (Array.isArray(value) ? value : []).map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE).map((mark) => Object.assign({}, mark));
   }
@@ -273,7 +283,8 @@
     let error = ERROR_NONE;
     const errorBoost = pk === "mold" ? 0.17 : pk === "auction" ? 0.06 : 0;
     const termErrorBoost = runTermTotal("errorChance", 0);
-    if (r() < 0.09 + errorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
+    const charmErrorBoost = hasCharm("errorCharm") ? ERROR_CHARM_CHANCE : 0;
+    if (r() < 0.09 + errorBoost + charmErrorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
       const e = r();
       if (e < 0.12) error = ERRORS[0];
       else if (e < 0.27) error = ERRORS[1];
@@ -304,7 +315,7 @@
       else auth = AUTHS[2];
     }
 
-    const marketDemand = 0.85 + r() * 0.7 + (isKey ? 0.3 : 0);
+    const marketDemand = (0.85 + r() * 0.7 + (isKey ? 0.3 : 0)) * (hasCharm("foleyCharm") ? 1 + FOLEY_CHARM_DEMAND_BOOST : 1);
     let mint = MINTS[Math.floor(r() * MINTS.length)];
     if (isKey && label.includes("-")) mint = label.includes("S") ? "S" : label.includes("D") ? "D" : mint;
 
@@ -329,7 +340,7 @@
 
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const redBase = pk === "red" ? RED_CHANCE_REDPACK * redPackChanceMult() : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
-    const redStacked = redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance");
+    const redStacked = (redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance")) * (1 + RED_CHIPPED_CHARM_CHANCE * charmLogBonus("redChippedCharm"));
     const isRed = !forceKey && r() < Math.min(RED_CHANCE_MAX, redStacked);
     const redValue = Math.max(1, RED_PENNY_VALUE + redPackBaseValueBonus());
 

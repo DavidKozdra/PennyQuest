@@ -143,9 +143,10 @@
     const cards = charmRegistry.entries().map(([key, def]) => {
       const count = Math.max(0, Number(G.charms[key]) || 0);
       const owned = count > 0;
-      const live = key === "energyCharm"
-        ? t("charm.energyLive", { energy: energyCharmCarryover() })
-        : owned ? t("charm.smudgeLive") : t("charm.smudgeDormant");
+      const live = !owned ? t("charm.notFound")
+        : key === "energyCharm" ? t("charm.energyLive", { energy: energyCharmCarryover() })
+          : key === "smudgeCharm" ? t("charm.smudgeLive")
+            : charmDesc(key);
       const badge = owned ? `${t("charm.owned")}${count > 1 ? ` ×${count}` : ""}` : t("charm.notFound");
       return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
         <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${escapeHtml(badge)}</span><h2>${escapeHtml(charmName(key))}</h2><p>${escapeHtml(charmDesc(key))}</p><small>${escapeHtml(live)}</small></div>
@@ -298,4 +299,3 @@
       <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
     root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
   }
-

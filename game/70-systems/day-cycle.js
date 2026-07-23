@@ -371,7 +371,10 @@
     refreshAll();
   }
 
-  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week); }
+  function weeklyRent() {
+    const goal = G.weeklyGoal || calculateWeeklyGoal(G.week);
+    return Math.max(1, Math.round(goal * Math.max(0.5, 1 - BLAZE_CHARM_GOAL_DISCOUNT * charmLogBonus("blazeCharm"))));
+  }
 
   function duplicateWeeklyBoxPacks(random = () => marketRng.random()) {
     const stacks = packMasteryUpgradeLevel("box");
@@ -421,6 +424,7 @@
     G.cash -= cut;
     G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
+    if (G.debt > 0 && hasCharm("snowCharm")) G.debt = Math.max(0, Math.floor(G.debt * (1 - SNOW_CHARM_DEBT_REDUCTION)));
     const debtReliefPack = shortfall > 0 && previousDebt <= 0 ? grantDebtReliefPack() : "";
     if (G.debt > 0) G.debtWeeks += 1;
     else G.debtWeeks = 0;

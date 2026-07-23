@@ -59,6 +59,28 @@ describe("Gumball Machine", () => {
 });
 
 describe("wallet and Charms", () => {
+  test("the charm catalog includes the new passive charms", () => {
+    expect(Object.keys(core.CHARM_DEFS)).toEqual(expect.arrayContaining([
+      "energyCharm", "smudgeCharm", "errorCharm", "bananaCharm", "snowCharm", "foleyCharm", "packPrincessCharm", "autoCharm", "blazeCharm", "redChippedCharm",
+    ]));
+    for (const key of ["errorCharm", "bananaCharm", "snowCharm", "foleyCharm"]) core.grantCharm(key);
+    core.gsm.setState("items");
+    document.querySelector('[data-items-tab="charms"]').click();
+    const text = document.querySelector(".charms-panel").textContent;
+    expect(text).toContain("ERROR CHARM");
+    expect(text).toContain("BANANA CHARM");
+    expect(text).toContain("SNOW CHARM");
+    expect(text).toContain("FOLEY CHARM");
+  });
+
+  test("duplicate charm bonuses use logarithmic stacking", () => {
+    core.G.charms.packPrincessCharm = 1;
+    const one = core.charmLogBonus("packPrincessCharm");
+    core.G.charms.packPrincessCharm = 3;
+    expect(core.charmLogBonus("packPrincessCharm")).toBeCloseTo(2, 8);
+    expect(core.charmLogBonus("packPrincessCharm")).toBeGreaterThan(one);
+  });
+
   test("auto-places only six Dollars and supports remove/place editing", () => {
     const dollars = Array.from({ length: 7 }, () => core.grantDollar("plainSimple", []));
     expect(core.walletDollarCount()).toBe(6);
@@ -89,6 +111,10 @@ describe("wallet and Charms", () => {
         .filter((penny) => core.pennyHasMark(penny, "Smudge Mark")).length;
     }
     expect(smudges).toBeGreaterThan(0);
+
+    core.gsm.setState("items");
+    document.querySelector('[data-items-tab="charms"]').click();
+    expect(document.querySelector(".charms-panel").textContent).toContain("5% Smudge Mark chance is live on every penny");
   });
 
   test("Items is a routed screen with Wallet and Charms side tabs", () => {

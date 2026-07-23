@@ -59,6 +59,23 @@
     return kept;
   }
 
+  function processAutoCharm(now = Date.now()) {
+    if (!hasCharm("autoCharm")) return false;
+    const current = Math.max(0, Number(now) || Date.now());
+    const last = Math.max(0, Number(G.autoCharmLastOpenedAt) || current);
+    const cycles = Math.min(10, Math.floor((current - last) / AUTO_CHARM_INTERVAL_MS));
+    if (cycles < 1) return false;
+    G.autoCharmLastOpenedAt = last + cycles * AUTO_CHARM_INTERVAL_MS;
+    for (let cycle = 0; cycle < cycles; cycle += 1) {
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      generateRoll(seed, G.upgrades, "standard").slice(0, 3).forEach((penny) => collectPenny(penny));
+    }
+    toast(`${icon("pack")} AUTO CHARM opened ${cycles * 3} pennies.`);
+    scheduleSave();
+    refreshAll();
+    return true;
+  }
+
   function keepCurrent() {
     const roll = G.openRoll;
     if (!roll || !G.current || roll.phase !== "reveal") return;
@@ -242,7 +259,7 @@
     const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
     G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
-      G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
+      G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
       maybeAutoCoffee(`pack ${PACKS[key].name}`);
       if (consumePack(key)) saved += 1;
       G.weekStats.rolls += 1;
@@ -354,7 +371,7 @@
     }
     if ((G.packs[key] || 0) <= 0) return;
     if (G.energy < packEnergyCost(key)) { showTiredModal(key); return; }
-    G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
+    G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
     maybeAutoCoffee(`pack ${pk.name}`);
     G.stats = normalizeStats(G.stats);
     G.stats.packTypesOpenedThisRun[key] = true;
@@ -389,7 +406,8 @@
     // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
     // Legacy baseline expression retained conceptually; crew modifiers append to it.
     // const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
-    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult() * runTermTotal("crewIncome", 1)));
+    const charmEfficiency = hasCharm("bananaCharm") ? 1 + BANANA_CHARM_EFFICIENCY : 1;
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult() * charmEfficiency * runTermTotal("crewIncome", 1)));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     if (!batch) G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -455,6 +473,8 @@
       if (worker.budget < cost || worker.energy < energy) continue;
       worker.budget -= cost;
       worker.energy -= energy;
+      const retainedEnergy = energy - energySpent(energy);
+      if (retainedEnergy > 0) worker.energy += retainedEnergy;
       worker.packsOpened += 1;
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;
       recordPackOpen(worker.packKey, false);

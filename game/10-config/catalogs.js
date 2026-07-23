@@ -97,7 +97,17 @@
   const GUMBALL_COST_MP = 5;
   const GUMBALL_PACK_BUNDLE_SIZE = 3;
   const ENERGY_CHARM_CARRY_RATE = 0.75;
+  const ENERGY_CHARM_RETAIN_CHANCE = 0.05;
   const SMUDGE_CHARM_MARK_CHANCE = 0.05;
+  const ERROR_CHARM_CHANCE = 0.05;
+  const BANANA_CHARM_EFFICIENCY = 0.05;
+  const BANANA_CHARM_COST_DISCOUNT = 0.05;
+  const SNOW_CHARM_DEBT_REDUCTION = 0.20;
+  const FOLEY_CHARM_DEMAND_BOOST = 0.20;
+  const PACK_PRINCESS_CHARM_DISCOUNT = 0.05;
+  const AUTO_CHARM_INTERVAL_MS = 60_000;
+  const BLAZE_CHARM_GOAL_DISCOUNT = 0.03;
+  const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const RAYMOND_MARK_CHANCE = 0.01;
 
   function CharmItem(props) { Object.assign(this, props); }
@@ -114,6 +124,14 @@
       desc: "Adds a flat 5% Smudge Mark roll to every penny, in every week.",
       tags: ["charm", "smudge", "mark"],
     },
+    errorCharm: { name: "ERROR CHARM", icon: "penny", desc: "Raises the chance of finding an error on every penny by 5%.", tags: ["charm", "error"] },
+    bananaCharm: { name: "BANANA CHARM", icon: "pack", desc: "Makes the crew 5% more efficient and their packs 5% cheaper.", tags: ["charm", "crew"] },
+    snowCharm: { name: "SNOW CHARM", icon: "redpenny", desc: "Raymond is happy for now. Lowers debt by 20% at the weekly reckoning.", tags: ["charm", "debt"] },
+    foleyCharm: { name: "FOLEY CHARM", icon: "penny", desc: "Makes the market work for you: copper demand is boosted by 20%.", tags: ["charm", "market"] },
+    packPrincessCharm: { name: "PACK PRINCESS CHARM", icon: "pack", desc: "Packs are 5% cheaper.", tags: ["charm", "packs"] },
+    autoCharm: { name: "AUTO CHARM", icon: "pack", desc: "Automatically opens three random pennies every minute.", tags: ["charm", "automation"] },
+    blazeCharm: { name: "BLAZE CHARM", icon: "redpenny", desc: "Lowers Raymond's weekly quota by 3%.", tags: ["charm", "quota"] },
+    redChippedCharm: { name: "RED CHIPPED CHARM", icon: "redpenny", desc: "Red pennies are 1% more common.", tags: ["charm", "red"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)

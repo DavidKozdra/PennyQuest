@@ -200,6 +200,10 @@
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
+      ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
+      SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
+      AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE,
+      energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization

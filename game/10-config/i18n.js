@@ -320,7 +320,7 @@
       "charm.smudgeLive": "5% Smudge Mark chance is live on every penny",
       "charm.smudgeDormant": "Smudge cannot roll from this charm yet",
       "charm.gumballItems": "GUMBALL ITEMS",
-      "charm.blurb": "Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.",
+      "charm.blurb": "Charm effects are passive as soon as the first copy is owned. Duplicate charms stack logarithmically.",
     
       "crew.pennyCrew": "PENNY CREW",
       "crew.crewBlurb": "They open assigned packs at day end. Fund budgets now; tired workers recover overnight.",
@@ -3724,8 +3724,8 @@
   const dollarName = (type) => t(`dollar.${type}.name`);
   const dollarDesc = (type) => t(`dollar.${type}.desc`);
   const dollarQuote = (type) => t(`dollar.${type}.quote`);
-  const charmName = (id) => t(`charm.${id}.name`);
-  const charmDesc = (id) => t(`charm.${id}.desc`);
+  const charmName = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].name : t(`charm.${id}.name`);
+  const charmDesc = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].desc : t(`charm.${id}.desc`);
   const currentQuote = () => t(`quote.${Math.max(0, Number(G.quoteIndex) || 0) % 9}`);
 
   // Screens render on show() rather than every frame, so switching language has

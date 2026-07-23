@@ -6,6 +6,7 @@
     cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: 0,
     shopVisited: false,
     treeVisited: false,
+    autoCharmLastOpenedAt: Date.now(),
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
     packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
     collection: [],
@@ -107,6 +108,7 @@
           v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
           shopVisited: G.shopVisited,
           treeVisited: G.treeVisited,
+          autoCharmLastOpenedAt: G.autoCharmLastOpenedAt,
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
           collection: G.collection.slice(0, COLLECTION_MAX),
           setCounts: G.setCounts,
@@ -310,6 +312,7 @@
       G.cash = finiteNumber(data.cash, STARTING_CASH);
       G.shopVisited = data.shopVisited === true;
       G.treeVisited = data.treeVisited === true;
+      G.autoCharmLastOpenedAt = Math.max(0, Number(data.autoCharmLastOpenedAt) || Date.now());
       G.packs = normalizePackInventory(data.packs);
       if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
       if (data.premiumRolls) G.packs.premium += Math.max(0, Math.floor(finiteNumber(data.premiumRolls, 0)));

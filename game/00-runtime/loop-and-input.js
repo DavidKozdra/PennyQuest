@@ -13,6 +13,7 @@
       for (let i = 0; i < spriteTickBuf.length; i++) spriteTickBuf[i].tick(dt);
     }
     tw.update(dt / 1000);
+    processAutoCharm(Date.now());
     requestAnimationFrame(loop);
   }
 

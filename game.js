@@ -122,7 +122,17 @@
   const GUMBALL_COST_MP = 5;
   const GUMBALL_PACK_BUNDLE_SIZE = 3;
   const ENERGY_CHARM_CARRY_RATE = 0.75;
+  const ENERGY_CHARM_RETAIN_CHANCE = 0.05;
   const SMUDGE_CHARM_MARK_CHANCE = 0.05;
+  const ERROR_CHARM_CHANCE = 0.05;
+  const BANANA_CHARM_EFFICIENCY = 0.05;
+  const BANANA_CHARM_COST_DISCOUNT = 0.05;
+  const SNOW_CHARM_DEBT_REDUCTION = 0.20;
+  const FOLEY_CHARM_DEMAND_BOOST = 0.20;
+  const PACK_PRINCESS_CHARM_DISCOUNT = 0.05;
+  const AUTO_CHARM_INTERVAL_MS = 60_000;
+  const BLAZE_CHARM_GOAL_DISCOUNT = 0.03;
+  const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const RAYMOND_MARK_CHANCE = 0.01;
 
   function CharmItem(props) { Object.assign(this, props); }
@@ -139,6 +149,14 @@
       desc: "Adds a flat 5% Smudge Mark roll to every penny, in every week.",
       tags: ["charm", "smudge", "mark"],
     },
+    errorCharm: { name: "ERROR CHARM", icon: "penny", desc: "Raises the chance of finding an error on every penny by 5%.", tags: ["charm", "error"] },
+    bananaCharm: { name: "BANANA CHARM", icon: "pack", desc: "Makes the crew 5% more efficient and their packs 5% cheaper.", tags: ["charm", "crew"] },
+    snowCharm: { name: "SNOW CHARM", icon: "redpenny", desc: "Raymond is happy for now. Lowers debt by 20% at the weekly reckoning.", tags: ["charm", "debt"] },
+    foleyCharm: { name: "FOLEY CHARM", icon: "penny", desc: "Makes the market work for you: copper demand is boosted by 20%.", tags: ["charm", "market"] },
+    packPrincessCharm: { name: "PACK PRINCESS CHARM", icon: "pack", desc: "Packs are 5% cheaper.", tags: ["charm", "packs"] },
+    autoCharm: { name: "AUTO CHARM", icon: "pack", desc: "Automatically opens three random pennies every minute.", tags: ["charm", "automation"] },
+    blazeCharm: { name: "BLAZE CHARM", icon: "redpenny", desc: "Lowers Raymond's weekly quota by 3%.", tags: ["charm", "quota"] },
+    redChippedCharm: { name: "RED CHIPPED CHARM", icon: "redpenny", desc: "Red pennies are 1% more common.", tags: ["charm", "red"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)
@@ -382,7 +400,8 @@
     const base = packCost(key);
     const discount = Math.min(0.9, industryUpgradeLevel("monkeyLuck") * 0.15);
     const hungryCrew = Math.max(1, runTermTotal("crewCost", 1));
-    return Math.max(1, Math.round(base * (1 - discount) * hungryCrew));
+    const charmDiscount = hasCharm("bananaCharm") ? BANANA_CHARM_COST_DISCOUNT : 0;
+    return Math.max(1, Math.round(base * (1 - discount) * (1 - charmDiscount) * hungryCrew));
   }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a
@@ -1007,6 +1026,16 @@
     try { return !!CHARM_DEFS[key] && Math.max(0, Number(G.charms && G.charms[key]) || 0) > 0; }
     catch (_error) { return false; }
   }
+  function charmStacks(key) {
+    try { return Math.max(0, Math.floor(Number(G.charms && G.charms[key]) || 0)); }
+    catch (_error) { return 0; }
+  }
+  // Duplicate charms remain useful without scaling linearly: one copy gives
+  // the full listed bonus, and each additional copy adds a smaller log2 step.
+  function charmLogBonus(key) {
+    const stacks = charmStacks(key);
+    return stacks > 0 ? Math.log2(stacks + 1) : 0;
+  }
   function normalizeDollarMarks(value) {
     return (Array.isArray(value) ? value : []).map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE).map((mark) => Object.assign({}, mark));
   }
@@ -1208,7 +1237,8 @@
     let error = ERROR_NONE;
     const errorBoost = pk === "mold" ? 0.17 : pk === "auction" ? 0.06 : 0;
     const termErrorBoost = runTermTotal("errorChance", 0);
-    if (r() < 0.09 + errorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
+    const charmErrorBoost = hasCharm("errorCharm") ? ERROR_CHARM_CHANCE : 0;
+    if (r() < 0.09 + errorBoost + charmErrorBoost + masteryLevel * 0.006 + termErrorBoost + runPerkTotal("errorChance") + Math.min(0.36, (up.magnifier || 0) * UPGRADE_EFFECTS.magnifier)) {
       const e = r();
       if (e < 0.12) error = ERRORS[0];
       else if (e < 0.27) error = ERRORS[1];
@@ -1239,7 +1269,7 @@
       else auth = AUTHS[2];
     }
 
-    const marketDemand = 0.85 + r() * 0.7 + (isKey ? 0.3 : 0);
+    const marketDemand = (0.85 + r() * 0.7 + (isKey ? 0.3 : 0)) * (hasCharm("foleyCharm") ? 1 + FOLEY_CHARM_DEMAND_BOOST : 1);
     let mint = MINTS[Math.floor(r() * MINTS.length)];
     if (isKey && label.includes("-")) mint = label.includes("S") ? "S" : label.includes("D") ? "D" : mint;
 
@@ -1264,7 +1294,7 @@
 
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const redBase = pk === "red" ? RED_CHANCE_REDPACK * redPackChanceMult() : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
-    const redStacked = redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance");
+    const redStacked = (redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance")) * (1 + RED_CHIPPED_CHARM_CHANCE * charmLogBonus("redChippedCharm"));
     const isRed = !forceKey && r() < Math.min(RED_CHANCE_MAX, redStacked);
     const redValue = Math.max(1, RED_PENNY_VALUE + redPackBaseValueBonus());
 
@@ -1502,6 +1532,7 @@
     cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: 0,
     shopVisited: false,
     treeVisited: false,
+    autoCharmLastOpenedAt: Date.now(),
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
     packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
     collection: [],
@@ -1603,6 +1634,7 @@
           v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
           shopVisited: G.shopVisited,
           treeVisited: G.treeVisited,
+          autoCharmLastOpenedAt: G.autoCharmLastOpenedAt,
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
           collection: G.collection.slice(0, COLLECTION_MAX),
           setCounts: G.setCounts,
@@ -1806,6 +1838,7 @@
       G.cash = finiteNumber(data.cash, STARTING_CASH);
       G.shopVisited = data.shopVisited === true;
       G.treeVisited = data.treeVisited === true;
+      G.autoCharmLastOpenedAt = Math.max(0, Number(data.autoCharmLastOpenedAt) || Date.now());
       G.packs = normalizePackInventory(data.packs);
       if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
       if (data.premiumRolls) G.packs.premium += Math.max(0, Math.floor(finiteNumber(data.premiumRolls, 0)));
@@ -2246,7 +2279,7 @@
       "charm.smudgeLive": "5% Smudge Mark chance is live on every penny",
       "charm.smudgeDormant": "Smudge cannot roll from this charm yet",
       "charm.gumballItems": "GUMBALL ITEMS",
-      "charm.blurb": "Charm effects are passive as soon as the first copy is owned. Duplicate charms are collectible but do not stack.",
+      "charm.blurb": "Charm effects are passive as soon as the first copy is owned. Duplicate charms stack logarithmically.",
     
       "crew.pennyCrew": "PENNY CREW",
       "crew.crewBlurb": "They open assigned packs at day end. Fund budgets now; tired workers recover overnight.",
@@ -5650,8 +5683,8 @@
   const dollarName = (type) => t(`dollar.${type}.name`);
   const dollarDesc = (type) => t(`dollar.${type}.desc`);
   const dollarQuote = (type) => t(`dollar.${type}.quote`);
-  const charmName = (id) => t(`charm.${id}.name`);
-  const charmDesc = (id) => t(`charm.${id}.desc`);
+  const charmName = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].name : t(`charm.${id}.name`);
+  const charmDesc = (id) => CHARM_DEFS[id] && !["energyCharm", "smudgeCharm"].includes(id) ? CHARM_DEFS[id].desc : t(`charm.${id}.desc`);
   const currentQuote = () => t(`quote.${Math.max(0, Number(G.quoteIndex) || 0) % 9}`);
 
   // Screens render on show() rather than every frame, so switching language has
@@ -7244,9 +7277,10 @@
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
     const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
+    const princessDiscount = Math.max(0.5, 1 - PACK_PRINCESS_CHARM_DISCOUNT * charmLogBonus("packPrincessCharm"));
     const moldDiscount = key === "mold" ? activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.moldPackCost) || 1), 1) : 1;
     const copperGodDiscount = packMasteryUpgradeHas("copperGod") ? 0.95 : 1;
-    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * runTermTotal("packCost", 1)));
+    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1)));
   }
   function packCurrency(key) {
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
@@ -7293,6 +7327,11 @@
     const def = PACK_MASTERY_UPGRADES.electricBands;
     const discount = Math.min(0.95, stacks * (def.bandEnergyDiscount || 0));
     return Math.max(1, Math.round(base * (1 - discount)));
+  }
+  function energySpent(amount) {
+    const cost = Math.max(0, Math.floor(Number(amount) || 0));
+    if (cost > 0 && hasCharm("energyCharm") && rollRng.random() < ENERGY_CHARM_RETAIN_CHANCE) return Math.max(0, cost - 1);
+    return cost;
   }
 
   function minimumOwnedPackEnergy() {
@@ -7730,14 +7769,13 @@
   // lookup. Order here is the on-screen order.
   const TABS = [
     { id: "openPacks", state: "counter", key: "tab.openPacks", icon: "tab-open" },
-
     { id: "shop", state: "shop", key: "tab.shop", icon: "tab-shop" },
     { id: "tree", state: "run", key: "tab.tree", icon: "tab-tree" },
     { id: "items", state: "items", key: "tab.items", icon: "tab-items" },
     { id: "crew", state: "crew", key: "tab.crew", icon: "tab-crew" },
     { id: "debt", state: "debt", key: "tab.debt", icon: "tab-debt" },
-    { id: "collection", state: "collection", key: "tab.collection", icon: "tab-collection" },
     { id: "leaderboard", state: "leaderboard", key: "tab.leaderboard", icon: "tab-leaderboard" },
+    { id: "collection", state: "collection", key: "tab.collection", icon: "tab-collection" },
     { id: "settings", state: "settings", key: "tab.settings", icon: "tab-settings" },
   ];
   const tabIsActive = (state) => gsm.is(state) || (state === "counter" && gsm.is("open"));
@@ -9031,6 +9069,23 @@
     return kept;
   }
 
+  function processAutoCharm(now = Date.now()) {
+    if (!hasCharm("autoCharm")) return false;
+    const current = Math.max(0, Number(now) || Date.now());
+    const last = Math.max(0, Number(G.autoCharmLastOpenedAt) || current);
+    const cycles = Math.min(10, Math.floor((current - last) / AUTO_CHARM_INTERVAL_MS));
+    if (cycles < 1) return false;
+    G.autoCharmLastOpenedAt = last + cycles * AUTO_CHARM_INTERVAL_MS;
+    for (let cycle = 0; cycle < cycles; cycle += 1) {
+      const seed = rollRng.int(1, 2 ** 31 - 1);
+      generateRoll(seed, G.upgrades, "standard").slice(0, 3).forEach((penny) => collectPenny(penny));
+    }
+    toast(`${icon("pack")} AUTO CHARM opened ${cycles * 3} pennies.`);
+    scheduleSave();
+    refreshAll();
+    return true;
+  }
+
   function keepCurrent() {
     const roll = G.openRoll;
     if (!roll || !G.current || roll.phase !== "reveal") return;
@@ -9214,7 +9269,7 @@
     const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
     G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
-      G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
+      G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
       maybeAutoCoffee(`pack ${PACKS[key].name}`);
       if (consumePack(key)) saved += 1;
       G.weekStats.rolls += 1;
@@ -9326,7 +9381,7 @@
     }
     if ((G.packs[key] || 0) <= 0) return;
     if (G.energy < packEnergyCost(key)) { showTiredModal(key); return; }
-    G.energy = normalizeEnergy(G.energy - packEnergyCost(key));
+    G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
     maybeAutoCoffee(`pack ${pk.name}`);
     G.stats = normalizeStats(G.stats);
     G.stats.packTypesOpenedThisRun[key] = true;
@@ -9361,7 +9416,8 @@
     // worker value bonus must NOT apply on top or crew reds outvalue hand reds.
     // Legacy baseline expression retained conceptually; crew modifiers append to it.
     // const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult()));
-    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult() * runTermTotal("crewIncome", 1)));
+    const charmEfficiency = hasCharm("bananaCharm") ? 1 + BANANA_CHARM_EFFICIENCY : 1;
+    const v = (p.fixedValue || p.isRed) ? baseValue : Math.max(1, Math.round(baseValue * (1 + (up.workerValue || 0)) * monkeyLuckWorkerValueMult() * charmEfficiency * runTermTotal("crewIncome", 1)));
     const kept = Object.assign({}, p, { value: v, collectedValue: v, workerId: worker.id, workerName: worker.name });
     if (!batch) G.stats = normalizeStats(G.stats);
     G.cash += v;
@@ -9427,6 +9483,8 @@
       if (worker.budget < cost || worker.energy < energy) continue;
       worker.budget -= cost;
       worker.energy -= energy;
+      const retainedEnergy = energy - energySpent(energy);
+      if (retainedEnergy > 0) worker.energy += retainedEnergy;
       worker.packsOpened += 1;
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;
       recordPackOpen(worker.packKey, false);
@@ -9976,9 +10034,10 @@
     const cards = charmRegistry.entries().map(([key, def]) => {
       const count = Math.max(0, Number(G.charms[key]) || 0);
       const owned = count > 0;
-      const live = key === "energyCharm"
-        ? t("charm.energyLive", { energy: energyCharmCarryover() })
-        : owned ? t("charm.smudgeLive") : t("charm.smudgeDormant");
+      const live = !owned ? t("charm.notFound")
+        : key === "energyCharm" ? t("charm.energyLive", { energy: energyCharmCarryover() })
+          : key === "smudgeCharm" ? t("charm.smudgeLive")
+            : charmDesc(key);
       const badge = owned ? `${t("charm.owned")}${count > 1 ? ` ×${count}` : ""}` : t("charm.notFound");
       return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
         <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${escapeHtml(badge)}</span><h2>${escapeHtml(charmName(key))}</h2><p>${escapeHtml(charmDesc(key))}</p><small>${escapeHtml(live)}</small></div>
@@ -10131,7 +10190,6 @@
       <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
     root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
   }
-
   // ---- SHOP screen ----
   // Second element is the i18n key stem; the contract test still pins the ids.
   const SHOP_TABS = [
@@ -11883,7 +11941,10 @@
     refreshAll();
   }
 
-  function weeklyRent() { return G.weeklyGoal || calculateWeeklyGoal(G.week); }
+  function weeklyRent() {
+    const goal = G.weeklyGoal || calculateWeeklyGoal(G.week);
+    return Math.max(1, Math.round(goal * Math.max(0.5, 1 - BLAZE_CHARM_GOAL_DISCOUNT * charmLogBonus("blazeCharm"))));
+  }
 
   function duplicateWeeklyBoxPacks(random = () => marketRng.random()) {
     const stacks = packMasteryUpgradeLevel("box");
@@ -11933,6 +11994,7 @@
     G.cash -= cut;
     G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
+    if (G.debt > 0 && hasCharm("snowCharm")) G.debt = Math.max(0, Math.floor(G.debt * (1 - SNOW_CHARM_DEBT_REDUCTION)));
     const debtReliefPack = shortfall > 0 && previousDebt <= 0 ? grantDebtReliefPack() : "";
     if (G.debt > 0) G.debtWeeks += 1;
     else G.debtWeeks = 0;
@@ -12151,6 +12213,7 @@
     G.cash -= cost;
     G.supplyUses.cups += 1;
     G.energy = normalizeEnergy(G.energy + energy);
+    if (hasCharm("energyCharm") && rollRng.random() < ENERGY_CHARM_RETAIN_CHANCE) G.energy = normalizeEnergy(G.energy + 1);
     grantFreeRedDrinkPack();
     awardSmudgePenny("coffee");
     play("buy");
@@ -12543,6 +12606,7 @@
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.shopVisited = false;
     G.treeVisited = false;
+    G.autoCharmLastOpenedAt = Date.now();
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
@@ -12649,6 +12713,7 @@
       for (let i = 0; i < spriteTickBuf.length; i++) spriteTickBuf[i].tick(dt);
     }
     tw.update(dt / 1000);
+    processAutoCharm(Date.now());
     requestAnimationFrame(loop);
   }
 
@@ -12873,6 +12938,10 @@
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
       HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
+      ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
+      SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
+      AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE,
+      energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,
       packEconomyReport, simulateHeadlessBalance,
       // localization

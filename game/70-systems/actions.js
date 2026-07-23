@@ -9,6 +9,7 @@
     G.cash -= cost;
     G.supplyUses.cups += 1;
     G.energy = normalizeEnergy(G.energy + energy);
+    if (hasCharm("energyCharm") && rollRng.random() < ENERGY_CHARM_RETAIN_CHANCE) G.energy = normalizeEnergy(G.energy + 1);
     grantFreeRedDrinkPack();
     awardSmudgePenny("coffee");
     play("buy");
@@ -401,6 +402,7 @@
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.shopVisited = false;
     G.treeVisited = false;
+    G.autoCharmLastOpenedAt = Date.now();
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];

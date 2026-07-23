@@ -255,9 +255,10 @@
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
     const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
+    const princessDiscount = Math.max(0.5, 1 - PACK_PRINCESS_CHARM_DISCOUNT * charmLogBonus("packPrincessCharm"));
     const moldDiscount = key === "mold" ? activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.moldPackCost) || 1), 1) : 1;
     const copperGodDiscount = packMasteryUpgradeHas("copperGod") ? 0.95 : 1;
-    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * runTermTotal("packCost", 1)));
+    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1)));
   }
   function packCurrency(key) {
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
@@ -304,6 +305,11 @@
     const def = PACK_MASTERY_UPGRADES.electricBands;
     const discount = Math.min(0.95, stacks * (def.bandEnergyDiscount || 0));
     return Math.max(1, Math.round(base * (1 - discount)));
+  }
+  function energySpent(amount) {
+    const cost = Math.max(0, Math.floor(Number(amount) || 0));
+    if (cost > 0 && hasCharm("energyCharm") && rollRng.random() < ENERGY_CHARM_RETAIN_CHANCE) return Math.max(0, cost - 1);
+    return cost;
   }
 
   function minimumOwnedPackEnergy() {
