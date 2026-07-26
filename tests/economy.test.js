@@ -19,16 +19,17 @@ describe("weekly goal", () => {
     expect(core.calculateWeeklyGoal(1)).toBe(core.FIRST_WEEK_GOAL);
   });
 
-  test("week 6 has a $2,000 minimum, even with goal discounts", () => {
+  test("week 6 has a $10,000 minimum, even with goal discounts", () => {
     expect(core.weeklyGoalForWeek(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
     expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
     core.G.prestige.raymondCredit = 10;
     expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
   });
 
-  test("the target uses a fixed per-week increment", () => {
-    expect(core.weeklyGoalForWeek(4)).toBe(core.FIRST_WEEK_GOAL + 3 * core.WEEKLY_GOAL_WEEK_INCREMENT);
-    expect(core.weeklyGoalForWeek(7)).toBe(core.FIRST_WEEK_GOAL + 6 * core.WEEKLY_GOAL_WEEK_INCREMENT);
+  test("the target doubles from the week-4 late-game checkpoint", () => {
+    expect([1, 2, 3, 4, 5, 6].map(core.weeklyGoalForWeek))
+      .toEqual([5000, 44000, 83000, 250000, 500000, 1000000]);
+    expect(core.weeklyGoalForWeek(7)).toBe(2000000);
   });
 
   test("the goal rises with the week number", () => {

@@ -159,7 +159,7 @@
       GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
       UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
-      FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT,
+      FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT, WEEKLY_GOAL_WEEK_FOUR_BASE, WEEKLY_GOAL_LATE_GROWTH,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
       GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE,
@@ -168,7 +168,7 @@
       finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packUnlocked,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
-      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget,
+      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier,
       pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects,
       // save/load
       loadSave, saveNow, saveApi,

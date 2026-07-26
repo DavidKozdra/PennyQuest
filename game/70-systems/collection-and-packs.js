@@ -66,11 +66,16 @@
     const cycles = Math.min(10, Math.floor((current - last) / AUTO_CHARM_INTERVAL_MS));
     if (cycles < 1) return false;
     G.autoCharmLastOpenedAt = last + cycles * AUTO_CHARM_INTERVAL_MS;
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
     for (let cycle = 0; cycle < cycles; cycle += 1) {
       const seed = rollRng.int(1, 2 ** 31 - 1);
-      generateRoll(seed, G.upgrades, "standard").slice(0, 3).forEach((penny) => collectPenny(penny));
+      generateRoll(seed, G.upgrades, "standard").slice(0, 3).forEach((penny) => collectPenny(penny, batch));
     }
-    toast(`${icon("pack")} AUTO CHARM opened ${cycles * 3} pennies.`);
+    G.collection.unshift(...batch.collected.reverse());
+    trimCollection();
+    G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+    refreshAlbumCompletion(true);
+    checkAchievements(true);
     scheduleSave();
     refreshAll();
     return true;

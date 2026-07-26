@@ -211,6 +211,19 @@ describe("daily pre-opening", () => {
   });
 });
 
+describe("AUTO CHARM", () => {
+  test("opens pennies silently so background automation does not flood toasts", () => {
+    core.G.charms.autoCharm = 1;
+    const now = core.AUTO_CHARM_INTERVAL_MS * 2;
+    core.G.autoCharmLastOpenedAt = now - core.AUTO_CHARM_INTERVAL_MS;
+
+    expect(core.processAutoCharm(now)).toBe(true);
+
+    expect(core.G.collection).toHaveLength(3);
+    expect(document.querySelector("#toasts .toast")).toBeNull();
+  });
+});
+
 describe("BOX weekly duplication", () => {
   test("each owned pack gets one 5%-per-stack duplication roll", () => {
     core.G.packMasteryUpgrades.box = 2;

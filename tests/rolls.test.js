@@ -87,6 +87,20 @@ describe("shape and bounds", () => {
     }
   });
 
+  test("premium's payout target retains quality upgrades and roll-affecting charm bonuses", () => {
+    const seed = 13579;
+    const base = total(core.generateRoll(seed, {}, "premium"));
+    const upgraded = total(core.generateRoll(seed, {
+      magnifier: 4, gloves: 4, grader: 4, radar: 4,
+    }, "premium"));
+
+    core.G.charms.foleyCharm = 1;
+    const foleyBoosted = total(core.generateRoll(seed, {}, "premium"));
+
+    expect(upgraded).toBeGreaterThan(base);
+    expect(foleyBoosted).toBeGreaterThan(base);
+  });
+
   // A fixed ceiling is what broke this pack: penny value is cents, so an absolute
   // 2000 capped it at $20 against a $150 cost, and once the goal passed $2,000 the
   // floor met the ceiling and every roll paid the same. Both ends track the goal now.

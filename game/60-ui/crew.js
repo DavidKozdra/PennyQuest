@@ -25,6 +25,7 @@
       if (!packOptions.includes(worker.packKey)) worker.packKey = packOptions[0] || "standard";
       const pk = PACKS[worker.packKey] || PACKS.standard;
       const cost = workerPackCost(worker.packKey);
+      const onePackShortfall = Math.max(0, cost - worker.budget);
       const energy = packEnergyCost(worker.packKey);
       const projection = projectedWorkerEconomy(worker);
       const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
@@ -110,6 +111,7 @@
           </div>
           <div class="crew-budget-row">
             <span style="font-family:'Press Start 2P';font-size:0.5rem;opacity:.75;margin-right:0.25rem;">${escapeHtml(t("crew.budget"))}</span>
+            <button class="crew-action-btn good" data-worker-fund="${worker.id}" data-amount="${onePackShortfall}" ${onePackShortfall <= 0 || G.cash < onePackShortfall ? "disabled" : ""}>1 PACK +${fmt$(onePackShortfall)}</button>
             <button class="crew-action-btn" data-worker-fund="${worker.id}" data-amount="50" ${G.cash < 50 ? "disabled" : ""}>+50¢</button>
             <button class="crew-action-btn" data-worker-fund="${worker.id}" data-amount="500" ${G.cash < 500 ? "disabled" : ""}>+$5</button>
             <button class="crew-action-btn warn" data-worker-reclaim="${worker.id}" ${worker.budget <= 0 ? "disabled" : ""}>${escapeHtml(t("crew.reclaim"))}</button>

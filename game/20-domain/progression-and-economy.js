@@ -389,11 +389,15 @@
     mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
-  // The target is intentionally legible: start with the opening target and add
-  // the same fixed amount per week. $50 + (5 × $390) = $2,000 in week 6.
+  // The opening curve gives the player time to learn the loop. From week 4 on,
+  // quotas double with the game's larger pack, item, and industry options:
+  // $50, $440, $830, $2,500, $5,000, $10,000.
   function weeklyGoalForWeek(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
-    return Math.min(Number.MAX_SAFE_INTEGER, FIRST_WEEK_GOAL + (w - 1) * WEEKLY_GOAL_WEEK_INCREMENT);
+    if (w <= 3) return FIRST_WEEK_GOAL + (w - 1) * WEEKLY_GOAL_WEEK_INCREMENT;
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.round(
+      WEEKLY_GOAL_WEEK_FOUR_BASE * Math.pow(WEEKLY_GOAL_LATE_GROWTH, w - 4)
+    ));
   }
   function calculateWeeklyGoal(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
