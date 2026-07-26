@@ -41,6 +41,12 @@ function mean(values) {
   return Math.round(values.reduce((total, value) => total + value, 0) / Math.max(1, values.length));
 }
 
+function percentile(values, ratio) {
+  const ordered = [...values].sort((a, b) => a - b);
+  const index = Math.max(0, Math.min(ordered.length - 1, Math.round((ordered.length - 1) * ratio)));
+  return ordered[index] || 0;
+}
+
 function packStats(core, key, dailyLead = "") {
   const pack = core.PACKS[key];
   const previousLead = core.G.dailyLead;
@@ -60,6 +66,9 @@ function packStats(core, key, dailyLead = "") {
     id: key,
     cost,
     expectedValue,
+    p10Value: percentile(values, 0.10),
+    medianValue: percentile(values, 0.50),
+    p90Value: percentile(values, 0.90),
     expectedProfit,
     profitPerEnergy: Number((expectedProfit / Math.max(1, core.packEnergyCost(key))).toFixed(3)),
     energyCost: core.packEnergyCost(key),

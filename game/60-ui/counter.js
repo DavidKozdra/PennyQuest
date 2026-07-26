@@ -9,7 +9,7 @@
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
               <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
               <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><div id="counter-lead" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#1a0f08;color:#ffd166;"></div><div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div></div>
+              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;"><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button><div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
@@ -32,7 +32,6 @@
                   <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
                 </div>
-                <button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:0.5rem;background:#5a2a0f;color:#f4e4bc;"></button>
               </div>
             </div>
           </div>
@@ -159,11 +158,6 @@
     el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
     el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
     el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
-    const lead = dailyLeadDef();
-    const leadBadge = el.querySelector("#counter-lead");
-    leadBadge.innerHTML = lead ? `${icon(lead.icon)} ${escapeHtml(t("counter.dailyLead"))}: ${escapeHtml(t(`dailyLead.${G.dailyLead}.name`))}${G.overdrive ? " ×2" : ""}` : "";
-    leadBadge.title = lead && G.overdrive ? t("dailyLead.overdriveBoost") : "";
-    leadBadge.style.display = lead ? "" : "none";
     const huntBadge = el.querySelector("#counter-hunt");
     const huntStreak = Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0));
     huntBadge.innerHTML = huntStreak

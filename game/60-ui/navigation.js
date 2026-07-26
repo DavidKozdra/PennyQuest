@@ -16,11 +16,15 @@
       : `Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta`;
     topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal" title="${escapeHtml(goalTitle)}">
+      <div class="chip chip-goal${goalMet ? " goal-met" : ""}" title="${escapeHtml(goalTitle)}">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
-        <span class="goalbar${goalMet ? " met" : ""}">
-          <span class="goalbar-fill" style="width:${goalPct}%"></span>
-          <span class="goalbar-label">${icon("goal")} ${fmt$(goal)}</span>
+        <span class="chip-sep"></span>
+        <span class="goalbar-group">
+          <span class="goalbar-caption">${icon("goal")} QUOTA ${fmt$(quotaCash)} / ${fmt$(goal)}</span>
+          <span class="goalbar${goalMet ? " met" : ""}">
+            <span class="goalbar-fill" style="width:${goalPct}%"></span>
+            <span class="goalbar-label">${goalMet ? "QUOTA MET" : `${fmt$(Math.max(0, goal - quotaCash))} TO GO`}</span>
+          </span>
         </span>
         <span class="chip-sep"></span>
         <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
@@ -36,7 +40,6 @@
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
       ${G.crewUnlocked ? `<div class="chip">${icon("pipe")} Pipes: ${G.pipes}</div>` : ""}
-      ${G.crewUnlocked ? `<div class="chip">Crew: ${G.pennyWorkers.length}</div>` : ""}
       ${G.dollars.length ? `<div class="chip chip-dollars" title="Dollars owned; place up to six in the Items wallet">$ Bills: ${G.dollars.length}<span class="chip-sep"></span>${walletDollarCount()}/${WALLET_SIZE} active</div>` : ""}
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);

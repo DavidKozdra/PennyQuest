@@ -51,7 +51,6 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.G.dailyLead).toBe("cashRoute");
     expect(core.G.dailyLeadStamp).toBe("1:2");
     expect(document.querySelector(".daily-lead-wrap")).toBeNull();
-    expect(document.querySelector("#counter-lead").textContent).toContain("CASH LEAD");
   });
 
   test("Opening Bell marks only the buyer routes its leads can actually advance", () => {
