@@ -7,9 +7,9 @@
       s.el.innerHTML = `
         <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
-            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
               <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
+              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><div id="counter-lead" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#1a0f08;color:#ffd166;"></div><div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
@@ -18,11 +18,10 @@
                   <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
                   <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
                     <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
+                    <div id="pack-mastery" class="pack-mastery" aria-label="Pack mastery progress"></div>
                     <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                    <div id="pack-mastery" class="pack-mastery"></div>
-                    <div id="pack-hunt" class="pack-mastery"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
                   <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
@@ -33,6 +32,7 @@
                   <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
                 </div>
+                <button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:0.5rem;background:#5a2a0f;color:#f4e4bc;"></button>
               </div>
             </div>
           </div>
@@ -43,6 +43,7 @@
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
+      s.el.querySelector("#btn-buyer-board").addEventListener("click", openCollectionContracts);
       return s;
     },
     show() {
@@ -158,6 +159,29 @@
     el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
     el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
     el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
+    const lead = dailyLeadDef();
+    const leadBadge = el.querySelector("#counter-lead");
+    leadBadge.innerHTML = lead ? `${icon(lead.icon)} ${escapeHtml(t("counter.dailyLead"))}: ${escapeHtml(t(`dailyLead.${G.dailyLead}.name`))}${G.overdrive ? " ×2" : ""}` : "";
+    leadBadge.title = lead && G.overdrive ? t("dailyLead.overdriveBoost") : "";
+    leadBadge.style.display = lead ? "" : "none";
+    const huntBadge = el.querySelector("#counter-hunt");
+    const huntStreak = Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0));
+    huntBadge.innerHTML = huntStreak
+      ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
+      : "";
+    huntBadge.style.display = huntStreak ? "" : "none";
+    ensureContracts(false);
+    const buyerBoard = el.querySelector("#btn-buyer-board");
+    const buyerReady = G.contracts.filter((contract) => contractProgress(contract) >= contract.count).length;
+    const buyerNext = G.contracts
+      .map((contract) => ({ title: contractTitle(contract), have: contractProgress(contract), count: contract.count }))
+      .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0] || { title: "", have: 0, count: 0 };
+    const buyerProgress = escapeHtml(t("counter.buyerNext", { have: Math.min(buyerNext.have, buyerNext.count), count: buyerNext.count }));
+    buyerBoard.innerHTML = `${icon("briefcase")} ${escapeHtml(t("counter.buyerBoard"))} · ${buyerReady
+      ? escapeHtml(t("counter.buyerReady", { ready: buyerReady, total: G.contracts.length }))
+      : `${buyerNext.title ? `${escapeHtml(buyerNext.title)} · ` : ""}${buyerProgress}`}`;
+    buyerBoard.style.background = buyerReady ? "var(--mint)" : "#5a2a0f";
+    buyerBoard.style.color = buyerReady ? "#1a0f08" : "#f4e4bc";
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
@@ -179,16 +203,21 @@
     const nextMastery = PACK_MASTERY_THRESHOLDS[masteryLevel];
     const previousTarget = masteryLevel ? PACK_MASTERY_THRESHOLDS[masteryLevel - 1] : 0;
     const masteryPct = nextMastery ? Math.min(100, ((masteryOpened - previousTarget) / (nextMastery - previousTarget)) * 100) : 100;
-    const masteryHead = `${escapeHtml(t("counter.mastery"))} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${escapeHtml(t("counter.trained"))}` : ""}${masteryLevel ? ` · ${escapeHtml(masteryRankName(masteryLevel))}` : ""}`;
-    const masteryTail = nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} ${escapeHtml(t("counter.opened"))}`;
-    el.querySelector("#pack-mastery").innerHTML = `<div><span>${masteryHead}</span><span>${masteryTail}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
-    const hunt = Math.max(0, Math.min(KEY_HUNT_STREAK_MAX, Math.floor(Number(G.keyHuntStreak) || 0)));
-    el.querySelector("#pack-hunt").innerHTML = `<div><span>${icon("magnifier")} ${hunt}/${KEY_HUNT_STREAK_MAX}</span><span>${hunt ? `+${(hunt * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}%` : "—"}</span></div><i><b style="width:${(hunt / KEY_HUNT_STREAK_MAX) * 100}%;background:#ffd166"></b></i>`;
+    const masteryBar = el.querySelector("#pack-mastery");
+    const masteryLabel = `${t("counter.mastery")} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${t("counter.trained")}` : ""} · ${nextMastery ? `${masteryOpened}/${nextMastery}` : t("counter.opened")}`;
+    masteryBar.setAttribute("aria-label", masteryLabel);
+    masteryBar.title = masteryLabel;
+    masteryBar.innerHTML = `<i><b style="width:${masteryPct}%"></b></i>`;
     el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
-    el.querySelector("#pack-desc").textContent = packDesc(selPack);
     const buy = el.querySelector("#btn-buy-pack");
     const cost = packCost(selPack);
     const packMoney = packCurrency(selPack);
+    // The Red-tree capstone deliberately changes this pack's currency. Replace
+    // its usual “Paid in red” copy at the same compact decision point so the
+    // price change is a visible build pivot rather than a surprise.
+    el.querySelector("#pack-desc").textContent = selPack === "red" && packMoney === "cash"
+      ? t("counter.redCashCapstone", { price: fmt$(cost) })
+      : packDesc(selPack);
     const priceLabel = packMoney === "red" ? `${icon("redpenny2")} ${cost}` : fmt$(cost);
     const affordable = packMoney === "red" ? G.redPennies >= cost : G.cash >= cost;
     const packAvailable = selPack !== "red" || redPackAvailable();
@@ -196,7 +225,7 @@
     const sample = packSampleOffered(selPack);
     const lock = el.querySelector("#pack-lock");
     lock.innerHTML = sample
-      ? escapeHtml(t("counter.freeSample"))
+      ? escapeHtml(t("counter.freeSampleShort"))
       : !unlocked ? escapeHtml(t("counter.locked", { reason: packLockLabel(selPack) })) : "";
     lock.style.display = sample || !unlocked ? "" : "none";
     const buyingLocked = packBuyingLocked();

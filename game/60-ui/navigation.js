@@ -4,11 +4,19 @@
       `<span style="animation-delay:${(i * 0.045).toFixed(3)}s;">${ch === " " ? "&nbsp;" : escapeHtml(ch)}</span>`
     )).join("");
     const goal = weeklyRent();
-    const goalPct = goal > 0 ? Math.min(100, (G.cash / goal) * 100) : 100;
-    const goalMet = G.cash >= goal;
+    // endWeek pays old debt before this week's quota. The meter must use the
+    // same ordering or it can light up green for cash Raymond will take before
+    // the current goal is even touched.
+    const debtFirst = Math.max(0, Number(G.debt) || 0);
+    const quotaCash = Math.max(0, (Number(G.cash) || 0) - debtFirst);
+    const goalPct = goal > 0 ? Math.min(100, (quotaCash / goal) * 100) : 100;
+    const goalMet = quotaCash >= goal;
+    const goalTitle = debtFirst
+      ? `Cash ${fmt$(G.cash)}; ${fmt$(debtFirst)} debt is paid first, leaving ${fmt$(quotaCash)} toward Raymond's ${fmt$(goal)} weekly qouta`
+      : `Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta`;
     topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta">
+      <div class="chip chip-goal" title="${escapeHtml(goalTitle)}">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
         <span class="goalbar${goalMet ? " met" : ""}">
           <span class="goalbar-fill" style="width:${goalPct}%"></span>

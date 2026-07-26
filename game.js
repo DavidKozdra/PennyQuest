@@ -113,6 +113,7 @@
   // but only the six placed in the wallet are active.
   const WALLET_SIZE = 6;
   const GUMBALL_COST_MP = 5;
+  const GUMBALL_MISS_REFUND_MP = 2;
   const DOLLAR_GUMBALL_RARITY_ODDS = Object.freeze({ COMMON: 0.65, RARE: 0.30, "GOD LEVEL": 0.05 });
   const GUMBALL_PACK_BUNDLE_SIZE = 3;
   const ENERGY_CHARM_CARRY_RATE = 0.75;
@@ -125,6 +126,10 @@
   const FOLEY_CHARM_DEMAND_BOOST = 0.20;
   const PACK_PRINCESS_CHARM_DISCOUNT = 0.05;
   const AUTO_CHARM_INTERVAL_MS = 60_000;
+  // Background opening stays quiet unless it clears a genuinely memorable
+  // payday. This is deliberately per aggregated catch-up batch, never per
+  // penny or pipe find.
+  const AUTO_CHARM_TOAST_CENTS = 10_000;
   const BLAZE_CHARM_GOAL_DISCOUNT = 0.03;
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const MASTERY_CHARM_BONUS_CHANCE = 0.10;
@@ -141,6 +146,36 @@
   // replacing the daily board.
   const CONTRACT_PIN_DAILY_BONUS = 0.20;
   const CONTRACT_PIN_MAX_DAYS = 2;
+  // A ready buyer can be liquidated for the full listed value or banked into
+  // the permanent Pack Mastery loop. The cash haircut keeps an MP choice
+  // meaningful without letting a daily board replace normal pack openings.
+  const CONTRACT_MASTERY_CASH_RATE = 0.65;
+  const CONTRACT_MASTERY_MP_MAX = 3;
+  // Winning week six opens an optional, escalating Overdrive run. Doubling the
+  // chosen daily lead gives that post-win route a real compensating build lever
+  // without adding a new currency or another decision screen.
+  const OVERDRIVE_DAILY_LEAD_MULT = 2;
+
+  // A short daily commitment makes a run feel different between the larger
+  // weekly drafts. These are deliberately all upside: the choice should steer
+  // available packs, not punish the player for opening a fun one.
+  const DAILY_LEAD_DEFS = Object.freeze({
+    keyScout: {
+      icon: "magnifier", tag: "COPPER SCOUT",
+      name: "KEY-DATE LEAD", desc: "+0.1% key-date chance in today's rolls.",
+      keyChance: 0.001,
+    },
+    qualityDesk: {
+      icon: "receipt", tag: "QUALITY DESK",
+      name: "QUALITY LEAD", desc: "+8 grade-roll points in today's rolls.",
+      gradeRoll: 0.08,
+    },
+    cashRoute: {
+      icon: "cash", tag: "CASH ROUTE",
+      name: "CASH LEAD", desc: "+12% non-red penny value in today's rolls.",
+      valueMult: 1.12,
+    },
+  });
 
   function CharmItem(props) { Object.assign(this, props); }
   const CHARM_DEFS = {
@@ -280,8 +315,8 @@
   // tracks expanding pack, item, and industry options without making the target
   // depend on current cash (which would punish saving).
   const FIRST_WEEK_GOAL = 3500;       // $35 in cents; the onboarding runway
-  const WEEKLY_GOAL_WEEK_TWO = 44000; // $440 from the first real weekly climb
-  const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // early-game increase: +$390
+  const WEEKLY_GOAL_WEEK_TWO = 5000; // $50: a clean premium route has room to build cash after rent
+  const WEEKLY_GOAL_WEEK_INCREMENT = 1000; // week 3 is $60; Opening Bell choices then decide the surplus
   const WEEKLY_GOAL_WEEK_FOUR_BASE = 250000; // $2,500 in cents
   const WEEKLY_GOAL_LATE_GROWTH = 2;
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 1000000; // $10,000 in cents
@@ -312,9 +347,15 @@
   const IR_FIRM_UNLOCK_WEEK = 4;
 
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 4+
-  const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
+  const CERTIFIED_ENERGY = 40;  // one heavy certified slab competes with the daily route
+  // Certified is the ladder that bridges the $2.5k week into $5k/$10k.
+  // At 80% of the current quota, a neutral week-four route could clear its
+  // payment yet finish just shy of the week-five ticket. 78% preserves the
+  // heavy one-pack-a-day bet while making that intended scaling handoff real.
+  const CERTIFIED_GOAL_COST_RATE = 0.78;
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
+  const LAWSUIT_GOAL_COST_RATE = 0.22;
 
   // Smudge pack, week 10+: $1000 for 10 pennies, the first 5 of which are
   // always Smudge Marks. The 5 normal pennies behind them are what make the
@@ -549,7 +590,7 @@
       desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
     },
     lucky: {
-      name: "LUCKY STARS", cost: LUCKY_COST, currency: "cash", size: 5, energy: 5, unlockWeek: 3,
+      name: "LUCKY STARS", cost: 12, currency: "cash", size: 5, energy: 5, unlockWeek: 3,
       role: "cheap key-date variance", expectedReturnRatio: 1.02, variance: 0.42,
       colors: ["#2a1a0f", "#c9a86a"],
       desc: "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
@@ -573,25 +614,25 @@
       desc: "True gamble: lose 40% of the qouta or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
     },
     estate: {
-      name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
+      name: "ESTATE JAR", cost: 250, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
       role: "old-copper key hunt", expectedReturnRatio: 1.03, variance: 0.68,
       colors: ["#3d2f1f", "#d6b26a"],
       desc: "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
     },
     bankbox: {
-      name: "CEO PACK", cost: 7500, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
+      name: "CEO PACK", cost: 120, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
       role: "safe automation volume", expectedReturnRatio: 0.94, variance: 0.18,
       colors: ["#1f4c5c", "#8bd3e6"],
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
-      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
+      name: "BASKET OF MOLDY OLD PENNIES", cost: 50, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
       role: "error-focused route", expectedReturnRatio: 1.01, variance: 0.76,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
     },
     auction: {
-      name: "AUCTION LOT", cost: 30000, currency: "cash", size: 30, energy: 28, unlockWeek: 7,
+      name: "AUCTION LOT", cost: 4500, currency: "cash", size: 30, energy: 28, unlockWeek: 7,
       role: "seed-dependent jackpot", expectedReturnRatio: 1.05, variance: 1.9,
       colors: ["#512c63", "#ffd166"],
       desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
@@ -603,7 +644,7 @@
       desc: "Premium pool, 5× red penny odds. Paid in red.",
     },
     smudge: {
-      name: "SMUDGE PACK", cost: SMUDGE_COST, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
+      name: "SMUDGE PACK", cost: 150, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
       role: "mark synergy", expectedReturnRatio: 1.06, variance: 0.9,
       colors: ["#3a2f3a", "#b8a1c9"],
       desc: "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
@@ -620,54 +661,63 @@
       requirement: "Make Raymond $100,000",
       target: 10000000,
       scope: "lifetime",
+      masteryPoints: 15,
     },
     every_penny_family: {
       title: "\"Every penny your family has is mine\"",
       requirement: "Be in debt every other week until you have 5 debt weeks",
       target: 5,
       scope: "run",
+      masteryPoints: 8,
     },
     monkey_business: {
       title: "Monkey business",
       requirement: "Earn 1,000,000 pennies from penny monkeys",
       target: 1000000,
       scope: "lifetime",
+      masteryPoints: 12,
     },
     foley_rich: {
       title: "Foley said we would be rich finally some thing he didnt lie about",
       requirement: "Earn 2,000,000 pennies total",
       target: 2000000,
       scope: "lifetime",
+      masteryPoints: 15,
     },
     every_penny: {
       title: "EVERY PENNY",
       requirement: "Find 1000 different types of penny",
       target: 1000,
       scope: "lifetime",
+      masteryPoints: 20,
     },
     pack: {
       title: "Pack",
       requirement: "Open every pack type in one run",
       target: Object.keys(PACKS).length,
       scope: "run",
+      masteryPoints: 8,
     },
     teaching_you: {
       title: "\"I am teaching you \" - Moron",
       requirement: "Do the tutorial 3 times in a single run",
       target: 3,
       scope: "run",
+      masteryPoints: 5,
     },
     cut_throat_new_york: {
       title: "\" I am cut throat I am from new york \" - real thing an adult man told me",
       requirement: "Win the five-week Raymond table while you are already in debt",
       target: 1,
       scope: "run",
+      masteryPoints: 15,
     },
     redshit_losers: {
       title: "RedShit Losers",
       requirement: "Collect 1000 red pennies",
       target: 1000,
       scope: "lifetime",
+      masteryPoints: 12,
     },
   };
 
@@ -1007,6 +1057,16 @@
     { id: "oddity:red", name: "Red Penny", group: "ODDITIES", match: (p) => p.isRed },
     ...AUTHS.map((a) => ({ id: `auth:${a.name}`, name: a.name, group: "GRADERS", match: (p) => p.authenticator && p.authenticator.name === a.name })),
   ];
+  // Discovery milestones make the permanent museum a route, not only a record.
+  // The total is deliberately modest because a full catalog is a long-tail
+  // goal; individual finds still matter for albums, contracts, and discovery.
+  const PEDIA_MILESTONES = Object.freeze([
+    { target: 5, masteryPoints: 1 },
+    { target: 10, masteryPoints: 2 },
+    { target: 18, masteryPoints: 3 },
+    { target: 26, masteryPoints: 4 },
+    { target: PEDIA_CATALOG.length, masteryPoints: 6 },
+  ]);
   function markDefinition(value) {
     const name = typeof value === "string" ? value : value && value.name;
     return ERRORS.find((entry) => entry.name === name) || null;
@@ -1097,6 +1157,26 @@
     } catch (_error) {
       return 0;
     }
+  }
+  function dailyLeadDef() {
+    try {
+      return G.dailyLeadStamp === `${G.week}:${G.day}` ? DAILY_LEAD_DEFS[G.dailyLead] || null : null;
+    } catch (_error) {
+      return null;
+    }
+  }
+  function dailyLeadEffectMultiplier() {
+    try { return G.overdrive ? OVERDRIVE_DAILY_LEAD_MULT : 1; }
+    catch (_error) { return 1; }
+  }
+  function dailyLeadBonus(property, options = {}) {
+    if (options.dailyLead === false) return property === "valueMult" ? 1 : 0;
+    const value = Number(dailyLeadDef()?.[property]);
+    if (!Number.isFinite(value)) return property === "valueMult" ? 1 : 0;
+    const mult = dailyLeadEffectMultiplier();
+    // valueMult is itself a multiplier, so double its benefit above one rather
+    // than multiplying the whole payout (1.12 → 1.24, not 2.24).
+    return property === "valueMult" ? 1 + (value - 1) * mult : value * mult;
   }
   function advanceKeyHunt(pennies) {
     if (!Array.isArray(pennies) || !pennies.length) return 0;
@@ -1264,7 +1344,7 @@
     const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
     const masteryLevel = packMasteryLevel(pk);
     const huntBonus = options.keyHunt === true ? keyHuntBonus() : 0;
-    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + huntBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar);
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + huntBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar + dailyLeadBonus("keyChance", options));
     const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
     const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
@@ -1301,7 +1381,7 @@
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
-    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + masteryLevel * 0.008 + runPerkTotal("gradeRoll") + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
+    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + masteryLevel * 0.008 + runPerkTotal("gradeRoll") + dailyLeadBonus("gradeRoll", options) + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
     if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
     if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
     let grade;
@@ -1368,7 +1448,6 @@
       else if (premium) value = Math.min(120, Math.max(1, Math.round(value * 0.3)));
       else value = Math.min(250, Math.max(1, Math.round(value * 0.6)));
     }
-
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const redBase = pk === "red" ? RED_CHANCE_REDPACK * redPackChanceMult() : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
     const redStacked = (redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance"))
@@ -1404,6 +1483,24 @@
       if (penny.fixedValue || penny.isRed) continue;
       if (penny.markBaseValue == null) penny.markBaseValue = Number(penny.value) || 1;
       penny.value = Math.max(1, Math.round(penny.markBaseValue * mult));
+    }
+    return pennies;
+  }
+
+  // A percentage on individual one-cent pennies rounds away to nothing. Cash
+  // Lead therefore rounds once at the finished-roll level, then distributes
+  // the extra cents across ordinary pennies. Fixed slabs and Red pennies stay
+  // legible, while the advertised boost is true for the opened pack.
+  function balanceDailyLeadRoll(pennies, options = {}) {
+    const mult = dailyLeadBonus("valueMult", options);
+    if (mult <= 1 || !Array.isArray(pennies)) return pennies;
+    const adjustable = pennies.filter((penny) => penny && !penny.isRed && !penny.fixedValue);
+    if (!adjustable.length) return pennies;
+    const total = adjustable.reduce((sum, penny) => sum + Math.max(1, Math.round(Number(penny.value) || 0)), 0);
+    let extra = Math.max(0, Math.round(total * mult) - total);
+    for (let index = 0; extra > 0; index += 1) {
+      adjustable[index % adjustable.length].value += 1;
+      extra -= 1;
     }
     return pennies;
   }
@@ -1475,7 +1572,8 @@
     const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey, options));
     if (packKey === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
-    return applyDollarRollEffects(pennies, rollSeed);
+    if (packKey === "auction") balanceAuctionRoll(rollSeed, pennies);
+    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
   // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
@@ -1492,7 +1590,7 @@
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
-    return applyDollarRollEffects(pennies, rollSeed);
+    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
   // Both ends scale with the goal, the way LAW SUIT does. An absolute ceiling
@@ -1547,6 +1645,34 @@
     return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 8));
   }
 
+  function auctionHeatProfile() {
+    return activeRunTerms().reduce((profile, term) => {
+      const def = modifierDef(term) || {};
+      return {
+        variance: profile.variance * (Number(def.penalty?.auctionVariance) || 1),
+        jackpot: profile.jackpot * (Number(def.reward?.jackpot) || 1),
+      };
+    }, { variance: 1, jackpot: 1 });
+  }
+
+  // Auction Heat deliberately stretches both sides of an Auction Lot's seeded
+  // result, then lifts only the far-right tail. It is a genuine high-variance
+  // route: ordinary lots can underperform, while the rare hot lot is memorable.
+  function balanceAuctionRoll(rollSeed, pennies) {
+    const profile = auctionHeatProfile();
+    if (profile.variance <= 1 && profile.jackpot <= 1) return pennies;
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("auction-heat"));
+    const pull = rng.random();
+    let multiplier = Math.max(0.2, 1 + (pull - 0.5) * 0.8 * profile.variance);
+    if (pull > 0.9 && profile.jackpot > 1) {
+      multiplier *= 1 + (profile.jackpot - 1) * ((pull - 0.9) / 0.1);
+    }
+    for (const penny of pennies) {
+      if (!penny.isRed) penny.value = Math.max(1, Math.round(penny.value * multiplier));
+    }
+    return pennies;
+  }
+
   function premiumRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("premium-roll-target"));
     const tier = rng.random();
@@ -1570,8 +1696,8 @@
       { length: size },
       (_, index) => generatePenny(rollSeed, index, up, false, "premium", options)
     ));
-    const withoutShopUpgrades = baseline({}, {});
-    const withoutRollCharms = baseline(upgrades, { rollCharms: false });
+    const withoutShopUpgrades = baseline({}, { dailyLead: false });
+    const withoutRollCharms = baseline(upgrades, { rollCharms: false, dailyLead: false });
     const shopBonus = Math.max(1, actual / Math.max(1, withoutShopUpgrades));
     const charmBonus = Math.max(1, actual / Math.max(1, withoutRollCharms));
     // Cap each source so a lucky quality roll remains a quality roll rather
@@ -1654,9 +1780,12 @@
     runPerks: {},
     draftOffers: [],
     draftPending: true,
+    dailyLead: "",
+    dailyLeadStamp: "",
     contracts: [],
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
     patternShift: { stamp: "", sessionId: "", seed: 0, board: [], movesLeft: 5, round: 1, roundComplete: false, rewardClaimed: false, purchases: 0 },
+    patternShiftStreak: 0,
     achievements: {},
     stats: {},
     charms: {},
@@ -1668,6 +1797,7 @@
     gumballRolls: 0,
     gumballHistory: [],
     gumballLastResult: null,
+    gumballPity: false,
     dollarValueBonus: 1,
     neverWorkLastGrant: { week: 0, day: 0 },
     copperBucket: { upgrades: {}, lastActiveAt: Date.now(), lifetimeCollected: 0 },
@@ -1700,7 +1830,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
+    settings: { volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
     weekStats: { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" },
     hype: 1,
     marketWeekStartHype: 1,
@@ -1762,9 +1892,12 @@
           runPerks: G.runPerks,
           draftOffers: G.draftOffers,
           draftPending: G.draftPending,
+          dailyLead: G.dailyLead,
+          dailyLeadStamp: G.dailyLeadStamp,
           contracts: G.contracts,
           contractStats: G.contractStats,
           patternShift: G.patternShift,
+          patternShiftStreak: G.patternShiftStreak,
           achievements: G.achievements,
           stats: G.stats,
           charms: G.charms,
@@ -1776,6 +1909,7 @@
           gumballRolls: G.gumballRolls,
           gumballHistory: G.gumballHistory,
           gumballLastResult: G.gumballLastResult,
+          gumballPity: G.gumballPity,
           dollarValueBonus: G.dollarValueBonus,
           neverWorkLastGrant: G.neverWorkLastGrant,
           copperBucket: G.copperBucket,
@@ -1867,6 +2001,17 @@
     const key = String(value || "");
     return CHARM_DEFS[key] && CHARM_DEFS[key].consumable ? key : "";
   }
+  function normalizeDailyLead(value) {
+    const key = String(value || "");
+    return DAILY_LEAD_DEFS[key] ? key : "";
+  }
+  function normalizeDailyLeadStamp(value) {
+    const match = /^(\d+):(\d+)$/.exec(String(value || ""));
+    if (!match) return "";
+    const week = Math.max(1, Math.floor(Number(match[1]) || 0));
+    const day = Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(match[2]) || 0)));
+    return `${week}:${day}`;
+  }
   function normalizeContractReward(value) {
     const source = value && typeof value === "object" ? value : {};
     return {
@@ -1889,6 +2034,7 @@
           req: raw.req,
           count: Math.max(1, Math.floor(finiteNumber(raw.count, 1))),
           reward: normalizeContractReward(raw.reward),
+          masteryReward: Math.min(CONTRACT_MASTERY_MP_MAX, Math.max(1, Math.floor(finiteNumber(raw.masteryReward, 1)))),
           pinned: !!raw.pinned,
           pinnedDays: Math.min(CONTRACT_PIN_MAX_DAYS, Math.max(0, Math.floor(finiteNumber(raw.pinnedDays, 0)))),
         };
@@ -1999,6 +2145,7 @@
       G.contracts = normalizeContracts(data.contracts);
       G.contractStats = normalizeContractStats(data.contractStats);
       G.patternShift = normalizePatternShift(data.patternShift);
+      G.patternShiftStreak = Math.min(5, Math.max(0, Math.floor(finiteNumber(data.patternShiftStreak, 0))));
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
       G.charms = normalizeCharms(data.charms);
@@ -2016,6 +2163,7 @@
       G.gumballLastResult = data.gumballLastResult && typeof data.gumballLastResult === "object"
         ? normalizeGumballHistory([data.gumballLastResult])[0] || null
         : G.gumballHistory[0] || null;
+      G.gumballPity = data.gumballPity === true;
       G.dollarValueBonus = Number(data.dollarValueBonus) === 1.5 ? 1.5 : 1;
       G.neverWorkLastGrant = Object.assign({ week: 0, day: 0 }, data.neverWorkLastGrant || {});
       G.copperBucket = normalizeCopperBucket(data.copperBucket, Date.now());
@@ -2037,7 +2185,15 @@
       G.totalOpened = Math.max(0, Math.floor(finiteNumber(data.totalOpened, 0)));
       G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
       G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
+      // Older post-win saves stored the cosmetic flag as false because
+      // Overdrive had no mechanical payload yet. Preserve their earned route
+      // once the saved week has actually been normalized.
+      if (!G.overdrive && G.runVictory && G.week >= 7) G.overdrive = true;
       G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week)));
+      // The early quota curve was reduced after live-route testing. Existing
+      // saves should receive that relief immediately instead of being trapped
+      // on a retired week-2/3 target until Monday.
+      if (G.week <= 3) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
       // Existing saves retain their stored goal. Raise late-run saves onto the
       // new week-scaled floor immediately rather than waiting for next Monday.
       if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
@@ -2048,6 +2204,12 @@
         if (G.pipes <= 0) G.pipes = CREW_UNLOCK_PIPE_GRANT;
       }
       G.day = Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(finiteNumber(data.day, 1))));
+      G.dailyLead = normalizeDailyLead(data.dailyLead);
+      G.dailyLeadStamp = normalizeDailyLeadStamp(data.dailyLeadStamp);
+      if (!G.dailyLead || G.dailyLeadStamp !== `${G.week}:${G.day}`) {
+        G.dailyLead = "";
+        G.dailyLeadStamp = "";
+      }
       G.redPennies = Math.max(0, Math.floor(finiteNumber(data.redPennies, 0)));
       // Old saves stored one capped "printer level" that drove both count and
       // output. Carrying it over as the count keeps their pennies/day identical.
@@ -2081,7 +2243,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
+      G.settings = Object.assign({ volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = normalizeWeekStats(data.weekStats);
       return true;
     } catch (_e) { return false; }
@@ -2275,26 +2437,41 @@
       // ---- Packs ----
       "pack.standard.name": "COPPER GOLD",
       "pack.standard.desc": "50 bank pennies at face value. Raymond hunts copper for the spread.",
+      "pack.standard.role": "reliable baseline",
       "pack.lucky.name": "LUCKY STARS",
       "pack.lucky.desc": "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
+      "pack.lucky.role": "cheap key-date variance",
       "pack.premium.name": "PREMIUM",
       "pack.premium.desc": "Hand-picked mints. Good, not great.",
+      "pack.premium.role": "expensive quality route",
       "pack.certified.name": "CHIPPEDCOINS CERTIFIED",
       "pack.certified.desc": "Wild certified distribution: 15% of the qouta up to 3x it. Averages about the qouta — but roughly a third of slabs come up short.",
+      "pack.certified.role": "quota-scaled controlled risk",
       "pack.lawsuit.name": "LAW SUIT PACK",
       "pack.lawsuit.desc": "True gamble: lose 40% of the qouta or win up to 5× it. Slight positive edge, brutal variance.",
+      "pack.lawsuit.role": "positive-edge true gamble",
       "pack.estate.name": "ESTATE JAR",
       "pack.estate.desc": "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
+      "pack.estate.role": "old-copper key hunt",
       "pack.bankbox.name": "CEO PACK",
       "pack.bankbox.desc": "A brick straight from the bank counter. Face value in, copper value out.",
+      "pack.bankbox.role": "safe automation volume",
       "pack.mold.name": "BASKET OF MOLDY OLD PENNIES",
       "pack.mold.desc": "Cheap old rolls. High error stink, worse condition.",
+      "pack.mold.role": "error-focused route",
       "pack.auction.name": "AUCTION LOT",
       "pack.auction.desc": "Big promises in a velvet bag. Jackpot profile changes by seed.",
+      "pack.auction.role": "seed-dependent jackpot",
       "pack.red.name": "RED PACK",
       "pack.red.desc": "Premium pool, 5× red penny odds. Paid in red.",
+      "pack.red.role": "red currency supply",
       "pack.smudge.name": "SMUDGE PACK",
       "pack.smudge.desc": "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
+      "pack.smudge.role": "mark synergy",
+
+      "dailyLead.keyScout.name": "KEY-DATE LEAD",
+      "dailyLead.qualityDesk.name": "QUALITY LEAD",
+      "dailyLead.cashRoute.name": "CASH LEAD",
 
       // ---- Pack mastery ranks ----
       "mastery.0": "Familiar",
@@ -2311,6 +2488,15 @@
       "counter.trained": "TRAINED",
       "counter.opened": "OPENED",
       "counter.freeSample": "FREE SAMPLE — ONE PER RUN, YOURS FOR UNLOCKING THIS PACK",
+      "counter.freeSampleShort": "FREE SAMPLE",
+      "counter.then": "THEN",
+      "counter.dailyLead": "TODAY",
+      "counter.huntHeat": ({ streak, max, bonus }) => `HUNT HEAT ${streak}/${max} · +${bonus}% key odds`,
+      "counter.redCashCapstone": ({ price }) => `Premium pool, 5× red penny odds. Cash capstone — ${price}.`,
+      "counter.packProgress": "PACK PROGRESS",
+      "counter.buyerBoard": "BUYER BOARD",
+      "counter.buyerReady": ({ ready, total }) => `${ready}/${total} READY`,
+      "counter.buyerNext": ({ have, count }) => `NEXT BUYER ${have}/${count}`,
       "counter.locked": ({ reason }) => `LOCKED — ${reason}`,
       "counter.claimSample": "CLAIM FREE SAMPLE",
       "counter.buyingLocked": "BUYING LOCKED — NEVER WORK AGAIN",
@@ -2434,6 +2620,7 @@
       "crew.nextPack": ({ cost }) => `Next pack: ${cost}`,
       "crew.energy": "ENERGY",
       "crew.needs": "Needs",
+      "crew.nextBellRecovery": ({ energy }) => `Next bell: +${energy}`,
       "crew.specialized": "Specialized",
       "crew.readyToSpec": "Ready to specialize",
       "crew.xpToSpec": ({ xp }) => `${xp} XP to specialty`,
@@ -2529,7 +2716,8 @@
       "gumball.hint.dollar": "Placed in the first open wallet slot.",
       "gumball.hint.bundle": ({ n }) => `${n} unlocked cash packs added to your counter.`,
       "gumball.hint.item": "Charm effects are active as soon as you own it.",
-      "gumball.hint.nothing": "The machine kept the mastery points.",
+      "gumball.hint.nothing": "Some mastery points were refunded. The next pull cannot be empty.",
+      "gumball.missLabel": ({ n }) => `NO DROP · ${n} MP RETURNED · NEXT PULL PROTECTED`,
       "tool.magnifier.name": "Better Magnifier",
       "tool.magnifier.desc": "+error detection & value. +6% error chance/lvl",
       "tool.gloves.name": "Cheap Coin Gloves",
@@ -2922,26 +3110,41 @@
 
       "pack.standard.name": "ORO DE COBRE",
       "pack.standard.desc": "50 centavos de banco a valor nominal. Raymond caza cobre por el margen.",
+      "pack.standard.role": "base confiable",
       "pack.lucky.name": "ESTRELLAS DE SUERTE",
       "pack.lucky.desc": "5 centavos preseleccionados por Raymond. Es perezoso: a veces se le escapa uno bueno.",
+      "pack.lucky.role": "varianza barata de fechas clave",
       "pack.premium.name": "PREMIUM",
       "pack.premium.desc": "Cecas escogidas a mano. Buenas, no geniales.",
+      "pack.premium.role": "ruta cara de calidad",
       "pack.certified.name": "CHIPPEDCOINS CERTIFICADO",
       "pack.certified.desc": "Distribución certificada salvaje: del 15% del objetivo hasta 3x. Promedia el objetivo, pero un tercio de las cápsulas se queda corto.",
+      "pack.certified.role": "riesgo controlado según cuota",
       "pack.lawsuit.name": "PAQUETE DEMANDA",
       "pack.lawsuit.desc": "Apuesta real: pierde el 40% del objetivo o gana hasta 5×. Ventaja leve, varianza brutal.",
+      "pack.lawsuit.role": "apuesta real con ventaja",
       "pack.estate.name": "TARRO DE HERENCIA",
       "pack.estate.desc": "Cobre de la abuela. Nada como el olor a cobre para disfrutar el duelo.",
+      "pack.estate.role": "caza de claves de cobre viejo",
       "pack.bankbox.name": "PAQUETE CEO",
       "pack.bankbox.desc": "Un ladrillo directo del mostrador del banco. Entra a valor nominal, sale a valor de cobre.",
+      "pack.bankbox.role": "volumen seguro de automatización",
       "pack.mold.name": "CESTA DE CENTAVOS MOHOSOS",
       "pack.mold.desc": "Rollos viejos y baratos. Mucho error apestoso, peor estado.",
+      "pack.mold.role": "ruta centrada en errores",
       "pack.auction.name": "LOTE DE SUBASTA",
       "pack.auction.desc": "Grandes promesas en bolsa de terciopelo. El perfil del premio cambia según la semilla.",
+      "pack.auction.role": "jackpot según semilla",
       "pack.red.name": "PAQUETE ROJO",
       "pack.red.desc": "Fondo premium, 5× de probabilidad de centavo rojo. Se paga en rojo.",
+      "pack.red.role": "suministro de moneda roja",
       "pack.smudge.name": "PAQUETE SMUDGE",
       "pack.smudge.desc": "5 Marcas de Smudge garantizadas y 5 centavos limpios. Cada centavo limpio del paquete hace que cada smudge valga un 5% más.",
+      "pack.smudge.role": "sinergia de marcas",
+
+      "dailyLead.keyScout.name": "PISTA DE FECHA CLAVE",
+      "dailyLead.qualityDesk.name": "PISTA DE CALIDAD",
+      "dailyLead.cashRoute.name": "PISTA DE EFECTIVO",
 
       "mastery.0": "Familiarizado",
       "mastery.1": "Especialista",
@@ -2956,6 +3159,15 @@
       "counter.trained": "ENTRENADO",
       "counter.opened": "ABIERTOS",
       "counter.freeSample": "MUESTRA GRATIS — UNA POR PARTIDA, TUYA POR DESBLOQUEAR ESTE PAQUETE",
+      "counter.freeSampleShort": "MUESTRA GRATIS",
+      "counter.then": "LUEGO",
+      "counter.dailyLead": "HOY",
+      "counter.huntHeat": ({ streak, max, bonus }) => `RACHA DE BÚSQUEDA ${streak}/${max} · +${bonus}% de claves`,
+      "counter.redCashCapstone": ({ price }) => `Pool premium, 5× de probabilidad de centavo rojo. Remate en efectivo — ${price}.`,
+      "counter.packProgress": "PROGRESO DEL PAQUETE",
+      "counter.buyerBoard": "TABLÓN DE COMPRADORES",
+      "counter.buyerReady": ({ ready, total }) => `${ready}/${total} LISTOS`,
+      "counter.buyerNext": ({ have, count }) => `PRÓXIMO COMPRADOR ${have}/${count}`,
       "counter.locked": ({ reason }) => `BLOQUEADO — ${reason}`,
       "counter.claimSample": "RECLAMAR MUESTRA GRATIS",
       "counter.buyingLocked": "COMPRA BLOQUEADA — NO TRABAJAR NUNCA MÁS",
@@ -3079,6 +3291,7 @@
       "crew.nextPack": ({ cost }) => `Siguiente paquete: ${cost}`,
       "crew.energy": "ENERGÍA",
       "crew.needs": "Necesita",
+      "crew.nextBellRecovery": ({ energy }) => `Próxima campana: +${energy}`,
       "crew.specialized": "Especializado",
       "crew.readyToSpec": "Listo para especializarse",
       "crew.xpToSpec": ({ xp }) => `${xp} XP para especialidad`,
@@ -3174,7 +3387,8 @@
       "gumball.hint.dollar": "Colocado en la primera ranura libre de la cartera.",
       "gumball.hint.bundle": ({ n }) => `${n} paquetes de efectivo desbloqueados añadidos a tu mostrador.`,
       "gumball.hint.item": "Los efectos del amuleto se activan en cuanto lo tienes.",
-      "gumball.hint.nothing": "La máquina se quedó con los puntos de maestría.",
+      "gumball.hint.nothing": "Se devolvieron puntos de maestría. La próxima tirada no puede quedar vacía.",
+      "gumball.missLabel": ({ n }) => `SIN PREMIO · ${n} MP DEVUELTOS · PRÓXIMA TIRADA PROTEGIDA`,
       "tool.magnifier.name": "Mejor lupa",
       "tool.magnifier.desc": "+detección de errores y valor. +6% de prob. de error por nivel",
       "tool.gloves.name": "Guantes baratos para monedas",
@@ -3567,26 +3781,41 @@
 
       "pack.standard.name": "OR DE CUIVRE",
       "pack.standard.desc": "50 centimes de banque à valeur faciale. Raymond chasse le cuivre pour la marge.",
+      "pack.standard.role": "base fiable",
       "pack.lucky.name": "BONNES ÉTOILES",
       "pack.lucky.desc": "5 centimes présélectionnés par Raymond. Il est paresseux — il en rate parfois un bon.",
+      "pack.lucky.role": "variance bon marché des dates clés",
       "pack.premium.name": "PREMIUM",
       "pack.premium.desc": "Frappes triées à la main. Bien, sans plus.",
+      "pack.premium.role": "voie qualité coûteuse",
       "pack.certified.name": "CHIPPEDCOINS CERTIFIÉ",
       "pack.certified.desc": "Distribution certifiée folle : de 15 % de l'objectif jusqu'à 3×. En moyenne l'objectif — mais un tiers des coques déçoit.",
+      "pack.certified.role": "risque contrôlé selon le quota",
       "pack.lawsuit.name": "PACK PROCÈS",
       "pack.lawsuit.desc": "Vrai pari : perdez 40 % de l'objectif ou gagnez jusqu'à 5×. Légèrement positif, variance brutale.",
+      "pack.lawsuit.role": "vrai pari à avantage positif",
       "pack.estate.name": "BOCAL DE SUCCESSION",
       "pack.estate.desc": "Le cuivre de mamie. Rien comme l'odeur du cuivre pour rendre le deuil agréable.",
+      "pack.estate.role": "chasse aux clés de vieux cuivre",
       "pack.bankbox.name": "PACK PDG",
       "pack.bankbox.desc": "Une brique tout droit du guichet. Valeur faciale à l'entrée, valeur du cuivre à la sortie.",
+      "pack.bankbox.role": "volume d'automatisation sûr",
       "pack.mold.name": "PANIER DE VIEUX CENTIMES MOISIS",
       "pack.mold.desc": "Vieux rouleaux bon marché. Ça pue l'erreur, l'état est pire.",
+      "pack.mold.role": "voie axée sur les erreurs",
       "pack.auction.name": "LOT D'ENCHÈRES",
       "pack.auction.desc": "De grandes promesses dans un sac de velours. Le profil du jackpot change selon la graine.",
+      "pack.auction.role": "jackpot lié à la graine",
       "pack.red.name": "PACK ROUGE",
       "pack.red.desc": "Pool premium, 5× de chances de centime rouge. Payé en rouge.",
+      "pack.red.role": "source de monnaie rouge",
       "pack.smudge.name": "PACK SMUDGE",
       "pack.smudge.desc": "5 Marques de Smudge garanties et 5 centimes propres. Chaque centime propre du paquet augmente de 5 % la valeur de chaque smudge.",
+      "pack.smudge.role": "synergie de marques",
+
+      "dailyLead.keyScout.name": "PISTE DES DATES CLÉS",
+      "dailyLead.qualityDesk.name": "PISTE QUALITÉ",
+      "dailyLead.cashRoute.name": "PISTE CASH",
 
       "mastery.0": "Familier",
       "mastery.1": "Spécialiste",
@@ -3601,6 +3830,15 @@
       "counter.trained": "ENTRAÎNÉ",
       "counter.opened": "OUVERTS",
       "counter.freeSample": "ÉCHANTILLON GRATUIT — UN PAR PARTIE, À VOUS POUR AVOIR DÉBLOQUÉ CE PACK",
+      "counter.freeSampleShort": "ÉCHANTILLON GRATUIT",
+      "counter.then": "PUIS",
+      "counter.dailyLead": "AUJOURD'HUI",
+      "counter.huntHeat": ({ streak, max, bonus }) => `CHASSE CHAUDE ${streak}/${max} · +${bonus}% dates-clés`,
+      "counter.redCashCapstone": ({ price }) => `Pool premium, 5× de chances de centime rouge. Sommet en espèces — ${price}.`,
+      "counter.packProgress": "PROGRESSION DU PACK",
+      "counter.buyerBoard": "TABLEAU DES ACHETEURS",
+      "counter.buyerReady": ({ ready, total }) => `${ready}/${total} PRÊTS`,
+      "counter.buyerNext": ({ have, count }) => `PROCHAIN ACHETEUR ${have}/${count}`,
       "counter.locked": ({ reason }) => `VERROUILLÉ — ${reason}`,
       "counter.claimSample": "RÉCLAMER L'ÉCHANTILLON",
       "counter.buyingLocked": "ACHAT VERROUILLÉ — NE PLUS JAMAIS TRAVAILLER",
@@ -3724,6 +3962,7 @@
       "crew.nextPack": ({ cost }) => `Pack suivant : ${cost}`,
       "crew.energy": "ÉNERGIE",
       "crew.needs": "Requiert",
+      "crew.nextBellRecovery": ({ energy }) => `Prochaine cloche : +${energy}`,
       "crew.specialized": "Spécialisé",
       "crew.readyToSpec": "Prêt à se spécialiser",
       "crew.xpToSpec": ({ xp }) => `${xp} XP avant spécialité`,
@@ -3819,7 +4058,8 @@
       "gumball.hint.dollar": "Placé dans le premier emplacement libre du portefeuille.",
       "gumball.hint.bundle": ({ n }) => `${n} packs déverrouillés ajoutés à votre comptoir.`,
       "gumball.hint.item": "Les effets du charme sont actifs dès que vous le possédez.",
-      "gumball.hint.nothing": "La machine a gardé les points de maîtrise.",
+      "gumball.hint.nothing": "Des points de maîtrise ont été remboursés. Le prochain tirage ne peut pas être vide.",
+      "gumball.missLabel": ({ n }) => `AUCUN LOT · ${n} MP RENDUS · PROCHAIN TIRAGE PROTÉGÉ`,
       "tool.magnifier.name": "Meilleure loupe",
       "tool.magnifier.desc": "+détection d'erreurs et valeur. +6 % de chance d'erreur/niv",
       "tool.gloves.name": "Gants à pièces bon marché",
@@ -4212,26 +4452,41 @@
 
       "pack.standard.name": "KUPFERGOLD",
       "pack.standard.desc": "50 Bank-Pennys zum Nennwert. Raymond jagt Kupfer wegen der Spanne.",
+      "pack.standard.role": "zuverlässige basis",
       "pack.lucky.name": "GLÜCKSSTERNE",
       "pack.lucky.desc": "5 von Raymond vorsortierte Pennys. Er ist faul — manchmal übersieht er einen guten.",
+      "pack.lucky.role": "günstige schlüsseljahr-varianz",
       "pack.premium.name": "PREMIUM",
       "pack.premium.desc": "Handverlesene Prägungen. Gut, nicht großartig.",
+      "pack.premium.role": "teure qualitätsroute",
       "pack.certified.name": "CHIPPEDCOINS ZERTIFIZIERT",
       "pack.certified.desc": "Wilde zertifizierte Verteilung: 15 % des Ziels bis zum 3-Fachen. Im Mittel etwa das Ziel — aber rund ein Drittel der Slabs enttäuscht.",
+      "pack.certified.role": "quotenskalierter kontrollierter risiko",
       "pack.lawsuit.name": "KLAGE-PACK",
       "pack.lawsuit.desc": "Echtes Glücksspiel: 40 % des Ziels verlieren oder bis zum 5-Fachen gewinnen. Leicht positiv, brutal volatil.",
+      "pack.lawsuit.role": "echtes spiel mit positivem vorteil",
       "pack.estate.name": "NACHLASSGLAS",
       "pack.estate.desc": "Omas Kupfer. Nichts wie der Duft von Kupfer, um das Trauern zu versüßen.",
+      "pack.estate.role": "alte-kupfer schlüsseljagd",
       "pack.bankbox.name": "CEO-PACK",
       "pack.bankbox.desc": "Ein Riegel direkt vom Bankschalter. Nennwert rein, Kupferwert raus.",
+      "pack.bankbox.role": "sicheres automationsvolumen",
       "pack.mold.name": "KORB SCHIMMLIGER ALTER PENNYS",
       "pack.mold.desc": "Billige alte Rollen. Hoher Fehlergestank, schlechterer Zustand.",
+      "pack.mold.role": "fehlerfokussierte route",
       "pack.auction.name": "AUKTIONSLOS",
       "pack.auction.desc": "Große Versprechen im Samtbeutel. Das Jackpot-Profil hängt vom Seed ab.",
+      "pack.auction.role": "seed-abhängiger jackpot",
       "pack.red.name": "ROTES PACK",
       "pack.red.desc": "Premium-Pool, 5-fache Chance auf rote Pennys. Wird in Rot bezahlt.",
+      "pack.red.role": "versorgung mit roter währung",
       "pack.smudge.name": "SMUDGE-PACK",
       "pack.smudge.desc": "5 garantierte Smudge-Zeichen und 5 saubere Pennys. Jeder saubere Penny im Pack macht jeden Smudge 5 % wertvoller.",
+      "pack.smudge.role": "zeichen-synergie",
+
+      "dailyLead.keyScout.name": "SCHLÜSSELJAHR-HINWEIS",
+      "dailyLead.qualityDesk.name": "QUALITÄTS-HINWEIS",
+      "dailyLead.cashRoute.name": "CASH-HINWEIS",
 
       "mastery.0": "Vertraut",
       "mastery.1": "Spezialist",
@@ -4246,6 +4501,15 @@
       "counter.trained": "TRAINIERT",
       "counter.opened": "GEÖFFNET",
       "counter.freeSample": "GRATISPROBE — EINE PRO LAUF, DEINE FÜRS FREISCHALTEN DIESES PACKS",
+      "counter.freeSampleShort": "GRATISPROBE",
+      "counter.then": "DANN",
+      "counter.dailyLead": "HEUTE",
+      "counter.huntHeat": ({ streak, max, bonus }) => `JAGDFIEBER ${streak}/${max} · +${bonus}% Schlüsselchance`,
+      "counter.redCashCapstone": ({ price }) => `Premium-Pool, 5× Rot-Penny-Chance. Bargeld-Capstone — ${price}.`,
+      "counter.packProgress": "PACK-FORTSCHRITT",
+      "counter.buyerBoard": "KÄUFERBRETT",
+      "counter.buyerReady": ({ ready, total }) => `${ready}/${total} BEREIT`,
+      "counter.buyerNext": ({ have, count }) => `NÄCHSTER KÄUFER ${have}/${count}`,
       "counter.locked": ({ reason }) => `GESPERRT — ${reason}`,
       "counter.claimSample": "GRATISPROBE ABHOLEN",
       "counter.buyingLocked": "KAUF GESPERRT — NIE WIEDER ARBEITEN",
@@ -4369,6 +4633,7 @@
       "crew.nextPack": ({ cost }) => `Nächstes Pack: ${cost}`,
       "crew.energy": "ENERGIE",
       "crew.needs": "Braucht",
+      "crew.nextBellRecovery": ({ energy }) => `Nächste Schicht: +${energy}`,
       "crew.specialized": "Spezialisiert",
       "crew.readyToSpec": "Bereit zur Spezialisierung",
       "crew.xpToSpec": ({ xp }) => `${xp} XP bis zur Spezialisierung`,
@@ -4464,7 +4729,8 @@
       "gumball.hint.dollar": "In den ersten freien Geldbeutel-Platz gelegt.",
       "gumball.hint.bundle": ({ n }) => `${n} freigeschaltete Cash-Packs auf deinen Tresen gelegt.`,
       "gumball.hint.item": "Talisman-Effekte wirken, sobald du ihn besitzt.",
-      "gumball.hint.nothing": "Der Automat hat die Meisterschaftspunkte behalten.",
+      "gumball.hint.nothing": "Ein Teil der Meisterschaftspunkte wurde erstattet. Der nächste Wurf kann nicht leer sein.",
+      "gumball.missLabel": ({ n }) => `KEIN GEWINN · ${n} MP ZURÜCK · NÄCHSTER WURF GESCHÜTZT`,
       "tool.magnifier.name": "Bessere Lupe",
       "tool.magnifier.desc": "+Fehlererkennung & Wert. +6 % Fehlerchance/Stufe",
       "tool.gloves.name": "Billige Münzhandschuhe",
@@ -4857,26 +5123,41 @@
 
       "pack.standard.name": "カッパーゴールド",
       "pack.standard.desc": "額面通りの銀行ペニー50枚。レイモンドは差益狙いで銅を漁る。",
+      "pack.standard.role": "安定した基本ルート",
       "pack.lucky.name": "ラッキースター",
       "pack.lucky.desc": "レイモンドが選り分けた5枚。彼は怠け者だ——たまに掘り出し物を見落とす。",
+      "pack.lucky.role": "安価な重要年号の変動ルート",
       "pack.premium.name": "プレミアム",
       "pack.premium.desc": "厳選された鋳造。良い、が絶品ではない。",
+      "pack.premium.role": "高価な品質ルート",
       "pack.certified.name": "CHIPPEDCOINS 鑑定済み",
       "pack.certified.desc": "荒れた鑑定分布：ノルマの15%から最大3倍。平均はノルマ程度だが、約3分の1は期待外れ。",
+      "pack.certified.role": "ノルマ連動の管理されたリスク",
       "pack.lawsuit.name": "訴訟パック",
       "pack.lawsuit.desc": "本物のギャンブル：ノルマの40%を失うか最大5倍。わずかに有利だが変動は極端。",
+      "pack.lawsuit.role": "有利だが本物のギャンブル",
       "pack.estate.name": "遺品の瓶",
       "pack.estate.desc": "祖母の銅。銅の匂いほど、喜んで弔える気にさせるものはない。",
+      "pack.estate.role": "古銅の重要年号探し",
       "pack.bankbox.name": "CEOパック",
       "pack.bankbox.desc": "銀行窓口から直行のブロック。額面で入り、銅の価値で出る。",
+      "pack.bankbox.role": "安全な自動化ボリューム",
       "pack.mold.name": "カビた古ペニーのカゴ",
       "pack.mold.desc": "安い古ロール。エラー臭は強く、状態は悪い。",
+      "pack.mold.role": "エラー特化ルート",
       "pack.auction.name": "オークション出品",
       "pack.auction.desc": "ビロード袋に入った大きな約束。当たりの傾向はシードで変わる。",
+      "pack.auction.role": "シード依存のジャックポット",
       "pack.red.name": "レッドパック",
       "pack.red.desc": "プレミアム抽選、レッドペニー確率5倍。支払いはレッド。",
+      "pack.red.role": "レッド通貨の供給",
       "pack.smudge.name": "スマッジパック",
       "pack.smudge.desc": "スマッジの印5枚と、きれいなペニー5枚が確定。パック内のきれいなペニー1枚につき、各スマッジの価値が5%上がる。",
+      "pack.smudge.role": "刻印シナジー",
+
+      "dailyLead.keyScout.name": "重要年号の手がかり",
+      "dailyLead.qualityDesk.name": "品質の手がかり",
+      "dailyLead.cashRoute.name": "現金の手がかり",
 
       "mastery.0": "見習い",
       "mastery.1": "専門家",
@@ -4891,6 +5172,15 @@
       "counter.trained": "訓練済み",
       "counter.opened": "開封済み",
       "counter.freeSample": "無料サンプル — 1ラン1回、このパック解放の報酬",
+      "counter.freeSampleShort": "無料サンプル",
+      "counter.then": "その後",
+      "counter.dailyLead": "今日",
+      "counter.huntHeat": ({ streak, max, bonus }) => `ハントヒート ${streak}/${max} · キー確率 +${bonus}%`,
+      "counter.redCashCapstone": ({ price }) => `プレミアム抽選、レッドペニー確率5倍。現金キャップストーン — ${price}。`,
+      "counter.packProgress": "パック進行度",
+      "counter.buyerBoard": "買い手ボード",
+      "counter.buyerReady": ({ ready, total }) => `${ready}/${total}件 準備完了`,
+      "counter.buyerNext": ({ have, count }) => `次の買い手 ${have}/${count}`,
       "counter.locked": ({ reason }) => `ロック — ${reason}`,
       "counter.claimSample": "無料サンプルを受け取る",
       "counter.buyingLocked": "購入ロック — 二度と働かない",
@@ -5014,6 +5304,7 @@
       "crew.nextPack": ({ cost }) => `次のパック: ${cost}`,
       "crew.energy": "エネルギー",
       "crew.needs": "必要:",
+      "crew.nextBellRecovery": ({ energy }) => `次のベル: +${energy}`,
       "crew.specialized": "専門化済み",
       "crew.readyToSpec": "専門化の準備完了",
       "crew.xpToSpec": ({ xp }) => `専門化まで ${xp} XP`,
@@ -5109,7 +5400,8 @@
       "gumball.hint.dollar": "財布の最初の空きスロットに入った。",
       "gumball.hint.bundle": ({ n }) => `解放済みのキャッシュパック ${n} 個がカウンターに追加された。`,
       "gumball.hint.item": "チャームの効果は入手した時点で有効になる。",
-      "gumball.hint.nothing": "マシンが熟練度ポイントを飲み込んだ。",
+      "gumball.hint.nothing": "熟練ポイントの一部が返却された。次の抽選は空にならない。",
+      "gumball.missLabel": ({ n }) => `ハズレ · MP ${n} 返却 · 次の抽選は保護`,
       "tool.magnifier.name": "高性能ルーペ",
       "tool.magnifier.desc": "+エラー検出と価値。レベルごとにエラー確率 +6%",
       "tool.gloves.name": "安物のコイン手袋",
@@ -5751,6 +6043,106 @@
     "filter.off.desc": "오버레이 필터 없음.",
   };
 
+  // Buyer titles are persisted in English for compatibility with existing
+  // saves, but every place that renders one uses contractTitle() and these
+  // display translations.
+  Object.assign(STRINGS.en, {
+    "dailyLead.overdriveBoost": "OVERDRIVE · ALL LEADS ×2",
+    "contract.sweepReward": "Sweep every buyer today for +1 MP.",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `BUYER MATCH · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "Old Copper Buyer",
+    "contract.errorDealer": "Error Dealer",
+    "contract.mintSnob": "Mint Snob",
+    "contract.zincScheme": "Raymond's Zinc Scheme",
+    "contract.museumClerk": "Museum Clerk",
+    "contract.slabCollector": "Slab Collector",
+    "contract.redWhisperer": "Red Penny Whisperer",
+  });
+  Object.assign(STRINGS.es, {
+    "dailyLead.overdriveBoost": "SOBREMARCHA · TODOS LOS LIDERAZGOS ×2",
+    "contract.sweepReward": "Completa todos los compradores hoy para +1 MP.",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `RUTA DE COMPRADOR · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "Comprador de cobre antiguo",
+    "contract.errorDealer": "Comerciante de errores",
+    "contract.mintSnob": "Esnob de la Casa de Moneda",
+    "contract.zincScheme": "El plan de zinc de Raymond",
+    "contract.museumClerk": "Empleado del museo",
+    "contract.slabCollector": "Coleccionista de slabs",
+    "contract.redWhisperer": "Susurrador de monedas rojas",
+  });
+  Object.assign(STRINGS.fr, {
+    "dailyLead.overdriveBoost": "SURRÉGIME · TOUS LES LEADS ×2",
+    "contract.sweepReward": "Terminez tous les acheteurs aujourd’hui pour +1 MP.",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `ACHETEUR COMPATIBLE · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "Acheteur de cuivre ancien",
+    "contract.errorDealer": "Marchand d'erreurs",
+    "contract.mintSnob": "Snob de la Monnaie",
+    "contract.zincScheme": "Le plan zinc de Raymond",
+    "contract.museumClerk": "Employé du musée",
+    "contract.slabCollector": "Collectionneur de slabs",
+    "contract.redWhisperer": "Chuchoteur de pièces rouges",
+  });
+  Object.assign(STRINGS.de, {
+    "dailyLead.overdriveBoost": "OVERDRIVE · ALLE LEADS ×2",
+    "contract.sweepReward": "Erledige heute alle Käufer für +1 MP.",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `KÄUFER-PASSUNG · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "Käufer für altes Kupfer",
+    "contract.errorDealer": "Fehlerhändler",
+    "contract.mintSnob": "Münzstätten-Snob",
+    "contract.zincScheme": "Raymonds Zink-Plan",
+    "contract.museumClerk": "Museumsangestellter",
+    "contract.slabCollector": "Slab-Sammler",
+    "contract.redWhisperer": "Rotpenny-Flüsterer",
+  });
+  Object.assign(STRINGS.ja, {
+    "dailyLead.overdriveBoost": "オーバードライブ · 全リード ×2",
+    "contract.sweepReward": "今日の買い手を全員達成すると +1 MP。",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `買い手一致 · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "古い銅の買い手",
+    "contract.errorDealer": "エラー商人",
+    "contract.mintSnob": "造幣局の目利き",
+    "contract.zincScheme": "レイモンドの亜鉛計画",
+    "contract.museumClerk": "博物館の係員",
+    "contract.slabCollector": "スラブ収集家",
+    "contract.redWhisperer": "赤ペニーのささやき屋",
+  });
+  Object.assign(PT_STRINGS, {
+    "dailyLead.overdriveBoost": "SOBREMARCHA · TODAS AS ROTAS ×2",
+    "contract.sweepReward": "Conclua todos os compradores hoje para +1 MP.",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `COMBINAÇÃO DE COMPRADOR · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "Comprador de cobre antigo",
+    "contract.errorDealer": "Comerciante de erros",
+    "contract.mintSnob": "Esnobe da Casa da Moeda",
+    "contract.zincScheme": "Esquema de zinco do Raymond",
+    "contract.museumClerk": "Funcionário do museu",
+    "contract.slabCollector": "Colecionador de slabs",
+    "contract.redWhisperer": "Sussurrador de moedas vermelhas",
+  });
+  Object.assign(ZH_STRINGS, {
+    "dailyLead.overdriveBoost": "超速模式 · 所有线索 ×2",
+    "contract.sweepReward": "完成今日所有买家即可获得 +1 MP。",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `匹配买家 · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "老铜买家",
+    "contract.errorDealer": "错版商人",
+    "contract.mintSnob": "造币厂挑剔客",
+    "contract.zincScheme": "雷蒙德的锌币计划",
+    "contract.museumClerk": "博物馆职员",
+    "contract.slabCollector": "评级币收藏家",
+    "contract.redWhisperer": "红便士密语者",
+  });
+  Object.assign(KO_STRINGS, {
+    "dailyLead.overdriveBoost": "오버드라이브 · 모든 리드 ×2",
+    "contract.sweepReward": "오늘의 구매자를 모두 완료하면 +1 MP.",
+    "dailyLead.buyerMatch": ({ title, have, count }) => `구매자 일치 · ${title} ${have}/${count}`,
+    "contract.oldCopperBuyer": "오래된 구리 구매자",
+    "contract.errorDealer": "오류 상인",
+    "contract.mintSnob": "조폐국 까다로운 손님",
+    "contract.zincScheme": "레이먼드의 아연 계획",
+    "contract.museumClerk": "박물관 직원",
+    "contract.slabCollector": "슬랩 수집가",
+    "contract.redWhisperer": "레드 페니 속삭임꾼",
+  });
+
   Object.assign(STRINGS, {
     "en-US": STRINGS.en,
     "en-GB": STRINGS.en,
@@ -5873,7 +6265,7 @@
   }
   function play(id) {
     if (G.settings.muteSfx) return;
-    if ((G.settings.volume ?? 1) <= 0) return;
+    if ((G.settings.volume ?? 0.2) <= 0) return;
     const def = sounds.get(id);
     if (!def) return;
     resumeAudio().then((ctx) => {
@@ -5883,7 +6275,7 @@
           try {
             const osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = wave; osc.frequency.value = freq;
-            gain.gain.setValueAtTime(def.volume * (G.settings.volume ?? 1), ctx.currentTime);
+            gain.gain.setValueAtTime(def.volume * (G.settings.volume ?? 0.2), ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(); osc.stop(ctx.currentTime + dur);
@@ -5904,7 +6296,7 @@
   // logs "not implemented" and rejects, so skip real playback under it.
   const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "");
   function requestMusicPlayback() {
-    if (!cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 1) <= 0) return Promise.resolve();
+    if (!cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 0.2) <= 0) return Promise.resolve();
     try {
       const started = cutsceneMusic.play();
       if (started && typeof started.catch === "function") {
@@ -5935,7 +6327,7 @@
         }, { once: true });
       }
       cutsceneMusicBaseVolume = volume;
-      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 0.2)));
       if (G.settings.muteMusic) return;
       requestMusicPlayback().catch(() => {});
     } catch (error) { audioWarning("Unable to load music.", error); }
@@ -5950,7 +6342,7 @@
   function applyMusicVolume() {
     if (!cutsceneMusic) return;
     try {
-      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 0.2)));
       if (G.settings.muteMusic) cutsceneMusic.pause();
       else if (cutsceneMusic.paused) requestMusicPlayback().catch(() => {});
     } catch (error) { audioWarning("Unable to update music playback.", error); }
@@ -5964,7 +6356,7 @@
     const musicReady = requestMusicPlayback();
     Promise.allSettled([contextReady, musicReady]).then(() => {
       const sfxReady = !audioCtx || audioCtx.state !== "suspended";
-      const musicReadyNow = !cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 1) <= 0 || !cutsceneMusic.paused;
+      const musicReadyNow = !cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 0.2) <= 0 || !cutsceneMusic.paused;
       if (sfxReady && musicReadyNow) {
         document.removeEventListener("pointerdown", unlockAudio, true);
         document.removeEventListener("keydown", unlockAudio, true);
@@ -6503,7 +6895,7 @@
   }
   function normalizePennypedia(value) {
     const source = value && typeof value === "object" ? value : {};
-    return { entries: normalizeMap(source.entries), catalog: normalizeMap(source.catalog) };
+    return { entries: normalizeMap(source.entries), catalog: normalizeMap(source.catalog), milestones: normalizeMap(source.milestones) };
   }
   function normalizeRunTerms(value) {
     if (!Array.isArray(value)) return [];
@@ -6659,10 +7051,19 @@
     // G.packMasteryPoints += 1 + bonusMasteryPoints();
     gainMasteryPoints(masteryReward + bonusMasteryPoints());
     const after = earnedPackMasteryLevel(key);
-    if (announce && after > before) {
-      toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);
+    const breakthrough = after > before;
+    if (breakthrough) {
+      // A mastery bar should culminate in something the player can immediately
+      // choose to crack. This is deliberately one held copy, never an
+      // auto-open: a rank-up creates a small “one more pack” moment without
+      // adding another passive income loop.
+      G.packs[key] = Math.max(0, Math.floor(Number(G.packs[key]) || 0)) + 1;
+    }
+    if (announce && breakthrough) {
+      toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved — one free ${PACKS[key].name} pack set aside.`);
       play("win");
     }
+    return breakthrough;
   }
   function trainSelectedPack(key) {
     if (!PACKS[key]) return;
@@ -7051,7 +7452,11 @@
     if (G.packMasteryPoints < GUMBALL_COST_MP) return null;
     G.packMasteryPoints -= GUMBALL_COST_MP;
     G.gumballRolls = Math.max(0, Math.floor(Number(G.gumballRolls) || 0)) + 1;
-    const outcome = gumballOutcomeForRoll(forcedRoll == null ? itemRng.random() : forcedRoll);
+    const roll = forcedRoll == null ? itemRng.random() : forcedRoll;
+    let outcome = gumballOutcomeForRoll(roll);
+    // A dud is a soft loss, never a dead end: refund part of the MP and arm
+    // the following pull so an otherwise-empty result is converted to reward.
+    if (G.gumballPity && outcome === "nothing") outcome = gumballOutcomeForRoll(roll * (1 - gumballOdds().nothing));
     let label = "Nothing. The machine keeps the MP.";
     let itemKind = "";
     let itemType = "";
@@ -7069,6 +7474,13 @@
       const dollar = grantDollar();
       label = `${DOLLAR_DEFS[dollar.type].name} · ${dollarRarity(dollar.type)}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
       itemKind = "dollar"; itemType = dollar.type;
+    }
+    if (outcome === "nothing") {
+      G.packMasteryPoints += GUMBALL_MISS_REFUND_MP;
+      G.gumballPity = true;
+      label = t("gumball.missLabel", { n: GUMBALL_MISS_REFUND_MP });
+    } else {
+      G.gumballPity = false;
     }
     const result = { outcome, label, itemKind, itemType, week: G.week, day: G.day };
     G.gumballLastResult = result;
@@ -7198,10 +7610,29 @@
     const minimumCash = Math.min(500, Math.max(50, Math.round(goal * 0.05)));
     return { viable: hasBaseline && goalMult <= 1.6 && packMult <= 1.75 && runway >= minimumCash, reasons: [!hasBaseline ? "keeps a cash baseline pack" : "cash baseline available", goalMult > 1.6 ? "goal pressure is too high" : `goal ×${goalMult.toFixed(2)}`, packMult > 1.75 ? "pack costs are too high" : `pack costs ×${packMult.toFixed(2)}`, runway < minimumCash ? "current economy has no viable runway" : "income runway exists"], goalMultiplier: goalMult, packCostMultiplier: packMult, minimumCash };
   }
+
+  // A modifier is persistent for the run, so a card cannot be judged in a
+  // vacuum.  This also prevents a "draft" from offering a card already filed
+  // (which normalizeModifiers would silently discard) or a meaningless fourth
+  // card once the three-card run limit is full.
+  function modifierDraftCandidateViable(key, week = G.week) {
+    const committed = activeModifiers();
+    if (!MODIFIER_DEFS[key] || committed.includes(key) || committed.length >= 3) return false;
+    const committedGoalMultiplier = committed.reduce((multiplier, modifierKey) => (
+      multiplier * (Number(modifierDef(modifierKey)?.goal || modifierDef(modifierKey)?.penalty?.goal || 1))
+    ), 1);
+    const currentGoal = Math.max(0, Number(G.weeklyGoal) || 0);
+    const baseGoal = currentGoal
+      ? Math.max(1, Math.round(currentGoal / committedGoalMultiplier))
+      : weeklyGoalForWeek(week);
+    return modifierViability([...committed, key], { week, cash: G.cash, goal: baseGoal }).viable;
+  }
+
   function ensureModifierOffers(week = G.week) {
-    G.modifierOffers = normalizeModifierOffers(G.modifierOffers);
+    G.modifierOffers = normalizeModifierOffers(G.modifierOffers)
+      .filter((key) => modifierDraftCandidateViable(key, week));
     if (G.modifierOffers.length === 3) return G.modifierOffers;
-    const pool = modifierCardsForWeek(week).filter((key) => modifierViability([key], { week }).viable);
+    const pool = modifierCardsForWeek(week).filter((key) => modifierDraftCandidateViable(key, week));
     G.modifierOffers = [];
     while (G.modifierOffers.length < 3 && pool.length) {
       const index = Math.floor(marketRng.random() * pool.length);
@@ -7251,6 +7682,7 @@
   function recordPennypedia(penny) {
     G.pennypedia = normalizePennypedia(G.pennypedia);
     recordNormalizedPennypedia(penny);
+    checkPennypediaMilestones(true);
   }
   function recordNormalizedPennypedia(penny) {
     const key = pennyTypeKey(penny);
@@ -7272,6 +7704,34 @@
     for (const specimen of PEDIA_CATALOG) {
       if (specimen.match(penny)) G.pennypedia.catalog[specimen.id] = true;
     }
+  }
+  function pennypediaCatalogCount() {
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    return PEDIA_CATALOG.reduce((count, specimen) => count + (G.pennypedia.catalog[specimen.id] === true ? 1 : 0), 0);
+  }
+  function pennypediaMilestoneProgress() {
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    const found = pennypediaCatalogCount();
+    const next = PEDIA_MILESTONES.find((milestone) => G.pennypedia.milestones[String(milestone.target)] !== true) || null;
+    return { found, total: PEDIA_CATALOG.length, next };
+  }
+  function checkPennypediaMilestones(showToasts) {
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    const found = pennypediaCatalogCount();
+    const awards = [];
+    for (const milestone of PEDIA_MILESTONES) {
+      const key = String(milestone.target);
+      if (found < milestone.target || G.pennypedia.milestones[key] === true) continue;
+      G.pennypedia.milestones[key] = true;
+      awards.push({ target: milestone.target, mastery: gainMasteryPoints(milestone.masteryPoints) });
+    }
+    if (showToasts && awards.length) {
+      const earned = awards.reduce((sum, award) => sum + award.mastery, 0);
+      const latest = awards[awards.length - 1];
+      toast(`PENNYPEDIA MILESTONE: ${latest.target}/${PEDIA_CATALOG.length} specimens cataloged · +${earned} MP.`);
+    }
+    if (awards.length) scheduleSave();
+    return awards;
   }
   // -------------------------------------------------------------------------
   // Copper Bucket: fair, capped away-time progression
@@ -7400,6 +7860,7 @@
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
+    checkPennypediaMilestones(false);
     checkAchievements(true);
     result.collectedCents = collectedCents;
     result.collectedPennies = batch.collected.length;
@@ -7449,7 +7910,11 @@
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(ACHIEVEMENT_DEFS).map((key) => {
       const raw = source[key] && typeof source[key] === "object" ? source[key] : {};
-      return [key, { completed: raw.completed === true, completedAt: Math.max(0, Math.floor(Number(raw.completedAt) || 0)) }];
+      return [key, {
+        completed: raw.completed === true,
+        completedAt: Math.max(0, Math.floor(Number(raw.completedAt) || 0)),
+        rewardClaimed: raw.rewardClaimed === true,
+      }];
     }));
   }
   function normalizeMap(value) {
@@ -7527,16 +7992,30 @@
     const target = Math.max(1, Number(def.target) || 1);
     return { value, target, complete: value >= target, label: `${Math.min(value, target).toLocaleString()} / ${target.toLocaleString()}` };
   }
+  function achievementMasteryReward(key) {
+    return Math.max(0, Math.floor(Number(ACHIEVEMENT_DEFS[key] && ACHIEVEMENT_DEFS[key].masteryPoints) || 0));
+  }
   function checkAchievements(showToasts) {
     G.achievements = normalizeAchievements(G.achievements);
     G.stats = normalizeStats(G.stats);
+    let changed = false;
     for (const key of Object.keys(ACHIEVEMENT_DEFS)) {
-      if (G.achievements[key].completed) continue;
-      if (!achievementProgress(key).complete) continue;
-      G.achievements[key].completed = true;
-      G.achievements[key].completedAt = Date.now();
-      if (showToasts) toast(`Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}`);
+      const achievement = G.achievements[key];
+      let unlocked = false;
+      if (!achievement.completed && achievementProgress(key).complete) {
+        achievement.completed = true;
+        achievement.completedAt = Date.now();
+        changed = true;
+        unlocked = true;
+      }
+      if (!achievement.completed || achievement.rewardClaimed) continue;
+      const reward = gainMasteryPoints(achievementMasteryReward(key));
+      achievement.rewardClaimed = true;
+      changed = true;
+      if (showToasts && unlocked) toast(`Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}${reward ? ` · +${reward} MP.` : "."}`);
+      else if (showToasts && reward) toast(`Achievement reward claimed: ${ACHIEVEMENT_DEFS[key].title} · +${reward} MP.`);
     }
+    if (changed) scheduleSave();
   }
   function prestigeLevel(key) {
     try {
@@ -7668,7 +8147,11 @@
     const pk = PACKS[key];
     if (runTermBlocksPack(key)) return false;
     const earlyCertified = key === "certified" && activeRunTerms().some((term) => modifierDef(term)?.reward?.certifiedUnlockWeeks);
-    const weekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
+    const auctionWeek = key === "auction"
+      ? activeRunTerms().reduce((earliest, term) => Math.min(earliest, Number(modifierDef(term)?.reward?.auctionUnlockWeek) || Infinity), Infinity)
+      : Infinity;
+    const normalWeekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
+    const weekNeed = Math.min(normalWeekNeed, auctionWeek);
     if (!pk || G.week < weekNeed) return false;
     if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
     if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
@@ -7692,13 +8175,21 @@
   }
   function packCost(key) {
     const pk = PACKS[key] || PACKS.standard;
-    if (pk.currency !== "cash") return pk.cost;
+    // BREAK THE GAME BUTTON deliberately converts Red Packs from red currency
+    // to their enormous cash capstone price. Check that override before the
+    // normal non-cash early return, or the currency changes while the $0.02
+    // ticket accidentally survives.
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return Math.max(1, Math.round(RED_PREMIUM_COST * 500000));
+    if (pk.currency !== "cash") return pk.cost;
     const seasonMult = currentSeason().packCost || 1;
-    // Certified is a goal tool, not an unconditional money printer. Its ticket
-    // tracks the current target so its payout and downside stay legible in both
-    // early runs and overdrive.
-    const goalScaledBase = key === "certified" ? Math.max(pk.cost, Math.round(weeklyRent() * 0.12)) : pk.cost;
+    // Certified is a high-risk goal tool, not an unconditional money printer.
+    // Its ticket stays close to its goal-relative payout and its 40-energy
+    // weight limits a day to one deliberate slab plus a small side route.
+    const goalScaledBase = key === "certified"
+      ? Math.max(pk.cost, Math.round(weeklyRent() * CERTIFIED_GOAL_COST_RATE))
+      : key === "lawsuit"
+        ? Math.max(pk.cost, Math.round(weeklyRent() * LAWSUIT_GOAL_COST_RATE))
+        : pk.cost;
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
     const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
@@ -7716,7 +8207,11 @@
     const week = Math.max(1, Math.floor(Number(context.week) || (typeof G === "undefined" ? 1 : G.week)));
     const goal = Math.max(1, Number(context.goal) || weeklyGoalForWeek(week));
     const modifierPackCost = Number(context.modifierPackCost) || 1;
-    const baseCost = key === "certified" ? Math.max(pack.cost, Math.round(goal * 0.12)) : pack.cost;
+    const baseCost = key === "certified"
+      ? Math.max(pack.cost, Math.round(goal * CERTIFIED_GOAL_COST_RATE))
+      : key === "lawsuit"
+        ? Math.max(pack.cost, Math.round(goal * LAWSUIT_GOAL_COST_RATE))
+        : pack.cost;
     const cost = Math.max(1, Math.round(baseCost * modifierPackCost));
     const ratio = Number(pack.expectedReturnRatio) || 1;
     return {
@@ -7838,7 +8333,7 @@
   }
   // The opening curve gives the player time to learn the loop. From week 4 on,
   // quotas double with the game's larger pack, item, and industry options:
-  // $35, $440, $830, $2,500, $5,000, $10,000.
+  // $35, $50, $60, $2,500, $5,000, $10,000.
   function weeklyGoalForWeek(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
     if (w === 1) return FIRST_WEEK_GOAL;
@@ -7902,6 +8397,10 @@
       up.radar += preset.radar || 0;
       up.magnifier += preset.magnifier || 0;
       up.redBonus = (up.redBonus || 0) + (preset.redBonus || 0);
+      // Presets advertise their expected value bonus in the crew UI. Keep it
+      // on the live collector too, rather than letting the projection promise
+      // income a monkey can never earn.
+      up.workerValue = (up.workerValue || 0) + Math.max(0, (Number(preset.expectedValueMult) || 1) - 1);
     }
     const spec = WORKER_SPECS[worker && worker.specialization];
     if (spec && spec.apply) spec.apply(up, worker);
@@ -7914,12 +8413,29 @@
     const energy = packEnergyCost(key);
     const profile = PACKS[key] || PACKS.standard;
     const preset = WORKER_PRESETS[source.preset] || WORKER_PRESETS.safe;
-    const expectedPayout = Math.max(1, Math.round(cost * (Number(profile.expectedReturnRatio) || 1) * (Number(preset.expectedValueMult) || 1) * runTermTotal("crewIncome", 1)));
+    // A worker discount changes what their budget spends, never what is inside
+    // the pack. Basing this estimate on `workerPackCost()` made Monkey Luck
+    // look like it lowered a monkey's income. Use the pack's value reference
+    // instead, then layer on the worker-only payout effects the real collector
+    // applies after opening.
+    const valueReference = packEconomyReport(key, { week: G.week, goal: weeklyRent() }).cost;
+    const upgrades = effectiveWorkerUpgrades(source);
+    const workerValue = key === "certified" || key === "lawsuit"
+      ? 1
+      : (1 + Math.max(0, Number(upgrades.workerValue) || 0))
+        * monkeyLuckWorkerValueMult()
+        * (hasCharm("bananaCharm") ? 1 + BANANA_CHARM_EFFICIENCY : 1);
+    const expectedPayout = Math.max(1, Math.round(valueReference * (Number(profile.expectedReturnRatio) || 1) * workerValue * runTermTotal("crewIncome", 1)));
     return { packKey: key, dailyCost: cost, energyUse: energy, expectedPayout, breakEvenPacks: Math.max(1, Math.ceil(cost / expectedPayout)), netPerPack: expectedPayout - cost };
   }
   function currentEnergyMax() {
     const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
-    const base = (upgrade ? upgrade.energyMax : ENERGY_MAX) + runPerkTotal("energy");
+    const purchasedMax = upgrade ? upgrade.energyMax : ENERGY_MAX;
+    // ENERGY CRUNCH compresses the normal bar, but makes purchased bedding
+    // materially stronger. Scale only the bought portion so it remains a
+    // tradeoff rather than turning the baseline energy into free power.
+    const energyUpgradeMult = activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.reward?.energyUpgrade) || 1), 1);
+    const base = ENERGY_MAX + Math.max(0, purchasedMax - ENERGY_MAX) * energyUpgradeMult + runPerkTotal("energy");
     return Math.max(1, Math.round(base * runTermTotal("energyMax", 1)));
   }
   function normalizeEnergy(value = G.energy) {
@@ -8062,6 +8578,23 @@
       * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04))
       * runTermTotal("contract", 1);
   }
+  // Contract titles were originally stored as readable English strings. Keep
+  // that save-compatible identity, and map it to display copy at the boundary
+  // so every new counter cue remains localized.
+  const CONTRACT_TITLE_KEYS = Object.freeze({
+    "Old Copper Buyer": "oldCopperBuyer",
+    "Error Dealer": "errorDealer",
+    "Mint Snob": "mintSnob",
+    "Raymond's Zinc Scheme": "zincScheme",
+    "Museum Clerk": "museumClerk",
+    "Slab Collector": "slabCollector",
+    "Red Penny Whisperer": "redWhisperer",
+  });
+  function contractTitle(contract) {
+    const raw = typeof contract === "string" ? contract : contract && contract.title;
+    const key = CONTRACT_TITLE_KEYS[String(raw || "")];
+    return key ? t(`contract.${key}`) : String(raw || "");
+  }
   function contractPool() {
     const tier = Math.max(1, G.contractStats.tier || 1);
     return [
@@ -8080,12 +8613,14 @@
     const base = pool[Math.floor(rng.random() * pool.length)] || pool[0];
     const reward = Object.assign({}, base.reward);
     if (reward.cash) reward.cash = Math.round(reward.cash * (0.85 + rng.random() * 0.35) * contractRewardMult());
+    const tier = Math.max(1, Math.floor(Number(G.contractStats.tier) || 1));
     return {
       id: `${G.week}-${G.day}-${index}-${Math.floor(rng.random() * 1e6)}`,
       title: base.title,
       req: base.req,
       count: base.count,
       reward,
+      masteryReward: Math.min(CONTRACT_MASTERY_MP_MAX, 1 + Math.floor((tier - 1) / 3)),
       pinned: false,
       pinnedDays: 0,
     };
@@ -8109,6 +8644,17 @@
     G.contractStats.generatedWeek = G.week;
     G.contractStats.generatedDay = G.day;
   }
+  // The modifier draft appears after a new week's board is first generated.
+  // Rebuild only the unpinned offers once the player makes that choice, so
+  // payout modifiers (especially Raymond's Share) apply immediately without
+  // double-advancing an overnight-pinned buyer.
+  function refreshContractsForRunTerms() {
+    ensureContracts(false);
+    const held = G.contracts.filter((contract) => contract && contract.pinned).slice(0, 1);
+    const seed = (G.week * 1009 + G.day * 9176 + (G.contractStats.completed || 0) * 37) >>> 0;
+    G.contracts = [...held, ...Array.from({ length: Math.max(0, 3 - held.length) }, (_, i) => makeContract(seed, i + held.length))];
+    return G.contracts;
+  }
   function pinContract(id) {
     ensureContracts(false);
     const contract = G.contracts.find((entry) => entry.id === id);
@@ -8117,8 +8663,8 @@
     for (const entry of G.contracts) entry.pinned = false;
     contract.pinned = !wasPinned;
     toast(contract.pinned
-      ? `${contract.title} pinned for tomorrow. Hold it overnight for +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash.`
-      : `${contract.title} released back to today's board.`);
+      ? `${contractTitle(contract)} pinned for tomorrow. Hold it overnight for +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash.`
+      : `${contractTitle(contract)} released back to today's board.`);
     play("pop");
     scheduleSave(); refreshAll();
     return true;
@@ -8130,7 +8676,16 @@
   function contractProgress(contract) {
     return G.collection.reduce((sum, p) => sum + (contractMatches(p, contract.req) ? 1 : 0), 0);
   }
-  function completeContract(id) {
+  function contractSettlementReward(contract, settlement = "cash") {
+    const reward = normalizeContractReward(contract && contract.reward);
+    if (settlement !== "mastery") return reward;
+    const mastery = Math.min(CONTRACT_MASTERY_MP_MAX, Math.max(1, Math.floor(Number(contract && contract.masteryReward) || 1)));
+    return Object.assign({}, reward, {
+      cash: Math.floor(reward.cash * CONTRACT_MASTERY_CASH_RATE),
+      mastery,
+    });
+  }
+  function completeContract(id, settlement = "cash") {
     ensureContracts(false);
     const contract = G.contracts.find((c) => c.id === id);
     if (!contract || contractProgress(contract) < contract.count) return;
@@ -8145,17 +8700,27 @@
     }
     G.collection = kept;
     rebuildSetCounts();
-    const reward = contract.reward || {};
+    const reward = contractSettlementReward(contract, settlement);
     if (reward.cash) G.cash += redDollarGain(reward.cash);
     if (reward.red) G.redPennies += redDollarGain(reward.red);
     if (reward.pipes) G.pipes += redDollarGain(reward.pipes);
     if (reward.hype) pushHype(G.hype + reward.hype);
+    const masteryAwarded = reward.mastery ? gainMasteryPoints(reward.mastery) : 0;
     G.contractStats.completed += 1;
     G.contractStats.tier = 1 + Math.floor(G.contractStats.completed / 3);
     G.contracts = G.contracts.filter((c) => c.id !== id);
-    toast(`Contract complete: ${contract.title}.`);
+    // A board cannot regenerate until tomorrow, so removing its last buyer is
+    // a real daily clear rather than something a player can farm by refreshing
+    // the panel. One small MP keeps contracts connected to pack progression.
+    const swept = G.contracts.length === 0;
+    const sweepMp = swept ? gainMasteryPoints(1) : 0;
+    const masteryNote = masteryAwarded ? ` · +${masteryAwarded} MP banked.` : "";
+    toast(swept
+      ? `BUYER BOARD SWEPT: ${contractTitle(contract)} turned in${masteryNote} · +${sweepMp} MP.`
+      : `Contract complete: ${contractTitle(contract)}.${masteryNote}`);
     play("cash"); moneyBurst();
     scheduleSave(); refreshAll();
+    return true;
   }
   function rebuildSetCounts() {
     let next = collectionModel.normalizeCollection({});
@@ -8273,11 +8838,19 @@
       `<span style="animation-delay:${(i * 0.045).toFixed(3)}s;">${ch === " " ? "&nbsp;" : escapeHtml(ch)}</span>`
     )).join("");
     const goal = weeklyRent();
-    const goalPct = goal > 0 ? Math.min(100, (G.cash / goal) * 100) : 100;
-    const goalMet = G.cash >= goal;
+    // endWeek pays old debt before this week's quota. The meter must use the
+    // same ordering or it can light up green for cash Raymond will take before
+    // the current goal is even touched.
+    const debtFirst = Math.max(0, Number(G.debt) || 0);
+    const quotaCash = Math.max(0, (Number(G.cash) || 0) - debtFirst);
+    const goalPct = goal > 0 ? Math.min(100, (quotaCash / goal) * 100) : 100;
+    const goalMet = quotaCash >= goal;
+    const goalTitle = debtFirst
+      ? `Cash ${fmt$(G.cash)}; ${fmt$(debtFirst)} debt is paid first, leaving ${fmt$(quotaCash)} toward Raymond's ${fmt$(goal)} weekly qouta`
+      : `Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta`;
     topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal" title="Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly qouta">
+      <div class="chip chip-goal" title="${escapeHtml(goalTitle)}">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
         <span class="goalbar${goalMet ? " met" : ""}">
           <span class="goalbar-fill" style="width:${goalPct}%"></span>
@@ -8854,9 +9427,9 @@
       s.el.innerHTML = `
         <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
-            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
               <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
+              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><div id="counter-lead" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#1a0f08;color:#ffd166;"></div><div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
@@ -8865,11 +9438,10 @@
                   <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
                   <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
                     <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
+                    <div id="pack-mastery" class="pack-mastery" aria-label="Pack mastery progress"></div>
                     <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                    <div id="pack-mastery" class="pack-mastery"></div>
-                    <div id="pack-hunt" class="pack-mastery"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
                   <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
@@ -8880,6 +9452,7 @@
                   <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
                   <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
                 </div>
+                <button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:0.5rem;background:#5a2a0f;color:#f4e4bc;"></button>
               </div>
             </div>
           </div>
@@ -8890,6 +9463,7 @@
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
+      s.el.querySelector("#btn-buyer-board").addEventListener("click", openCollectionContracts);
       return s;
     },
     show() {
@@ -9005,6 +9579,29 @@
     el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
     el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
     el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
+    const lead = dailyLeadDef();
+    const leadBadge = el.querySelector("#counter-lead");
+    leadBadge.innerHTML = lead ? `${icon(lead.icon)} ${escapeHtml(t("counter.dailyLead"))}: ${escapeHtml(t(`dailyLead.${G.dailyLead}.name`))}${G.overdrive ? " ×2" : ""}` : "";
+    leadBadge.title = lead && G.overdrive ? t("dailyLead.overdriveBoost") : "";
+    leadBadge.style.display = lead ? "" : "none";
+    const huntBadge = el.querySelector("#counter-hunt");
+    const huntStreak = Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0));
+    huntBadge.innerHTML = huntStreak
+      ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
+      : "";
+    huntBadge.style.display = huntStreak ? "" : "none";
+    ensureContracts(false);
+    const buyerBoard = el.querySelector("#btn-buyer-board");
+    const buyerReady = G.contracts.filter((contract) => contractProgress(contract) >= contract.count).length;
+    const buyerNext = G.contracts
+      .map((contract) => ({ title: contractTitle(contract), have: contractProgress(contract), count: contract.count }))
+      .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0] || { title: "", have: 0, count: 0 };
+    const buyerProgress = escapeHtml(t("counter.buyerNext", { have: Math.min(buyerNext.have, buyerNext.count), count: buyerNext.count }));
+    buyerBoard.innerHTML = `${icon("briefcase")} ${escapeHtml(t("counter.buyerBoard"))} · ${buyerReady
+      ? escapeHtml(t("counter.buyerReady", { ready: buyerReady, total: G.contracts.length }))
+      : `${buyerNext.title ? `${escapeHtml(buyerNext.title)} · ` : ""}${buyerProgress}`}`;
+    buyerBoard.style.background = buyerReady ? "var(--mint)" : "#5a2a0f";
+    buyerBoard.style.color = buyerReady ? "#1a0f08" : "#f4e4bc";
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
@@ -9026,16 +9623,21 @@
     const nextMastery = PACK_MASTERY_THRESHOLDS[masteryLevel];
     const previousTarget = masteryLevel ? PACK_MASTERY_THRESHOLDS[masteryLevel - 1] : 0;
     const masteryPct = nextMastery ? Math.min(100, ((masteryOpened - previousTarget) / (nextMastery - previousTarget)) * 100) : 100;
-    const masteryHead = `${escapeHtml(t("counter.mastery"))} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${escapeHtml(t("counter.trained"))}` : ""}${masteryLevel ? ` · ${escapeHtml(masteryRankName(masteryLevel))}` : ""}`;
-    const masteryTail = nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} ${escapeHtml(t("counter.opened"))}`;
-    el.querySelector("#pack-mastery").innerHTML = `<div><span>${masteryHead}</span><span>${masteryTail}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
-    const hunt = Math.max(0, Math.min(KEY_HUNT_STREAK_MAX, Math.floor(Number(G.keyHuntStreak) || 0)));
-    el.querySelector("#pack-hunt").innerHTML = `<div><span>${icon("magnifier")} ${hunt}/${KEY_HUNT_STREAK_MAX}</span><span>${hunt ? `+${(hunt * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}%` : "—"}</span></div><i><b style="width:${(hunt / KEY_HUNT_STREAK_MAX) * 100}%;background:#ffd166"></b></i>`;
+    const masteryBar = el.querySelector("#pack-mastery");
+    const masteryLabel = `${t("counter.mastery")} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${t("counter.trained")}` : ""} · ${nextMastery ? `${masteryOpened}/${nextMastery}` : t("counter.opened")}`;
+    masteryBar.setAttribute("aria-label", masteryLabel);
+    masteryBar.title = masteryLabel;
+    masteryBar.innerHTML = `<i><b style="width:${masteryPct}%"></b></i>`;
     el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
-    el.querySelector("#pack-desc").textContent = packDesc(selPack);
     const buy = el.querySelector("#btn-buy-pack");
     const cost = packCost(selPack);
     const packMoney = packCurrency(selPack);
+    // The Red-tree capstone deliberately changes this pack's currency. Replace
+    // its usual “Paid in red” copy at the same compact decision point so the
+    // price change is a visible build pivot rather than a surprise.
+    el.querySelector("#pack-desc").textContent = selPack === "red" && packMoney === "cash"
+      ? t("counter.redCashCapstone", { price: fmt$(cost) })
+      : packDesc(selPack);
     const priceLabel = packMoney === "red" ? `${icon("redpenny2")} ${cost}` : fmt$(cost);
     const affordable = packMoney === "red" ? G.redPennies >= cost : G.cash >= cost;
     const packAvailable = selPack !== "red" || redPackAvailable();
@@ -9043,7 +9645,7 @@
     const sample = packSampleOffered(selPack);
     const lock = el.querySelector("#pack-lock");
     lock.innerHTML = sample
-      ? escapeHtml(t("counter.freeSample"))
+      ? escapeHtml(t("counter.freeSampleShort"))
       : !unlocked ? escapeHtml(t("counter.locked", { reason: packLockLabel(selPack) })) : "";
     lock.style.display = sample || !unlocked ? "" : "none";
     const buyingLocked = packBuyingLocked();
@@ -9562,7 +10164,7 @@
     }
     if (batch) batch.collected.push(kept);
     else { G.collection.unshift(kept); trimCollection(); }
-    recordPennypedia(kept);
+    if (batch) recordNormalizedPennypedia(kept); else recordPennypedia(kept);
     colCache.apply(kept, 1);
     if (batch) batch.setDeltas.push({ cardId: setCardIdFor(p), count: 1 });
     else {
@@ -9589,7 +10191,12 @@
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
+    checkPennypediaMilestones(false);
     checkAchievements(true);
+    const earned = batch.collected.reduce((sum, penny) => sum + Math.max(0, Number(penny.collectedValue != null ? penny.collectedValue : penny.value) || 0), 0);
+    if (earned >= AUTO_CHARM_TOAST_CENTS) {
+      toast(`${icon("pack")} AUTO CHARM opened ${batch.collected.length} pennies for ${fmt$(earned)}.`, { html: true });
+    }
     scheduleSave();
     refreshAll();
     return true;
@@ -9637,12 +10244,15 @@
     roll.phase = "done";
     const packKey = roll.pack;
     const breakdown = computeBreakdown(roll.collected);
+    const previousBest = Math.max(0, Number(roll.bestFindBefore) || 0);
+    const rollBest = breakdown.best ? Math.max(0, Number(breakdown.best.collectedValue != null ? breakdown.best.collectedValue : breakdown.best.value) || 0) : 0;
+    const newTableRecord = rollBest > previousBest;
     G.openRoll = null; G.current = null;
-    if (showSummary) showRollSummary(breakdown, packKey);
+    if (showSummary) showRollSummary(breakdown, packKey, newTableRecord);
     scheduleSave();
   }
 
-  function showRollSummary(b, packKey = selPack) {
+  function showRollSummary(b, packKey = selPack, newTableRecord = false) {
     const type = rollTypeFor(b.total);
     const badgeBg = type.includes("Rare") ? "var(--accent)" : type.includes("Good") ? "var(--mint)" : type.includes("Bad") ? "#ff4444" : "#1a0f08";
     const badgeCol = type.includes("Good") ? "#1a0f08" : "white";
@@ -9655,6 +10265,23 @@
         <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
         <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
       </div>`).join("");
+    // A completed roll already has the matching pennies in the collection.
+    // Surface the nearest buyer here, at the moment that progress feels earned,
+    // and only add the turn-in action once it is actually available.
+    ensureContracts(false);
+    const buyerTarget = G.contracts
+      .map((contract) => {
+        const have = contractProgress(contract);
+        const count = Math.max(1, Math.floor(Number(contract.count) || 1));
+        return { id: contract.id, title: contractTitle(contract), have, count, ready: have >= count };
+      })
+      .sort((a, b) => Number(b.ready) - Number(a.ready)
+        || (b.have / b.count) - (a.have / a.count))[0] || null;
+    const buyerSummary = buyerTarget ? `
+      <div style="margin:0.75rem auto 0;max-width:21rem;padding:0.5rem 0.625rem;border:0.125rem solid #1a0f08;background:${buyerTarget.ready ? "var(--mint)" : "#ead5a4"};font-family:'VT323';font-size:1.1rem;text-align:left;">
+        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${buyerTarget.ready ? "BUYER READY" : "BUYER BOARD"}</b>
+        <span style="display:block;margin-top:0.25rem;">${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span>
+      </div>` : "";
 
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
@@ -9663,13 +10290,16 @@
         <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">ROLL BREAKDOWN</div>
         <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${b.count} pennies)</span></div>
         <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
+        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">NEW TABLE RECORD · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
         <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
         <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
           Marked pennies: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
         ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${buyerSummary}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+          ${buyerTarget && buyerTarget.ready ? `<button id="sum-turn-in-buyer" style="background:var(--mint);color:#1a0f08;">TURN IN BUYER</button>` : ""}
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
           <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
           <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
@@ -9691,6 +10321,14 @@
     const stuck = tooTired || G.energy < nextEnergy;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
+    const turnInBuyer = wrap.querySelector("#sum-turn-in-buyer");
+    if (turnInBuyer && buyerTarget) turnInBuyer.addEventListener("click", () => {
+      const contract = G.contracts.find((entry) => entry.id === buyerTarget.id);
+      if (!contract || contractProgress(contract) < contract.count) return;
+      completeContract(contract.id);
+      wrap.remove();
+      gsm.setState("counter");
+    });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
     endday.addEventListener("click", () => { wrap.remove(); endDay(); });
   }
@@ -9776,6 +10414,7 @@
     let total = 0;
     let saved = 0;
     const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    const masteryGifts = {};
     G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
       G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
@@ -9784,7 +10423,7 @@
       G.weekStats.rolls += 1;
       G.stats = normalizeStats(G.stats);
       G.stats.packTypesOpenedThisRun[key] = true;
-      recordPackOpen(key, false);
+      if (recordPackOpen(key, false)) masteryGifts[key] = (masteryGifts[key] || 0) + 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
       const pennies = generateRoll(seed, G.upgrades, key);
       applyPrincessDollarAuto(pennies, seed);
@@ -9796,6 +10435,7 @@
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
+    checkPennypediaMilestones(true);
     checkAchievements(true);
     play("win");
     const finds = [
@@ -9803,7 +10443,10 @@
       batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
       saved ? `${icon("pack")} ${saved} saved` : "",
     ].filter(Boolean).join(" · ");
-    toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}.`, { html: true });
+    const masteryGiftLabel = Object.entries(masteryGifts)
+      .map(([giftKey, amount]) => `${escapeHtml(PACKS[giftKey].name)} ×${amount}`)
+      .join(" · ");
+    toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}${masteryGiftLabel ? ` · MASTERY BREAKTHROUGH: ${masteryGiftLabel} added` : ""}.`, { html: true });
     scheduleSave(); refreshAll();
     return count;
   }
@@ -9923,6 +10566,7 @@
       pennies,
       index: 0, collected: [], collectedCents: 0,
       phase: "crack", princessUsed: false,
+      bestFindBefore: Math.max(0, Number(G.bestFind) || 0),
     };
     play("buy");
     if (saved) toast(`${icon("pack")} RUBBER BANDS held — free ${escapeHtml(pk.name)} pack.`, { html: true });
@@ -9991,7 +10635,7 @@
     // Apes strong together: pool budgets before anyone shops, so the evening's
     // packs get bought instead of stranded in one monkey's pocket.
     balanceCrewBudgets();
-    const report = { packs: 0, opened: 0, earned: 0, red: 0 };
+    const report = { packs: 0, opened: 0, earned: 0, red: 0, masteryGifts: {} };
     const batch = { collected: [], setDeltas: [] };
     G.stats = normalizeStats(G.stats);
     G.pennypedia = normalizePennypedia(G.pennypedia);
@@ -10010,7 +10654,11 @@
       if (retainedEnergy > 0) worker.energy += retainedEnergy;
       worker.packsOpened += 1;
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;
+      const masteryBefore = earnedPackMasteryLevel(worker.packKey);
       recordPackOpen(worker.packKey, false);
+      if (earnedPackMasteryLevel(worker.packKey) > masteryBefore) {
+        report.masteryGifts[worker.packKey] = (report.masteryGifts[worker.packKey] || 0) + 1;
+      }
       G.weekStats.rolls += 1;
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
@@ -10038,6 +10686,7 @@
       trimCollection();
       G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
       refreshAlbumCompletion(true);
+      checkPennypediaMilestones(false);
       checkAchievements(true);
     }
     return report.packs > 0 ? report : null;
@@ -10082,21 +10731,38 @@
   let collectionTab = new URLSearchParams(location.search).get("collection") === "sorting-tray"
     ? "sorting-tray"
     : "pennies";
+  function openCollectionContracts() {
+    collectionTab = "contracts";
+    gsm.setState("collection");
+  }
   let selectedMasteryPack = "standard";
   const PATTERN_SHIFT_MESSAGE_VERSION = 1;
   const PATTERN_SHIFT_MOVE_COST = 10;
   const PATTERN_SHIFT_MOVE_PACK = 3;
   const PATTERN_SHIFT_BASE_REWARD = 2;
+  const PATTERN_SHIFT_CLEAN_STREAK_MAX = 5;
   let activePatternShiftFrame = null;
 
   function patternShiftStamp() {
     return `${Math.max(1, G.week)}:${Math.max(1, G.day)}`;
   }
 
+  function patternShiftDayIndex(stamp) {
+    const [week, day] = String(stamp || "").split(":").map((value) => Math.floor(Number(value) || 0));
+    return week > 0 && day > 0 ? (week - 1) * DAYS_PER_WEEK + day : 0;
+  }
+
+  function patternShiftStreak() {
+    G.patternShiftStreak = Math.min(PATTERN_SHIFT_CLEAN_STREAK_MAX, Math.max(0, Math.floor(Number(G.patternShiftStreak) || 0)));
+    return G.patternShiftStreak;
+  }
+
   function ensurePatternShiftState() {
     G.patternShift = normalizePatternShift(G.patternShift);
     const stamp = patternShiftStamp();
     if (G.patternShift.stamp === stamp && G.patternShift.sessionId) return G.patternShift;
+    const elapsedDays = patternShiftDayIndex(stamp) - patternShiftDayIndex(G.patternShift.stamp);
+    if (G.patternShift.stamp && (!G.patternShift.rewardClaimed || elapsedDays > 1)) G.patternShiftStreak = 0;
     const seed = ((Date.now() >>> 0) ^ Math.imul(G.week, 73856093) ^ Math.imul(G.day, 19349663)) >>> 0;
     G.patternShift = normalizePatternShift({
       stamp,
@@ -10146,7 +10812,7 @@
     const tray = ensurePatternShiftState();
     const status = document.querySelector("#sorting-tray-status");
     if (status) {
-      status.textContent = tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable");
+      status.textContent = `${tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable")} · ×${patternShiftStreak()}/${PATTERN_SHIFT_CLEAN_STREAK_MAX}`;
       status.classList.toggle("claimed", tray.rewardClaimed);
     }
     const tab = document.querySelector('[data-collection-tab="sorting-tray"]');
@@ -10160,7 +10826,7 @@
         <header class="sorting-tray-head">
           <h2>${escapeHtml(t("col.sortingTray"))}</h2>
           <div class="sorting-tray-head-actions">
-            <strong id="sorting-tray-status" class="${tray.rewardClaimed ? "claimed" : ""}">${escapeHtml(tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable"))}</strong>
+            <strong id="sorting-tray-status" class="${tray.rewardClaimed ? "claimed" : ""}">${escapeHtml(tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable"))} · ×${patternShiftStreak()}/${PATTERN_SHIFT_CLEAN_STREAK_MAX}</strong>
             <a class="sorting-tray-popout" href="puzzle/game.html" target="_blank" rel="noopener" title="${escapeHtml(t("col.sortingOpen"))}" aria-label="${escapeHtml(t("col.sortingOpen"))}">↗</a>
           </div>
         </header>
@@ -10232,11 +10898,15 @@
       tray.movesLeft = Math.max(0, Math.min(99, Math.floor(Number(message.movesLeft) || 0)));
       let reward = 0;
       if (!tray.rewardClaimed) {
-        reward = PATTERN_SHIFT_BASE_REWARD + (tray.purchases === 0 ? 1 : 0);
+        const clean = tray.purchases === 0;
+        G.patternShiftStreak = clean
+          ? Math.min(PATTERN_SHIFT_CLEAN_STREAK_MAX, patternShiftStreak() + 1)
+          : 0;
+        reward = PATTERN_SHIFT_BASE_REWARD + (clean ? G.patternShiftStreak : 0);
         tray.rewardClaimed = true;
         gainMasteryPoints(reward);
         play("win");
-        toast(`${t("col.sortingTray")}: +${reward} MP.`);
+        toast(`${t("col.sortingTray")}: +${reward} MP${clean ? ` · clean streak ×${G.patternShiftStreak}` : ""}.`);
         renderTopbar();
       }
       saveNow();
@@ -10686,7 +11356,8 @@
     if (!root) return;
     G.pennypedia = normalizePennypedia(G.pennypedia);
     const entries = Object.values(G.pennypedia.entries).sort((a, b) => (b.firstFoundAt || 0) - (a.firstFoundAt || 0));
-    const foundCatalog = Object.keys(G.pennypedia.catalog).length;
+    const pediaProgress = pennypediaMilestoneProgress();
+    const foundCatalog = pediaProgress.found;
     const groups = [...new Set(PEDIA_CATALOG.map((entry) => entry.group))];
     const museum = groups.map((group) => `
       <section class="pedia-shelf">
@@ -10703,7 +11374,7 @@
       return `<div class="pedia-record"><span class="pedia-record-coin">1¢</span><div><b>${escapeHtml(entry.name)}</b><small>${escapeHtml(entry.bestGrade)} · best ${fmt$(entry.bestValue)} · ×${entry.count}</small><small>First found ${date} (${escapeHtml(entry.firstFoundWeek)}) · ${escapeHtml(pack.name)}</small><em>${escapeHtml(entry.lore)}</em></div></div>`;
     }).join("");
     root.innerHTML = `
-      <div class="pedia-header pixel-border"><div><h2>PENNYPEDIA</h2><p>Raymond's permanent museum. Exact variants remember their first find, best grade, value and source pack.</p></div><div class="pedia-count"><b>${foundCatalog}/${PEDIA_CATALOG.length}</b><span>SPECIMENS</span><small>${entries.length.toLocaleString()} exact variants</small></div></div>
+      <div class="pedia-header pixel-border"><div><h2>PENNYPEDIA</h2><p>Raymond's permanent museum. Exact variants remember their first find, best grade, value and source pack.</p></div><div class="pedia-count"><b>${foundCatalog}/${PEDIA_CATALOG.length}</b><span>SPECIMENS</span><small>${pediaProgress.next ? `NEXT CURATOR MILESTONE ${foundCatalog}/${pediaProgress.next.target} · +${pediaProgress.next.masteryPoints} MP` : "CATALOG COMPLETE · EVERY CURATOR MILESTONE CLAIMED"}</small><small>${entries.length.toLocaleString()} exact variants</small></div></div>
       <div class="pedia-book">${museum}</div>
       <div class="pedia-records"><h2>DISCOVERY LEDGER</h2>${records || `<p class="pedia-empty">The cases are empty. Raymond says that makes them easier to insure.</p>`}</div>`;
   }
@@ -10717,6 +11388,7 @@
     const rows = Object.entries(ACHIEVEMENT_DEFS).map(([key, def]) => {
       const progress = achievementProgress(key);
       const done = G.achievements[key] && G.achievements[key].completed;
+      const rewardMp = Math.max(0, Math.floor(Number(def.masteryPoints) || 0));
       const target = finiteNumber(progress.target, 0);
       const pct = target > 0 ? Math.max(0, Math.min(100, (progress.value / target) * 100)) : (done ? 100 : 0);
       return `
@@ -10726,7 +11398,10 @@
               <div style="font-family:'Press Start 2P';font-size:0.75rem;line-height:1.35;">${escapeHtml(def.title)}</div>
               <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">${escapeHtml(def.requirement)}</div>
             </div>
-            <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : def.scope.toUpperCase()}</div>
+            <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+              <div class="chip" style="background:var(--copper);color:#1a0f08;">+${rewardMp} MP</div>
+              <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : def.scope.toUpperCase()}</div>
+            </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
             <span>PROGRESS</span><span>${progress.label}</span>
@@ -10737,7 +11412,7 @@
     root.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
         <div style="font-family:'Press Start 2P';font-size:0.75rem;">ACHIEVEMENTS</div>
-        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${completed}/${Object.keys(ACHIEVEMENT_DEFS).length} complete. Run achievements reset their setup on a fresh run; lifetime achievements keep counting.</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${completed}/${Object.keys(ACHIEVEMENT_DEFS).length} complete. Each achievement pays its listed one-time permanent MP reward. Run achievements reset their setup on a fresh run; lifetime achievements keep counting.</div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows}</div>`;
   }
@@ -10747,6 +11422,7 @@
     if (reward.cash) parts.push(fmt$(reward.cash));
     if (reward.red) parts.push(`${icon("redpenny2")} ${reward.red}`);
     if (reward.pipes) parts.push(`${icon("pipe")} ${reward.pipes}`);
+    if (reward.mastery) parts.push(`+${reward.mastery} MP`);
     if (reward.hype) parts.push(`+${Math.round(finiteNumber(reward.hype, 0) * 100)}% hype`);
     return parts.join(" · ") || "Raymond nods";
   }
@@ -10760,16 +11436,25 @@
       const ready = have >= count;
       const pct = Math.max(0, Math.min(100, (have / count) * 100));
       const heldBonus = Math.max(0, Number(contract.pinnedDays) || 0) * Math.round(CONTRACT_PIN_DAILY_BONUS * 100);
+      const cashSettlement = contractSettlementReward(contract, "cash");
+      const masterySettlement = contractSettlementReward(contract, "mastery");
+      const localizedTitle = contractTitle(contract);
+      // Unknown titles can come from an old or malformed save. Keep the raw
+      // fallback explicitly escaped even while known title ids localize.
+      const displayTitle = localizedTitle === contract.title
+        ? `${escapeHtml(contract.title)}`
+        : escapeHtml(localizedTitle);
       return `
         <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
-              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(contract.title)}${contract.pinned ? ` <span style="color:var(--accent);">• PINNED${heldBonus ? ` +${heldBonus}%` : ""}</span>` : ""}</div>
-              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Trade matching pennies for ${rewardLabel(contract.reward)}.</div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${displayTitle}${contract.pinned ? ` <span style="color:var(--accent);">• PINNED${heldBonus ? ` +${heldBonus}%` : ""}</span>` : ""}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Cash out for ${rewardLabel(cashSettlement)}, or bank ${rewardLabel(masterySettlement)}.</div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
               <button data-pin-contract="${escapeHtml(contract.id)}" style="background:${contract.pinned ? "#1a0f08" : "var(--copper)"};color:#f4e4bc;">${contract.pinned ? "UNPIN" : "PIN FOR TOMORROW"}</button>
-              <button data-contract="${escapeHtml(contract.id)}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+              <button data-contract="${escapeHtml(contract.id)}" data-contract-settlement="cash" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">CASH OUT</button>
+              <button data-contract="${escapeHtml(contract.id)}" data-contract-settlement="mastery" ${ready ? "" : "disabled"} style="background:${ready ? "var(--accent)" : "#aaa"};color:#fff;">BANK MP</button>
             </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
@@ -10783,13 +11468,13 @@
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">BUYER CONTRACTS</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. Pin one buyer to keep it tomorrow; each overnight hold adds +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash, up to +${Math.round(CONTRACT_PIN_DAILY_BONUS * CONTRACT_PIN_MAX_DAYS * 100)}%. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. Pin one buyer to keep it tomorrow; each overnight hold adds +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash, up to +${Math.round(CONTRACT_PIN_DAILY_BONUS * CONTRACT_PIN_MAX_DAYS * 100)}%. ${escapeHtml(t("contract.sweepReward"))} Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
           </div>
           <div class="chip" style="background:#1a0f08;color:#f4e4bc;">Day ${G.day}/${DAYS_PER_WEEK}</div>
         </div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
-    root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
+    root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract, b.dataset.contractSettlement)));
     root.querySelectorAll("[data-pin-contract]").forEach((b) => b.addEventListener("click", () => pinContract(b.dataset.pinContract)));
   }
   // ---- SHOP screen ----
@@ -11193,6 +11878,7 @@
       const projection = projectedWorkerEconomy(worker);
       const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
       const energyPct = Math.min(100, (worker.energy / workerMaxEnergy()) * 100);
+      const nextBellRecovery = Math.max(0, Math.min(workerMaxEnergy(), worker.energy + WORKER_DAILY_RECOVERY) - worker.energy);
       const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
       const selectedPack = PACKS[worker.packKey] || PACKS.standard;
       const packTiles = packOptions.map((key) => {
@@ -11253,7 +11939,7 @@
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.budget"))}</div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${fmt$(worker.budget)}</div>
               <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.nextPack", { cost: fmt$(cost) }))}</div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:.25rem;color:#146b48;">Projected ${fmt$(projection.expectedPayout)} · break-even ${projection.breakEvenPacks} pack${projection.breakEvenPacks === 1 ? "" : "s"}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:.25rem;color:${projection.netPerPack >= 0 ? "#146b48" : "#a32b1d"};">Projected ${fmt$(projection.expectedPayout)} · ${projection.netPerPack >= 0 ? "+" : "−"}${fmt$(Math.abs(projection.netPerPack))} net · break-even ${projection.breakEvenPacks} pack${projection.breakEvenPacks === 1 ? "" : "s"}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -11261,7 +11947,7 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${workerMaxEnergy()}${icon("energy")}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${energy}${icon("energy")}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${energy}${icon("energy")} · ${escapeHtml(t("crew.nextBellRecovery", { energy: nextBellRecovery }))}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -11881,15 +12567,15 @@
     const soundPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.volume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
-        <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
-        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
+        <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 0.2) * 100)}" style="flex:1;">
+        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 0.2) * 100)}%</span>
       </div>
       ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.musicVolume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
-        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 1) * 100)}" style="flex:1;">
-        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 1) * 100)}%</span>
+        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 0.2) * 100)}" style="flex:1;">
+        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 0.2) * 100)}%</span>
       </div>
       ${settingsToggleRow("set-mute-music", G.settings.muteMusic, t("settings.muteMusic"), t("settings.muteMusicHint"))}
 
@@ -12243,13 +12929,13 @@
         ? playerTotal > raymondTotal
           ? `${fmt$(pot)} added to your cash.`
           : `Next week's qouta doubles. Raymond keeps the ${fmt$(pot)} pot.`
-        : "All packs have the same back. The money is inside.";
+        : "You can see the pack type. The payout stays sealed.";
       wrap.innerHTML = `
         <div class="paper-bg pixel-border" style="width:min(38rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;">RAYMOND'S FIVE-WEEK TABLE</div>
-              <div style="font-family:'VT323';font-size:1.15rem;margin-top:0.25rem;color:#5a2a0f;">You pick three packs. Raymond picks three. Bigger total wins the pot.</div>
+              <div style="font-family:'VT323';font-size:1.15rem;margin-top:0.25rem;color:#5a2a0f;">Pick three pack types. Raymond claims three from the rest. Bigger sealed total wins the pot.</div>
             </div>
             <div class="chip" style="background:#1a0f08;color:#f4e4bc;">WEEK ${G.week}</div>
           </div>
@@ -12257,12 +12943,14 @@
             ${table.map((slot) => {
               const pk = PACKS[slot.packKey] || PACKS.standard;
               const picked = !!slot.owner;
-              const faceStyle = revealed && picked ? `background:linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]});color:#f4e4bc;` : "background:#2a1a0f;color:#f4e4bc;";
+              const faceStyle = (revealed && picked) || !picked
+                ? `background:linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]});color:#f4e4bc;`
+                : "background:#2a1a0f;color:#f4e4bc;";
               const label = revealed && picked
                 ? `${slot.owner === "player" ? "YOU" : "RAYMOND"}<br><b>${fmt$(slot.value)}</b><small>${escapeHtml(pk.name)}</small>`
                 : picked
                   ? `${slot.owner === "player" ? "YOUR PICK" : "RAYMOND"}<br><b>SEALED</b>`
-                  : `${icon("pack", "spr-lg")}<br><b>SEALED</b>`;
+                  : `${icon("pack", "spr-lg")}<br><b>${escapeHtml(pk.name)}</b><small>SEALED VALUE</small>`;
               return `<button data-duel-pack="${slot.index}" ${revealed || picked || playerPicks >= RAYMOND_DUEL_PICK_COUNT ? "disabled" : ""} class="pixel-border" style="${faceStyle}min-height:6.75rem;padding:0.5rem;font-family:'Press Start 2P';font-size:0.55rem;line-height:1.45;text-align:center;">
                 ${label}
               </button>`;
@@ -12350,11 +13038,19 @@
         <div class="copper-draft-grid">${offers.map((key) => {
           const def = COPPER_DRAFT_DEFS[key];
           const current = runPerkLevel(key);
+          const route = Object.values(COPPER_ROUTE_DEFS).find((candidate) => candidate.requiresAll.includes(key));
+          const missingPartners = route
+            ? route.requiresAll.filter((partner) => partner !== key && runPerkLevel(partner) <= 0)
+            : [];
+          const routeHint = !route ? "" : missingPartners.length
+            ? `ROUTE: ${route.name} · PAIR WITH ${missingPartners.map((partner) => COPPER_DRAFT_DEFS[partner].name).join(" + ")}`
+            : `COMPLETES ${route.name} · ${route.desc}`;
           return `<button data-draft-pick="${key}" class="copper-draft-card">
             <span>${escapeHtml(def.tag)}</span>
             <b>${escapeHtml(def.name)}</b>
             <small>${escapeHtml(def.desc)}</small>
             <em>${current ? `STACK ${current} → ${current + 1}` : "NEW BUILD PIECE"}</em>
+            ${routeHint ? `<small class="copper-route-hint ${missingPartners.length ? "" : "complete"}">${escapeHtml(routeHint)}</small>` : ""}
           </button>`;
         }).join("")}</div>
         <div class="copper-draft-quote">"I made three good permits. Legally, one of them has to be yours."</div>
@@ -12384,7 +13080,11 @@
   }
 
   function showModifierDraft(onDone) {
-    if (!G.modifierDraftPending || G.week < 2) { if (onDone) onDone(); return; }
+    if (!G.modifierDraftPending || G.week < 2 || activeModifiers().length >= 3) {
+      G.modifierDraftPending = false;
+      if (onDone) onDone();
+      return;
+    }
     if (document.querySelector(".modifier-draft-wrap")) return;
     dismissTutorialForProgression();
     const offers = ensureModifierOffers(G.week);
@@ -12398,8 +13098,8 @@
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;">
           ${offers.map((key) => {
             const def = modifierDef(key);
-            const check = modifierViability([key], { week: G.week, cash: G.cash, goal: G.weeklyGoal });
-            return `<button data-modifier-pick="${key}" ${check.viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
+            const viable = modifierDraftCandidateViable(key, G.week);
+            return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
               <span style="font-family:'Press Start 2P';font-size:.5rem;color:#7a1010;">DIFFICULTY ${def.difficultyRating}/5</span>
               <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${escapeHtml(def.name)}</b>
               <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.description)}</span>
@@ -12414,14 +13114,80 @@
     if (!gsm.is("counter")) gsm.setState("counter");
     wrap.querySelectorAll("[data-modifier-pick]").forEach((button) => button.addEventListener("click", () => {
       const key = button.dataset.modifierPick;
-      if (!MODIFIER_DEFS[key] || !modifierViability([key], { week: G.week, cash: G.cash, goal: G.weeklyGoal }).viable) return;
+      if (!modifierDraftCandidateViable(key, G.week)) return;
       G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
       G.modifierOffers = [];
       G.modifierDraftPending = false;
+      refreshContractsForRunTerms();
       G.weeklyGoal = calculateWeeklyGoal(G.week);
       wrap.remove();
       toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, { html: true });
       play("win"); moneyBurst(); scheduleSave(); refreshAll();
+      if (onDone) onDone();
+    }));
+  }
+
+  // Opening Bell should make the daily bonus legible as a collection route,
+  // but only when it changes the odds for a buyer that is actually on today's
+  // board. Cash Lead remains a clean quota/value choice rather than receiving
+  // a fake contract recommendation.
+  function openingBellBuyerMatch(leadKey) {
+    const supports = {
+      keyScout: (req) => !!req.key,
+      qualityDesk: (req) => req.minGradeIndex != null,
+    }[leadKey];
+    if (!supports) return null;
+    ensureContracts(false);
+    return G.contracts
+      .map((contract) => {
+        const have = contractProgress(contract);
+        const count = Math.max(1, Math.floor(Number(contract.count) || 1));
+        return { contract, have, count };
+      })
+      .filter(({ contract, have, count }) => have < count && supports(contract.req || {}))
+      .sort((a, b) => (b.have / b.count) - (a.have / a.count))[0] || null;
+  }
+
+  function showDailyLead(onDone) {
+    // Keep the very first table clean; after that, every new day starts with a
+    // small, readable commitment that can steer the packs a player opens.
+    if (G.week === 1 && G.day === 1) { if (onDone) onDone(); return; }
+    const stamp = `${G.week}:${G.day}`;
+    if ((G.dailyLead && G.dailyLeadStamp === stamp) || document.querySelector(".daily-lead-wrap")) {
+      if (onDone) onDone();
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap daily-lead-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="width:min(46rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;">
+          ${icon("megaphone", "spr-lg")}
+          <div><div style="font-family:'Press Start 2P';font-size:.72rem;">OPENING BELL · W${G.week}D${G.day}${G.overdrive ? ` · ${escapeHtml(t("dailyLead.overdriveBoost"))}` : ""}</div><div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;margin-top:.25rem;">Pick one lead for today. It changes every roll you crack before the next bell.</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;margin-top:.9rem;">
+          ${Object.entries(DAILY_LEAD_DEFS).map(([key, def]) => {
+            const buyerMatch = openingBellBuyerMatch(key);
+            return `<button data-daily-lead="${key}" class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
+            <span style="font-family:'Press Start 2P';font-size:.48rem;color:#7a1010;">${escapeHtml(def.tag)}</span>
+            <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${icon(def.icon)} ${escapeHtml(def.name)}</b>
+            <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.desc)}</span>
+            ${buyerMatch ? `<small style="display:block;margin-top:.55rem;font-family:'Press Start 2P';font-size:.42rem;line-height:1.45;color:#0d5e42;">${escapeHtml(t("dailyLead.buyerMatch", { title: contractTitle(buyerMatch.contract), have: buyerMatch.have, count: buyerMatch.count }))}</small>` : ""}
+          </button>`;
+          }).join("")}
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
+    wrap.querySelectorAll("[data-daily-lead]").forEach((button) => button.addEventListener("click", () => {
+      const key = button.dataset.dailyLead;
+      const def = DAILY_LEAD_DEFS[key];
+      if (!def) return;
+      G.dailyLead = key;
+      G.dailyLeadStamp = stamp;
+      wrap.remove();
+      toast(`${def.name} is live until tomorrow's bell.`, { html: true });
+      play("win"); scheduleSave(); refreshAll();
       if (onDone) onDone();
     }));
   }
@@ -12495,7 +13261,10 @@
     }
     const crewReport = processPennyCrew();
     if (crewReport) {
-      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}.`, { html: true });
+      const masteryGifts = Object.entries(crewReport.masteryGifts || {})
+        .map(([key, amount]) => `${escapeHtml(PACKS[key]?.name || key)} ×${amount}`)
+        .join(" · ");
+      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}${masteryGifts ? ` · MASTERY BREAKTHROUGH: ${masteryGifts} added` : ""}.`, { html: true });
     }
     if (marketBetActive()) {
       const bet = G.marketDirectionBet;
@@ -12526,6 +13295,8 @@
     }
     track("day_end", { week: G.week, day: G.day, cash: G.cash });
     G.day += 1;
+    G.dailyLead = "";
+    G.dailyLeadStamp = "";
     resetDailySupplies();
     setNextDayDollarBonus(endedWithFullEnergy);
     refillEnergy(carryover);
@@ -12553,6 +13324,7 @@
     // whole active UI after the transition or its energy chip can stay stale.
     if (!gsm.is("counter")) gsm.setState("counter");
     refreshAll();
+    showDailyLead();
   }
 
   function weeklyRent() {
@@ -12713,11 +13485,13 @@
     };
     track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
     G.week += 1; G.day = 1;
+    G.dailyLead = "";
+    G.dailyLeadStamp = "";
     G.overdrive = G.overdrive || G.week >= 7;
     G.marketWeekStartHype = G.hype;
     resetDailySupplies();
     G.draftPending = true;
-    G.modifierDraftPending = G.week >= 2;
+    G.modifierDraftPending = G.week >= 2 && activeModifiers().length < 3;
     G.draftOffers = [];
     // The target is derived only from the week, so debt and wallet balance
     // cannot be used to manipulate the next week's requirement.
@@ -12748,6 +13522,8 @@
     const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
     const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
     const duelResult = G.raymondDuelLastResult && G.raymondDuelLastResult.week === finishedWeek ? G.raymondDuelLastResult : null;
+    const canBankVictory = G.runVictory && finishedWeek === 6 && G.debt <= 0;
+    const bankVictoryRed = canBankVictory ? redPenniesOnReset() : 0;
     const unlockRows = [
       G.week === 2 ? ["redpenny2", "WEEK 2 UNLOCKS", "Red Packs + Penny Printers"] : null,
       G.week === 3 ? ["card", "WEEK 3 PACKS", "Lucky Stars + Moldy Old Pennies"] : null,
@@ -12845,7 +13621,10 @@
         </div>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
-        <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : G.runVictory && finishedWeek === 6 ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
+        <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;">
+          <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : canBankVictory ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
+          ${canBankVictory ? `<button id="week-bank-victory" class="week-continue" style="background:#7a1010;color:#fff;">BANK THE WIN · +${icon("redpenny2")} ${bankVictoryRed}</button>` : ""}
+        </div>
       </div>`;
     overlayRoot.appendChild(wrap);
     paintIcons(wrap);
@@ -12856,7 +13635,7 @@
         duplicateWeeklyBoxPacks();
         if (crewUnlockedNow) {
         // Legacy flow marker: showCopperDraft(() => showCrewUnlockCutscene
-        showCopperDraft(() => showModifierDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); })));
+        showCopperDraft(() => showModifierDraft(() => showDailyLead(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }))));
           return;
         }
       // Land on the counter, exactly like endDay() does. END WEEK can be pressed
@@ -12864,14 +13643,18 @@
       // already cleared G.openRoll — staying put would drop the player on the open
       // screen's "NO ROLL CRACKED" empty state instead of the new week's table.
         showCopperDraft(() => {
-          showModifierDraft(() => {
+          showModifierDraft(() => showDailyLead(() => {
             if (gsm.is("counter")) refreshAll();
             else gsm.setState("counter");
-          });
+          }));
         });
       };
       if (G.recoveryPlanPending) showRecoveryPlan(startNewWeek);
       else startNewWeek();
+    });
+    const bankVictory = wrap.querySelector("#week-bank-victory");
+    if (bankVictory) bankVictory.addEventListener("click", () => {
+      if (resetRun()) wrap.remove();
     });
     scheduleSave();
     renderTopbar();
@@ -13208,10 +13991,10 @@
   function resetRun() {
     if (G.debt > 0) {
       toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
-      return;
+      return false;
     }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
+    if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return false;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
@@ -13238,9 +14021,12 @@
     resetDailySupplies();
     G.draftOffers = [];
     G.draftPending = true;
+    G.dailyLead = "";
+    G.dailyLeadStamp = "";
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.patternShift = normalizePatternShift({});
+    G.patternShiftStreak = 0;
     G.stats = resetRunStats(G.stats);
     G.pendingCharmEffect = "";
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
@@ -13275,6 +14061,7 @@
     scheduleSave();
     gsm.setState("counter");
     refreshAll();
+    return true;
   }
 
   function startOverAfterLoss() {
@@ -13316,6 +14103,7 @@
     G.gumballRolls = 0;
     G.gumballHistory = [];
     G.gumballLastResult = null;
+    G.gumballPity = false;
     G.dollarValueBonus = 1;
     G.neverWorkLastGrant = { week: 0, day: 0 };
     G.runPerks = normalizeRunPerks({});
@@ -13323,6 +14111,8 @@
     resetDailySupplies();
     G.draftOffers = [];
     G.draftPending = true;
+    G.dailyLead = "";
+    G.dailyLeadStamp = "";
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.redPennies = 0; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
@@ -13348,6 +14138,7 @@
     G.contracts = [];
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.patternShift = normalizePatternShift({});
+    G.patternShiftStreak = 0;
     G.prestige = normalizePrestige({});
     G.achievements = normalizeAchievements({});
     G.stats = normalizeStats({});
@@ -13527,6 +14318,7 @@
   G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
   colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
   refreshAlbumCompletion(false);
+  checkPennypediaMilestones(false);
   checkAchievements(false);
   ensureContracts(false);
   applySettings();
@@ -13576,23 +14368,23 @@
       // constants
       GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
       UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
-      ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
+      ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, RED_PREMIUM_COST, WEEKLY_RED_EARN_RATE,
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_TWO, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT, WEEKLY_GOAL_WEEK_FOUR_BASE, WEEKLY_GOAL_LATE_GROWTH,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
-      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS,
+      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, PEDIA_MILESTONES,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
-      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packUnlocked,
+      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
-      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier,
-      pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt,
+      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier, auctionHeatProfile, balanceAuctionRoll,
+      pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt, dailyLeadDef, dailyLeadBonus, dailyLeadEffectMultiplier,
       // save/load
       loadSave, saveNow, saveApi,
-      normalizeSavedPenny, normalizeContracts, normalizeContractStats,
+      normalizeSavedPenny, normalizeContracts, normalizeContractStats, normalizeDailyLead, normalizeDailyLeadStamp,
       normalizePatternShift,
-      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats,
+      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats, pennypediaCatalogCount, pennypediaMilestoneProgress, checkPennypediaMilestones,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats, normalizePendingCharmEffect,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree, dollarRarity, isGodLevelDollar,
       normalizePrinterParts, normalizePrinterRig, printerRigUnlocked, printerRigStats, previewPrinterRigPennies, resolvePrinterRigPennies,
@@ -13600,17 +14392,19 @@
       copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
       calculateCopperBucketAccrual, copperBucketPennyCount, generateCopperBucketPennies, collectCopperBucket,
       finiteNumber, escapeHtml,
-      patternBoardClear, ensurePatternShiftState, handlePatternShiftMessage,
+      patternBoardClear, ensurePatternShiftState, patternShiftStreak, handlePatternShiftMessage,
+      openCollectionContracts,
       // progression
       resetRun, startOverAfterLoss,
-      RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
-      normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
+      RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK, DAILY_LEAD_DEFS,
+      normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
-      WORKER_PRESETS, projectedWorkerEconomy,
+      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, completeContract, contractSettlementReward, recordPennypedia,
+      WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
-      gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, collectAllAndContinue, finishRoll, showRollSummary,
+      gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,
+      showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
@@ -13623,14 +14417,14 @@
       dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
       processDollarTreeDaily, packBuyingLocked, applyPrincessDollarAuto, usePrincessDollarMark,
       princessDollarOptions,
-      ensureContracts, contractProgress, contractRewardMult, pinContract, grantDebtReliefPack,
+      ensureContracts, refreshContractsForRunTerms, contractProgress, contractRewardMult, contractTitle, pinContract, completeContract, grantDebtReliefPack,
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
-      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
-      ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK, GUMBALL_MISS_REFUND_MP,
+      ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT, OVERDRIVE_DAILY_LEAD_MULT,
       SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
-      AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
+      AUTO_CHARM_INTERVAL_MS, AUTO_CHARM_TOAST_CENTS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
       MAGNET_CHARM_EXTRA_PENNY_CHANCE, BLUEPRINT_CHARM_PART_CHANCE, PRINTER_PART_FIND_CHANCE, PRINTER_RIG_SIZE, PRINTER_RIG_CORE_SLOT,
       energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,

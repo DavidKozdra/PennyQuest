@@ -70,15 +70,15 @@
     const soundPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.volume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
-        <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 1) * 100)}" style="flex:1;">
-        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 1) * 100)}%</span>
+        <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 0.2) * 100)}" style="flex:1;">
+        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 0.2) * 100)}%</span>
       </div>
       ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.musicVolume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
-        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 1) * 100)}" style="flex:1;">
-        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 1) * 100)}%</span>
+        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 0.2) * 100)}" style="flex:1;">
+        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 0.2) * 100)}%</span>
       </div>
       ${settingsToggleRow("set-mute-music", G.settings.muteMusic, t("settings.muteMusic"), t("settings.muteMusicHint"))}
 

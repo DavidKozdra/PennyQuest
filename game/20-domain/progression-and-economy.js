@@ -2,7 +2,11 @@
     const source = value && typeof value === "object" ? value : {};
     return Object.fromEntries(Object.keys(ACHIEVEMENT_DEFS).map((key) => {
       const raw = source[key] && typeof source[key] === "object" ? source[key] : {};
-      return [key, { completed: raw.completed === true, completedAt: Math.max(0, Math.floor(Number(raw.completedAt) || 0)) }];
+      return [key, {
+        completed: raw.completed === true,
+        completedAt: Math.max(0, Math.floor(Number(raw.completedAt) || 0)),
+        rewardClaimed: raw.rewardClaimed === true,
+      }];
     }));
   }
   function normalizeMap(value) {
@@ -80,16 +84,30 @@
     const target = Math.max(1, Number(def.target) || 1);
     return { value, target, complete: value >= target, label: `${Math.min(value, target).toLocaleString()} / ${target.toLocaleString()}` };
   }
+  function achievementMasteryReward(key) {
+    return Math.max(0, Math.floor(Number(ACHIEVEMENT_DEFS[key] && ACHIEVEMENT_DEFS[key].masteryPoints) || 0));
+  }
   function checkAchievements(showToasts) {
     G.achievements = normalizeAchievements(G.achievements);
     G.stats = normalizeStats(G.stats);
+    let changed = false;
     for (const key of Object.keys(ACHIEVEMENT_DEFS)) {
-      if (G.achievements[key].completed) continue;
-      if (!achievementProgress(key).complete) continue;
-      G.achievements[key].completed = true;
-      G.achievements[key].completedAt = Date.now();
-      if (showToasts) toast(`Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}`);
+      const achievement = G.achievements[key];
+      let unlocked = false;
+      if (!achievement.completed && achievementProgress(key).complete) {
+        achievement.completed = true;
+        achievement.completedAt = Date.now();
+        changed = true;
+        unlocked = true;
+      }
+      if (!achievement.completed || achievement.rewardClaimed) continue;
+      const reward = gainMasteryPoints(achievementMasteryReward(key));
+      achievement.rewardClaimed = true;
+      changed = true;
+      if (showToasts && unlocked) toast(`Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}${reward ? ` · +${reward} MP.` : "."}`);
+      else if (showToasts && reward) toast(`Achievement reward claimed: ${ACHIEVEMENT_DEFS[key].title} · +${reward} MP.`);
     }
+    if (changed) scheduleSave();
   }
   function prestigeLevel(key) {
     try {
@@ -221,7 +239,11 @@
     const pk = PACKS[key];
     if (runTermBlocksPack(key)) return false;
     const earlyCertified = key === "certified" && activeRunTerms().some((term) => modifierDef(term)?.reward?.certifiedUnlockWeeks);
-    const weekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
+    const auctionWeek = key === "auction"
+      ? activeRunTerms().reduce((earliest, term) => Math.min(earliest, Number(modifierDef(term)?.reward?.auctionUnlockWeek) || Infinity), Infinity)
+      : Infinity;
+    const normalWeekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
+    const weekNeed = Math.min(normalWeekNeed, auctionWeek);
     if (!pk || G.week < weekNeed) return false;
     if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
     if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
@@ -245,13 +267,21 @@
   }
   function packCost(key) {
     const pk = PACKS[key] || PACKS.standard;
-    if (pk.currency !== "cash") return pk.cost;
+    // BREAK THE GAME BUTTON deliberately converts Red Packs from red currency
+    // to their enormous cash capstone price. Check that override before the
+    // normal non-cash early return, or the currency changes while the $0.02
+    // ticket accidentally survives.
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return Math.max(1, Math.round(RED_PREMIUM_COST * 500000));
+    if (pk.currency !== "cash") return pk.cost;
     const seasonMult = currentSeason().packCost || 1;
-    // Certified is a goal tool, not an unconditional money printer. Its ticket
-    // tracks the current target so its payout and downside stay legible in both
-    // early runs and overdrive.
-    const goalScaledBase = key === "certified" ? Math.max(pk.cost, Math.round(weeklyRent() * 0.12)) : pk.cost;
+    // Certified is a high-risk goal tool, not an unconditional money printer.
+    // Its ticket stays close to its goal-relative payout and its 40-energy
+    // weight limits a day to one deliberate slab plus a small side route.
+    const goalScaledBase = key === "certified"
+      ? Math.max(pk.cost, Math.round(weeklyRent() * CERTIFIED_GOAL_COST_RATE))
+      : key === "lawsuit"
+        ? Math.max(pk.cost, Math.round(weeklyRent() * LAWSUIT_GOAL_COST_RATE))
+        : pk.cost;
     const memoryDiscount = Math.max(0.75, 1 - prestigeLevel("packMemory") * 0.03);
     const draftDiscount = Math.max(0.55, 1 - runPerkTotal("packDiscount"));
     const masteryDiscount = Math.max(0.8, 1 - packMasteryLevel(key) * 0.025);
@@ -269,7 +299,11 @@
     const week = Math.max(1, Math.floor(Number(context.week) || (typeof G === "undefined" ? 1 : G.week)));
     const goal = Math.max(1, Number(context.goal) || weeklyGoalForWeek(week));
     const modifierPackCost = Number(context.modifierPackCost) || 1;
-    const baseCost = key === "certified" ? Math.max(pack.cost, Math.round(goal * 0.12)) : pack.cost;
+    const baseCost = key === "certified"
+      ? Math.max(pack.cost, Math.round(goal * CERTIFIED_GOAL_COST_RATE))
+      : key === "lawsuit"
+        ? Math.max(pack.cost, Math.round(goal * LAWSUIT_GOAL_COST_RATE))
+        : pack.cost;
     const cost = Math.max(1, Math.round(baseCost * modifierPackCost));
     const ratio = Number(pack.expectedReturnRatio) || 1;
     return {
@@ -391,7 +425,7 @@
   }
   // The opening curve gives the player time to learn the loop. From week 4 on,
   // quotas double with the game's larger pack, item, and industry options:
-  // $35, $440, $830, $2,500, $5,000, $10,000.
+  // $35, $50, $60, $2,500, $5,000, $10,000.
   function weeklyGoalForWeek(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
     if (w === 1) return FIRST_WEEK_GOAL;
@@ -455,6 +489,10 @@
       up.radar += preset.radar || 0;
       up.magnifier += preset.magnifier || 0;
       up.redBonus = (up.redBonus || 0) + (preset.redBonus || 0);
+      // Presets advertise their expected value bonus in the crew UI. Keep it
+      // on the live collector too, rather than letting the projection promise
+      // income a monkey can never earn.
+      up.workerValue = (up.workerValue || 0) + Math.max(0, (Number(preset.expectedValueMult) || 1) - 1);
     }
     const spec = WORKER_SPECS[worker && worker.specialization];
     if (spec && spec.apply) spec.apply(up, worker);
@@ -467,12 +505,29 @@
     const energy = packEnergyCost(key);
     const profile = PACKS[key] || PACKS.standard;
     const preset = WORKER_PRESETS[source.preset] || WORKER_PRESETS.safe;
-    const expectedPayout = Math.max(1, Math.round(cost * (Number(profile.expectedReturnRatio) || 1) * (Number(preset.expectedValueMult) || 1) * runTermTotal("crewIncome", 1)));
+    // A worker discount changes what their budget spends, never what is inside
+    // the pack. Basing this estimate on `workerPackCost()` made Monkey Luck
+    // look like it lowered a monkey's income. Use the pack's value reference
+    // instead, then layer on the worker-only payout effects the real collector
+    // applies after opening.
+    const valueReference = packEconomyReport(key, { week: G.week, goal: weeklyRent() }).cost;
+    const upgrades = effectiveWorkerUpgrades(source);
+    const workerValue = key === "certified" || key === "lawsuit"
+      ? 1
+      : (1 + Math.max(0, Number(upgrades.workerValue) || 0))
+        * monkeyLuckWorkerValueMult()
+        * (hasCharm("bananaCharm") ? 1 + BANANA_CHARM_EFFICIENCY : 1);
+    const expectedPayout = Math.max(1, Math.round(valueReference * (Number(profile.expectedReturnRatio) || 1) * workerValue * runTermTotal("crewIncome", 1)));
     return { packKey: key, dailyCost: cost, energyUse: energy, expectedPayout, breakEvenPacks: Math.max(1, Math.ceil(cost / expectedPayout)), netPerPack: expectedPayout - cost };
   }
   function currentEnergyMax() {
     const upgrade = BEDDING_UPGRADES.find((item) => item.level === G.beddingLevel);
-    const base = (upgrade ? upgrade.energyMax : ENERGY_MAX) + runPerkTotal("energy");
+    const purchasedMax = upgrade ? upgrade.energyMax : ENERGY_MAX;
+    // ENERGY CRUNCH compresses the normal bar, but makes purchased bedding
+    // materially stronger. Scale only the bought portion so it remains a
+    // tradeoff rather than turning the baseline energy into free power.
+    const energyUpgradeMult = activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.reward?.energyUpgrade) || 1), 1);
+    const base = ENERGY_MAX + Math.max(0, purchasedMax - ENERGY_MAX) * energyUpgradeMult + runPerkTotal("energy");
     return Math.max(1, Math.round(base * runTermTotal("energyMax", 1)));
   }
   function normalizeEnergy(value = G.energy) {
@@ -615,6 +670,23 @@
       * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04))
       * runTermTotal("contract", 1);
   }
+  // Contract titles were originally stored as readable English strings. Keep
+  // that save-compatible identity, and map it to display copy at the boundary
+  // so every new counter cue remains localized.
+  const CONTRACT_TITLE_KEYS = Object.freeze({
+    "Old Copper Buyer": "oldCopperBuyer",
+    "Error Dealer": "errorDealer",
+    "Mint Snob": "mintSnob",
+    "Raymond's Zinc Scheme": "zincScheme",
+    "Museum Clerk": "museumClerk",
+    "Slab Collector": "slabCollector",
+    "Red Penny Whisperer": "redWhisperer",
+  });
+  function contractTitle(contract) {
+    const raw = typeof contract === "string" ? contract : contract && contract.title;
+    const key = CONTRACT_TITLE_KEYS[String(raw || "")];
+    return key ? t(`contract.${key}`) : String(raw || "");
+  }
   function contractPool() {
     const tier = Math.max(1, G.contractStats.tier || 1);
     return [
@@ -633,12 +705,14 @@
     const base = pool[Math.floor(rng.random() * pool.length)] || pool[0];
     const reward = Object.assign({}, base.reward);
     if (reward.cash) reward.cash = Math.round(reward.cash * (0.85 + rng.random() * 0.35) * contractRewardMult());
+    const tier = Math.max(1, Math.floor(Number(G.contractStats.tier) || 1));
     return {
       id: `${G.week}-${G.day}-${index}-${Math.floor(rng.random() * 1e6)}`,
       title: base.title,
       req: base.req,
       count: base.count,
       reward,
+      masteryReward: Math.min(CONTRACT_MASTERY_MP_MAX, 1 + Math.floor((tier - 1) / 3)),
       pinned: false,
       pinnedDays: 0,
     };
@@ -662,6 +736,17 @@
     G.contractStats.generatedWeek = G.week;
     G.contractStats.generatedDay = G.day;
   }
+  // The modifier draft appears after a new week's board is first generated.
+  // Rebuild only the unpinned offers once the player makes that choice, so
+  // payout modifiers (especially Raymond's Share) apply immediately without
+  // double-advancing an overnight-pinned buyer.
+  function refreshContractsForRunTerms() {
+    ensureContracts(false);
+    const held = G.contracts.filter((contract) => contract && contract.pinned).slice(0, 1);
+    const seed = (G.week * 1009 + G.day * 9176 + (G.contractStats.completed || 0) * 37) >>> 0;
+    G.contracts = [...held, ...Array.from({ length: Math.max(0, 3 - held.length) }, (_, i) => makeContract(seed, i + held.length))];
+    return G.contracts;
+  }
   function pinContract(id) {
     ensureContracts(false);
     const contract = G.contracts.find((entry) => entry.id === id);
@@ -670,8 +755,8 @@
     for (const entry of G.contracts) entry.pinned = false;
     contract.pinned = !wasPinned;
     toast(contract.pinned
-      ? `${contract.title} pinned for tomorrow. Hold it overnight for +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash.`
-      : `${contract.title} released back to today's board.`);
+      ? `${contractTitle(contract)} pinned for tomorrow. Hold it overnight for +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash.`
+      : `${contractTitle(contract)} released back to today's board.`);
     play("pop");
     scheduleSave(); refreshAll();
     return true;
@@ -683,7 +768,16 @@
   function contractProgress(contract) {
     return G.collection.reduce((sum, p) => sum + (contractMatches(p, contract.req) ? 1 : 0), 0);
   }
-  function completeContract(id) {
+  function contractSettlementReward(contract, settlement = "cash") {
+    const reward = normalizeContractReward(contract && contract.reward);
+    if (settlement !== "mastery") return reward;
+    const mastery = Math.min(CONTRACT_MASTERY_MP_MAX, Math.max(1, Math.floor(Number(contract && contract.masteryReward) || 1)));
+    return Object.assign({}, reward, {
+      cash: Math.floor(reward.cash * CONTRACT_MASTERY_CASH_RATE),
+      mastery,
+    });
+  }
+  function completeContract(id, settlement = "cash") {
     ensureContracts(false);
     const contract = G.contracts.find((c) => c.id === id);
     if (!contract || contractProgress(contract) < contract.count) return;
@@ -698,17 +792,27 @@
     }
     G.collection = kept;
     rebuildSetCounts();
-    const reward = contract.reward || {};
+    const reward = contractSettlementReward(contract, settlement);
     if (reward.cash) G.cash += redDollarGain(reward.cash);
     if (reward.red) G.redPennies += redDollarGain(reward.red);
     if (reward.pipes) G.pipes += redDollarGain(reward.pipes);
     if (reward.hype) pushHype(G.hype + reward.hype);
+    const masteryAwarded = reward.mastery ? gainMasteryPoints(reward.mastery) : 0;
     G.contractStats.completed += 1;
     G.contractStats.tier = 1 + Math.floor(G.contractStats.completed / 3);
     G.contracts = G.contracts.filter((c) => c.id !== id);
-    toast(`Contract complete: ${contract.title}.`);
+    // A board cannot regenerate until tomorrow, so removing its last buyer is
+    // a real daily clear rather than something a player can farm by refreshing
+    // the panel. One small MP keeps contracts connected to pack progression.
+    const swept = G.contracts.length === 0;
+    const sweepMp = swept ? gainMasteryPoints(1) : 0;
+    const masteryNote = masteryAwarded ? ` · +${masteryAwarded} MP banked.` : "";
+    toast(swept
+      ? `BUYER BOARD SWEPT: ${contractTitle(contract)} turned in${masteryNote} · +${sweepMp} MP.`
+      : `Contract complete: ${contractTitle(contract)}.${masteryNote}`);
     play("cash"); moneyBurst();
     scheduleSave(); refreshAll();
+    return true;
   }
   function rebuildSetCounts() {
     let next = collectionModel.normalizeCollection({});

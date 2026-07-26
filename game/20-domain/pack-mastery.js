@@ -13,7 +13,7 @@
   }
   function normalizePennypedia(value) {
     const source = value && typeof value === "object" ? value : {};
-    return { entries: normalizeMap(source.entries), catalog: normalizeMap(source.catalog) };
+    return { entries: normalizeMap(source.entries), catalog: normalizeMap(source.catalog), milestones: normalizeMap(source.milestones) };
   }
   function normalizeRunTerms(value) {
     if (!Array.isArray(value)) return [];
@@ -169,10 +169,19 @@
     // G.packMasteryPoints += 1 + bonusMasteryPoints();
     gainMasteryPoints(masteryReward + bonusMasteryPoints());
     const after = earnedPackMasteryLevel(key);
-    if (announce && after > before) {
-      toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved.`);
+    const breakthrough = after > before;
+    if (breakthrough) {
+      // A mastery bar should culminate in something the player can immediately
+      // choose to crack. This is deliberately one held copy, never an
+      // auto-open: a rank-up creates a small “one more pack” moment without
+      // adding another passive income loop.
+      G.packs[key] = Math.max(0, Math.floor(Number(G.packs[key]) || 0)) + 1;
+    }
+    if (announce && breakthrough) {
+      toast(`${PACKS[key].name} mastery: ${PACK_MASTERY_NAMES[after - 1]}. Odds, value and bank discount improved — one free ${PACKS[key].name} pack set aside.`);
       play("win");
     }
+    return breakthrough;
   }
   function trainSelectedPack(key) {
     if (!PACKS[key]) return;

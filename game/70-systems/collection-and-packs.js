@@ -48,7 +48,7 @@
     }
     if (batch) batch.collected.push(kept);
     else { G.collection.unshift(kept); trimCollection(); }
-    recordPennypedia(kept);
+    if (batch) recordNormalizedPennypedia(kept); else recordPennypedia(kept);
     colCache.apply(kept, 1);
     if (batch) batch.setDeltas.push({ cardId: setCardIdFor(p), count: 1 });
     else {
@@ -75,7 +75,12 @@
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
+    checkPennypediaMilestones(false);
     checkAchievements(true);
+    const earned = batch.collected.reduce((sum, penny) => sum + Math.max(0, Number(penny.collectedValue != null ? penny.collectedValue : penny.value) || 0), 0);
+    if (earned >= AUTO_CHARM_TOAST_CENTS) {
+      toast(`${icon("pack")} AUTO CHARM opened ${batch.collected.length} pennies for ${fmt$(earned)}.`, { html: true });
+    }
     scheduleSave();
     refreshAll();
     return true;
@@ -123,12 +128,15 @@
     roll.phase = "done";
     const packKey = roll.pack;
     const breakdown = computeBreakdown(roll.collected);
+    const previousBest = Math.max(0, Number(roll.bestFindBefore) || 0);
+    const rollBest = breakdown.best ? Math.max(0, Number(breakdown.best.collectedValue != null ? breakdown.best.collectedValue : breakdown.best.value) || 0) : 0;
+    const newTableRecord = rollBest > previousBest;
     G.openRoll = null; G.current = null;
-    if (showSummary) showRollSummary(breakdown, packKey);
+    if (showSummary) showRollSummary(breakdown, packKey, newTableRecord);
     scheduleSave();
   }
 
-  function showRollSummary(b, packKey = selPack) {
+  function showRollSummary(b, packKey = selPack, newTableRecord = false) {
     const type = rollTypeFor(b.total);
     const badgeBg = type.includes("Rare") ? "var(--accent)" : type.includes("Good") ? "var(--mint)" : type.includes("Bad") ? "#ff4444" : "#1a0f08";
     const badgeCol = type.includes("Good") ? "#1a0f08" : "white";
@@ -141,6 +149,23 @@
         <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
         <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
       </div>`).join("");
+    // A completed roll already has the matching pennies in the collection.
+    // Surface the nearest buyer here, at the moment that progress feels earned,
+    // and only add the turn-in action once it is actually available.
+    ensureContracts(false);
+    const buyerTarget = G.contracts
+      .map((contract) => {
+        const have = contractProgress(contract);
+        const count = Math.max(1, Math.floor(Number(contract.count) || 1));
+        return { id: contract.id, title: contractTitle(contract), have, count, ready: have >= count };
+      })
+      .sort((a, b) => Number(b.ready) - Number(a.ready)
+        || (b.have / b.count) - (a.have / a.count))[0] || null;
+    const buyerSummary = buyerTarget ? `
+      <div style="margin:0.75rem auto 0;max-width:21rem;padding:0.5rem 0.625rem;border:0.125rem solid #1a0f08;background:${buyerTarget.ready ? "var(--mint)" : "#ead5a4"};font-family:'VT323';font-size:1.1rem;text-align:left;">
+        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${buyerTarget.ready ? "BUYER READY" : "BUYER BOARD"}</b>
+        <span style="display:block;margin-top:0.25rem;">${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span>
+      </div>` : "";
 
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap";
@@ -149,13 +174,16 @@
         <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">ROLL BREAKDOWN</div>
         <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${b.count} pennies)</span></div>
         <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
+        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">NEW TABLE RECORD · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
         <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
         <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
           Marked pennies: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
         ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${buyerSummary}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+          ${buyerTarget && buyerTarget.ready ? `<button id="sum-turn-in-buyer" style="background:var(--mint);color:#1a0f08;">TURN IN BUYER</button>` : ""}
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
           <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
           <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
@@ -177,6 +205,14 @@
     const stuck = tooTired || G.energy < nextEnergy;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
+    const turnInBuyer = wrap.querySelector("#sum-turn-in-buyer");
+    if (turnInBuyer && buyerTarget) turnInBuyer.addEventListener("click", () => {
+      const contract = G.contracts.find((entry) => entry.id === buyerTarget.id);
+      if (!contract || contractProgress(contract) < contract.count) return;
+      completeContract(contract.id);
+      wrap.remove();
+      gsm.setState("counter");
+    });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
     endday.addEventListener("click", () => { wrap.remove(); endDay(); });
   }
@@ -262,6 +298,7 @@
     let total = 0;
     let saved = 0;
     const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    const masteryGifts = {};
     G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
       G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
@@ -270,7 +307,7 @@
       G.weekStats.rolls += 1;
       G.stats = normalizeStats(G.stats);
       G.stats.packTypesOpenedThisRun[key] = true;
-      recordPackOpen(key, false);
+      if (recordPackOpen(key, false)) masteryGifts[key] = (masteryGifts[key] || 0) + 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
       const pennies = generateRoll(seed, G.upgrades, key);
       applyPrincessDollarAuto(pennies, seed);
@@ -282,6 +319,7 @@
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
+    checkPennypediaMilestones(true);
     checkAchievements(true);
     play("win");
     const finds = [
@@ -289,7 +327,10 @@
       batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
       saved ? `${icon("pack")} ${saved} saved` : "",
     ].filter(Boolean).join(" · ");
-    toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}.`, { html: true });
+    const masteryGiftLabel = Object.entries(masteryGifts)
+      .map(([giftKey, amount]) => `${escapeHtml(PACKS[giftKey].name)} ×${amount}`)
+      .join(" · ");
+    toast(`${escapeHtml(PACKS[key].name)}: ${count} pack${count === 1 ? "" : "s"} opened for ${fmt$(total)}${finds ? ` · ${finds}` : ""}${masteryGiftLabel ? ` · MASTERY BREAKTHROUGH: ${masteryGiftLabel} added` : ""}.`, { html: true });
     scheduleSave(); refreshAll();
     return count;
   }
@@ -409,6 +450,7 @@
       pennies,
       index: 0, collected: [], collectedCents: 0,
       phase: "crack", princessUsed: false,
+      bestFindBefore: Math.max(0, Number(G.bestFind) || 0),
     };
     play("buy");
     if (saved) toast(`${icon("pack")} RUBBER BANDS held — free ${escapeHtml(pk.name)} pack.`, { html: true });
@@ -477,7 +519,7 @@
     // Apes strong together: pool budgets before anyone shops, so the evening's
     // packs get bought instead of stranded in one monkey's pocket.
     balanceCrewBudgets();
-    const report = { packs: 0, opened: 0, earned: 0, red: 0 };
+    const report = { packs: 0, opened: 0, earned: 0, red: 0, masteryGifts: {} };
     const batch = { collected: [], setDeltas: [] };
     G.stats = normalizeStats(G.stats);
     G.pennypedia = normalizePennypedia(G.pennypedia);
@@ -496,7 +538,11 @@
       if (retainedEnergy > 0) worker.energy += retainedEnergy;
       worker.packsOpened += 1;
       G.stats.packTypesOpenedThisRun[worker.packKey] = true;
+      const masteryBefore = earnedPackMasteryLevel(worker.packKey);
       recordPackOpen(worker.packKey, false);
+      if (earnedPackMasteryLevel(worker.packKey) > masteryBefore) {
+        report.masteryGifts[worker.packKey] = (report.masteryGifts[worker.packKey] || 0) + 1;
+      }
       G.weekStats.rolls += 1;
       report.packs += 1;
       const seed = rollRng.int(1, 2 ** 31 - 1);
@@ -524,6 +570,7 @@
       trimCollection();
       G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
       refreshAlbumCompletion(true);
+      checkPennypediaMilestones(false);
       checkAchievements(true);
     }
     return report.packs > 0 ? report : null;

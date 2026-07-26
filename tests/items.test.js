@@ -41,6 +41,19 @@ describe("Gumball Machine", () => {
     expect(core.gumballOdds()).toEqual({ item: 0.25, bundle: 0.2, dollar: 0.45, nothing: 0.1 });
   });
 
+  test("an empty pull refunds MP and protects the following pull from another dud", () => {
+    core.G.packMasteryPoints = 5;
+    const miss = core.rollGumball(0.95);
+    expect(miss.outcome).toBe("nothing");
+    expect(core.G.packMasteryPoints).toBe(core.GUMBALL_MISS_REFUND_MP);
+    expect(core.G.gumballPity).toBe(true);
+
+    core.G.packMasteryPoints = 5;
+    const protectedPull = core.rollGumball(0.95);
+    expect(protectedPull.outcome).not.toBe("nothing");
+    expect(core.G.gumballPity).toBe(false);
+  });
+
   test("renders as a Shop side tab with the four advertised outcomes", () => {
     core.gsm.setState("shop");
     document.querySelector('[data-shop-tab="gumball"]').click();

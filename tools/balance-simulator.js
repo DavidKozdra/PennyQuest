@@ -1,87 +1,169 @@
 #!/usr/bin/env node
 "use strict";
 
-// Pack-only route forecast for tuning. This deliberately does not claim to
-// prove a run is winnable: contracts, items, industry, market timing, crew,
-// drafts, and player skill all sit outside this small model. It does show the
-// honest floor beneath those systems, using only packs that are actually
-// unlocked in the requested week.
+// Deterministic, real-engine balance report. This uses the shipped game bundle
+// rather than static pack metadata, so goal-scaled packs, price rules, and the
+// live penny generator cannot silently drift away from the tuning evidence.
 
-const packs = [
-  { id: "standard", cost: 50, ratio: 0.98, variance: 0.12, energy: 15, unlockWeek: 1 },
-  { id: "premium", cost: 500, ratio: 1.08, variance: 0.34, energy: 20, unlockWeek: 1 },
-  { id: "lucky", cost: 25, ratio: 1.02, variance: 0.42, energy: 5, unlockWeek: 3 },
-  { id: "mold", cost: 1200, ratio: 1.01, variance: 0.76, energy: 20, unlockWeek: 3 },
-  { id: "estate", cost: 2500, ratio: 1.03, variance: 0.68, energy: 10, unlockWeek: 5 },
-  { id: "bankbox", cost: 7500, ratio: 0.94, variance: 0.18, energy: 35, unlockWeek: 6 },
-  { id: "certified", cost: 15000, ratio: 1.02, variance: 0.88, energy: 25, unlockWeek: 4, goalScaled: true },
-  { id: "lawsuit", cost: 25000, ratio: 1.2, variance: 2.4, energy: 30, unlockWeek: 8 },
-  { id: "auction", cost: 30000, ratio: 1.05, variance: 1.9, energy: 28, unlockWeek: 7 },
-  { id: "smudge", cost: 100000, ratio: 1.06, variance: 0.9, energy: 25, unlockWeek: 10 },
-];
+const { JSDOM } = require("jsdom");
 
-const week = Math.max(1, Math.floor(Number(process.argv[2]) || 1));
-// $21.63 is the current median from the real 400-seed welcome-roll regression
-// in tests/economy.test.js. Pass an explicit cents value as argv[3] to inspect
-// a cold or hot opening without silently changing the assumed route.
+const requestedWeek = Math.max(1, Math.floor(Number(process.argv[2]) || 1));
 const welcomeCents = Math.max(0, Math.floor(Number(process.argv[3]) || 2163));
-const goal = week === 1
-  ? 3500
-  : week <= 3
-    ? 44000 + (week - 2) * 39000
-    : Math.min(Number.MAX_SAFE_INTEGER, Math.round(250000 * Math.pow(2, week - 4)));
+const requestedDailyLead = String(process.argv[4] || "");
+const ROLL_SAMPLES = 200;
+const STARTING_CASH = 500;
+const ENERGY_PER_DAY = 60;
 
-const unlocked = packs
-  .filter((pack) => pack.unlockWeek <= week)
-  .map((pack) => ({
-    ...pack,
-    cost: pack.goalScaled ? Math.max(pack.cost, Math.round(goal * 0.12)) : pack.cost,
-  }))
-  .map((pack) => ({
-    ...pack,
-    expectedValue: Math.round(pack.cost * pack.ratio),
-    expectedProfit: Math.round(pack.cost * (pack.ratio - 1)),
-    profitPerEnergy: Number(((pack.cost * (pack.ratio - 1)) / pack.energy).toFixed(3)),
-    dailyOpeningLimit: Math.floor(60 / pack.energy),
-  }));
-
-// Greedy expected-profit-per-energy route. It is intentionally a boring
-// baseline: if a tuning change needs a perfect high-roll gamble to clear the
-// week, that should be visible rather than hidden behind a "reachable" flag.
-let cash = 500 + welcomeCents;
-let freeStandard = 2; // one of the three starter packs was the welcome crack
-let opened = 1;
-const daily = [];
-for (let day = 1; day <= 7; day += 1) {
-  let energy = 60;
-  let dayProfit = 0;
-  while (freeStandard > 0 && energy >= 15) {
-    freeStandard -= 1;
-    energy -= 15;
-    cash += 49;
-    dayProfit += 49;
-    opened += 1;
+function installDom() {
+  const dom = new JSDOM("<!doctype html>", { url: "http://localhost" });
+  function AudioStub() {
+    this.addEventListener = () => {};
+    this.play = () => Promise.resolve();
+    this.pause = () => {};
   }
-  while (true) {
-    const candidates = unlocked
-      .filter((pack) => pack.cost <= cash && pack.energy <= energy && pack.expectedProfit > 0)
-      .sort((a, b) => b.profitPerEnergy - a.profitPerEnergy || b.expectedProfit - a.expectedProfit);
-    const pick = candidates[0];
-    if (!pick) break;
-    cash += pick.expectedProfit;
-    energy -= pick.energy;
-    dayProfit += pick.expectedProfit;
-    opened += 1;
-  }
-  daily.push({ day, expectedCash: Math.round(cash), expectedGain: Math.round(dayProfit), energyUnused: energy });
+  Object.assign(global, {
+    window: dom.window,
+    document: dom.window.document,
+    localStorage: dom.window.localStorage,
+    innerWidth: 1280,
+    innerHeight: 900,
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    Audio: AudioStub,
+  });
+  global.addEventListener = dom.window.addEventListener.bind(dom.window);
+  global.removeEventListener = dom.window.removeEventListener.bind(dom.window);
+  global.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  return dom;
 }
 
-console.log(JSON.stringify({
-  scope: "pack-only expected-value floor; excludes contracts, market, items, industry, crew, Drafts, and player choices",
-  week,
-  goalPayment: goal,
-  welcomeCents,
-  startingCash: 500,
-  unlockedPacks: unlocked.map(({ id, cost, expectedValue, expectedProfit, profitPerEnergy, variance, energy, dailyOpeningLimit }) => ({ id, cost, expectedValue, expectedProfit, profitPerEnergy, variance, energyCost: energy, dailyOpeningLimit })),
-  route: { opened, expectedCashAtWeekEnd: Math.round(cash), goalCoverage: Number((cash / goal).toFixed(3)), daily },
-}, null, 2));
+function mean(values) {
+  return Math.round(values.reduce((total, value) => total + value, 0) / Math.max(1, values.length));
+}
+
+function packStats(core, key, dailyLead = "") {
+  const pack = core.PACKS[key];
+  const previousLead = core.G.dailyLead;
+  const previousStamp = core.G.dailyLeadStamp;
+  if (core.DAILY_LEAD_DEFS[dailyLead]) {
+    core.G.dailyLead = dailyLead;
+    core.G.dailyLeadStamp = `${core.G.week}:${core.G.day}`;
+  }
+  const values = Array.from({ length: ROLL_SAMPLES }, (_, seed) => core.generateRoll(seed + 1, core.G.upgrades, key)
+    .reduce((total, penny) => total + core.finalPennyValue(penny), 0));
+  core.G.dailyLead = previousLead;
+  core.G.dailyLeadStamp = previousStamp;
+  const expectedValue = mean(values);
+  const cost = core.packCost(key);
+  const expectedProfit = expectedValue - cost;
+  return {
+    id: key,
+    cost,
+    expectedValue,
+    expectedProfit,
+    profitPerEnergy: Number((expectedProfit / Math.max(1, core.packEnergyCost(key))).toFixed(3)),
+    energyCost: core.packEnergyCost(key),
+    samples: ROLL_SAMPLES,
+    variance: pack.variance,
+  };
+}
+
+function run() {
+  const dom = installDom();
+  // Reuse the browser harness that the test suite uses. The report exercises
+  // the exact generated game.js players receive, not a second simulation.
+  const { bootGame } = require("../tests/helpers/boot-game");
+  const core = bootGame();
+  core.G.runTerms = [];
+  core.G.modifiers = [];
+  const dailyLead = core.DAILY_LEAD_DEFS[requestedDailyLead] ? requestedDailyLead : "";
+
+  let cash = STARTING_CASH + welcomeCents;
+  let debt = 0;
+  let starterStandards = 2; // one of the three starter packs was the welcome crack
+  const claimedSamples = new Set();
+  const weeks = [];
+
+  for (let week = 1; week <= requestedWeek; week += 1) {
+    core.G.week = week;
+    core.G.day = 1;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(week);
+    const stats = Object.keys(core.PACKS)
+      .filter((key) => core.PACKS[key].currency === "cash" && core.packUnlocked(key))
+      .map((key) => packStats(core, key, dailyLead));
+    const byId = new Map(stats.map((stat) => [stat.id, stat]));
+    const newSamples = stats.filter((stat) => !claimedSamples.has(stat.id));
+    for (const stat of newSamples) claimedSamples.add(stat.id);
+
+    const daily = [];
+    let opened = 0;
+    for (let day = 1; day <= 7; day += 1) {
+      let energy = ENERGY_PER_DAY;
+      let gain = 0;
+      const free = [];
+      if (week === 1 && day === 1 && starterStandards > 0) {
+        for (let i = 0; i < starterStandards; i += 1) free.push(byId.get("standard"));
+        starterStandards = 0;
+      }
+      if (day === 1) free.push(...newSamples);
+      free.filter(Boolean).sort((a, b) => b.expectedValue / b.energyCost - a.expectedValue / a.energyCost)
+        .forEach((pack) => {
+          if (energy < pack.energyCost) return;
+          energy -= pack.energyCost;
+          cash += pack.expectedValue;
+          gain += pack.expectedValue;
+          opened += 1;
+        });
+
+      while (true) {
+        const pick = stats
+          .filter((pack) => pack.expectedProfit > 0 && pack.cost <= cash && pack.energyCost <= energy)
+          .sort((a, b) => b.profitPerEnergy - a.profitPerEnergy || b.expectedProfit - a.expectedProfit)[0];
+        if (!pick) break;
+        cash += pick.expectedProfit;
+        energy -= pick.energyCost;
+        gain += pick.expectedProfit;
+        opened += 1;
+      }
+      daily.push({ day, expectedCash: Math.round(cash), expectedGain: Math.round(gain), energyUnused: energy });
+    }
+
+    // Mirror endWeek(): old debt is paid first, then Raymond takes this
+    // week's quota from whatever remains. Showing only the pre-payment cash
+    // made an unaffordable early route look viable in this diagnostic.
+    const cashBeforeQuota = Math.round(cash);
+    const debtPaid = Math.min(cash, debt);
+    cash -= debtPaid;
+    debt -= debtPaid;
+    const quotaPaid = Math.min(cash, core.G.weeklyGoal);
+    cash -= quotaPaid;
+    const quotaShortfall = core.G.weeklyGoal - quotaPaid;
+    debt += quotaShortfall;
+
+    weeks.push({
+      week,
+      goalPayment: core.G.weeklyGoal,
+      expectedCashBeforeQuota: cashBeforeQuota,
+      quotaPaid,
+      quotaShortfall,
+      expectedCashAfterQuota: Math.round(cash),
+      expectedDebtAfterQuota: Math.round(debt),
+      goalCoverage: Number((cashBeforeQuota / core.G.weeklyGoal).toFixed(3)),
+      opened,
+      freeSamples: newSamples.map((pack) => pack.id),
+      unlockedCashPacks: stats,
+      daily,
+    });
+  }
+
+  console.log(JSON.stringify({
+    scope: `${dailyLead ? `${dailyLead} daily lead assumed every day; ` : "neutral "}real-engine expected route; 200 deterministic rolls per cash pack; excludes contracts, market, items, industry, crew, and Drafts`,
+    requestedWeek,
+    welcomeCents,
+    startingCash: STARTING_CASH,
+    weeks,
+  }, null, 2));
+  dom.window.close();
+}
+
+run();

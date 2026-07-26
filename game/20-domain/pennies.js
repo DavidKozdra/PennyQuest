@@ -89,6 +89,26 @@
       return 0;
     }
   }
+  function dailyLeadDef() {
+    try {
+      return G.dailyLeadStamp === `${G.week}:${G.day}` ? DAILY_LEAD_DEFS[G.dailyLead] || null : null;
+    } catch (_error) {
+      return null;
+    }
+  }
+  function dailyLeadEffectMultiplier() {
+    try { return G.overdrive ? OVERDRIVE_DAILY_LEAD_MULT : 1; }
+    catch (_error) { return 1; }
+  }
+  function dailyLeadBonus(property, options = {}) {
+    if (options.dailyLead === false) return property === "valueMult" ? 1 : 0;
+    const value = Number(dailyLeadDef()?.[property]);
+    if (!Number.isFinite(value)) return property === "valueMult" ? 1 : 0;
+    const mult = dailyLeadEffectMultiplier();
+    // valueMult is itself a multiplier, so double its benefit above one rather
+    // than multiplying the whole payout (1.12 → 1.24, not 2.24).
+    return property === "valueMult" ? 1 + (value - 1) * mult : value * mult;
+  }
   function advanceKeyHunt(pennies) {
     if (!Array.isArray(pennies) || !pennies.length) return 0;
     G.keyHuntStreak = pennies.some((penny) => penny && penny.isKey)
@@ -255,7 +275,7 @@
     const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
     const masteryLevel = packMasteryLevel(pk);
     const huntBonus = options.keyHunt === true ? keyHuntBonus() : 0;
-    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + huntBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar);
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + huntBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar + dailyLeadBonus("keyChance", options));
     const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
     const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
@@ -292,7 +312,7 @@
       isCopper = baseYear < 1982 ? true : r() < 0.12;
     }
 
-    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + masteryLevel * 0.008 + runPerkTotal("gradeRoll") + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
+    let gradeRoll = r() + Math.min(0.45, (up.gloves || 0) * UPGRADE_EFFECTS.gloves) + masteryLevel * 0.008 + runPerkTotal("gradeRoll") + dailyLeadBonus("gradeRoll", options) + (premium ? 0.3 : 0) + (pk === "mold" ? -0.18 : 0);
     if (premium && index < 3) gradeRoll = Math.max(gradeRoll, 0.97); // first 3 guaranteed Mint
     if (gradeRoll > 0.98) gradeRoll = 0.98 + r() * 0.02;
     let grade;
@@ -359,7 +379,6 @@
       else if (premium) value = Math.min(120, Math.max(1, Math.round(value * 0.3)));
       else value = Math.min(250, Math.max(1, Math.round(value * 0.6)));
     }
-
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const redBase = pk === "red" ? RED_CHANCE_REDPACK * redPackChanceMult() : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
     const redStacked = (redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance"))
@@ -395,6 +414,24 @@
       if (penny.fixedValue || penny.isRed) continue;
       if (penny.markBaseValue == null) penny.markBaseValue = Number(penny.value) || 1;
       penny.value = Math.max(1, Math.round(penny.markBaseValue * mult));
+    }
+    return pennies;
+  }
+
+  // A percentage on individual one-cent pennies rounds away to nothing. Cash
+  // Lead therefore rounds once at the finished-roll level, then distributes
+  // the extra cents across ordinary pennies. Fixed slabs and Red pennies stay
+  // legible, while the advertised boost is true for the opened pack.
+  function balanceDailyLeadRoll(pennies, options = {}) {
+    const mult = dailyLeadBonus("valueMult", options);
+    if (mult <= 1 || !Array.isArray(pennies)) return pennies;
+    const adjustable = pennies.filter((penny) => penny && !penny.isRed && !penny.fixedValue);
+    if (!adjustable.length) return pennies;
+    const total = adjustable.reduce((sum, penny) => sum + Math.max(1, Math.round(Number(penny.value) || 0)), 0);
+    let extra = Math.max(0, Math.round(total * mult) - total);
+    for (let index = 0; extra > 0; index += 1) {
+      adjustable[index % adjustable.length].value += 1;
+      extra -= 1;
     }
     return pennies;
   }
@@ -466,7 +503,8 @@
     const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey, options));
     if (packKey === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
-    return applyDollarRollEffects(pennies, rollSeed);
+    if (packKey === "auction") balanceAuctionRoll(rollSeed, pennies);
+    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
   // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
@@ -483,7 +521,7 @@
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
-    return applyDollarRollEffects(pennies, rollSeed);
+    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
   // Both ends scale with the goal, the way LAW SUIT does. An absolute ceiling
@@ -538,6 +576,34 @@
     return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 8));
   }
 
+  function auctionHeatProfile() {
+    return activeRunTerms().reduce((profile, term) => {
+      const def = modifierDef(term) || {};
+      return {
+        variance: profile.variance * (Number(def.penalty?.auctionVariance) || 1),
+        jackpot: profile.jackpot * (Number(def.reward?.jackpot) || 1),
+      };
+    }, { variance: 1, jackpot: 1 });
+  }
+
+  // Auction Heat deliberately stretches both sides of an Auction Lot's seeded
+  // result, then lifts only the far-right tail. It is a genuine high-variance
+  // route: ordinary lots can underperform, while the rare hot lot is memorable.
+  function balanceAuctionRoll(rollSeed, pennies) {
+    const profile = auctionHeatProfile();
+    if (profile.variance <= 1 && profile.jackpot <= 1) return pennies;
+    const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("auction-heat"));
+    const pull = rng.random();
+    let multiplier = Math.max(0.2, 1 + (pull - 0.5) * 0.8 * profile.variance);
+    if (pull > 0.9 && profile.jackpot > 1) {
+      multiplier *= 1 + (profile.jackpot - 1) * ((pull - 0.9) / 0.1);
+    }
+    for (const penny of pennies) {
+      if (!penny.isRed) penny.value = Math.max(1, Math.round(penny.value * multiplier));
+    }
+    return pennies;
+  }
+
   function premiumRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("premium-roll-target"));
     const tier = rng.random();
@@ -561,8 +627,8 @@
       { length: size },
       (_, index) => generatePenny(rollSeed, index, up, false, "premium", options)
     ));
-    const withoutShopUpgrades = baseline({}, {});
-    const withoutRollCharms = baseline(upgrades, { rollCharms: false });
+    const withoutShopUpgrades = baseline({}, { dailyLead: false });
+    const withoutRollCharms = baseline(upgrades, { rollCharms: false, dailyLead: false });
     const shopBonus = Math.max(1, actual / Math.max(1, withoutShopUpgrades));
     const charmBonus = Math.max(1, actual / Math.max(1, withoutRollCharms));
     // Cap each source so a lucky quality roll remains a quality roll rather

@@ -35,7 +35,7 @@
   }
   function play(id) {
     if (G.settings.muteSfx) return;
-    if ((G.settings.volume ?? 1) <= 0) return;
+    if ((G.settings.volume ?? 0.2) <= 0) return;
     const def = sounds.get(id);
     if (!def) return;
     resumeAudio().then((ctx) => {
@@ -45,7 +45,7 @@
           try {
             const osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = wave; osc.frequency.value = freq;
-            gain.gain.setValueAtTime(def.volume * (G.settings.volume ?? 1), ctx.currentTime);
+            gain.gain.setValueAtTime(def.volume * (G.settings.volume ?? 0.2), ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(); osc.stop(ctx.currentTime + dur);
@@ -66,7 +66,7 @@
   // logs "not implemented" and rejects, so skip real playback under it.
   const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "");
   function requestMusicPlayback() {
-    if (!cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 1) <= 0) return Promise.resolve();
+    if (!cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 0.2) <= 0) return Promise.resolve();
     try {
       const started = cutsceneMusic.play();
       if (started && typeof started.catch === "function") {
@@ -97,7 +97,7 @@
         }, { once: true });
       }
       cutsceneMusicBaseVolume = volume;
-      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 0.2)));
       if (G.settings.muteMusic) return;
       requestMusicPlayback().catch(() => {});
     } catch (error) { audioWarning("Unable to load music.", error); }
@@ -112,7 +112,7 @@
   function applyMusicVolume() {
     if (!cutsceneMusic) return;
     try {
-      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 1)));
+      cutsceneMusic.volume = Math.max(0, Math.min(1, cutsceneMusicBaseVolume * (G.settings.musicVolume ?? 0.2)));
       if (G.settings.muteMusic) cutsceneMusic.pause();
       else if (cutsceneMusic.paused) requestMusicPlayback().catch(() => {});
     } catch (error) { audioWarning("Unable to update music playback.", error); }
@@ -126,7 +126,7 @@
     const musicReady = requestMusicPlayback();
     Promise.allSettled([contextReady, musicReady]).then(() => {
       const sfxReady = !audioCtx || audioCtx.state !== "suspended";
-      const musicReadyNow = !cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 1) <= 0 || !cutsceneMusic.paused;
+      const musicReadyNow = !cutsceneMusic || G.settings.muteMusic || (G.settings.musicVolume ?? 0.2) <= 0 || !cutsceneMusic.paused;
       if (sfxReady && musicReadyNow) {
         document.removeEventListener("pointerdown", unlockAudio, true);
         document.removeEventListener("keydown", unlockAudio, true);

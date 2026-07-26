@@ -88,6 +88,7 @@
   // but only the six placed in the wallet are active.
   const WALLET_SIZE = 6;
   const GUMBALL_COST_MP = 5;
+  const GUMBALL_MISS_REFUND_MP = 2;
   const DOLLAR_GUMBALL_RARITY_ODDS = Object.freeze({ COMMON: 0.65, RARE: 0.30, "GOD LEVEL": 0.05 });
   const GUMBALL_PACK_BUNDLE_SIZE = 3;
   const ENERGY_CHARM_CARRY_RATE = 0.75;
@@ -100,6 +101,10 @@
   const FOLEY_CHARM_DEMAND_BOOST = 0.20;
   const PACK_PRINCESS_CHARM_DISCOUNT = 0.05;
   const AUTO_CHARM_INTERVAL_MS = 60_000;
+  // Background opening stays quiet unless it clears a genuinely memorable
+  // payday. This is deliberately per aggregated catch-up batch, never per
+  // penny or pipe find.
+  const AUTO_CHARM_TOAST_CENTS = 10_000;
   const BLAZE_CHARM_GOAL_DISCOUNT = 0.03;
   const RED_CHIPPED_CHARM_CHANCE = 0.01;
   const MASTERY_CHARM_BONUS_CHANCE = 0.10;
@@ -116,6 +121,36 @@
   // replacing the daily board.
   const CONTRACT_PIN_DAILY_BONUS = 0.20;
   const CONTRACT_PIN_MAX_DAYS = 2;
+  // A ready buyer can be liquidated for the full listed value or banked into
+  // the permanent Pack Mastery loop. The cash haircut keeps an MP choice
+  // meaningful without letting a daily board replace normal pack openings.
+  const CONTRACT_MASTERY_CASH_RATE = 0.65;
+  const CONTRACT_MASTERY_MP_MAX = 3;
+  // Winning week six opens an optional, escalating Overdrive run. Doubling the
+  // chosen daily lead gives that post-win route a real compensating build lever
+  // without adding a new currency or another decision screen.
+  const OVERDRIVE_DAILY_LEAD_MULT = 2;
+
+  // A short daily commitment makes a run feel different between the larger
+  // weekly drafts. These are deliberately all upside: the choice should steer
+  // available packs, not punish the player for opening a fun one.
+  const DAILY_LEAD_DEFS = Object.freeze({
+    keyScout: {
+      icon: "magnifier", tag: "COPPER SCOUT",
+      name: "KEY-DATE LEAD", desc: "+0.1% key-date chance in today's rolls.",
+      keyChance: 0.001,
+    },
+    qualityDesk: {
+      icon: "receipt", tag: "QUALITY DESK",
+      name: "QUALITY LEAD", desc: "+8 grade-roll points in today's rolls.",
+      gradeRoll: 0.08,
+    },
+    cashRoute: {
+      icon: "cash", tag: "CASH ROUTE",
+      name: "CASH LEAD", desc: "+12% non-red penny value in today's rolls.",
+      valueMult: 1.12,
+    },
+  });
 
   function CharmItem(props) { Object.assign(this, props); }
   const CHARM_DEFS = {
@@ -255,8 +290,8 @@
   // tracks expanding pack, item, and industry options without making the target
   // depend on current cash (which would punish saving).
   const FIRST_WEEK_GOAL = 3500;       // $35 in cents; the onboarding runway
-  const WEEKLY_GOAL_WEEK_TWO = 44000; // $440 from the first real weekly climb
-  const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // early-game increase: +$390
+  const WEEKLY_GOAL_WEEK_TWO = 5000; // $50: a clean premium route has room to build cash after rent
+  const WEEKLY_GOAL_WEEK_INCREMENT = 1000; // week 3 is $60; Opening Bell choices then decide the surplus
   const WEEKLY_GOAL_WEEK_FOUR_BASE = 250000; // $2,500 in cents
   const WEEKLY_GOAL_LATE_GROWTH = 2;
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 1000000; // $10,000 in cents
@@ -287,9 +322,15 @@
   const IR_FIRM_UNLOCK_WEEK = 4;
 
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 4+
-  const CERTIFIED_ENERGY = 25;  // certified slabs are heavy work
+  const CERTIFIED_ENERGY = 40;  // one heavy certified slab competes with the daily route
+  // Certified is the ladder that bridges the $2.5k week into $5k/$10k.
+  // At 80% of the current quota, a neutral week-four route could clear its
+  // payment yet finish just shy of the week-five ticket. 78% preserves the
+  // heavy one-pack-a-day bet while making that intended scaling handoff real.
+  const CERTIFIED_GOAL_COST_RATE = 0.78;
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
+  const LAWSUIT_GOAL_COST_RATE = 0.22;
 
   // Smudge pack, week 10+: $1000 for 10 pennies, the first 5 of which are
   // always Smudge Marks. The 5 normal pennies behind them are what make the

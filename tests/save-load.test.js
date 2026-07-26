@@ -19,10 +19,25 @@ function bootWithSave(data) {
 }
 
 describe("round trip", () => {
+  test("an older Pennypedia catalog receives its one-time curator catch-up reward on load", () => {
+    const core = bootWithSave({
+      pennypedia: {
+        entries: {},
+        catalog: Object.fromEntries([
+          "grade:Mint", "grade:Mid", "grade:Meh", "grade:Mediocre", "grade:GOD DAMN IT GOD DAMN IT",
+        ].map((id) => [id, true])),
+      },
+    });
+
+    expect(core.G.pennypedia.milestones["5"]).toBe(true);
+    expect(core.G.packMasteryPoints).toBe(1);
+  });
+
   test("core progress survives a save → load cycle", () => {
     const core = bootGame();
     core.G.cash = 123456;
     core.G.week = 7;
+    core.G.day = 2;
     core.G.debt = 4200;
     core.G.debtWeeks = 2;
     core.G.redPennies = 33;
@@ -40,6 +55,10 @@ describe("round trip", () => {
       round: 4,
       purchases: 1,
     });
+    core.G.patternShiftStreak = 2;
+    core.G.dailyLead = "qualityDesk";
+    core.G.dailyLeadStamp = "7:2";
+    core.G.gumballPity = true;
     core.saveNow();
 
     // Fresh boot reading the save we just wrote.
@@ -59,6 +78,30 @@ describe("round trip", () => {
     expect(reloaded.G.patternShift.board).toHaveLength(49);
     expect(reloaded.G.patternShift.movesLeft).toBe(2);
     expect(reloaded.G.patternShift.purchases).toBe(1);
+    expect(reloaded.G.patternShiftStreak).toBe(2);
+    expect(reloaded.G.dailyLead).toBe("qualityDesk");
+    expect(reloaded.G.dailyLeadStamp).toBe("7:2");
+    expect(reloaded.G.gumballPity).toBe(true);
+  });
+
+  test("a stale or unknown daily lead cannot survive save loading", () => {
+    const core = bootWithSave({ week: 3, day: 2, dailyLead: "not-real", dailyLeadStamp: "3:2" });
+    expect(core.G.dailyLead).toBe("");
+    expect(core.G.dailyLeadStamp).toBe("");
+
+    const stale = bootWithSave({ week: 3, day: 2, dailyLead: "cashRoute", dailyLeadStamp: "3:1" });
+    expect(stale.G.dailyLead).toBe("");
+    expect(stale.G.dailyLeadStamp).toBe("");
+  });
+
+  test("a legacy post-win save enters mechanical Overdrive on week seven", () => {
+    const core = bootWithSave({ week: 7, day: 1, runVictory: true, overdrive: false });
+    expect(core.G.overdrive).toBe(true);
+  });
+
+  test("an old early-week quota is migrated down to the reachable current curve", () => {
+    const core = bootWithSave({ week: 2, day: 1, weeklyGoal: 12000 });
+    expect(core.G.weeklyGoal).toBe(core.weeklyGoalForWeek(2));
   });
 
   test("a collected penny survives the round trip with its value intact", () => {

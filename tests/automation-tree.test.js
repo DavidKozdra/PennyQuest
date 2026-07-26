@@ -158,6 +158,40 @@ describe("STUDENT BANDS", () => {
   });
 });
 
+describe("pack mastery breakthroughs", () => {
+  test("a rank-up grants exactly one held copy of that pack", () => {
+    core.G.packMastery.standard = core.PACK_MASTERY_THRESHOLDS[0] - 1;
+    core.G.packs.standard = 0;
+
+    expect(core.recordPackOpen("standard", true)).toBe(true);
+    expect(core.G.packs.standard).toBe(1);
+    expect(document.querySelector("#toasts").textContent).toContain("one free COPPER GOLD pack set aside");
+    expect(core.recordPackOpen("standard", true)).toBe(false);
+    expect(core.G.packs.standard).toBe(1);
+  });
+
+  test("batch and crew openings receive the same finite rank reward without extra toasts", () => {
+    core.G.packMastery.standard = core.PACK_MASTERY_THRESHOLDS[0] - 1;
+    core.G.packs.standard = 1;
+    core.G.energy = core.packEnergyCost("standard");
+    expect(core.openPackBatch("standard", 1)).toBe(1);
+    expect(core.G.packs.standard).toBe(1);
+    expect(document.querySelector("#toasts").textContent).toContain("MASTERY BREAKTHROUGH: COPPER GOLD ×1 added");
+
+    core.G.crewUnlocked = true;
+    core.G.week = 3;
+    core.G.pennyWorkers = [{
+      id: 1, name: "Test Monkey", enabled: true, packKey: "mold",
+      budget: core.workerPackCost("mold"), energy: core.packEnergyCost("mold"),
+      earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "", preset: "safe",
+    }];
+    core.G.packMastery.mold = core.PACK_MASTERY_THRESHOLDS[0] - 1;
+    const report = core.processPennyCrew();
+    expect(report.masteryGifts).toEqual({ mold: 1 });
+    expect(core.G.packs.mold).toBe(1);
+  });
+});
+
 describe("daily pre-opening", () => {
   test("PRE OPEN grants 2 packs per stack on top of UBER's one", () => {
     core.G.packMasteryUpgrades.uber = 1;
@@ -222,6 +256,21 @@ describe("AUTO CHARM", () => {
     expect(core.G.collection).toHaveLength(3);
     expect(document.querySelector("#toasts .toast")).toBeNull();
   });
+
+  test("reports one exceptional catch-up batch without restoring penny or pipe spam", () => {
+    core.G.charms.autoCharm = 1;
+    core.G.hype = 10000;
+    const now = core.AUTO_CHARM_INTERVAL_MS * 2;
+    core.G.autoCharmLastOpenedAt = now - core.AUTO_CHARM_INTERVAL_MS;
+
+    expect(core.processAutoCharm(now)).toBe(true);
+
+    const toasts = [...document.querySelectorAll("#toasts .toast")];
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].textContent).toContain("AUTO CHARM opened 3 pennies");
+    expect(toasts[0].textContent).toContain("for $");
+    expect(toasts[0].textContent).not.toContain("Copper pipe");
+  });
 });
 
 describe("BOX weekly duplication", () => {
@@ -260,6 +309,34 @@ describe("BOX weekly duplication", () => {
 });
 
 describe("MONKEY LUCK worker pack discount", () => {
+  test("preset value bonuses are part of the live worker payout upgrades", () => {
+    const safe = { packKey: "standard", preset: "safe", specialization: "", xp: 0 };
+    const profit = { ...safe, preset: "profit" };
+
+    expect(core.effectiveWorkerUpgrades(safe).workerValue).toBe(0);
+    expect(core.effectiveWorkerUpgrades(profit).workerValue).toBeCloseTo(0.05);
+    expect(core.effectiveWorkerUpgrades({ ...safe, preset: "keyHunt" }).workerValue).toBeCloseTo(0.12);
+
+    // Keep the estimate aligned with the collector: the preset multiplier is
+    // supplied by effectiveWorkerUpgrades, not layered on a second time.
+    const profile = core.PACKS.standard;
+    const reference = core.packEconomyReport("standard", { week: core.G.week, goal: core.weeklyRent() }).cost;
+    const expected = Math.round(reference * profile.expectedReturnRatio * 1.05);
+    expect(core.projectedWorkerEconomy(profit).expectedPayout).toBe(expected);
+  });
+
+  test("improves the worker projection instead of shrinking its expected payout", () => {
+    const worker = { packKey: "standard", preset: "safe", specialization: "", xp: 0 };
+    const baseline = core.projectedWorkerEconomy(worker);
+
+    core.G.industryUpgrades.monkeyLuck = 1;
+    const boosted = core.projectedWorkerEconomy(worker);
+
+    expect(boosted.dailyCost).toBeLessThan(baseline.dailyCost);
+    expect(boosted.expectedPayout).toBeGreaterThan(baseline.expectedPayout);
+    expect(boosted.netPerPack).toBeGreaterThan(baseline.netPerPack);
+  });
+
   test("reduces each monkey's assigned pack cost by 15% per stack", () => {
     expect(core.workerPackCost("standard")).toBe(core.packCost("standard"));
     core.G.industryUpgrades.monkeyLuck = 1;

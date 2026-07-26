@@ -30,6 +30,7 @@
       const projection = projectedWorkerEconomy(worker);
       const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
       const energyPct = Math.min(100, (worker.energy / workerMaxEnergy()) * 100);
+      const nextBellRecovery = Math.max(0, Math.min(workerMaxEnergy(), worker.energy + WORKER_DAILY_RECOVERY) - worker.energy);
       const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
       const selectedPack = PACKS[worker.packKey] || PACKS.standard;
       const packTiles = packOptions.map((key) => {
@@ -90,7 +91,7 @@
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.budget"))}</div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-top:0.375rem;">${fmt$(worker.budget)}</div>
               <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.nextPack", { cost: fmt$(cost) }))}</div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:.25rem;color:#146b48;">Projected ${fmt$(projection.expectedPayout)} · break-even ${projection.breakEvenPacks} pack${projection.breakEvenPacks === 1 ? "" : "s"}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:.25rem;color:${projection.netPerPack >= 0 ? "#146b48" : "#a32b1d"};">Projected ${fmt$(projection.expectedPayout)} · ${projection.netPerPack >= 0 ? "+" : "−"}${fmt$(Math.abs(projection.netPerPack))} net · break-even ${projection.breakEvenPacks} pack${projection.breakEvenPacks === 1 ? "" : "s"}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
@@ -98,7 +99,7 @@
                 <span style="font-family:'Press Start 2P';font-size:0.5rem;">${worker.energy}/${workerMaxEnergy()}${icon("energy")}</span>
               </div>
               <div style="height:0.75rem;background:#1a0f08;border:0.125rem solid #000;margin-top:0.375rem;"><div style="height:100%;width:${energyPct}%;background:${worker.energy < energy ? "#ff4444" : "var(--mint)"};"></div></div>
-              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${energy}${icon("energy")}</div>
+              <div style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;">${escapeHtml(t("crew.needs"))} ${energy}${icon("energy")} · ${escapeHtml(t("crew.nextBellRecovery", { energy: nextBellRecovery }))}${icon("energy")}</div>
             </div>
             <div class="crew-panel-block">
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">

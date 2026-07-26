@@ -110,6 +110,7 @@
   G.gumballHistory = normalizeGumballHistory(G.gumballHistory);
   colCache.rebuild(); // seed slot tallies + value sum from the loaded collection
   refreshAlbumCompletion(false);
+  checkPennypediaMilestones(false);
   checkAchievements(false);
   ensureContracts(false);
   applySettings();
@@ -159,23 +160,23 @@
       // constants
       GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
       UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
-      ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, WEEKLY_RED_EARN_RATE,
+      ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, RED_PREMIUM_COST, WEEKLY_RED_EARN_RATE,
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_TWO, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT, WEEKLY_GOAL_WEEK_FOUR_BASE, WEEKLY_GOAL_LATE_GROWTH,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
-      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS,
+      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, PEDIA_MILESTONES,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
-      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packUnlocked,
+      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
-      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier,
-      pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt,
+      certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier, auctionHeatProfile, balanceAuctionRoll,
+      pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt, dailyLeadDef, dailyLeadBonus, dailyLeadEffectMultiplier,
       // save/load
       loadSave, saveNow, saveApi,
-      normalizeSavedPenny, normalizeContracts, normalizeContractStats,
+      normalizeSavedPenny, normalizeContracts, normalizeContractStats, normalizeDailyLead, normalizeDailyLeadStamp,
       normalizePatternShift,
-      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats,
+      normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats, pennypediaCatalogCount, pennypediaMilestoneProgress, checkPennypediaMilestones,
       normalizeAchievements, normalizePackInventory, normalizeWeekStats, normalizePendingCharmEffect,
       normalizeCharms, normalizeDollars, normalizeWallet, normalizeDollarTree, dollarRarity, isGodLevelDollar,
       normalizePrinterParts, normalizePrinterRig, printerRigUnlocked, printerRigStats, previewPrinterRigPennies, resolvePrinterRigPennies,
@@ -183,17 +184,19 @@
       copperBucketUpgradeCost, copperBucketUpgradeUnlocked, buyCopperBucketUpgrade,
       calculateCopperBucketAccrual, copperBucketPennyCount, generateCopperBucketPennies, collectCopperBucket,
       finiteNumber, escapeHtml,
-      patternBoardClear, ensurePatternShiftState, handlePatternShiftMessage,
+      patternBoardClear, ensurePatternShiftState, patternShiftStreak, handlePatternShiftMessage,
+      openCollectionContracts,
       // progression
       resetRun, startOverAfterLoss,
-      RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK,
-      normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
+      RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK, DAILY_LEAD_DEFS,
+      normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen,
-      WORKER_PRESETS, projectedWorkerEconomy,
+      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, completeContract, contractSettlementReward, recordPennypedia,
+      WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
-      gsm, screensCtl, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, collectAllAndContinue, finishRoll, showRollSummary,
+      gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,
+      showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
@@ -206,14 +209,14 @@
       dollarTreeLevel, dollarTreeCost, dollarTreeUnlocked, buyDollarTreeUpgrade,
       processDollarTreeDaily, packBuyingLocked, applyPrincessDollarAuto, usePrincessDollarMark,
       princessDollarOptions,
-      ensureContracts, contractProgress, contractRewardMult, pinContract, grantDebtReliefPack,
+      ensureContracts, refreshContractsForRunTerms, contractProgress, contractRewardMult, contractTitle, pinContract, completeContract, grantDebtReliefPack,
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
       normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
-      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK,
-      ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK, GUMBALL_MISS_REFUND_MP,
+      ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT, OVERDRIVE_DAILY_LEAD_MULT,
       SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
-      AUTO_CHARM_INTERVAL_MS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
+      AUTO_CHARM_INTERVAL_MS, AUTO_CHARM_TOAST_CENTS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,
       MAGNET_CHARM_EXTRA_PENNY_CHANCE, BLUEPRINT_CHARM_PART_CHANCE, PRINTER_PART_FIND_CHANCE, PRINTER_RIG_SIZE, PRINTER_RIG_CORE_SLOT,
       energySpent, charmStacks, charmLogBonus, processAutoCharm,
       CRACK_ENERGY, ROLL_COST, ACHIEVEMENT_DEFS,

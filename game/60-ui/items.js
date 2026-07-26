@@ -272,7 +272,8 @@
     if (!root) return;
     G.pennypedia = normalizePennypedia(G.pennypedia);
     const entries = Object.values(G.pennypedia.entries).sort((a, b) => (b.firstFoundAt || 0) - (a.firstFoundAt || 0));
-    const foundCatalog = Object.keys(G.pennypedia.catalog).length;
+    const pediaProgress = pennypediaMilestoneProgress();
+    const foundCatalog = pediaProgress.found;
     const groups = [...new Set(PEDIA_CATALOG.map((entry) => entry.group))];
     const museum = groups.map((group) => `
       <section class="pedia-shelf">
@@ -289,7 +290,7 @@
       return `<div class="pedia-record"><span class="pedia-record-coin">1¢</span><div><b>${escapeHtml(entry.name)}</b><small>${escapeHtml(entry.bestGrade)} · best ${fmt$(entry.bestValue)} · ×${entry.count}</small><small>First found ${date} (${escapeHtml(entry.firstFoundWeek)}) · ${escapeHtml(pack.name)}</small><em>${escapeHtml(entry.lore)}</em></div></div>`;
     }).join("");
     root.innerHTML = `
-      <div class="pedia-header pixel-border"><div><h2>PENNYPEDIA</h2><p>Raymond's permanent museum. Exact variants remember their first find, best grade, value and source pack.</p></div><div class="pedia-count"><b>${foundCatalog}/${PEDIA_CATALOG.length}</b><span>SPECIMENS</span><small>${entries.length.toLocaleString()} exact variants</small></div></div>
+      <div class="pedia-header pixel-border"><div><h2>PENNYPEDIA</h2><p>Raymond's permanent museum. Exact variants remember their first find, best grade, value and source pack.</p></div><div class="pedia-count"><b>${foundCatalog}/${PEDIA_CATALOG.length}</b><span>SPECIMENS</span><small>${pediaProgress.next ? `NEXT CURATOR MILESTONE ${foundCatalog}/${pediaProgress.next.target} · +${pediaProgress.next.masteryPoints} MP` : "CATALOG COMPLETE · EVERY CURATOR MILESTONE CLAIMED"}</small><small>${entries.length.toLocaleString()} exact variants</small></div></div>
       <div class="pedia-book">${museum}</div>
       <div class="pedia-records"><h2>DISCOVERY LEDGER</h2>${records || `<p class="pedia-empty">The cases are empty. Raymond says that makes them easier to insure.</p>`}</div>`;
   }
@@ -303,6 +304,7 @@
     const rows = Object.entries(ACHIEVEMENT_DEFS).map(([key, def]) => {
       const progress = achievementProgress(key);
       const done = G.achievements[key] && G.achievements[key].completed;
+      const rewardMp = Math.max(0, Math.floor(Number(def.masteryPoints) || 0));
       const target = finiteNumber(progress.target, 0);
       const pct = target > 0 ? Math.max(0, Math.min(100, (progress.value / target) * 100)) : (done ? 100 : 0);
       return `
@@ -312,7 +314,10 @@
               <div style="font-family:'Press Start 2P';font-size:0.75rem;line-height:1.35;">${escapeHtml(def.title)}</div>
               <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">${escapeHtml(def.requirement)}</div>
             </div>
-            <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : def.scope.toUpperCase()}</div>
+            <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+              <div class="chip" style="background:var(--copper);color:#1a0f08;">+${rewardMp} MP</div>
+              <div class="chip" style="background:${done ? "var(--mint)" : "#1a0f08"};color:${done ? "#1a0f08" : "#f4e4bc"};">${done ? "COMPLETE" : def.scope.toUpperCase()}</div>
+            </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
             <span>PROGRESS</span><span>${progress.label}</span>
@@ -323,7 +328,7 @@
     root.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;margin-bottom:0.75rem;color:#1a0f08;">
         <div style="font-family:'Press Start 2P';font-size:0.75rem;">ACHIEVEMENTS</div>
-        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${completed}/${Object.keys(ACHIEVEMENT_DEFS).length} complete. Run achievements reset their setup on a fresh run; lifetime achievements keep counting.</div>
+        <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${completed}/${Object.keys(ACHIEVEMENT_DEFS).length} complete. Each achievement pays its listed one-time permanent MP reward. Run achievements reset their setup on a fresh run; lifetime achievements keep counting.</div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows}</div>`;
   }
@@ -333,6 +338,7 @@
     if (reward.cash) parts.push(fmt$(reward.cash));
     if (reward.red) parts.push(`${icon("redpenny2")} ${reward.red}`);
     if (reward.pipes) parts.push(`${icon("pipe")} ${reward.pipes}`);
+    if (reward.mastery) parts.push(`+${reward.mastery} MP`);
     if (reward.hype) parts.push(`+${Math.round(finiteNumber(reward.hype, 0) * 100)}% hype`);
     return parts.join(" · ") || "Raymond nods";
   }
@@ -346,16 +352,25 @@
       const ready = have >= count;
       const pct = Math.max(0, Math.min(100, (have / count) * 100));
       const heldBonus = Math.max(0, Number(contract.pinnedDays) || 0) * Math.round(CONTRACT_PIN_DAILY_BONUS * 100);
+      const cashSettlement = contractSettlementReward(contract, "cash");
+      const masterySettlement = contractSettlementReward(contract, "mastery");
+      const localizedTitle = contractTitle(contract);
+      // Unknown titles can come from an old or malformed save. Keep the raw
+      // fallback explicitly escaped even while known title ids localize.
+      const displayTitle = localizedTitle === contract.title
+        ? `${escapeHtml(contract.title)}`
+        : escapeHtml(localizedTitle);
       return `
         <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
-              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(contract.title)}${contract.pinned ? ` <span style="color:var(--accent);">• PINNED${heldBonus ? ` +${heldBonus}%` : ""}</span>` : ""}</div>
-              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Trade matching pennies for ${rewardLabel(contract.reward)}.</div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${displayTitle}${contract.pinned ? ` <span style="color:var(--accent);">• PINNED${heldBonus ? ` +${heldBonus}%` : ""}</span>` : ""}</div>
+              <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Cash out for ${rewardLabel(cashSettlement)}, or bank ${rewardLabel(masterySettlement)}.</div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
               <button data-pin-contract="${escapeHtml(contract.id)}" style="background:${contract.pinned ? "#1a0f08" : "var(--copper)"};color:#f4e4bc;">${contract.pinned ? "UNPIN" : "PIN FOR TOMORROW"}</button>
-              <button data-contract="${escapeHtml(contract.id)}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+              <button data-contract="${escapeHtml(contract.id)}" data-contract-settlement="cash" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">CASH OUT</button>
+              <button data-contract="${escapeHtml(contract.id)}" data-contract-settlement="mastery" ${ready ? "" : "disabled"} style="background:${ready ? "var(--accent)" : "#aaa"};color:#fff;">BANK MP</button>
             </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
@@ -369,12 +384,12 @@
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">BUYER CONTRACTS</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. Pin one buyer to keep it tomorrow; each overnight hold adds +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash, up to +${Math.round(CONTRACT_PIN_DAILY_BONUS * CONTRACT_PIN_MAX_DAYS * 100)}%. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. Pin one buyer to keep it tomorrow; each overnight hold adds +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash, up to +${Math.round(CONTRACT_PIN_DAILY_BONUS * CONTRACT_PIN_MAX_DAYS * 100)}%. ${escapeHtml(t("contract.sweepReward"))} Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
           </div>
           <div class="chip" style="background:#1a0f08;color:#f4e4bc;">Day ${G.day}/${DAYS_PER_WEEK}</div>
         </div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
-    root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
+    root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract, b.dataset.contractSettlement)));
     root.querySelectorAll("[data-pin-contract]").forEach((b) => b.addEventListener("click", () => pinContract(b.dataset.pinContract)));
   }

@@ -355,7 +355,11 @@
     if (G.packMasteryPoints < GUMBALL_COST_MP) return null;
     G.packMasteryPoints -= GUMBALL_COST_MP;
     G.gumballRolls = Math.max(0, Math.floor(Number(G.gumballRolls) || 0)) + 1;
-    const outcome = gumballOutcomeForRoll(forcedRoll == null ? itemRng.random() : forcedRoll);
+    const roll = forcedRoll == null ? itemRng.random() : forcedRoll;
+    let outcome = gumballOutcomeForRoll(roll);
+    // A dud is a soft loss, never a dead end: refund part of the MP and arm
+    // the following pull so an otherwise-empty result is converted to reward.
+    if (G.gumballPity && outcome === "nothing") outcome = gumballOutcomeForRoll(roll * (1 - gumballOdds().nothing));
     let label = "Nothing. The machine keeps the MP.";
     let itemKind = "";
     let itemType = "";
@@ -373,6 +377,13 @@
       const dollar = grantDollar();
       label = `${DOLLAR_DEFS[dollar.type].name} · ${dollarRarity(dollar.type)}${dollar.marks.length ? ` · ${dollar.marks.map((mark) => mark.name).join(", ")}` : " · clean"}`;
       itemKind = "dollar"; itemType = dollar.type;
+    }
+    if (outcome === "nothing") {
+      G.packMasteryPoints += GUMBALL_MISS_REFUND_MP;
+      G.gumballPity = true;
+      label = t("gumball.missLabel", { n: GUMBALL_MISS_REFUND_MP });
+    } else {
+      G.gumballPity = false;
     }
     const result = { outcome, label, itemKind, itemType, week: G.week, day: G.day };
     G.gumballLastResult = result;
@@ -502,10 +513,29 @@
     const minimumCash = Math.min(500, Math.max(50, Math.round(goal * 0.05)));
     return { viable: hasBaseline && goalMult <= 1.6 && packMult <= 1.75 && runway >= minimumCash, reasons: [!hasBaseline ? "keeps a cash baseline pack" : "cash baseline available", goalMult > 1.6 ? "goal pressure is too high" : `goal ×${goalMult.toFixed(2)}`, packMult > 1.75 ? "pack costs are too high" : `pack costs ×${packMult.toFixed(2)}`, runway < minimumCash ? "current economy has no viable runway" : "income runway exists"], goalMultiplier: goalMult, packCostMultiplier: packMult, minimumCash };
   }
+
+  // A modifier is persistent for the run, so a card cannot be judged in a
+  // vacuum.  This also prevents a "draft" from offering a card already filed
+  // (which normalizeModifiers would silently discard) or a meaningless fourth
+  // card once the three-card run limit is full.
+  function modifierDraftCandidateViable(key, week = G.week) {
+    const committed = activeModifiers();
+    if (!MODIFIER_DEFS[key] || committed.includes(key) || committed.length >= 3) return false;
+    const committedGoalMultiplier = committed.reduce((multiplier, modifierKey) => (
+      multiplier * (Number(modifierDef(modifierKey)?.goal || modifierDef(modifierKey)?.penalty?.goal || 1))
+    ), 1);
+    const currentGoal = Math.max(0, Number(G.weeklyGoal) || 0);
+    const baseGoal = currentGoal
+      ? Math.max(1, Math.round(currentGoal / committedGoalMultiplier))
+      : weeklyGoalForWeek(week);
+    return modifierViability([...committed, key], { week, cash: G.cash, goal: baseGoal }).viable;
+  }
+
   function ensureModifierOffers(week = G.week) {
-    G.modifierOffers = normalizeModifierOffers(G.modifierOffers);
+    G.modifierOffers = normalizeModifierOffers(G.modifierOffers)
+      .filter((key) => modifierDraftCandidateViable(key, week));
     if (G.modifierOffers.length === 3) return G.modifierOffers;
-    const pool = modifierCardsForWeek(week).filter((key) => modifierViability([key], { week }).viable);
+    const pool = modifierCardsForWeek(week).filter((key) => modifierDraftCandidateViable(key, week));
     G.modifierOffers = [];
     while (G.modifierOffers.length < 3 && pool.length) {
       const index = Math.floor(marketRng.random() * pool.length);
@@ -555,6 +585,7 @@
   function recordPennypedia(penny) {
     G.pennypedia = normalizePennypedia(G.pennypedia);
     recordNormalizedPennypedia(penny);
+    checkPennypediaMilestones(true);
   }
   function recordNormalizedPennypedia(penny) {
     const key = pennyTypeKey(penny);
@@ -576,4 +607,32 @@
     for (const specimen of PEDIA_CATALOG) {
       if (specimen.match(penny)) G.pennypedia.catalog[specimen.id] = true;
     }
+  }
+  function pennypediaCatalogCount() {
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    return PEDIA_CATALOG.reduce((count, specimen) => count + (G.pennypedia.catalog[specimen.id] === true ? 1 : 0), 0);
+  }
+  function pennypediaMilestoneProgress() {
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    const found = pennypediaCatalogCount();
+    const next = PEDIA_MILESTONES.find((milestone) => G.pennypedia.milestones[String(milestone.target)] !== true) || null;
+    return { found, total: PEDIA_CATALOG.length, next };
+  }
+  function checkPennypediaMilestones(showToasts) {
+    G.pennypedia = normalizePennypedia(G.pennypedia);
+    const found = pennypediaCatalogCount();
+    const awards = [];
+    for (const milestone of PEDIA_MILESTONES) {
+      const key = String(milestone.target);
+      if (found < milestone.target || G.pennypedia.milestones[key] === true) continue;
+      G.pennypedia.milestones[key] = true;
+      awards.push({ target: milestone.target, mastery: gainMasteryPoints(milestone.masteryPoints) });
+    }
+    if (showToasts && awards.length) {
+      const earned = awards.reduce((sum, award) => sum + award.mastery, 0);
+      const latest = awards[awards.length - 1];
+      toast(`PENNYPEDIA MILESTONE: ${latest.target}/${PEDIA_CATALOG.length} specimens cataloged · +${earned} MP.`);
+    }
+    if (awards.length) scheduleSave();
+    return awards;
   }

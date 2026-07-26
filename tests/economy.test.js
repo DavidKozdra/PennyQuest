@@ -40,7 +40,7 @@ describe("weekly goal", () => {
 
   test("the target doubles from the week-4 late-game checkpoint", () => {
     expect([1, 2, 3, 4, 5, 6].map(core.weeklyGoalForWeek))
-      .toEqual([3500, 44000, 83000, 250000, 500000, 1000000]);
+      .toEqual([3500, 5000, 6000, 250000, 500000, 1000000]);
     expect(core.weeklyGoalForWeek(7)).toBe(2000000);
   });
 
@@ -66,6 +66,51 @@ describe("weekly goal", () => {
 
   test("invalid week and cash inputs fall back to a finite opening goal", () => {
     expect(core.calculateWeeklyGoal(NaN)).toBe(core.FIRST_WEEK_GOAL);
+  });
+});
+
+describe("achievement rewards", () => {
+  test("combines a fresh unlock and its payout into one toast", () => {
+    const yachts = core.ACHIEVEMENT_DEFS.two_yachts_money;
+    core.G.stats.raymondPaidCents = yachts.target;
+
+    core.checkAchievements(true);
+
+    const toasts = [...document.querySelectorAll("#toasts .toast")];
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].textContent).toContain("Achievement unlocked: Two Yachts Money !");
+    expect(toasts[0].textContent).toContain(`+${yachts.masteryPoints} MP`);
+  });
+
+  test("pays each achievement's permanent MP reward exactly once", () => {
+    const yachts = core.ACHIEVEMENT_DEFS.two_yachts_money;
+    const monkey = core.ACHIEVEMENT_DEFS.monkey_business;
+    core.G.stats.raymondPaidCents = yachts.target;
+
+    core.checkAchievements(false);
+    expect(core.G.achievements.two_yachts_money).toMatchObject({ completed: true, rewardClaimed: true });
+    expect(core.G.packMasteryPoints).toBe(yachts.masteryPoints);
+
+    core.checkAchievements(false);
+    expect(core.G.packMasteryPoints).toBe(yachts.masteryPoints);
+
+    // Older saves that completed an achievement before rewards existed receive
+    // its payout on load, then record that claim for future checks.
+    core.G.achievements.monkey_business = { completed: true, completedAt: 1 };
+    core.checkAchievements(false);
+    expect(core.G.achievements.monkey_business).toMatchObject({ rewardClaimed: true });
+    expect(core.G.packMasteryPoints).toBe(yachts.masteryPoints + monkey.masteryPoints);
+
+    core.checkAchievements(false);
+    expect(core.G.packMasteryPoints).toBe(yachts.masteryPoints + monkey.masteryPoints);
+  });
+
+  test("shows the listed MP prize on achievement cards", () => {
+    core.gsm.setState("collection");
+    document.querySelector('[data-collection-tab="achievements"]').click();
+
+    expect(document.querySelector("#collection-panel").textContent)
+      .toContain(`+${core.ACHIEVEMENT_DEFS.two_yachts_money.masteryPoints} MP`);
   });
 });
 
@@ -105,13 +150,145 @@ describe("Copper Draft routes", () => {
   });
 });
 
+describe("daily Opening Bell leads", () => {
+  test("the cash lead changes real generated-roll value and expires with its day stamp", () => {
+    const baseline = Array.from({ length: 80 }, (_, index) => core.generateRoll(index + 100, {}, "standard", { dailyLead: false }))
+      .reduce((sum, roll) => sum + roll.reduce((rollSum, penny) => rollSum + penny.value, 0), 0);
+
+    core.G.dailyLead = "cashRoute";
+    core.G.dailyLeadStamp = `${core.G.week}:${core.G.day}`;
+    expect(core.dailyLeadDef()).toEqual(core.DAILY_LEAD_DEFS.cashRoute);
+    const boosted = Array.from({ length: 80 }, (_, index) => core.generateRoll(index + 100, {}, "standard"))
+      .reduce((sum, roll) => sum + roll.reduce((rollSum, penny) => rollSum + penny.value, 0), 0);
+
+    expect(boosted).toBeGreaterThan(baseline * 1.1);
+    core.G.day += 1;
+    expect(core.dailyLeadDef()).toBeNull();
+    expect(core.dailyLeadBonus("valueMult")).toBe(1);
+  });
+
+  test("each lead is a meaningful boost without becoming a runaway money route", () => {
+    const rollTotal = () => Array.from({ length: 160 }, (_, index) => core.generateRoll(index + 900, {}, "standard"))
+      .reduce((sum, roll) => sum + roll.reduce((rollSum, penny) => rollSum + penny.value, 0), 0);
+    const baseline = rollTotal();
+
+    for (const key of Object.keys(core.DAILY_LEAD_DEFS)) {
+      core.G.dailyLead = key;
+      core.G.dailyLeadStamp = `${core.G.week}:${core.G.day}`;
+      const led = rollTotal();
+      expect(led).toBeGreaterThan(baseline * 1.05);
+      expect(led).toBeLessThan(baseline * 1.35);
+    }
+  });
+
+  test("Overdrive doubles the chosen lead's effect without doubling whole penny payouts", () => {
+    core.G.overdrive = true;
+    core.G.dailyLead = "cashRoute";
+    core.G.dailyLeadStamp = `${core.G.week}:${core.G.day}`;
+
+    expect(core.dailyLeadEffectMultiplier()).toBe(core.OVERDRIVE_DAILY_LEAD_MULT);
+    expect(core.dailyLeadBonus("valueMult")).toBeCloseTo(1.24, 8);
+    core.G.dailyLead = "qualityDesk";
+    expect(core.dailyLeadBonus("gradeRoll")).toBeCloseTo(0.16, 8);
+    core.G.dailyLead = "keyScout";
+    expect(core.dailyLeadBonus("keyChance")).toBeCloseTo(0.002, 8);
+  });
+});
+
+describe("Pennypedia milestones", () => {
+  const firstFiveSpecimens = [
+    "grade:Mint", "grade:Mid", "grade:Meh", "grade:Mediocre", "grade:GOD DAMN IT GOD DAMN IT",
+  ];
+
+  test("awards each permanent catalog milestone once and exposes the next target", () => {
+    core.G.pennypedia = { entries: {}, catalog: Object.fromEntries(firstFiveSpecimens.map((id) => [id, true])) };
+
+    expect(core.checkPennypediaMilestones(false)).toEqual([{ target: 5, mastery: 1 }]);
+    expect(core.G.packMasteryPoints).toBe(1);
+    expect(core.G.pennypedia.milestones["5"]).toBe(true);
+    expect(core.checkPennypediaMilestones(false)).toEqual([]);
+    expect(core.G.packMasteryPoints).toBe(1);
+    expect(core.pennypediaMilestoneProgress()).toMatchObject({ found: 5, next: { target: 10, masteryPoints: 2 } });
+  });
+});
+
 describe("contract rewards", () => {
+  test("a ready buyer can trade part of its cash payout for its fixed mastery settlement", () => {
+    const penny = core.generateRoll(18, {}, "standard")[0];
+    penny.isCopper = true;
+    core.G.collection = [penny];
+    core.G.contracts = [
+      {
+        id: "mastery", title: "Old Copper Buyer", req: { copper: true }, count: 1,
+        reward: { cash: 100 }, masteryReward: 2, pinned: false, pinnedDays: 0,
+      },
+      {
+        id: "tomorrow", title: "Old Copper Buyer", req: { copper: true }, count: 99,
+        reward: { cash: 100 }, masteryReward: 1, pinned: false, pinnedDays: 0,
+      },
+    ];
+    core.G.contractStats.generatedWeek = core.G.week;
+    core.G.contractStats.generatedDay = core.G.day;
+    const beforeCash = core.G.cash;
+    const beforeMp = core.G.packMasteryPoints;
+
+    expect(core.contractSettlementReward(core.G.contracts[0], "mastery"))
+      .toMatchObject({ cash: 65, mastery: 2 });
+    expect(core.completeContract("mastery", "mastery")).toBe(true);
+    expect(core.G.cash).toBe(beforeCash + 65);
+    expect(core.G.packMasteryPoints).toBe(beforeMp + 2);
+    expect(document.querySelector("#toasts").textContent).toContain("+2 MP banked");
+  });
+
+  test("legacy contracts gain the safe one-MP settlement default when loaded", () => {
+    expect(core.normalizeContracts([{
+      id: "legacy", title: "Old Copper Buyer", req: { copper: true }, count: 1,
+      reward: { cash: 100 },
+    }])[0].masteryReward).toBe(1);
+  });
+
+  test("clearing the last Buyer Board contract awards one mastery point and waits for tomorrow", () => {
+    const penny = core.generateRoll(17, {}, "standard")[0];
+    penny.isCopper = true;
+    core.G.collection = [penny];
+    core.G.contracts = [{
+      id: "sweep", title: "Old Copper Buyer", req: { copper: true }, count: 1,
+      reward: { cash: 100 }, pinned: false, pinnedDays: 0,
+    }];
+    core.G.contractStats.generatedWeek = core.G.week;
+    core.G.contractStats.generatedDay = core.G.day;
+    const before = core.G.packMasteryPoints;
+
+    expect(core.completeContract("sweep")).toBe(true);
+    expect(core.G.packMasteryPoints).toBe(before + 1);
+    expect(core.G.contracts).toEqual([]);
+    expect(document.querySelector("#toasts").textContent).toContain("BUYER BOARD SWEPT");
+
+    core.ensureContracts(false);
+    expect(core.G.contracts).toEqual([]);
+  });
+
   test("Raymond's Share pays its advertised 50% bonus once terms are active", () => {
     core.G.week = core.TERMS_START_WEEK;
     core.G.modifiers = ["raymonds_share"];
     core.G.contractStats.tier = 1;
 
     expect(core.contractRewardMult()).toBeCloseTo(1.5, 8);
+  });
+
+  test("a new contract modifier immediately reprices today's unpinned board", () => {
+    core.G.week = core.TERMS_START_WEEK;
+    core.ensureContracts(true);
+    const before = core.G.contracts.map((contract) => ({ id: contract.id, cash: contract.reward.cash }));
+
+    core.G.modifiers = ["raymonds_share"];
+    core.refreshContractsForRunTerms();
+
+    expect(core.G.contracts).toHaveLength(3);
+    for (const entry of before) {
+      const repriced = core.G.contracts.find((contract) => contract.id === entry.id);
+      expect(repriced.reward.cash).toBeGreaterThan(entry.cash);
+    }
   });
 
   test("one pinned buyer carries into tomorrow with a capped escalating payout", () => {
@@ -144,6 +321,50 @@ describe("contract rewards", () => {
 
     const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": window.localStorage.getItem("raymond-quest-koz-v1") } });
     expect(reloaded.G.contracts.find((entry) => entry.id === contract.id)).toMatchObject({ pinned: true, pinnedDays: 0 });
+  });
+});
+
+describe("modifier card payoffs", () => {
+  test("persistent modifier drafts never offer a duplicate or a fake fourth card", () => {
+    core.G.week = 4;
+    core.G.modifiers = ["bank_markup"];
+    core.G.modifierOffers = ["bank_markup", "zinc_panic", "raymonds_share"];
+
+    const rerolled = core.ensureModifierOffers(4);
+    expect(rerolled).not.toContain("bank_markup");
+    expect(rerolled.every((key) => core.modifierDraftCandidateViable(key, 4))).toBe(true);
+
+    core.G.modifiers = ["bank_markup", "zinc_panic", "raymonds_share"];
+    core.G.modifierOffers = ["energy_crunch", "hungry_crew", "red_weather"];
+    expect(core.ensureModifierOffers(5)).toEqual([]);
+    expect(core.modifierDraftCandidateViable("energy_crunch", 5)).toBe(false);
+  });
+
+  test("Energy Crunch makes purchased bedding stronger while keeping the lower base-energy tradeoff", () => {
+    core.G.week = core.TERMS_START_WEEK;
+    core.G.beddingLevel = 1;
+    const normalMax = core.currentEnergyMax();
+
+    core.G.modifiers = ["energy_crunch"];
+    const crunchedMax = core.currentEnergyMax();
+
+    expect(crunchedMax).toBeLessThan(normalMax);
+    expect(crunchedMax).toBeGreaterThan(Math.round(normalMax * 0.8));
+  });
+
+  test("Auction Heat unlocks its route early and widens both ends of auction outcomes", () => {
+    core.G.week = 6;
+    expect(core.packUnlocked("auction")).toBe(false);
+    const baseline = Array.from({ length: 200 }, (_, seed) => core.generateRoll(seed + 1, core.G.upgrades, "auction")
+      .reduce((sum, penny) => sum + penny.value, 0));
+
+    core.G.modifiers = ["auction_heat"];
+    expect(core.packUnlocked("auction")).toBe(true);
+    const heated = Array.from({ length: 200 }, (_, seed) => core.generateRoll(seed + 1, core.G.upgrades, "auction")
+      .reduce((sum, penny) => sum + penny.value, 0));
+
+    expect(Math.min(...heated)).toBeLessThan(Math.min(...baseline));
+    expect(Math.max(...heated)).toBeGreaterThan(Math.max(...baseline));
   });
 });
 
@@ -355,6 +576,72 @@ describe("pack unlock schedule", () => {
 
     core.G.week = 4;
     expect(core.packUnlocked("certified")).toBe(true);
+  });
+
+  test("Certified Slabs are one heavy, goal-priced bet per day", () => {
+    core.G.week = 4;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(4);
+
+    expect(core.packCost("certified")).toBe(Math.round(core.G.weeklyGoal * core.CERTIFIED_GOAL_COST_RATE));
+    expect(core.packEnergyCost("certified")).toBe(40);
+    expect(Math.floor(core.ENERGY_MAX / core.packEnergyCost("certified"))).toBe(1);
+  });
+
+  test("BREAK THE GAME BUTTON converts Red Packs to their real cash capstone price", () => {
+    core.G.week = 2;
+    core.G.packMasteryUpgrades.breakTheGame = 1;
+    core.G.stats.packSamplesClaimedThisRun.red = true;
+
+    const price = core.RED_PREMIUM_COST * 500000;
+    expect(core.packCurrency("red")).toBe("cash");
+    expect(core.packCost("red")).toBe(price);
+
+    core.G.cash = price;
+    core.G.redPennies = 999;
+    core.buyPack("red");
+    expect(core.G.cash).toBe(0);
+    expect(core.G.redPennies).toBe(999);
+    expect(core.G.packs.red).toBe(1);
+  });
+
+  test("a neutral Certified week-four route can buy into week five", () => {
+    core.G.week = 4;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(4);
+    const ticket = core.packCost("certified");
+    const averagePayout = Array.from({ length: 200 }, (_, seed) => core.generateRoll(seed + 1, core.G.upgrades, "certified")
+      .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0))
+      .reduce((sum, payout) => sum + payout, 0) / 200;
+    // One free first slab plus six daily purchases must both pay the $2.5k
+    // week-four quota and leave enough cash to take the $5k Certified ticket.
+    const closingCash = averagePayout + 6 * (averagePayout - ticket) - core.G.weeklyGoal;
+
+    core.G.week = 5;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(5);
+    expect(closingCash).toBeGreaterThanOrEqual(core.packCost("certified"));
+  });
+
+  test("the exported economy report stays in lockstep with Certified's live ticket price", () => {
+    const report = core.packEconomyReport("certified", { week: 4, goal: core.weeklyGoalForWeek(4) });
+    expect(report.cost).toBe(Math.round(core.weeklyGoalForWeek(4) * core.CERTIFIED_GOAL_COST_RATE));
+  });
+
+  test("specialty cash packs are viable routes instead of price-scale traps", () => {
+    const routes = [[1, "standard"], [1, "premium"], [3, "lucky"], [3, "mold"], [5, "estate"], [6, "bankbox"], [7, "auction"], [10, "smudge"]];
+    for (const [week, key] of routes) {
+      core.G.week = week;
+      core.G.weeklyGoal = core.calculateWeeklyGoal(week);
+      const expectedValue = Array.from({ length: 160 }, (_, seed) => core.generateRoll(seed + 1, core.G.upgrades, key)
+        .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0))
+        .reduce((sum, value) => sum + value, 0) / 160;
+      expect(expectedValue).toBeGreaterThanOrEqual(core.packCost(key) * 0.9);
+    }
+  });
+
+  test("Law Suit tickets scale with the weekly target rather than becoming a late-game free roll", () => {
+    core.G.week = 8;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(8);
+    expect(core.packCost("lawsuit")).toBe(Math.round(core.G.weeklyGoal * core.LAWSUIT_GOAL_COST_RATE));
+    expect(core.packEconomyReport("lawsuit", { week: 8, goal: core.G.weeklyGoal }).cost).toBe(core.packCost("lawsuit"));
   });
 
   test("the sealed_premium run term still blocks premium and certified", () => {

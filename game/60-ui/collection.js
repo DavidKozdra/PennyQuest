@@ -21,21 +21,38 @@
   let collectionTab = new URLSearchParams(location.search).get("collection") === "sorting-tray"
     ? "sorting-tray"
     : "pennies";
+  function openCollectionContracts() {
+    collectionTab = "contracts";
+    gsm.setState("collection");
+  }
   let selectedMasteryPack = "standard";
   const PATTERN_SHIFT_MESSAGE_VERSION = 1;
   const PATTERN_SHIFT_MOVE_COST = 10;
   const PATTERN_SHIFT_MOVE_PACK = 3;
   const PATTERN_SHIFT_BASE_REWARD = 2;
+  const PATTERN_SHIFT_CLEAN_STREAK_MAX = 5;
   let activePatternShiftFrame = null;
 
   function patternShiftStamp() {
     return `${Math.max(1, G.week)}:${Math.max(1, G.day)}`;
   }
 
+  function patternShiftDayIndex(stamp) {
+    const [week, day] = String(stamp || "").split(":").map((value) => Math.floor(Number(value) || 0));
+    return week > 0 && day > 0 ? (week - 1) * DAYS_PER_WEEK + day : 0;
+  }
+
+  function patternShiftStreak() {
+    G.patternShiftStreak = Math.min(PATTERN_SHIFT_CLEAN_STREAK_MAX, Math.max(0, Math.floor(Number(G.patternShiftStreak) || 0)));
+    return G.patternShiftStreak;
+  }
+
   function ensurePatternShiftState() {
     G.patternShift = normalizePatternShift(G.patternShift);
     const stamp = patternShiftStamp();
     if (G.patternShift.stamp === stamp && G.patternShift.sessionId) return G.patternShift;
+    const elapsedDays = patternShiftDayIndex(stamp) - patternShiftDayIndex(G.patternShift.stamp);
+    if (G.patternShift.stamp && (!G.patternShift.rewardClaimed || elapsedDays > 1)) G.patternShiftStreak = 0;
     const seed = ((Date.now() >>> 0) ^ Math.imul(G.week, 73856093) ^ Math.imul(G.day, 19349663)) >>> 0;
     G.patternShift = normalizePatternShift({
       stamp,
@@ -85,7 +102,7 @@
     const tray = ensurePatternShiftState();
     const status = document.querySelector("#sorting-tray-status");
     if (status) {
-      status.textContent = tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable");
+      status.textContent = `${tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable")} · ×${patternShiftStreak()}/${PATTERN_SHIFT_CLEAN_STREAK_MAX}`;
       status.classList.toggle("claimed", tray.rewardClaimed);
     }
     const tab = document.querySelector('[data-collection-tab="sorting-tray"]');
@@ -99,7 +116,7 @@
         <header class="sorting-tray-head">
           <h2>${escapeHtml(t("col.sortingTray"))}</h2>
           <div class="sorting-tray-head-actions">
-            <strong id="sorting-tray-status" class="${tray.rewardClaimed ? "claimed" : ""}">${escapeHtml(tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable"))}</strong>
+            <strong id="sorting-tray-status" class="${tray.rewardClaimed ? "claimed" : ""}">${escapeHtml(tray.rewardClaimed ? t("col.sortingClaimed") : t("col.sortingAvailable"))} · ×${patternShiftStreak()}/${PATTERN_SHIFT_CLEAN_STREAK_MAX}</strong>
             <a class="sorting-tray-popout" href="puzzle/game.html" target="_blank" rel="noopener" title="${escapeHtml(t("col.sortingOpen"))}" aria-label="${escapeHtml(t("col.sortingOpen"))}">↗</a>
           </div>
         </header>
@@ -171,11 +188,15 @@
       tray.movesLeft = Math.max(0, Math.min(99, Math.floor(Number(message.movesLeft) || 0)));
       let reward = 0;
       if (!tray.rewardClaimed) {
-        reward = PATTERN_SHIFT_BASE_REWARD + (tray.purchases === 0 ? 1 : 0);
+        const clean = tray.purchases === 0;
+        G.patternShiftStreak = clean
+          ? Math.min(PATTERN_SHIFT_CLEAN_STREAK_MAX, patternShiftStreak() + 1)
+          : 0;
+        reward = PATTERN_SHIFT_BASE_REWARD + (clean ? G.patternShiftStreak : 0);
         tray.rewardClaimed = true;
         gainMasteryPoints(reward);
         play("win");
-        toast(`${t("col.sortingTray")}: +${reward} MP.`);
+        toast(`${t("col.sortingTray")}: +${reward} MP${clean ? ` · clean streak ×${G.patternShiftStreak}` : ""}.`);
         renderTopbar();
       }
       saveNow();

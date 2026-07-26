@@ -61,13 +61,13 @@
         ? playerTotal > raymondTotal
           ? `${fmt$(pot)} added to your cash.`
           : `Next week's qouta doubles. Raymond keeps the ${fmt$(pot)} pot.`
-        : "All packs have the same back. The money is inside.";
+        : "You can see the pack type. The payout stays sealed.";
       wrap.innerHTML = `
         <div class="paper-bg pixel-border" style="width:min(38rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
               <div style="font-family:'Press Start 2P';font-size:0.75rem;">RAYMOND'S FIVE-WEEK TABLE</div>
-              <div style="font-family:'VT323';font-size:1.15rem;margin-top:0.25rem;color:#5a2a0f;">You pick three packs. Raymond picks three. Bigger total wins the pot.</div>
+              <div style="font-family:'VT323';font-size:1.15rem;margin-top:0.25rem;color:#5a2a0f;">Pick three pack types. Raymond claims three from the rest. Bigger sealed total wins the pot.</div>
             </div>
             <div class="chip" style="background:#1a0f08;color:#f4e4bc;">WEEK ${G.week}</div>
           </div>
@@ -75,12 +75,14 @@
             ${table.map((slot) => {
               const pk = PACKS[slot.packKey] || PACKS.standard;
               const picked = !!slot.owner;
-              const faceStyle = revealed && picked ? `background:linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]});color:#f4e4bc;` : "background:#2a1a0f;color:#f4e4bc;";
+              const faceStyle = (revealed && picked) || !picked
+                ? `background:linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]});color:#f4e4bc;`
+                : "background:#2a1a0f;color:#f4e4bc;";
               const label = revealed && picked
                 ? `${slot.owner === "player" ? "YOU" : "RAYMOND"}<br><b>${fmt$(slot.value)}</b><small>${escapeHtml(pk.name)}</small>`
                 : picked
                   ? `${slot.owner === "player" ? "YOUR PICK" : "RAYMOND"}<br><b>SEALED</b>`
-                  : `${icon("pack", "spr-lg")}<br><b>SEALED</b>`;
+                  : `${icon("pack", "spr-lg")}<br><b>${escapeHtml(pk.name)}</b><small>SEALED VALUE</small>`;
               return `<button data-duel-pack="${slot.index}" ${revealed || picked || playerPicks >= RAYMOND_DUEL_PICK_COUNT ? "disabled" : ""} class="pixel-border" style="${faceStyle}min-height:6.75rem;padding:0.5rem;font-family:'Press Start 2P';font-size:0.55rem;line-height:1.45;text-align:center;">
                 ${label}
               </button>`;
@@ -168,11 +170,19 @@
         <div class="copper-draft-grid">${offers.map((key) => {
           const def = COPPER_DRAFT_DEFS[key];
           const current = runPerkLevel(key);
+          const route = Object.values(COPPER_ROUTE_DEFS).find((candidate) => candidate.requiresAll.includes(key));
+          const missingPartners = route
+            ? route.requiresAll.filter((partner) => partner !== key && runPerkLevel(partner) <= 0)
+            : [];
+          const routeHint = !route ? "" : missingPartners.length
+            ? `ROUTE: ${route.name} · PAIR WITH ${missingPartners.map((partner) => COPPER_DRAFT_DEFS[partner].name).join(" + ")}`
+            : `COMPLETES ${route.name} · ${route.desc}`;
           return `<button data-draft-pick="${key}" class="copper-draft-card">
             <span>${escapeHtml(def.tag)}</span>
             <b>${escapeHtml(def.name)}</b>
             <small>${escapeHtml(def.desc)}</small>
             <em>${current ? `STACK ${current} → ${current + 1}` : "NEW BUILD PIECE"}</em>
+            ${routeHint ? `<small class="copper-route-hint ${missingPartners.length ? "" : "complete"}">${escapeHtml(routeHint)}</small>` : ""}
           </button>`;
         }).join("")}</div>
         <div class="copper-draft-quote">"I made three good permits. Legally, one of them has to be yours."</div>
@@ -202,7 +212,11 @@
   }
 
   function showModifierDraft(onDone) {
-    if (!G.modifierDraftPending || G.week < 2) { if (onDone) onDone(); return; }
+    if (!G.modifierDraftPending || G.week < 2 || activeModifiers().length >= 3) {
+      G.modifierDraftPending = false;
+      if (onDone) onDone();
+      return;
+    }
     if (document.querySelector(".modifier-draft-wrap")) return;
     dismissTutorialForProgression();
     const offers = ensureModifierOffers(G.week);
@@ -216,8 +230,8 @@
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;">
           ${offers.map((key) => {
             const def = modifierDef(key);
-            const check = modifierViability([key], { week: G.week, cash: G.cash, goal: G.weeklyGoal });
-            return `<button data-modifier-pick="${key}" ${check.viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
+            const viable = modifierDraftCandidateViable(key, G.week);
+            return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
               <span style="font-family:'Press Start 2P';font-size:.5rem;color:#7a1010;">DIFFICULTY ${def.difficultyRating}/5</span>
               <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${escapeHtml(def.name)}</b>
               <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.description)}</span>
@@ -232,14 +246,80 @@
     if (!gsm.is("counter")) gsm.setState("counter");
     wrap.querySelectorAll("[data-modifier-pick]").forEach((button) => button.addEventListener("click", () => {
       const key = button.dataset.modifierPick;
-      if (!MODIFIER_DEFS[key] || !modifierViability([key], { week: G.week, cash: G.cash, goal: G.weeklyGoal }).viable) return;
+      if (!modifierDraftCandidateViable(key, G.week)) return;
       G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
       G.modifierOffers = [];
       G.modifierDraftPending = false;
+      refreshContractsForRunTerms();
       G.weeklyGoal = calculateWeeklyGoal(G.week);
       wrap.remove();
       toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, { html: true });
       play("win"); moneyBurst(); scheduleSave(); refreshAll();
+      if (onDone) onDone();
+    }));
+  }
+
+  // Opening Bell should make the daily bonus legible as a collection route,
+  // but only when it changes the odds for a buyer that is actually on today's
+  // board. Cash Lead remains a clean quota/value choice rather than receiving
+  // a fake contract recommendation.
+  function openingBellBuyerMatch(leadKey) {
+    const supports = {
+      keyScout: (req) => !!req.key,
+      qualityDesk: (req) => req.minGradeIndex != null,
+    }[leadKey];
+    if (!supports) return null;
+    ensureContracts(false);
+    return G.contracts
+      .map((contract) => {
+        const have = contractProgress(contract);
+        const count = Math.max(1, Math.floor(Number(contract.count) || 1));
+        return { contract, have, count };
+      })
+      .filter(({ contract, have, count }) => have < count && supports(contract.req || {}))
+      .sort((a, b) => (b.have / b.count) - (a.have / a.count))[0] || null;
+  }
+
+  function showDailyLead(onDone) {
+    // Keep the very first table clean; after that, every new day starts with a
+    // small, readable commitment that can steer the packs a player opens.
+    if (G.week === 1 && G.day === 1) { if (onDone) onDone(); return; }
+    const stamp = `${G.week}:${G.day}`;
+    if ((G.dailyLead && G.dailyLeadStamp === stamp) || document.querySelector(".daily-lead-wrap")) {
+      if (onDone) onDone();
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap daily-lead-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="width:min(46rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;">
+          ${icon("megaphone", "spr-lg")}
+          <div><div style="font-family:'Press Start 2P';font-size:.72rem;">OPENING BELL · W${G.week}D${G.day}${G.overdrive ? ` · ${escapeHtml(t("dailyLead.overdriveBoost"))}` : ""}</div><div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;margin-top:.25rem;">Pick one lead for today. It changes every roll you crack before the next bell.</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;margin-top:.9rem;">
+          ${Object.entries(DAILY_LEAD_DEFS).map(([key, def]) => {
+            const buyerMatch = openingBellBuyerMatch(key);
+            return `<button data-daily-lead="${key}" class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
+            <span style="font-family:'Press Start 2P';font-size:.48rem;color:#7a1010;">${escapeHtml(def.tag)}</span>
+            <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${icon(def.icon)} ${escapeHtml(def.name)}</b>
+            <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.desc)}</span>
+            ${buyerMatch ? `<small style="display:block;margin-top:.55rem;font-family:'Press Start 2P';font-size:.42rem;line-height:1.45;color:#0d5e42;">${escapeHtml(t("dailyLead.buyerMatch", { title: contractTitle(buyerMatch.contract), have: buyerMatch.have, count: buyerMatch.count }))}</small>` : ""}
+          </button>`;
+          }).join("")}
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
+    wrap.querySelectorAll("[data-daily-lead]").forEach((button) => button.addEventListener("click", () => {
+      const key = button.dataset.dailyLead;
+      const def = DAILY_LEAD_DEFS[key];
+      if (!def) return;
+      G.dailyLead = key;
+      G.dailyLeadStamp = stamp;
+      wrap.remove();
+      toast(`${def.name} is live until tomorrow's bell.`, { html: true });
+      play("win"); scheduleSave(); refreshAll();
       if (onDone) onDone();
     }));
   }
@@ -313,7 +393,10 @@
     }
     const crewReport = processPennyCrew();
     if (crewReport) {
-      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}.`, { html: true });
+      const masteryGifts = Object.entries(crewReport.masteryGifts || {})
+        .map(([key, amount]) => `${escapeHtml(PACKS[key]?.name || key)} ×${amount}`)
+        .join(" · ");
+      toast(`Crew opened ${crewReport.packs} pack${crewReport.packs === 1 ? "" : "s"} for ${fmt$(crewReport.earned)}${crewReport.red ? ` and found ${icon("redpenny2")} ${crewReport.red}` : ""}${masteryGifts ? ` · MASTERY BREAKTHROUGH: ${masteryGifts} added` : ""}.`, { html: true });
     }
     if (marketBetActive()) {
       const bet = G.marketDirectionBet;
@@ -344,6 +427,8 @@
     }
     track("day_end", { week: G.week, day: G.day, cash: G.cash });
     G.day += 1;
+    G.dailyLead = "";
+    G.dailyLeadStamp = "";
     resetDailySupplies();
     setNextDayDollarBonus(endedWithFullEnergy);
     refillEnergy(carryover);
@@ -371,6 +456,7 @@
     // whole active UI after the transition or its energy chip can stay stale.
     if (!gsm.is("counter")) gsm.setState("counter");
     refreshAll();
+    showDailyLead();
   }
 
   function weeklyRent() {
@@ -531,11 +617,13 @@
     };
     track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
     G.week += 1; G.day = 1;
+    G.dailyLead = "";
+    G.dailyLeadStamp = "";
     G.overdrive = G.overdrive || G.week >= 7;
     G.marketWeekStartHype = G.hype;
     resetDailySupplies();
     G.draftPending = true;
-    G.modifierDraftPending = G.week >= 2;
+    G.modifierDraftPending = G.week >= 2 && activeModifiers().length < 3;
     G.draftOffers = [];
     // The target is derived only from the week, so debt and wallet balance
     // cannot be used to manipulate the next week's requirement.
@@ -566,6 +654,8 @@
     const packGift = debtReliefPack ? PACKS[debtReliefPack] : null;
     const packGiftStyle = packGift ? `background:linear-gradient(135deg, ${packGift.colors[0]}, ${packGift.colors[1]});` : "";
     const duelResult = G.raymondDuelLastResult && G.raymondDuelLastResult.week === finishedWeek ? G.raymondDuelLastResult : null;
+    const canBankVictory = G.runVictory && finishedWeek === 6 && G.debt <= 0;
+    const bankVictoryRed = canBankVictory ? redPenniesOnReset() : 0;
     const unlockRows = [
       G.week === 2 ? ["redpenny2", "WEEK 2 UNLOCKS", "Red Packs + Penny Printers"] : null,
       G.week === 3 ? ["card", "WEEK 3 PACKS", "Lucky Stars + Moldy Old Pennies"] : null,
@@ -663,7 +753,10 @@
         </div>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
-        <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : G.runVictory && finishedWeek === 6 ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
+        <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;">
+          <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : canBankVictory ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
+          ${canBankVictory ? `<button id="week-bank-victory" class="week-continue" style="background:#7a1010;color:#fff;">BANK THE WIN · +${icon("redpenny2")} ${bankVictoryRed}</button>` : ""}
+        </div>
       </div>`;
     overlayRoot.appendChild(wrap);
     paintIcons(wrap);
@@ -674,7 +767,7 @@
         duplicateWeeklyBoxPacks();
         if (crewUnlockedNow) {
         // Legacy flow marker: showCopperDraft(() => showCrewUnlockCutscene
-        showCopperDraft(() => showModifierDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); })));
+        showCopperDraft(() => showModifierDraft(() => showDailyLead(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); }))));
           return;
         }
       // Land on the counter, exactly like endDay() does. END WEEK can be pressed
@@ -682,14 +775,18 @@
       // already cleared G.openRoll — staying put would drop the player on the open
       // screen's "NO ROLL CRACKED" empty state instead of the new week's table.
         showCopperDraft(() => {
-          showModifierDraft(() => {
+          showModifierDraft(() => showDailyLead(() => {
             if (gsm.is("counter")) refreshAll();
             else gsm.setState("counter");
-          });
+          }));
         });
       };
       if (G.recoveryPlanPending) showRecoveryPlan(startNewWeek);
       else startNewWeek();
+    });
+    const bankVictory = wrap.querySelector("#week-bank-victory");
+    if (bankVictory) bankVictory.addEventListener("click", () => {
+      if (resetRun()) wrap.remove();
     });
     scheduleSave();
     renderTopbar();

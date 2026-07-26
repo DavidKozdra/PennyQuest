@@ -24,9 +24,12 @@
     runPerks: {},
     draftOffers: [],
     draftPending: true,
+    dailyLead: "",
+    dailyLeadStamp: "",
     contracts: [],
     contractStats: { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 },
     patternShift: { stamp: "", sessionId: "", seed: 0, board: [], movesLeft: 5, round: 1, roundComplete: false, rewardClaimed: false, purchases: 0 },
+    patternShiftStreak: 0,
     achievements: {},
     stats: {},
     charms: {},
@@ -38,6 +41,7 @@
     gumballRolls: 0,
     gumballHistory: [],
     gumballLastResult: null,
+    gumballPity: false,
     dollarValueBonus: 1,
     neverWorkLastGrant: { week: 0, day: 0 },
     copperBucket: { upgrades: {}, lastActiveAt: Date.now(), lifetimeCollected: 0 },
@@ -70,7 +74,7 @@
     raymondDuelLastWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
-    settings: { volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
+    settings: { volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
     weekStats: { earned: 0, crewEarned: 0, opened: 0, rolls: 0, keys: 0, errors: 0, smudges: 0, best: 0, bestPack: "standard" },
     hype: 1,
     marketWeekStartHype: 1,
@@ -132,9 +136,12 @@
           runPerks: G.runPerks,
           draftOffers: G.draftOffers,
           draftPending: G.draftPending,
+          dailyLead: G.dailyLead,
+          dailyLeadStamp: G.dailyLeadStamp,
           contracts: G.contracts,
           contractStats: G.contractStats,
           patternShift: G.patternShift,
+          patternShiftStreak: G.patternShiftStreak,
           achievements: G.achievements,
           stats: G.stats,
           charms: G.charms,
@@ -146,6 +153,7 @@
           gumballRolls: G.gumballRolls,
           gumballHistory: G.gumballHistory,
           gumballLastResult: G.gumballLastResult,
+          gumballPity: G.gumballPity,
           dollarValueBonus: G.dollarValueBonus,
           neverWorkLastGrant: G.neverWorkLastGrant,
           copperBucket: G.copperBucket,
@@ -237,6 +245,17 @@
     const key = String(value || "");
     return CHARM_DEFS[key] && CHARM_DEFS[key].consumable ? key : "";
   }
+  function normalizeDailyLead(value) {
+    const key = String(value || "");
+    return DAILY_LEAD_DEFS[key] ? key : "";
+  }
+  function normalizeDailyLeadStamp(value) {
+    const match = /^(\d+):(\d+)$/.exec(String(value || ""));
+    if (!match) return "";
+    const week = Math.max(1, Math.floor(Number(match[1]) || 0));
+    const day = Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(Number(match[2]) || 0)));
+    return `${week}:${day}`;
+  }
   function normalizeContractReward(value) {
     const source = value && typeof value === "object" ? value : {};
     return {
@@ -259,6 +278,7 @@
           req: raw.req,
           count: Math.max(1, Math.floor(finiteNumber(raw.count, 1))),
           reward: normalizeContractReward(raw.reward),
+          masteryReward: Math.min(CONTRACT_MASTERY_MP_MAX, Math.max(1, Math.floor(finiteNumber(raw.masteryReward, 1)))),
           pinned: !!raw.pinned,
           pinnedDays: Math.min(CONTRACT_PIN_MAX_DAYS, Math.max(0, Math.floor(finiteNumber(raw.pinnedDays, 0)))),
         };
@@ -369,6 +389,7 @@
       G.contracts = normalizeContracts(data.contracts);
       G.contractStats = normalizeContractStats(data.contractStats);
       G.patternShift = normalizePatternShift(data.patternShift);
+      G.patternShiftStreak = Math.min(5, Math.max(0, Math.floor(finiteNumber(data.patternShiftStreak, 0))));
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
       G.charms = normalizeCharms(data.charms);
@@ -386,6 +407,7 @@
       G.gumballLastResult = data.gumballLastResult && typeof data.gumballLastResult === "object"
         ? normalizeGumballHistory([data.gumballLastResult])[0] || null
         : G.gumballHistory[0] || null;
+      G.gumballPity = data.gumballPity === true;
       G.dollarValueBonus = Number(data.dollarValueBonus) === 1.5 ? 1.5 : 1;
       G.neverWorkLastGrant = Object.assign({ week: 0, day: 0 }, data.neverWorkLastGrant || {});
       G.copperBucket = normalizeCopperBucket(data.copperBucket, Date.now());
@@ -407,7 +429,15 @@
       G.totalOpened = Math.max(0, Math.floor(finiteNumber(data.totalOpened, 0)));
       G.lifetimeEarned = Math.round(finiteNumber(data.lifetimeEarned, 0));
       G.week = Math.max(1, Math.floor(finiteNumber(data.week, 1)));
+      // Older post-win saves stored the cosmetic flag as false because
+      // Overdrive had no mechanical payload yet. Preserve their earned route
+      // once the saved week has actually been normalized.
+      if (!G.overdrive && G.runVictory && G.week >= 7) G.overdrive = true;
       G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week)));
+      // The early quota curve was reduced after live-route testing. Existing
+      // saves should receive that relief immediately instead of being trapped
+      // on a retired week-2/3 target until Monday.
+      if (G.week <= 3) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
       // Existing saves retain their stored goal. Raise late-run saves onto the
       // new week-scaled floor immediately rather than waiting for next Monday.
       if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
@@ -418,6 +448,12 @@
         if (G.pipes <= 0) G.pipes = CREW_UNLOCK_PIPE_GRANT;
       }
       G.day = Math.max(1, Math.min(DAYS_PER_WEEK, Math.floor(finiteNumber(data.day, 1))));
+      G.dailyLead = normalizeDailyLead(data.dailyLead);
+      G.dailyLeadStamp = normalizeDailyLeadStamp(data.dailyLeadStamp);
+      if (!G.dailyLead || G.dailyLeadStamp !== `${G.week}:${G.day}`) {
+        G.dailyLead = "";
+        G.dailyLeadStamp = "";
+      }
       G.redPennies = Math.max(0, Math.floor(finiteNumber(data.redPennies, 0)));
       // Old saves stored one capped "printer level" that drove both count and
       // output. Carrying it over as the count keeps their pennies/day identical.
@@ -451,7 +487,7 @@
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
       G.irFirmsThisWeek = Math.max(0, Math.floor(Number(data.irFirmsThisWeek) || 0));
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
-      G.settings = Object.assign({ volume: 1, muteSfx: false, musicVolume: 1, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
+      G.settings = Object.assign({ volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = normalizeWeekStats(data.weekStats);
       return true;
     } catch (_e) { return false; }

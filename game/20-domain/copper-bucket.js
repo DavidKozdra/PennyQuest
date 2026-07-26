@@ -125,6 +125,7 @@
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
     refreshAlbumCompletion(true);
+    checkPennypediaMilestones(false);
     checkAchievements(true);
     result.collectedCents = collectedCents;
     result.collectedPennies = batch.collected.length;

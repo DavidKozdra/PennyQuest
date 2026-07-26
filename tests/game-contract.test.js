@@ -506,7 +506,7 @@ describe("game contract", () => {
     const copperGod = source.slice(source.indexOf("function copperGodOpen(key)"), source.indexOf("function processPackMasteryDaily()"));
 
     expect(source).toContain("energy: COPPER_GOLD_ENERGY");
-    expect(source).toContain('name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10');
+    expect(source).toContain('name: "ESTATE JAR", cost: 250, currency: "cash", size: 25, energy: 10');
     expect(source).toContain("function minimumOwnedPackEnergy()");
     expect(source).toContain("G.energy < minimumOwnedPackEnergy()");
     expect(source).toContain("Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}");

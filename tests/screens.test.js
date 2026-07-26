@@ -27,6 +27,247 @@ function crackAndReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
+  test("the quota meter reserves outstanding debt before declaring the goal covered", () => {
+    core.G.cash = 5000;
+    core.G.debt = 2000;
+    core.G.weeklyGoal = 3500;
+    core.renderTopbar();
+
+    const goalbar = document.querySelector(".goalbar");
+    expect(goalbar.classList.contains("met")).toBe(false);
+    expect(parseFloat(goalbar.querySelector(".goalbar-fill").style.width)).toBeCloseTo((3000 / 3500) * 100, 5);
+    expect(document.querySelector(".chip-goal").title).toContain("$20.00 debt is paid first");
+  });
+
+  test("a new day asks the player to commit to one Opening Bell lead", () => {
+    core.G.settings.tutorialSeen = true;
+    core.gsm.setState("counter");
+    core.G.energy = 0;
+
+    core.endDay();
+    expect(document.querySelector(".daily-lead-wrap")).not.toBeNull();
+
+    document.querySelector('[data-daily-lead="cashRoute"]').click();
+    expect(core.G.dailyLead).toBe("cashRoute");
+    expect(core.G.dailyLeadStamp).toBe("1:2");
+    expect(document.querySelector(".daily-lead-wrap")).toBeNull();
+    expect(document.querySelector("#counter-lead").textContent).toContain("CASH LEAD");
+  });
+
+  test("Opening Bell marks only the buyer routes its leads can actually advance", () => {
+    core.G.day = 2;
+    core.G.contracts = [
+      { id: "key-buyer", title: "Museum Clerk", req: { key: true }, count: 1, reward: {}, pinned: false, pinnedDays: 0 },
+      { id: "grade-buyer", title: "Mint Snob", req: { minGradeIndex: 1 }, count: 5, reward: {}, pinned: false, pinnedDays: 0 },
+    ];
+    core.G.contractStats.generatedWeek = core.G.week;
+    core.G.contractStats.generatedDay = core.G.day;
+
+    core.showDailyLead();
+
+    expect(document.querySelector('[data-daily-lead="keyScout"]').textContent).toContain("BUYER MATCH · Museum Clerk 0/1");
+    expect(document.querySelector('[data-daily-lead="qualityDesk"]').textContent).toContain("BUYER MATCH · Mint Snob 0/5");
+    expect(document.querySelector('[data-daily-lead="cashRoute"]').textContent).not.toContain("BUYER MATCH");
+  });
+
+  test("Opening Bell localizes its Buyer Match cue with the buyer name", () => {
+    core.G.day = 2;
+    core.G.contracts = [{ id: "key-buyer", title: "Museum Clerk", req: { key: true }, count: 1, reward: {}, pinned: false, pinnedDays: 0 }];
+    core.G.contractStats.generatedWeek = core.G.week;
+    core.G.contractStats.generatedDay = core.G.day;
+    core.setLanguage("ja");
+
+    core.showDailyLead();
+
+    expect(document.querySelector('[data-daily-lead="keyScout"]').textContent).toContain("買い手一致 · 博物館の係員 0/1");
+  });
+
+  test("Overdrive makes the existing Opening Bell and counter lead visibly stronger", () => {
+    core.G.week = 7;
+    core.G.day = 2;
+    core.G.overdrive = true;
+    core.gsm.setState("counter");
+    core.showDailyLead();
+
+    expect(document.querySelector(".daily-lead-wrap").textContent).toContain("OVERDRIVE · ALL LEADS ×2");
+    document.querySelector('[data-daily-lead="cashRoute"]').click();
+    expect(document.querySelector("#counter-lead").textContent).toContain("CASH LEAD ×2");
+  });
+
+  test("the Buyer Board localizes its daily sweep reward", () => {
+    core.setLanguage("ja");
+    core.openCollectionContracts();
+
+    expect(document.querySelector("#collection-panel").textContent).toContain("今日の買い手を全員達成すると +1 MP。");
+  });
+
+  test("Pennypedia shows the next curator milestone instead of ending at the specimen count", () => {
+    core.G.pennypedia = {
+      entries: {},
+      catalog: Object.fromEntries([
+        "grade:Mint", "grade:Mid", "grade:Meh", "grade:Mediocre", "grade:GOD DAMN IT GOD DAMN IT",
+      ].map((id) => [id, true])),
+    };
+    core.checkPennypediaMilestones(false);
+    core.gsm.setState("collection");
+    document.querySelector('[data-collection-tab="pennypedia"]').click();
+
+    expect(document.querySelector("#collection-panel").textContent).toContain("NEXT CURATOR MILESTONE 5/10 · +2 MP");
+  });
+
+  test("the Buyer Board makes the cash-versus-mastery settlement visible and actionable", () => {
+    const penny = core.generateRoll(59, {}, "standard")[0];
+    penny.isCopper = true;
+    core.G.collection = [penny];
+    core.G.contracts = [{
+      id: "settlement-buyer", title: "Old Copper Buyer", req: { copper: true }, count: 1,
+      reward: { cash: 100 }, masteryReward: 2, pinned: false, pinnedDays: 0,
+    }];
+    core.G.contractStats.generatedWeek = core.G.week;
+    core.G.contractStats.generatedDay = core.G.day;
+    const beforeMp = core.G.packMasteryPoints;
+
+    core.openCollectionContracts();
+
+    const panel = document.querySelector("#collection-panel");
+    expect(panel.textContent).toContain("CASH OUT");
+    expect(panel.textContent).toContain("BANK MP");
+    expect(panel.textContent).toContain("+2 MP");
+    panel.querySelector('[data-contract="settlement-buyer"][data-contract-settlement="mastery"]').click();
+    expect(core.G.packMasteryPoints).toBe(beforeMp + 3); // 2 banked + the daily board sweep.
+  });
+
+  test("the counter keeps the pack choice compact during a free sample", () => {
+    core.gsm.setState("counter");
+
+    expect(document.querySelector("#pack-route")).toBeNull();
+    expect(document.querySelector("#pack-progress")).toBeNull();
+    expect(document.querySelector("#pack-card").contains(document.querySelector("#pack-mastery"))).toBe(true);
+    expect(document.querySelector("#pack-mastery i b").style.width).toBe("0%");
+  });
+
+  test("the counter keeps Hunt Heat visible between manual pack cracks", () => {
+    core.G.keyHuntStreak = 3;
+    core.gsm.setState("counter");
+
+    const hunt = document.querySelector("#counter-hunt");
+    expect(hunt.style.display).not.toBe("none");
+    expect(hunt.textContent).toContain("HUNT HEAT 3/5");
+    expect(hunt.textContent).toContain("+0.9% key odds");
+  });
+
+  test("the Red Pack card clearly swaps to its cash capstone after BREAK THE GAME BUTTON", () => {
+    core.G.week = 2;
+    core.G.packMasteryUpgrades.breakTheGame = 1;
+    core.G.stats.packSamplesClaimedThisRun.red = true;
+    core.gsm.setState("counter");
+
+    for (let index = 0; index < 4 && document.querySelector("#pack-name").textContent !== "RED PACK"; index += 1) {
+      document.querySelector("#pack-next").click();
+    }
+    expect(document.querySelector("#pack-name").textContent).toBe("RED PACK");
+    expect(document.querySelector("#pack-desc").textContent).toContain("Cash capstone — $10000.00");
+  });
+
+  test("the counter surfaces buyer progress and opens the contract board directly", () => {
+    core.G.settings.tutorialSeen = true;
+    core.gsm.setState("counter");
+
+    const nextBuyer = core.G.contracts
+      .map((contract) => ({ title: contract.title, have: core.contractProgress(contract), count: contract.count }))
+      .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0];
+    const buyerBoard = document.querySelector("#btn-buyer-board");
+    expect(buyerBoard.textContent).toContain("BUYER BOARD");
+    expect(buyerBoard.textContent).toContain(nextBuyer.title);
+    buyerBoard.click();
+
+    expect(core.gsm.is("collection")).toBe(true);
+    expect(document.querySelector("#collection-panel").textContent).toContain("BUYER CONTRACTS");
+    expect(document.querySelector("#collection-panel").textContent).toContain("Sweep every buyer today for +1 MP");
+  });
+
+  test("a completed roll makes a ready buyer turn-in immediate", () => {
+    const penny = core.generateRoll(41, {}, "standard")[0];
+    penny.isCopper = true;
+    core.G.collection = [penny];
+    core.G.contracts = [{
+      id: "summary-buyer", title: "Summary Copper Buyer", req: { copper: true }, count: 1,
+      reward: { cash: 321 }, pinned: false, pinnedDays: 0,
+    }];
+    core.G.contractStats.generatedWeek = core.G.week;
+    core.G.contractStats.generatedDay = core.G.day;
+    expect(core.contractProgress(core.G.contracts[0])).toBe(1);
+
+    core.showRollSummary(core.computeBreakdown([penny]), "standard");
+    expect(document.querySelector(".modal-wrap").textContent).toContain("BUYER READY");
+    expect(document.querySelector(".modal-wrap").textContent).toContain("Summary Copper Buyer");
+    document.querySelector("#sum-turn-in-buyer").click();
+
+    expect(core.G.contractStats.completed).toBe(1);
+    expect(core.G.contracts).toHaveLength(0);
+    expect(document.querySelector("#sum-turn-in-buyer")).toBeNull();
+  });
+
+  test("a manual roll summary celebrates a true new table record", () => {
+    const penny = core.generateRoll(77, {}, "standard")[0];
+    penny.collectedValue = 321;
+    core.G.openRoll = {
+      pack: "standard", collected: [penny], phase: "reveal", bestFindBefore: 320,
+    };
+
+    core.finishRoll();
+
+    expect(document.querySelector(".modal-wrap").textContent).toContain("NEW TABLE RECORD · $3.21");
+  });
+
+  test("an energy-starved crew member shows their next-bell recovery", () => {
+    core.G.crewUnlocked = true;
+    core.G.pennyWorkers = [{
+      id: 1, name: "Rest Test", enabled: true, packKey: "standard", budget: 0,
+      energy: 0, earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "", preset: "safe",
+    }];
+    core.gsm.setState("crew");
+
+    expect(document.querySelector("#crew-body").textContent).toContain("Next bell: +15");
+  });
+
+  test("the five-week duel reveals pack types while keeping their values sealed", () => {
+    core.G.week = 5;
+    core.showRaymondDuel(() => {});
+
+    const choices = [...document.querySelectorAll("[data-duel-pack]")];
+    expect(choices).toHaveLength(9);
+    expect(choices.every((choice) => choice.textContent.includes("SEALED VALUE"))).toBe(true);
+    expect(choices.some((choice) => Object.values(core.PACKS).some((pack) => choice.textContent.includes(pack.name)))).toBe(true);
+  });
+
+  test("a clean week-six victory offers a visible choice to bank the run or enter overdrive", () => {
+    core.G.week = 6;
+    core.G.weeklyGoal = core.weeklyGoalForWeek(6);
+    core.G.cash = core.weeklyRent();
+    core.G.crewUnlocked = true;
+
+    core.endWeek();
+
+    expect(document.querySelector("#week-continue").textContent).toContain("ENTER OVERDRIVE");
+    const bank = document.querySelector("#week-bank-victory");
+    expect(bank).not.toBeNull();
+    expect(bank.textContent).toContain("BANK THE WIN");
+    expect(bank.textContent).toContain(String(core.redPenniesOnReset()));
+  });
+
+  test("the permit draft tells the player when an offer completes a route", () => {
+    core.G.draftPending = true;
+    core.G.runPerks.bank_friend = 1;
+    core.G.draftOffers = ["floor_mattress", "key_hole", "red_signal"];
+
+    core.showCopperDraft(() => {});
+
+    const floorMattress = document.querySelector('[data-draft-pick="floor_mattress"]');
+    expect(floorMattress.textContent).toContain("COMPLETES NIGHT SHIFT");
+    expect(floorMattress.textContent).toContain("Paid packs cost 10% less");
+  });
+
   test("the Shop tab highlights at $50 until the player opens it", () => {
     core.G.cash = core.SHOP_PROMPT_CASH - 1;
     core.gsm.setState("counter");
@@ -289,9 +530,35 @@ describe("Collection sorting tray", () => {
     core.handlePatternShiftMessage(completion);
     expect(core.G.packMasteryPoints).toBe(startingMp + 3);
     expect(core.G.patternShift.rewardClaimed).toBe(true);
+    expect(core.G.patternShiftStreak).toBe(1);
     expect(core.patternBoardClear(clearBoard)).toBe(true);
 
     core.handlePatternShiftMessage(completion);
     expect(core.G.packMasteryPoints).toBe(startingMp + 3);
+  });
+
+  test("a clean Sorting Tray streak grows on consecutive days and breaks when a day is missed", () => {
+    const clearBoard = Array.from({ length: 49 }, (_, index) => (
+      (Math.floor(index / 7) + index % 7) % 4
+    ));
+    const completeCurrentTray = () => {
+      const frame = openSortingTray();
+      const tray = core.G.patternShift;
+      core.handlePatternShiftMessage({
+        origin: window.location.origin,
+        source: frame.contentWindow,
+        data: { source: "pattern-shift", version: 1, type: "pattern-shift:complete", sessionId: tray.sessionId, board: clearBoard, movesLeft: 1 },
+      });
+    };
+
+    completeCurrentTray();
+    core.G.day += 1;
+    core.ensurePatternShiftState();
+    completeCurrentTray();
+    expect(core.G.patternShiftStreak).toBe(2);
+
+    core.G.day += 2;
+    core.ensurePatternShiftState();
+    expect(core.G.patternShiftStreak).toBe(0);
   });
 });

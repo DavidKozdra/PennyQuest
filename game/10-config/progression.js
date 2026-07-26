@@ -6,7 +6,7 @@
       desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
     },
     lucky: {
-      name: "LUCKY STARS", cost: LUCKY_COST, currency: "cash", size: 5, energy: 5, unlockWeek: 3,
+      name: "LUCKY STARS", cost: 12, currency: "cash", size: 5, energy: 5, unlockWeek: 3,
       role: "cheap key-date variance", expectedReturnRatio: 1.02, variance: 0.42,
       colors: ["#2a1a0f", "#c9a86a"],
       desc: "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
@@ -30,25 +30,25 @@
       desc: "True gamble: lose 40% of the qouta or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
     },
     estate: {
-      name: "ESTATE JAR", cost: 2500, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
+      name: "ESTATE JAR", cost: 250, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
       role: "old-copper key hunt", expectedReturnRatio: 1.03, variance: 0.68,
       colors: ["#3d2f1f", "#d6b26a"],
       desc: "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
     },
     bankbox: {
-      name: "CEO PACK", cost: 7500, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
+      name: "CEO PACK", cost: 120, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
       role: "safe automation volume", expectedReturnRatio: 0.94, variance: 0.18,
       colors: ["#1f4c5c", "#8bd3e6"],
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
-      name: "BASKET OF MOLDY OLD PENNIES", cost: 1200, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
+      name: "BASKET OF MOLDY OLD PENNIES", cost: 50, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
       role: "error-focused route", expectedReturnRatio: 1.01, variance: 0.76,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
     },
     auction: {
-      name: "AUCTION LOT", cost: 30000, currency: "cash", size: 30, energy: 28, unlockWeek: 7,
+      name: "AUCTION LOT", cost: 4500, currency: "cash", size: 30, energy: 28, unlockWeek: 7,
       role: "seed-dependent jackpot", expectedReturnRatio: 1.05, variance: 1.9,
       colors: ["#512c63", "#ffd166"],
       desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
@@ -60,7 +60,7 @@
       desc: "Premium pool, 5× red penny odds. Paid in red.",
     },
     smudge: {
-      name: "SMUDGE PACK", cost: SMUDGE_COST, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
+      name: "SMUDGE PACK", cost: 150, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
       role: "mark synergy", expectedReturnRatio: 1.06, variance: 0.9,
       colors: ["#3a2f3a", "#b8a1c9"],
       desc: "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
@@ -77,54 +77,63 @@
       requirement: "Make Raymond $100,000",
       target: 10000000,
       scope: "lifetime",
+      masteryPoints: 15,
     },
     every_penny_family: {
       title: "\"Every penny your family has is mine\"",
       requirement: "Be in debt every other week until you have 5 debt weeks",
       target: 5,
       scope: "run",
+      masteryPoints: 8,
     },
     monkey_business: {
       title: "Monkey business",
       requirement: "Earn 1,000,000 pennies from penny monkeys",
       target: 1000000,
       scope: "lifetime",
+      masteryPoints: 12,
     },
     foley_rich: {
       title: "Foley said we would be rich finally some thing he didnt lie about",
       requirement: "Earn 2,000,000 pennies total",
       target: 2000000,
       scope: "lifetime",
+      masteryPoints: 15,
     },
     every_penny: {
       title: "EVERY PENNY",
       requirement: "Find 1000 different types of penny",
       target: 1000,
       scope: "lifetime",
+      masteryPoints: 20,
     },
     pack: {
       title: "Pack",
       requirement: "Open every pack type in one run",
       target: Object.keys(PACKS).length,
       scope: "run",
+      masteryPoints: 8,
     },
     teaching_you: {
       title: "\"I am teaching you \" - Moron",
       requirement: "Do the tutorial 3 times in a single run",
       target: 3,
       scope: "run",
+      masteryPoints: 5,
     },
     cut_throat_new_york: {
       title: "\" I am cut throat I am from new york \" - real thing an adult man told me",
       requirement: "Win the five-week Raymond table while you are already in debt",
       target: 1,
       scope: "run",
+      masteryPoints: 15,
     },
     redshit_losers: {
       title: "RedShit Losers",
       requirement: "Collect 1000 red pennies",
       target: 1000,
       scope: "lifetime",
+      masteryPoints: 12,
     },
   };
 
@@ -464,3 +473,13 @@
     { id: "oddity:red", name: "Red Penny", group: "ODDITIES", match: (p) => p.isRed },
     ...AUTHS.map((a) => ({ id: `auth:${a.name}`, name: a.name, group: "GRADERS", match: (p) => p.authenticator && p.authenticator.name === a.name })),
   ];
+  // Discovery milestones make the permanent museum a route, not only a record.
+  // The total is deliberately modest because a full catalog is a long-tail
+  // goal; individual finds still matter for albums, contracts, and discovery.
+  const PEDIA_MILESTONES = Object.freeze([
+    { target: 5, masteryPoints: 1 },
+    { target: 10, masteryPoints: 2 },
+    { target: 18, masteryPoints: 3 },
+    { target: 26, masteryPoints: 4 },
+    { target: PEDIA_CATALOG.length, masteryPoints: 6 },
+  ]);
