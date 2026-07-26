@@ -17,8 +17,12 @@ describe("away earnings", () => {
     const result = core.collectCopperBucket(1000 + 90 * 60000);
 
     expect(result.pennies).toBe(90);
+    expect(result.collectedPennies).toBe(3);
+    expect(result.collectedCents).toBe(90);
     expect(core.G.cash).toBe(before + 90);
     expect(core.G.copperBucket.lifetimeCollected).toBe(90);
+    expect(core.G.collection.slice(0, 3)).toHaveLength(3);
+    expect(core.G.collection.slice(0, 3).every((penny) => penny.sourcePack === "bucket")).toBe(true);
   });
 
   test("caps the base bucket at four hours", () => {
@@ -57,6 +61,26 @@ describe("upgrade tree", () => {
     const stats = core.copperBucketStats();
     expect(stats.capacityMinutes).toBe(12 * 60);
     expect(stats.penniesPerMinute).toBe(2);
+  });
+
+  test("away income scales sub-linearly with the weekly quota", () => {
+    core.G.week = 5;
+    core.G.copperBucket.upgrades = {
+      biggerBucket: 5,
+      copperLid: 4,
+      pennyMagnet: 3,
+      nightShift: 1,
+    };
+    const stats = core.copperBucketStats();
+
+    // Week five's $5,000 quota is roughly 143× the $35 onboarding goal, so
+    // the square-root bucket rate is √(500000 / 3500). The maxed 48-hour
+    // bucket returns about $1,291: meaningful, but well below
+    // the weekly target and increasingly smaller as quotas continue doubling.
+    expect(stats.quotaScale).toBeCloseTo(Math.sqrt(500000 / 3500), 8);
+    expect(stats.penniesPerMinute).toBeCloseTo(3.75 * Math.sqrt(500000 / 3500), 8);
+    expect(stats.capacityMinutes).toBe(48 * 60);
+    expect(stats.capacityPennies).toBe(129084);
   });
 
   test("costs escalate and purchases charge mastery points", () => {

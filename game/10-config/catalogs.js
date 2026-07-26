@@ -109,6 +109,13 @@
   const BLUEPRINT_CHARM_PART_CHANCE = 0.03;
   const PRINTER_PART_FIND_CHANCE = 0.05;
   const RAYMOND_MARK_CHANCE = 0.01;
+  const KEY_HUNT_STREAK_BONUS = 0.003;
+  const KEY_HUNT_STREAK_MAX = 5;
+  // One buyer can be held overnight as a deliberate collection target. The
+  // bonus is capped so a parked contract complements packs rather than
+  // replacing the daily board.
+  const CONTRACT_PIN_DAILY_BONUS = 0.20;
+  const CONTRACT_PIN_MAX_DAYS = 2;
 
   function CharmItem(props) { Object.assign(this, props); }
   const CHARM_DEFS = {
@@ -135,6 +142,9 @@
     masteryCharm: { name: "MASTERY CHARM", icon: "trophy", desc: "Has a 10% chance to grant 1 extra MP whenever you gain MP.", tags: ["charm", "mastery"] },
     magnetCharm: { name: "MAGNET CHARM", icon: "penny", desc: "Manually opened paid packs have a 6% chance to contain one extra random penny.", tags: ["charm", "packs"] },
     blueprintCharm: { name: "BLUEPRINT CHARM", icon: "printer", desc: "Raises the chance of finding a printer part in an eligible pack by 3 percentage points.", tags: ["charm", "printer"] },
+    rubberStampCharm: { name: "RAYMOND'S RUBBER STAMP", icon: "receipt", consumable: true, desc: "Consume before a manual pack: every penny in it gains one random good mark.", tags: ["charm", "consumable", "marks"] },
+    panicButtonCharm: { name: "COPPER PANIC BUTTON", icon: "goal", consumable: true, desc: "Consume: erase 25% of debt, or receive 10% of this week's quota if clear.", tags: ["charm", "consumable", "debt"] },
+    internCharm: { name: "THE UNPAID INTERN", icon: "energy", consumable: true, desc: "Consume when tired to refill all energy immediately.", tags: ["charm", "consumable", "energy"] },
   };
   const charmRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(CHARM_DEFS, CharmItem)
@@ -244,7 +254,8 @@
   // Quotas begin gently, then double from the first late-game checkpoint. This
   // tracks expanding pack, item, and industry options without making the target
   // depend on current cash (which would punish saving).
-  const FIRST_WEEK_GOAL = 5000;       // $50 in cents
+  const FIRST_WEEK_GOAL = 3500;       // $35 in cents; the onboarding runway
+  const WEEKLY_GOAL_WEEK_TWO = 44000; // $440 from the first real weekly climb
   const WEEKLY_GOAL_WEEK_INCREMENT = 39000; // early-game increase: +$390
   const WEEKLY_GOAL_WEEK_FOUR_BASE = 250000; // $2,500 in cents
   const WEEKLY_GOAL_LATE_GROWTH = 2;

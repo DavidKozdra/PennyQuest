@@ -217,11 +217,16 @@
           : key === "smudgeCharm" ? t("charm.smudgeLive")
             : charmDesc(key);
       const badge = owned ? `${t("charm.owned")}${count > 1 ? ` ×${count}` : ""}` : t("charm.notFound");
+      const armed = pendingCharmEffect() === key;
+      const action = def.consumable && owned
+        ? `<button data-activate-charm="${key}" ${armed || (key === "internCharm" && G.energy >= currentEnergyMax()) ? "disabled" : ""}>${armed ? "ARMED FOR NEXT PACK" : "USE NOW"}</button>`
+        : "";
       return `<article class="charm-card pixel-border ${owned ? "owned" : "locked"}">
-        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${escapeHtml(badge)}</span><h2>${escapeHtml(charmName(key))}</h2><p>${escapeHtml(charmDesc(key))}</p><small>${escapeHtml(live)}</small></div>
+        <div class="charm-icon">${icon(def.icon, "spr-lg")}</div><div><span>${escapeHtml(badge)}</span><h2>${escapeHtml(charmName(key))}</h2><p>${escapeHtml(charmDesc(key))}</p><small>${escapeHtml(live)}</small>${action}</div>
       </article>`;
     }).join("");
     root.innerHTML = `<section class="charms-panel"><header class="items-panel-head pixel-border"><div><span>${escapeHtml(t("charm.gumballItems"))}</span><h2>${escapeHtml(t("items.charms"))}</h2><p>${escapeHtml(t("charm.blurb"))}</p></div><strong>${Object.values(G.charms).filter((count) => count > 0).length}/${Object.keys(CHARM_DEFS).length}</strong></header><div class="charm-grid">${cards}</div></section>`;
+    root.querySelectorAll("[data-activate-charm]").forEach((button) => button.addEventListener("click", () => activateCharm(button.dataset.activateCharm)));
   }
 
   function renderAlbumsInto(root) {
@@ -340,14 +345,18 @@
       const count = Math.max(1, finiteNumber(contract.count, 1));
       const ready = have >= count;
       const pct = Math.max(0, Math.min(100, (have / count) * 100));
+      const heldBonus = Math.max(0, Number(contract.pinnedDays) || 0) * Math.round(CONTRACT_PIN_DAILY_BONUS * 100);
       return `
         <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;">
           <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <div>
-              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(contract.title)}</div>
+              <div style="font-family:'Press Start 2P';font-size:0.75rem;">${escapeHtml(contract.title)}${contract.pinned ? ` <span style="color:var(--accent);">• PINNED${heldBonus ? ` +${heldBonus}%` : ""}</span>` : ""}</div>
               <div style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;margin-top:0.25rem;">Trade matching pennies for ${rewardLabel(contract.reward)}.</div>
             </div>
-            <button data-contract="${escapeHtml(contract.id)}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button data-pin-contract="${escapeHtml(contract.id)}" style="background:${contract.pinned ? "#1a0f08" : "var(--copper)"};color:#f4e4bc;">${contract.pinned ? "UNPIN" : "PIN FOR TOMORROW"}</button>
+              <button data-contract="${escapeHtml(contract.id)}" ${ready ? "" : "disabled"} style="background:${ready ? "var(--mint)" : "#aaa"};color:#1a0f08;">TURN IN</button>
+            </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-family:'Press Start 2P';font-size:0.5625rem;margin-top:0.625rem;">
             <span>PROGRESS</span><span>${Math.min(have, count)}/${count}</span>
@@ -360,11 +369,12 @@
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
             <div style="font-family:'Press Start 2P';font-size:0.75rem;">BUYER CONTRACTS</div>
-            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. You get today's offers once; new buyers arrive tomorrow. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
+            <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">Contracts consume collection pennies. Pin one buyer to keep it tomorrow; each overnight hold adds +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash, up to +${Math.round(CONTRACT_PIN_DAILY_BONUS * CONTRACT_PIN_MAX_DAYS * 100)}%. Tier ${G.contractStats.tier} · ${G.contractStats.completed} completed.</div>
           </div>
           <div class="chip" style="background:#1a0f08;color:#f4e4bc;">Day ${G.day}/${DAYS_PER_WEEK}</div>
         </div>
       </div>
       <div style="display:grid;gap:0.75rem;">${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">No buyers left today. New offers arrive tomorrow.</div>`}</div>`;
     root.querySelectorAll("[data-contract]").forEach((b) => b.addEventListener("click", () => completeContract(b.dataset.contract)));
+    root.querySelectorAll("[data-pin-contract]").forEach((b) => b.addEventListener("click", () => pinContract(b.dataset.pinContract)));
   }

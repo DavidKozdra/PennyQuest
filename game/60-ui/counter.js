@@ -22,6 +22,7 @@
                     <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                     <div id="pack-mastery" class="pack-mastery"></div>
+                    <div id="pack-hunt" class="pack-mastery"></div>
                     <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
                   </div>
                   <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
@@ -181,6 +182,8 @@
     const masteryHead = `${escapeHtml(t("counter.mastery"))} ${masteryLevel}/4${trainedLevel ? ` + ${trainedLevel} ${escapeHtml(t("counter.trained"))}` : ""}${masteryLevel ? ` · ${escapeHtml(masteryRankName(masteryLevel))}` : ""}`;
     const masteryTail = nextMastery ? `${masteryOpened}/${nextMastery}` : `${masteryOpened} ${escapeHtml(t("counter.opened"))}`;
     el.querySelector("#pack-mastery").innerHTML = `<div><span>${masteryHead}</span><span>${masteryTail}</span></div><i><b style="width:${masteryPct}%"></b></i>`;
+    const hunt = Math.max(0, Math.min(KEY_HUNT_STREAK_MAX, Math.floor(Number(G.keyHuntStreak) || 0)));
+    el.querySelector("#pack-hunt").innerHTML = `<div><span>${icon("magnifier")} ${hunt}/${KEY_HUNT_STREAK_MAX}</span><span>${hunt ? `+${(hunt * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}%` : "—"}</span></div><i><b style="width:${(hunt / KEY_HUNT_STREAK_MAX) * 100}%;background:#ffd166"></b></i>`;
     el.querySelector("#pack-card").dataset.mastery = String(masteryLevel);
     el.querySelector("#pack-desc").textContent = packDesc(selPack);
     const buy = el.querySelector("#btn-buy-pack");

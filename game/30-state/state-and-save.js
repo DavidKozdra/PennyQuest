@@ -3,11 +3,12 @@
   // Game state
   // -------------------------------------------------------------------------
   const G = {
-    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, weeklyGoal: 0,
+    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, recoveryPlanPending: false, recoveryPlanClaimed: false, weeklyGoal: 0,
     shopVisited: false,
     treeVisited: false,
     crewVisited: false,
     autoCharmLastOpenedAt: Date.now(),
+    keyHuntStreak: 0,
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
     packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
     collection: [],
@@ -29,6 +30,7 @@
     achievements: {},
     stats: {},
     charms: {},
+    pendingCharmEffect: "",
     dollars: [],
     wallet: Array.from({ length: WALLET_SIZE }, () => null),
     nextItemId: 1,
@@ -108,11 +110,12 @@
     saveTimer = null;
       try {
         saveApi.save({
-          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, weeklyGoal: G.weeklyGoal,
+          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, recoveryPlanPending: G.recoveryPlanPending, recoveryPlanClaimed: G.recoveryPlanClaimed, weeklyGoal: G.weeklyGoal,
           shopVisited: G.shopVisited,
           treeVisited: G.treeVisited,
           crewVisited: G.crewVisited,
           autoCharmLastOpenedAt: G.autoCharmLastOpenedAt,
+          keyHuntStreak: G.keyHuntStreak,
           pipes: G.pipes, crewUnlocked: G.crewUnlocked, pennyWorkers: G.pennyWorkers, nextWorkerId: G.nextWorkerId,
           collection: G.collection.slice(0, COLLECTION_MAX),
           setCounts: G.setCounts,
@@ -135,6 +138,7 @@
           achievements: G.achievements,
           stats: G.stats,
           charms: G.charms,
+          pendingCharmEffect: G.pendingCharmEffect,
           dollars: G.dollars,
           wallet: G.wallet,
           nextItemId: G.nextItemId,
@@ -229,6 +233,10 @@
       };
     }).filter(Boolean).slice(0, 10);
   }
+  function normalizePendingCharmEffect(value) {
+    const key = String(value || "");
+    return CHARM_DEFS[key] && CHARM_DEFS[key].consumable ? key : "";
+  }
   function normalizeContractReward(value) {
     const source = value && typeof value === "object" ? value : {};
     return {
@@ -251,6 +259,8 @@
           req: raw.req,
           count: Math.max(1, Math.floor(finiteNumber(raw.count, 1))),
           reward: normalizeContractReward(raw.reward),
+          pinned: !!raw.pinned,
+          pinnedDays: Math.min(CONTRACT_PIN_MAX_DAYS, Math.max(0, Math.floor(finiteNumber(raw.pinnedDays, 0)))),
         };
       })
       .filter(Boolean)
@@ -322,12 +332,15 @@
       G.treeVisited = data.treeVisited === true;
       G.crewVisited = data.crewVisited === true;
       G.autoCharmLastOpenedAt = Math.max(0, Number(data.autoCharmLastOpenedAt) || Date.now());
+      G.keyHuntStreak = Math.max(0, Math.min(KEY_HUNT_STREAK_MAX, Math.floor(finiteNumber(data.keyHuntStreak, 0))));
       G.packs = normalizePackInventory(data.packs);
       if (data.rolls) G.packs.standard += Math.max(0, Math.floor(finiteNumber(data.rolls, 0)));
       if (data.premiumRolls) G.packs.premium += Math.max(0, Math.floor(finiteNumber(data.premiumRolls, 0)));
       G.debt = Math.max(0, finiteNumber(data.debt, 0));
       G.debtWeeks = Math.max(0, Math.floor(finiteNumber(data.debtWeeks, G.debt > 0 ? 1 : 0)));
       G.lost = !!data.lost;
+      G.recoveryPlanClaimed = data.recoveryPlanClaimed === true;
+      G.recoveryPlanPending = G.recoveryPlanClaimed && data.recoveryPlanPending === true;
       G.pipes = Math.max(0, Number(data.pipes) || 0);
       G.crewUnlocked = !!data.crewUnlocked;
       G.pennyWorkers = normalizePennyWorkers(data.pennyWorkers);
@@ -359,6 +372,7 @@
       G.achievements = normalizeAchievements(data.achievements);
       G.stats = normalizeStats(data.stats);
       G.charms = normalizeCharms(data.charms);
+      G.pendingCharmEffect = normalizePendingCharmEffect(data.pendingCharmEffect);
       G.dollars = normalizeDollars(data.dollars);
       G.wallet = normalizeWallet(data.wallet, G.dollars);
       const itemSuffix = G.dollars.reduce((max, dollar) => {

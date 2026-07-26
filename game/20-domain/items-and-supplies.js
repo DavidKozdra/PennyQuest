@@ -280,6 +280,49 @@
     G.charms[key] += 1;
     return G.charms[key];
   }
+  function pendingCharmEffect() {
+    G.pendingCharmEffect = normalizePendingCharmEffect(G.pendingCharmEffect);
+    return G.pendingCharmEffect;
+  }
+  function activateCharm(key) {
+    const def = CHARM_DEFS[key];
+    G.charms = normalizeCharms(G.charms);
+    if (!def || !def.consumable || G.charms[key] <= 0) return false;
+    if (key === "rubberStampCharm" && pendingCharmEffect()) return false;
+    if (key === "internCharm" && G.energy >= currentEnergyMax()) return false;
+
+    G.charms[key] -= 1;
+    if (key === "rubberStampCharm") {
+      G.pendingCharmEffect = key;
+      toast("RUBBER STAMP armed. Your next manual pack gets a good mark on every penny.");
+    } else if (key === "panicButtonCharm") {
+      if (G.debt > 0) {
+        const relief = Math.max(1, Math.floor(G.debt * 0.25));
+        G.debt = Math.max(0, G.debt - relief);
+        toast(`COPPER PANIC BUTTON erased ${fmt$(relief)} of debt.`);
+      } else {
+        const grant = Math.max(1, Math.round(weeklyRent() * 0.10));
+        G.cash += grant;
+        G.lifetimeEarned += grant;
+        G.stats = normalizeStats(G.stats);
+        G.stats.totalEarnedCents += grant;
+        toast(`COPPER PANIC BUTTON released ${fmt$(grant)} in emergency copper.`);
+      }
+    } else if (key === "internCharm") {
+      refillEnergy();
+      toast("THE UNPAID INTERN brought the energy meter back to full.");
+    }
+    play("win"); moneyBurst(); scheduleSave(); refreshAll();
+    return true;
+  }
+  function applyPendingCharmToManualRoll(pennies) {
+    if (pendingCharmEffect() !== "rubberStampCharm" || !Array.isArray(pennies) || !pennies.length) return false;
+    const rng = new SeededStream((rollRng.int(1, 2 ** 31 - 1) >>> 0) ^ fnv1a("rubber-stamp"));
+    for (const penny of pennies) addPennyMark(penny, randomBonusMark(rng, penny));
+    balanceSmudgeRoll(pennies);
+    G.pendingCharmEffect = "";
+    return true;
+  }
   function gumballOdds() {
     const rain = Math.min(5, dollarTreeLevel("makeItRain"));
     return {
@@ -388,6 +431,29 @@
   function runPerkLevel(key) {
     return Math.max(0, Number(G.runPerks && G.runPerks[key]) || 0);
   }
+  function activeCopperRoutes() {
+    return Object.entries(COPPER_ROUTE_DEFS)
+      .filter(([, def]) => (def.requiresAll || []).every((key) => runPerkLevel(key) > 0))
+      .map(([key, def]) => ({ key, ...def }));
+  }
+  function copperRouteMultiplier(property, penny = null) {
+    return activeCopperRoutes().reduce((mult, route) => {
+      if (property === "keyValue" && !(penny && penny.isKey)) return mult;
+      if (property === "markedRedChance" && !(Number(penny) > 0)) return mult;
+      const value = Number(route[property]);
+      return value > 0 ? mult * value : mult;
+    }, 1);
+  }
+  function draftRoutePartnerKeys() {
+    const wanted = new Set();
+    for (const route of Object.values(COPPER_ROUTE_DEFS)) {
+      const needs = (route.requiresAll || []).filter((key) => runPerkLevel(key) <= 0);
+      // Surface a single missing partner only after the player has already
+      // committed to part of a route; brand-new drafts should stay exploratory.
+      if (needs.length === 1) wanted.add(needs[0]);
+    }
+    return [...wanted];
+  }
   function runPerkTotal(property) {
     // The initial weekly goal is calculated while G itself is being created.
     try {
@@ -401,6 +467,12 @@
     if (G.draftOffers.length === 3) return G.draftOffers;
     const pool = Object.keys(COPPER_DRAFT_DEFS);
     G.draftOffers = [];
+    const partners = draftRoutePartnerKeys().filter((key) => pool.includes(key));
+    if (partners.length) {
+      const key = partners[Math.floor(marketRng.random() * partners.length)];
+      G.draftOffers.push(key);
+      pool.splice(pool.indexOf(key), 1);
+    }
     while (G.draftOffers.length < 3 && pool.length) {
       G.draftOffers.push(pool.splice(Math.floor(marketRng.random() * pool.length), 1)[0]);
     }
@@ -469,7 +541,7 @@
     try { activeTerms = activeRunTerms(); } catch (_error) { return fallback; }
     const values = activeTerms.map((key) => activeTermDef(key)?.[property]).filter((value) => typeof value === "number");
     if (!values.length) return fallback;
-    if (property === "goal" || property.endsWith("Value") || property === "packCost" || property === "volatility") {
+    if (property === "goal" || property.endsWith("Value") || property === "packCost" || property === "contract" || property === "volatility") {
       return values.reduce((product, value) => product * value, 1);
     }
     return values.reduce((sum, value) => sum + value, 0);

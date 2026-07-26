@@ -15,6 +15,18 @@ let core;
 beforeEach(() => { core = bootGame(); });
 
 describe("weekly goal", () => {
+  test("opening curve keeps the week-one quota within a normal welcome-roll route", () => {
+    const values = Array.from({ length: 400 }, (_, seed) => core.generateWelcomeRoll(seed + 1, core.G.upgrades, "standard")
+      .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0));
+    const ordered = [...values].sort((a, b) => a - b);
+    const median = ordered[Math.floor(ordered.length / 2)];
+    const upperQuartile = ordered[Math.floor(ordered.length * 0.75)];
+    // The welcome key-date creates a volatile opening, but half of ordinary
+    // starts should still fund a meaningful first-week route; a high roll is a
+    // thrilling runway, not the only way to survive.
+    expect(median).toBeGreaterThanOrEqual(core.FIRST_WEEK_GOAL * 0.4);
+    expect(upperQuartile).toBeGreaterThanOrEqual(core.FIRST_WEEK_GOAL);
+  });
   test("week 1 is the fixed opening goal", () => {
     expect(core.calculateWeeklyGoal(1)).toBe(core.FIRST_WEEK_GOAL);
   });
@@ -28,7 +40,7 @@ describe("weekly goal", () => {
 
   test("the target doubles from the week-4 late-game checkpoint", () => {
     expect([1, 2, 3, 4, 5, 6].map(core.weeklyGoalForWeek))
-      .toEqual([5000, 44000, 83000, 250000, 500000, 1000000]);
+      .toEqual([3500, 44000, 83000, 250000, 500000, 1000000]);
     expect(core.weeklyGoalForWeek(7)).toBe(2000000);
   });
 
@@ -54,6 +66,154 @@ describe("weekly goal", () => {
 
   test("invalid week and cash inputs fall back to a finite opening goal", () => {
     expect(core.calculateWeeklyGoal(NaN)).toBe(core.FIRST_WEEK_GOAL);
+  });
+});
+
+describe("Copper Draft routes", () => {
+  test("paired permits activate visible cross-system build rewards", () => {
+    const keyPenny = {
+      value: 100, isKey: true, isRed: false, isCopper: true, fixedValue: false,
+      marks: [], error: core.ERRORS[core.ERRORS.length - 1], grade: core.GRADES[2], authenticator: core.AUTHS[0], sourcePack: "standard",
+    };
+    const normalKeyValue = core.finalPennyValue(keyPenny);
+    const normalEnergy = core.packEnergyCost("standard");
+    const normalCost = core.packCost("standard");
+
+    core.G.runPerks.key_hole = 1;
+    core.G.runPerks.mint_whisperer = 1;
+    core.G.runPerks.bank_friend = 1;
+    core.G.runPerks.floor_mattress = 1;
+
+    expect(core.activeCopperRoutes().map((route) => route.key)).toEqual(expect.arrayContaining(["curatorsCabinet", "nightShiftRoute"]));
+    expect(core.finalPennyValue(keyPenny)).toBeGreaterThan(normalKeyValue);
+    expect(core.packEnergyCost("standard")).toBeLessThan(normalEnergy);
+    expect(core.packCost("standard")).toBeLessThan(normalCost);
+
+    core.G.runPerks.error_desk = 1;
+    core.G.runPerks.red_signal = 1;
+    expect(core.copperRouteMultiplier("markedRedChance", 1)).toBe(2);
+  });
+
+  test("an unfinished route receives one partner offer without crowding out other choices", () => {
+    core.G.runPerks.key_hole = 1;
+    core.G.draftOffers = [];
+    const offers = core.ensureDraftOffers();
+
+    expect(core.draftRoutePartnerKeys()).toContain("mint_whisperer");
+    expect(offers).toContain("mint_whisperer");
+    expect(new Set(offers).size).toBe(3);
+  });
+});
+
+describe("contract rewards", () => {
+  test("Raymond's Share pays its advertised 50% bonus once terms are active", () => {
+    core.G.week = core.TERMS_START_WEEK;
+    core.G.modifiers = ["raymonds_share"];
+    core.G.contractStats.tier = 1;
+
+    expect(core.contractRewardMult()).toBeCloseTo(1.5, 8);
+  });
+
+  test("one pinned buyer carries into tomorrow with a capped escalating payout", () => {
+    core.ensureContracts(true);
+    const original = core.G.contracts[0];
+    const originalCash = original.reward.cash;
+
+    expect(core.pinContract(original.id)).toBe(true);
+    expect(core.G.contracts.filter((contract) => contract.pinned)).toHaveLength(1);
+
+    core.G.day += 1;
+    core.ensureContracts(true);
+    const carried = core.G.contracts.find((contract) => contract.id === original.id);
+    expect(core.G.contracts).toHaveLength(3);
+    expect(carried).toMatchObject({ pinned: true, pinnedDays: 1 });
+    expect(carried.reward.cash).toBe(Math.round(originalCash * (1 + core.CONTRACT_PIN_DAILY_BONUS)));
+
+    core.G.day += 1;
+    core.ensureContracts(true);
+    const twiceHeld = core.G.contracts.find((contract) => contract.id === original.id);
+    expect(twiceHeld.pinnedDays).toBe(core.CONTRACT_PIN_MAX_DAYS);
+    expect(twiceHeld.reward.cash).toBe(Math.round(carried.reward.cash * (1 + core.CONTRACT_PIN_DAILY_BONUS)));
+  });
+
+  test("a pinned buyer survives a save reload", () => {
+    core.ensureContracts(true);
+    const contract = core.G.contracts[0];
+    core.pinContract(contract.id);
+    core.saveNow();
+
+    const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": window.localStorage.getItem("raymond-quest-koz-v1") } });
+    expect(reloaded.G.contracts.find((entry) => entry.id === contract.id)).toMatchObject({ pinned: true, pinnedDays: 0 });
+  });
+});
+
+describe("recovery plan", () => {
+  test("the first missed quota queues a recovery choice before week two", () => {
+    core.G.cash = 0;
+    core.G.week = 1;
+    core.G.weeklyGoal = core.FIRST_WEEK_GOAL;
+    core.endWeek();
+
+    expect(core.G.recoveryPlanClaimed).toBe(true);
+    expect(core.G.recoveryPlanPending).toBe(true);
+    expect(document.querySelector("#week-continue").textContent).toContain("CHOOSE RECOVERY PLAN");
+  });
+
+  test("first-debt recovery offers one persistent, player-chosen rescue", () => {
+    core.G.debt = 1000;
+    core.G.debtWeeks = 1;
+    core.G.recoveryPlanClaimed = true;
+    core.G.recoveryPlanPending = true;
+    core.showRecoveryPlan();
+    const button = document.querySelector('[data-recovery-plan="debt"]');
+    expect(button).not.toBeNull();
+    button.click();
+
+    expect(core.G.debt).toBe(0);
+    expect(core.G.debtWeeks).toBe(0);
+    expect(core.G.recoveryPlanPending).toBe(false);
+    expect(core.G.recoveryPlanClaimed).toBe(true);
+
+    core.G.recoveryPlanPending = true;
+    core.showRecoveryPlan();
+    document.querySelector('[data-recovery-plan="premium"]').click();
+    expect(core.G.packs.premium).toBe(1);
+  });
+
+  test("an unclaimed recovery choice survives a reload", () => {
+    core.G.recoveryPlanClaimed = true;
+    core.G.recoveryPlanPending = true;
+    core.saveNow();
+    const raw = window.localStorage.getItem("raymond-quest-koz-v1");
+    const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": raw } });
+
+    expect(reloaded.G.recoveryPlanClaimed).toBe(true);
+    expect(reloaded.G.recoveryPlanPending).toBe(true);
+  });
+});
+
+describe("Hunt Heat", () => {
+  test("dry manual packs build a capped key-date bonus that resets on a key", () => {
+    expect(core.advanceKeyHunt([{ isKey: false }])).toBe(1);
+    expect(core.keyHuntBonus()).toBeCloseTo(core.KEY_HUNT_STREAK_BONUS, 8);
+    for (let index = 0; index < 10; index += 1) core.advanceKeyHunt([{ isKey: false }]);
+    expect(core.G.keyHuntStreak).toBe(core.KEY_HUNT_STREAK_MAX);
+    expect(core.keyHuntBonus()).toBeCloseTo(core.KEY_HUNT_STREAK_MAX * core.KEY_HUNT_STREAK_BONUS, 8);
+    expect(core.advanceKeyHunt([{ isKey: true }])).toBe(0);
+  });
+
+  test("Hunt Heat raises real key rolls and survives reload", () => {
+    const countKeys = () => Array.from({ length: 400 }, (_, seed) => core.generatePenny(seed + 1, 0, core.G.upgrades, false, "standard", { keyHunt: true }).isKey)
+      .filter(Boolean).length;
+    const baseline = countKeys();
+    core.G.keyHuntStreak = core.KEY_HUNT_STREAK_MAX;
+    const boosted = countKeys();
+    expect(boosted).toBeGreaterThan(baseline);
+
+    core.saveNow();
+    const raw = window.localStorage.getItem("raymond-quest-koz-v1");
+    const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": raw } });
+    expect(reloaded.G.keyHuntStreak).toBe(reloaded.KEY_HUNT_STREAK_MAX);
   });
 });
 

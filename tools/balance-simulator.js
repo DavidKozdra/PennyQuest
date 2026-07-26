@@ -1,30 +1,87 @@
 #!/usr/bin/env node
 "use strict";
 
-// Headless median-strategy check. This intentionally has no browser/game
-// dependency, so balance changes can be reviewed in CI and during tuning.
+// Pack-only route forecast for tuning. This deliberately does not claim to
+// prove a run is winnable: contracts, items, industry, market timing, crew,
+// drafts, and player skill all sit outside this small model. It does show the
+// honest floor beneath those systems, using only packs that are actually
+// unlocked in the requested week.
+
 const packs = [
-  ["standard", 50, 0.98, 0.12, 15],
-  ["premium", 500, 1.08, 0.34, 20],
-  ["lucky", 25, 1.02, 0.42, 5],
-  ["mold", 1200, 1.01, 0.76, 20],
-  ["estate", 2500, 1.03, 0.68, 10],
-  ["bankbox", 7500, 0.94, 0.18, 35],
-  ["certified", 15000, 1.02, 0.88, 25],
-  ["lawsuit", 25000, 1.2, 2.4, 30],
-  ["auction", 30000, 1.05, 1.9, 28],
-  ["smudge", 100000, 1.06, 0.9, 25],
+  { id: "standard", cost: 50, ratio: 0.98, variance: 0.12, energy: 15, unlockWeek: 1 },
+  { id: "premium", cost: 500, ratio: 1.08, variance: 0.34, energy: 20, unlockWeek: 1 },
+  { id: "lucky", cost: 25, ratio: 1.02, variance: 0.42, energy: 5, unlockWeek: 3 },
+  { id: "mold", cost: 1200, ratio: 1.01, variance: 0.76, energy: 20, unlockWeek: 3 },
+  { id: "estate", cost: 2500, ratio: 1.03, variance: 0.68, energy: 10, unlockWeek: 5 },
+  { id: "bankbox", cost: 7500, ratio: 0.94, variance: 0.18, energy: 35, unlockWeek: 6 },
+  { id: "certified", cost: 15000, ratio: 1.02, variance: 0.88, energy: 25, unlockWeek: 4, goalScaled: true },
+  { id: "lawsuit", cost: 25000, ratio: 1.2, variance: 2.4, energy: 30, unlockWeek: 8 },
+  { id: "auction", cost: 30000, ratio: 1.05, variance: 1.9, energy: 28, unlockWeek: 7 },
+  { id: "smudge", cost: 100000, ratio: 1.06, variance: 0.9, energy: 25, unlockWeek: 10 },
 ];
-const week = Math.max(1, Number(process.argv[2]) || 3);
-const goal = week <= 3
-  ? 5000 + (week - 1) * 39000
-  : Math.min(Number.MAX_SAFE_INTEGER, Math.round(250000 * Math.pow(2, week - 4)));
-const rows = packs.map(([id, baseCost, ratio, variance, energy]) => {
-  const cost = id === "certified" ? Math.max(baseCost, Math.round(goal * 0.12)) : baseCost;
-  return { id, cost, expectedValue: Math.round(cost * ratio), returnRatio: ratio, variance, energyCost: energy, dailyOpeningLimit: Math.floor(60 / energy) };
-});
-const ordinary = rows.filter((row) => ["standard", "premium", "lucky", "mold", "estate", "bankbox"].includes(row.id));
-const medianReturnRatio = ordinary.reduce((sum, row) => sum + row.returnRatio, 0) / ordinary.length;
-const weeklyOpenings = Math.floor((60 * 7) / 15);
-const weeklyIncome = Math.round(500 + 3 * 50 + weeklyOpenings * 50 * medianReturnRatio);
-console.log(JSON.stringify({ week, goalPayment: goal, weeklyOpenings, weeklyIncome, medianReturnRatio: Number(medianReturnRatio.toFixed(3)), reachable: weeklyIncome >= goal * 0.85, packs: rows }, null, 2));
+
+const week = Math.max(1, Math.floor(Number(process.argv[2]) || 1));
+// $21.63 is the current median from the real 400-seed welcome-roll regression
+// in tests/economy.test.js. Pass an explicit cents value as argv[3] to inspect
+// a cold or hot opening without silently changing the assumed route.
+const welcomeCents = Math.max(0, Math.floor(Number(process.argv[3]) || 2163));
+const goal = week === 1
+  ? 3500
+  : week <= 3
+    ? 44000 + (week - 2) * 39000
+    : Math.min(Number.MAX_SAFE_INTEGER, Math.round(250000 * Math.pow(2, week - 4)));
+
+const unlocked = packs
+  .filter((pack) => pack.unlockWeek <= week)
+  .map((pack) => ({
+    ...pack,
+    cost: pack.goalScaled ? Math.max(pack.cost, Math.round(goal * 0.12)) : pack.cost,
+  }))
+  .map((pack) => ({
+    ...pack,
+    expectedValue: Math.round(pack.cost * pack.ratio),
+    expectedProfit: Math.round(pack.cost * (pack.ratio - 1)),
+    profitPerEnergy: Number(((pack.cost * (pack.ratio - 1)) / pack.energy).toFixed(3)),
+    dailyOpeningLimit: Math.floor(60 / pack.energy),
+  }));
+
+// Greedy expected-profit-per-energy route. It is intentionally a boring
+// baseline: if a tuning change needs a perfect high-roll gamble to clear the
+// week, that should be visible rather than hidden behind a "reachable" flag.
+let cash = 500 + welcomeCents;
+let freeStandard = 2; // one of the three starter packs was the welcome crack
+let opened = 1;
+const daily = [];
+for (let day = 1; day <= 7; day += 1) {
+  let energy = 60;
+  let dayProfit = 0;
+  while (freeStandard > 0 && energy >= 15) {
+    freeStandard -= 1;
+    energy -= 15;
+    cash += 49;
+    dayProfit += 49;
+    opened += 1;
+  }
+  while (true) {
+    const candidates = unlocked
+      .filter((pack) => pack.cost <= cash && pack.energy <= energy && pack.expectedProfit > 0)
+      .sort((a, b) => b.profitPerEnergy - a.profitPerEnergy || b.expectedProfit - a.expectedProfit);
+    const pick = candidates[0];
+    if (!pick) break;
+    cash += pick.expectedProfit;
+    energy -= pick.energy;
+    dayProfit += pick.expectedProfit;
+    opened += 1;
+  }
+  daily.push({ day, expectedCash: Math.round(cash), expectedGain: Math.round(dayProfit), energyUnused: energy });
+}
+
+console.log(JSON.stringify({
+  scope: "pack-only expected-value floor; excludes contracts, market, items, industry, crew, Drafts, and player choices",
+  week,
+  goalPayment: goal,
+  welcomeCents,
+  startingCash: 500,
+  unlockedPacks: unlocked.map(({ id, cost, expectedValue, expectedProfit, profitPerEnergy, variance, energy, dailyOpeningLimit }) => ({ id, cost, expectedValue, expectedProfit, profitPerEnergy, variance, energyCost: energy, dailyOpeningLimit })),
+  route: { opened, expectedCashAtWeekEnd: Math.round(cash), goalCoverage: Number((cash / goal).toFixed(3)), daily },
+}, null, 2));

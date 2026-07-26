@@ -389,8 +389,14 @@
     const firstEverCrack = (G.totalOpened || 0) === 0 && !G.stats.welcomeRollUsed;
     if (firstEverCrack) { G.stats.welcomeRollUsed = true; track("first_crack", { pack: key }); }
     const pennies = firstEverCrack
-      ? generateWelcomeRoll(seed, G.upgrades, key)
-      : generateRoll(seed, G.upgrades, key);
+      ? generateWelcomeRoll(seed, G.upgrades, key, { keyHunt: true })
+      : generateRoll(seed, G.upgrades, key, { keyHunt: true });
+    const huntStreak = advanceKeyHunt(pennies);
+    if (huntStreak > 0) toast(`${icon("magnifier")} HUNT HEAT ${huntStreak}/${KEY_HUNT_STREAK_MAX}: next manual pack has +${(huntStreak * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}% key chance per penny.`, { html: true });
+    else if (pennies.some((penny) => penny.isKey)) toast(`${icon("trophy")} KEY DATE FOUND — HUNT HEAT reset.`, { html: true });
+    if (applyPendingCharmToManualRoll(pennies)) {
+      toast(`${icon("receipt")} RUBBER STAMP marked every penny in this pack.`, { html: true });
+    }
     const magnetChance = MAGNET_CHARM_EXTRA_PENNY_CHANCE * charmLogBonus("magnetCharm");
     if (packCurrency(key) === "cash" && magnetChance > 0 && itemRng.random() < Math.min(0.5, magnetChance)) {
       pennies.push(generatePenny(seed, pennies.length + 1000, G.upgrades, null, key));

@@ -336,8 +336,9 @@
     if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
-    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
+    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
+    G.keyHuntStreak = 0;
     const packMemory = prestigeLevel("packMemory");
     G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
@@ -363,6 +364,7 @@
     G.contractStats = { completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 };
     G.patternShift = normalizePatternShift({});
     G.stats = resetRunStats(G.stats);
+    G.pendingCharmEffect = "";
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
@@ -399,11 +401,12 @@
 
   function startOverAfterLoss() {
     const settings = Object.assign({}, G.settings);
-    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.weeklyGoal = calculateWeeklyGoal(1);
+    G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.shopVisited = false;
     G.treeVisited = false;
     G.crewVisited = false;
     G.autoCharmLastOpenedAt = Date.now();
+    G.keyHuntStreak = 0;
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
     G.collection = [];
@@ -426,6 +429,7 @@
     G.industryUpgrades = normalizeIndustryUpgrades({});
     G.energyOverflow = 0;
     G.charms = normalizeCharms({});
+    G.pendingCharmEffect = "";
     G.dollars = [];
     G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
     G.nextItemId = 1;

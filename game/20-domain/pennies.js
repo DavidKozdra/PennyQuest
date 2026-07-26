@@ -82,6 +82,20 @@
     const stacks = charmStacks(key);
     return stacks > 0 ? Math.log2(stacks + 1) : 0;
   }
+  function keyHuntBonus() {
+    try {
+      return Math.max(0, Math.min(KEY_HUNT_STREAK_MAX, Math.floor(Number(G.keyHuntStreak) || 0))) * KEY_HUNT_STREAK_BONUS;
+    } catch (_error) {
+      return 0;
+    }
+  }
+  function advanceKeyHunt(pennies) {
+    if (!Array.isArray(pennies) || !pennies.length) return 0;
+    G.keyHuntStreak = pennies.some((penny) => penny && penny.isKey)
+      ? 0
+      : Math.min(KEY_HUNT_STREAK_MAX, Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0)) + 1);
+    return G.keyHuntStreak;
+  }
   function normalizeDollarMarks(value) {
     return (Array.isArray(value) ? value : []).map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE).map((mark) => Object.assign({}, mark));
   }
@@ -240,7 +254,8 @@
     // <0.2% beat $15). Lucky Stars get a 1%/penny "Raymond missed one" key shot.
     const packKeyBonus = pk === "estate" ? 0.018 : pk === "auction" ? 0.06 : 0;
     const masteryLevel = packMasteryLevel(pk);
-    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar);
+    const huntBonus = options.keyHunt === true ? keyHuntBonus() : 0;
+    const keyChance = Math.min(0.35, (premium ? 0.08 : pk === "lucky" ? 0.01 : 0.001) + packKeyBonus + masteryLevel * 0.0015 + runPerkTotal("keyChance") + huntBonus + (albumBonus.keyChance || 0) * 0.01 + (up.radar || 0) * UPGRADE_EFFECTS.radar);
     const oldBand = pk === "estate" ? 0.34 : pk === "mold" ? 0.08 : premium ? 0.12 : 0.008;
     const midBand = pk === "estate" ? 0.42 : pk === "bankbox" ? 0.12 : premium ? 0.35 : 0.05;
     let isKey = false, isCopper = false;
@@ -347,7 +362,9 @@
 
     // Red pennies: quite rare, worth a flat dollar, and counted as meta credit.
     const redBase = pk === "red" ? RED_CHANCE_REDPACK * redPackChanceMult() : premium ? RED_CHANCE_PREMIUM : RED_CHANCE_STANDARD;
-    const redStacked = (redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance")) * (1 + RED_CHIPPED_CHARM_CHANCE * charmLogBonus("redChippedCharm"));
+    const redStacked = (redBase + masteryLevel * 0.00004 + (albumBonus.redChance || 0) * 0.01 + (season.redBonus || 0) + (up.redBonus || 0) + runTermTotal("redChance", 0) + runPerkTotal("redChance"))
+      * copperRouteMultiplier("markedRedChance", marks.length)
+      * (1 + RED_CHIPPED_CHARM_CHANCE * charmLogBonus("redChippedCharm"));
     const isRed = !forceKey && r() < Math.min(RED_CHANCE_MAX, redStacked);
     const redValue = Math.max(1, RED_PENNY_VALUE + redPackBaseValueBonus());
 
@@ -444,9 +461,9 @@
     return balanceSmudgeRoll(pennies);
   }
 
-  function generateRoll(rollSeed, upgrades, packKey) {
+  function generateRoll(rollSeed, upgrades, packKey, options = {}) {
     const size = (PACKS[packKey] || PACKS.standard).size;
-    const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey));
+    const pennies = Array.from({ length: size }, (_, i) => generatePenny(rollSeed, i, upgrades, false, packKey, options));
     if (packKey === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
     return applyDollarRollEffects(pennies, rollSeed);
@@ -457,12 +474,12 @@
   // stingy all-zinc roll. Everything else uses the normal seeded path — this only
   // ever fires once per save (gated on totalOpened === 0 at the call site). The key
   // is forced into a random slot so it doesn't always land in position 0.
-  function generateWelcomeRoll(rollSeed, upgrades, packKey) {
+  function generateWelcomeRoll(rollSeed, upgrades, packKey, options = {}) {
     const key = PACKS[packKey] ? packKey : "standard";
     const size = PACKS[key].size;
     const luckySlot = new SeededStream((rollSeed >>> 0) ^ fnv1a("welcome-slot")).int(0, size - 1);
     const pennies = Array.from({ length: size }, (_, i) =>
-      generatePenny(rollSeed, i, upgrades, i === luckySlot, key)
+      generatePenny(rollSeed, i, upgrades, i === luckySlot, key, options)
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);

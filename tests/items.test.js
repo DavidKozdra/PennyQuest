@@ -100,6 +100,25 @@ describe("wallet and Charms", () => {
     expect(core.charmLogBonus("packPrincessCharm")).toBeGreaterThan(one);
   });
 
+  test("consumable charms create a deliberate rescue or pack-setup decision", () => {
+    core.grantCharm("rubberStampCharm");
+    expect(core.activateCharm("rubberStampCharm")).toBe(true);
+    expect(core.pendingCharmEffect()).toBe("rubberStampCharm");
+    core.crackRoll("standard");
+    expect(core.pendingCharmEffect()).toBe("");
+    expect(core.G.openRoll.pennies.every((penny) => core.pennyMarkCount(penny) > 0)).toBe(true);
+
+    core.grantCharm("panicButtonCharm");
+    core.G.debt = 1000;
+    expect(core.activateCharm("panicButtonCharm")).toBe(true);
+    expect(core.G.debt).toBe(750);
+
+    core.grantCharm("internCharm");
+    core.G.energy = 1;
+    expect(core.activateCharm("internCharm")).toBe(true);
+    expect(core.G.energy).toBe(core.ENERGY_MAX);
+  });
+
   test("Mastery Charm and equipped Mastery Dollars can add one bonus MP", () => {
     expect(core.masteryItemBonus(() => 0)).toBe(0);
 

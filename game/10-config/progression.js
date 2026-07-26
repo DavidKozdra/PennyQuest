@@ -434,6 +434,24 @@
     wrapper_twice: { name: "WRAPPER TWICE", desc: "Pack mastery value bonuses count 50% stronger.", tag: "MASTERY", masteryPower: 0.5 },
   };
 
+  // Complementary permits form a named route. Their rewards deliberately span
+  // systems, so a draft is a build direction rather than a pile of unrelated
+  // percentages.
+  const COPPER_ROUTE_DEFS = {
+    curatorsCabinet: {
+      name: "CURATOR'S CABINET", requiresAll: ["key_hole", "mint_whisperer"],
+      desc: "Key dates are worth 35% more.", keyValue: 1.35,
+    },
+    redlineLab: {
+      name: "REDLINE LAB", requiresAll: ["error_desk", "red_signal"],
+      desc: "Marked pennies roll twice as often for Red status.", markedRedChance: 2,
+    },
+    nightShiftRoute: {
+      name: "NIGHT SHIFT", requiresAll: ["bank_friend", "floor_mattress"],
+      desc: "Paid packs cost 10% less and use 10% less energy.", packCost: 0.9, packEnergy: 0.9,
+    },
+  };
+
   const PEDIA_CATALOG = [
     ...Object.keys(KEY_DATE_DEFS).map((name) => ({ id: `key:${name}`, name, group: "KEY DATES", match: (p) => p.isKey && p.year === name })),
     ...ERRORS.filter((e) => e.name !== "None").map((e) => ({ id: `error:${e.name}`, name: e.name, group: "MARKS", match: (p) => pennyHasMark(p, e) })),

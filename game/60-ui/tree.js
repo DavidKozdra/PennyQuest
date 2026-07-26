@@ -54,7 +54,7 @@
     root.innerHTML = `${treeHeader("AWAY EARNINGS", "COPPER BUCKET", "Free pennies collect while the game is closed or in the background. It is capped, predictable, and never replaces cracking packs.", `${G.packMasteryPoints} MP`)}
       <div class="copper-bucket-dashboard pixel-border">
         <div class="copper-bucket-mini" aria-hidden="true">¢</div>
-        <div><b>${stats.penniesPerMinute.toFixed(2)}¢ / MINUTE</b><span>${formatBucketDuration(stats.capacityMinutes)} capacity · ${fmt$(stats.capacityPennies)} when full</span></div>
+        <div><b>${stats.penniesPerMinute.toFixed(2)}¢ / MINUTE</b><span>${formatBucketDuration(stats.capacityMinutes)} capacity · ${fmt$(stats.capacityPennies)} when full · week ${G.week} rate ×${stats.quotaScale.toFixed(2)}</span></div>
         <small>LIFETIME ${fmt$(G.copperBucket.lifetimeCollected)}</small>
       </div>
       <div class="unlock-tree-grid bucket-tree-grid" data-tree-connections>${nodes}</div>`;
@@ -63,12 +63,14 @@
 
   function renderDraftTree(root) {
     const perks = normalizeRunPerks(G.runPerks);
+    const routes = activeCopperRoutes();
     const nodes = Object.entries(COPPER_DRAFT_DEFS).map(([key, perk]) => {
       const level = perks[key] || 0;
       return treeNode(level ? "owned" : G.draftPending ? "available" : "locked", t(`draft.${key}.tag`), `${t(`draft.${key}.name`)}${level ? ` ×${level}` : ""}`, t(`draft.${key}.desc`), "");
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.weeklyRoute"), t("tree.draftTitle"), t("tree.draftCopy"), t("shop.week", { n: G.week }))}
       <div class="permit-desk-panel ${G.draftPending ? "waiting" : "filed"}"><b>${escapeHtml(t("tree.permitDesk"))}</b><span>${escapeHtml(G.draftPending ? t("tree.choiceWaiting") : t("tree.filedThisWeek"))}</span>${G.draftPending ? `<button id="btn-run-draft">${escapeHtml(t("tree.choosePermit"))}</button>` : ""}</div>
+      ${routes.length ? `<section class="pixel-border" style="margin:.75rem 0;padding:.75rem;background:#1a0f08;color:#f4e4bc;"><span style="font-family:'Press Start 2P';font-size:.48rem;color:#ffd166;">ACTIVE COPPER ROUTE${routes.length > 1 ? "S" : ""}</span>${routes.map((route) => `<div style="margin-top:.45rem;"><b style="font-family:'Press Start 2P';font-size:.58rem;">${escapeHtml(route.name)}</b><span style="display:block;margin-top:.2rem;font-family:VT323,monospace;font-size:1.1rem;">${escapeHtml(route.desc)}</span></div>`).join("")}</section>` : ""}
       <div class="unlock-tree-grid branch-grid">${nodes}</div>`;
   }
 

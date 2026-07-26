@@ -258,7 +258,7 @@
     const princessDiscount = Math.max(0.5, 1 - PACK_PRINCESS_CHARM_DISCOUNT * charmLogBonus("packPrincessCharm"));
     const moldDiscount = key === "mold" ? activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.moldPackCost) || 1), 1) : 1;
     const copperGodDiscount = packMasteryUpgradeHas("copperGod") ? 0.95 : 1;
-    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1)));
+    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1) * copperRouteMultiplier("packCost")));
   }
   function packCurrency(key) {
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
@@ -301,10 +301,9 @@
     const base = Math.max(0, Number(pk.energy) || 0);
     if (!base) return 0;
     const stacks = packMasteryUpgradeLevel("electricBands");
-    if (!stacks) return base;
     const def = PACK_MASTERY_UPGRADES.electricBands;
-    const discount = Math.min(0.95, stacks * (def.bandEnergyDiscount || 0));
-    return Math.max(1, Math.round(base * (1 - discount)));
+    const discount = stacks ? Math.min(0.95, stacks * (def.bandEnergyDiscount || 0)) : 0;
+    return Math.max(1, Math.round(base * (1 - discount) * copperRouteMultiplier("packEnergy")));
   }
   function energySpent(amount) {
     const cost = Math.max(0, Math.floor(Number(amount) || 0));
@@ -386,15 +385,17 @@
     mult *= 1 + runPerkTotal("value");
     const masteryPower = 1 + runPerkTotal("masteryPower");
     mult *= 1 + packMasteryLevel(penny.sourcePack || "standard") * 0.025 * masteryPower;
+    mult *= copperRouteMultiplier("keyValue", penny);
     mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
   // The opening curve gives the player time to learn the loop. From week 4 on,
   // quotas double with the game's larger pack, item, and industry options:
-  // $50, $440, $830, $2,500, $5,000, $10,000.
+  // $35, $440, $830, $2,500, $5,000, $10,000.
   function weeklyGoalForWeek(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
-    if (w <= 3) return FIRST_WEEK_GOAL + (w - 1) * WEEKLY_GOAL_WEEK_INCREMENT;
+    if (w === 1) return FIRST_WEEK_GOAL;
+    if (w <= 3) return WEEKLY_GOAL_WEEK_TWO + (w - 2) * WEEKLY_GOAL_WEEK_INCREMENT;
     return Math.min(Number.MAX_SAFE_INTEGER, Math.round(
       WEEKLY_GOAL_WEEK_FOUR_BASE * Math.pow(WEEKLY_GOAL_LATE_GROWTH, w - 4)
     ));
@@ -607,7 +608,12 @@
     return grantFreeCoffee(source || "auto", true);
   }
   function contractRewardMult() {
-    return currentSeason().contract * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04));
+    // Modifier cards that name contracts must pay out on the actual generated
+    // reward. Keeping this here (rather than only in card copy) makes the
+    // higher quota from Raymond's Share a real build decision.
+    return currentSeason().contract
+      * (1 + Math.min(0.5, (G.contractStats.tier - 1) * 0.04))
+      * runTermTotal("contract", 1);
   }
   function contractPool() {
     const tier = Math.max(1, G.contractStats.tier || 1);
@@ -633,15 +639,42 @@
       req: base.req,
       count: base.count,
       reward,
+      pinned: false,
+      pinnedDays: 0,
     };
   }
   function ensureContracts(force) {
     G.contractStats = Object.assign({ completed: 0, tier: 1, generatedWeek: 0, generatedDay: 0 }, G.contractStats || {});
     if (!force && G.contractStats.generatedWeek === G.week && G.contractStats.generatedDay === G.day) return;
     const seed = (G.week * 1009 + G.day * 9176 + (G.contractStats.completed || 0) * 37) >>> 0;
-    G.contracts = [0, 1, 2].map((i) => makeContract(seed, i));
+    // A single pinned buyer carries into the next board. Each overnight hold
+    // raises its cash payout, turning a readable contract into a deliberate
+    // collection target instead of a disposable chore.
+    const held = G.contracts.filter((contract) => contract && contract.pinned).slice(0, 1).map((contract) => {
+      const pinnedDays = Math.min(CONTRACT_PIN_MAX_DAYS, (Number(contract.pinnedDays) || 0) + 1);
+      const reward = Object.assign({}, contract.reward);
+      if (reward.cash && pinnedDays > (Number(contract.pinnedDays) || 0)) {
+        reward.cash = Math.round(reward.cash * (1 + CONTRACT_PIN_DAILY_BONUS));
+      }
+      return Object.assign({}, contract, { pinned: true, pinnedDays, reward });
+    });
+    G.contracts = [...held, ...Array.from({ length: Math.max(0, 3 - held.length) }, (_, i) => makeContract(seed, i + held.length))];
     G.contractStats.generatedWeek = G.week;
     G.contractStats.generatedDay = G.day;
+  }
+  function pinContract(id) {
+    ensureContracts(false);
+    const contract = G.contracts.find((entry) => entry.id === id);
+    if (!contract) return false;
+    const wasPinned = !!contract.pinned;
+    for (const entry of G.contracts) entry.pinned = false;
+    contract.pinned = !wasPinned;
+    toast(contract.pinned
+      ? `${contract.title} pinned for tomorrow. Hold it overnight for +${Math.round(CONTRACT_PIN_DAILY_BONUS * 100)}% cash.`
+      : `${contract.title} released back to today's board.`);
+    play("pop");
+    scheduleSave(); refreshAll();
+    return true;
   }
   function contractMatches(p, req) {
     if (req.copper === false && p.isCopper) return false;

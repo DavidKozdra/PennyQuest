@@ -23,10 +23,18 @@
     const lid = copperBucketLevel("copperLid");
     const magnet = copperBucketLevel("pennyMagnet");
     const night = copperBucketLevel("nightShift");
-    const rate = COPPER_BUCKET_BASE_RATE * (1 + lid * 0.25 + magnet * 0.5 + night * 0.25);
+    // Away earnings need to remain relevant as weekly quotas grow, but must
+    // grow slower than those quotas so a bucket never becomes the main loop.
+    // Square-root scaling gives a fully built bucket a useful return after a
+    // break while its share of each later quota naturally declines.
+    const baseGoal = Math.max(1, weeklyGoalForWeek(1));
+    const quotaScale = Math.max(1, Math.sqrt(weeklyGoalForWeek(G.week) / baseGoal));
+    const upgradeRate = COPPER_BUCKET_BASE_RATE * (1 + lid * 0.25 + magnet * 0.5 + night * 0.25);
+    const rate = upgradeRate * quotaScale;
     const baseMinutes = COPPER_BUCKET_BASE_CAPACITY_MINUTES + bigger * 4 * 60;
     return {
       penniesPerMinute: rate,
+      quotaScale,
       capacityMinutes: baseMinutes * (night ? 2 : 1),
       capacityPennies: Math.floor(rate * baseMinutes * (night ? 2 : 1)),
     };
@@ -71,14 +79,58 @@
     };
   }
 
+  // A bucket payout is a compact bundle rather than one record per minute: a
+  // full 48-hour bucket still fits in the collection, while every entry is a
+  // real penny with the normal marks, grades, and album progress.
+  function copperBucketPennyCount(creditedMinutes) {
+    return Math.min(50, Math.max(1, Math.ceil(Math.max(0, creditedMinutes) / 30)));
+  }
+
+  function generateCopperBucketPennies(seed, targetCents, creditedMinutes) {
+    const count = copperBucketPennyCount(creditedMinutes);
+    const target = Math.max(count, Math.floor(Number(targetCents) || 0));
+    const live = Array.from({ length: count }, (_, index) => generatePenny(seed, index, G.upgrades, false, "standard"));
+    // Scale from an unmodified roll with the same seed. That preserves normal
+    // penny variety while allowing shop tools and roll charms to improve the
+    // result instead of normalizing their bonuses away.
+    const baseline = Array.from({ length: count }, (_, index) => generatePenny(
+      seed, index, {}, false, "standard", { rollCharms: false }
+    ));
+    const baselineTotal = Math.max(1, baseline.reduce((sum, penny) => sum + Math.max(1, Number(penny.value) || 0), 0));
+    const scale = target / baselineTotal;
+    let rawTotal = 0;
+    for (const penny of live) {
+      penny.value = Math.max(1, Math.floor((Number(penny.value) || 0) * scale));
+      penny.sourcePack = "bucket";
+      rawTotal += penny.value;
+    }
+    // A neutral build receives at least the advertised bucket value. Stronger
+    // items may produce more, exactly as they do in an ordinary pack.
+    if (rawTotal < target) live[0].value += target - rawTotal;
+    return live;
+  }
+
   function collectCopperBucket(now = Date.now()) {
     G.copperBucket = normalizeCopperBucket(G.copperBucket, now);
     const result = calculateCopperBucketAccrual(G.copperBucket.lastActiveAt, now);
     G.copperBucket.lastActiveAt = now;
     if (!result.pennies) return result;
-    G.cash += result.pennies;
-    G.lifetimeEarned += result.pennies;
-    G.copperBucket.lifetimeCollected += result.pennies;
+    const seed = rollRng.int(1, 2 ** 31 - 1);
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    G.stats = normalizeStats(G.stats);
+    const pennies = generateCopperBucketPennies(seed, result.pennies, result.creditedMinutes);
+    let collectedCents = 0;
+    for (const penny of pennies) collectedCents += collectPenny(penny, batch).value;
+    G.collection.unshift(...batch.collected.reverse());
+    trimCollection();
+    G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+    refreshAlbumCompletion(true);
+    checkAchievements(true);
+    result.collectedCents = collectedCents;
+    result.collectedPennies = batch.collected.length;
+    result.red = batch.red;
+    result.pipes = batch.pipes;
+    G.copperBucket.lifetimeCollected += collectedCents;
     scheduleSave();
     refreshAll();
     return result;
@@ -101,9 +153,9 @@
         <div class="copper-bucket-art" aria-hidden="true"><span>¢</span><span>¢</span><span>¢</span></div>
         <div class="bucket-return-kicker">WELCOME BACK</div>
         <h2 id="bucket-return-title">THE COPPER BUCKET WAS BUSY</h2>
-        <strong>+${fmt$(result.pennies)}</strong>
-        <p>It collected loose pennies for ${formatBucketDuration(result.creditedMinutes)} while you were away.${result.capped ? " The bucket filled up—upgrade its capacity in the Tree." : ""}</p>
-        <div class="bucket-return-stats"><span>${result.stats.penniesPerMinute.toFixed(2)}¢ / min</span><span>${formatBucketDuration(result.stats.capacityMinutes)} capacity</span></div>
+        <strong>+${fmt$(result.collectedCents || result.pennies)}</strong>
+        <p>It found ${result.collectedPennies || 0} collectible penn${result.collectedPennies === 1 ? "y" : "ies"} over ${formatBucketDuration(result.creditedMinutes)} away.${result.capped ? " The bucket filled up—upgrade its capacity in the Tree." : ""}</p>
+        <div class="bucket-return-stats"><span>${result.stats.penniesPerMinute.toFixed(2)}¢ / min</span><span>${formatBucketDuration(result.stats.capacityMinutes)} capacity</span>${result.red ? `<span>${result.red} red</span>` : ""}${result.pipes ? `<span>${result.pipes} pipe${result.pipes === 1 ? "" : "s"}</span>` : ""}</div>
         <div class="bucket-return-actions">
           <button id="bucket-claim" type="button">POCKET THE PENNIES</button>
           <button id="bucket-tree" type="button">VIEW UPGRADES</button>

@@ -401,6 +401,44 @@
     return total;
   }
 
+  function showRecoveryPlan(onDone) {
+    if (!G.recoveryPlanPending) { if (onDone) onDone(); return; }
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap recovery-plan-wrap";
+    wrap.innerHTML = `
+      <section class="paper-bg pixel-border" style="width:min(42rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+        <div style="font-family:'Press Start 2P';font-size:.65rem;color:#7a1010;">RAYMOND'S RECOVERY PLAN</div>
+        <h2 style="font-family:'Press Start 2P';font-size:.9rem;line-height:1.45;margin:.5rem 0;">ONE BAD WEEK IS A STORY, NOT THE END.</h2>
+        <p style="font-family:VT323,monospace;font-size:1.25rem;margin:.4rem 0 1rem;">Pick one rescue. Raymond will only make this offer once per run.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;">
+          <button data-recovery-plan="debt" class="pixel-border" style="padding:.75rem;text-align:left;background:#7a1010;color:#f4e4bc;"><b style="font-family:'Press Start 2P';font-size:.58rem;">CUT THE LEDGER</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Erase all current debt and reset the streak.</span></button>
+          <button data-recovery-plan="premium" class="pixel-border" style="padding:.75rem;text-align:left;background:#4b0082;color:#f4e4bc;"><b style="font-family:'Press Start 2P';font-size:.58rem;">TAKE A SHOT</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Receive one free Premium pack.</span></button>
+          <button data-recovery-plan="red" class="pixel-border" style="padding:.75rem;text-align:left;background:#1a0f08;color:#ff6b6b;"><b style="font-family:'Press Start 2P';font-size:.58rem;">KEEP THE RED</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Gain 5 permanent Red Pennies.</span></button>
+        </div>
+      </section>`;
+    overlayRoot.appendChild(wrap);
+    wrap.querySelectorAll("[data-recovery-plan]").forEach((button) => button.addEventListener("click", () => {
+      const choice = button.dataset.recoveryPlan;
+      if (!G.recoveryPlanPending) return;
+      if (choice === "debt") {
+        const relief = Math.max(0, G.debt);
+        G.debt = 0;
+        G.debtWeeks = 0;
+        toast(`Recovery plan: ${fmt$(relief)} erased from Raymond's ledger.`);
+      } else if (choice === "premium") {
+        G.packs.premium = (G.packs.premium || 0) + 1;
+        toast(`${icon("pack")} Recovery plan: one free Premium pack arrived.`, { html: true });
+      } else {
+        G.redPennies += 5;
+        toast(`${icon("redpenny2")} Recovery plan: +5 permanent Red Pennies.`, { html: true });
+      }
+      G.recoveryPlanPending = false;
+      play("win"); moneyBurst(); scheduleSave();
+      wrap.remove();
+      if (onDone) onDone();
+    }));
+  }
+
   function endWeek() {
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
     const endedWithFullEnergy = pendingWeekFullEnergy == null ? G.energy >= currentEnergyMax() : pendingWeekFullEnergy;
@@ -427,7 +465,12 @@
     G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
     if (G.debt > 0 && hasCharm("snowCharm")) G.debt = Math.max(0, Math.floor(G.debt * (1 - SNOW_CHARM_DEBT_REDUCTION)));
-    const debtReliefPack = shortfall > 0 && previousDebt <= 0 ? grantDebtReliefPack() : "";
+    const recoveryPlanAvailable = shortfall > 0 && previousDebt <= 0 && !G.recoveryPlanClaimed;
+    if (recoveryPlanAvailable) {
+      G.recoveryPlanClaimed = true;
+      G.recoveryPlanPending = true;
+    }
+    const debtReliefPack = "";
     if (G.debt > 0) G.debtWeeks += 1;
     else G.debtWeeks = 0;
     G.stats.debtAlternationPattern = normalizeDebtPattern([...G.stats.debtAlternationPattern, G.debt > 0 ? "debt" : "clear"]);
@@ -584,6 +627,12 @@
               <b>${escapeHtml(packGift.name)}</b>
               <small>+1 free pack</small>
             </div>` : ""}
+          ${recoveryPlanAvailable ? `
+            <div class="week-pack-gift pixel-border" style="background:#7a1010;">
+              <span>RECOVERY PLAN</span>
+              <b>ONE RESCUE CHOICE</b>
+              <small>Choose it before the new week starts.</small>
+            </div>` : ""}
           ${duelResult ? `
             <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
               ${icon("pack", "spr-lg")}
@@ -614,29 +663,33 @@
         </div>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
-        <button id="week-continue" class="week-continue">${crewUnlockedNow ? "HEAR RAYMOND OUT" : G.runVictory && finishedWeek === 6 ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
+        <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : G.runVictory && finishedWeek === 6 ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
       </div>`;
     overlayRoot.appendChild(wrap);
     paintIcons(wrap);
     wrap.querySelector("#week-continue").addEventListener("click", () => {
       wrap.remove();
       play("pop");
-      duplicateWeeklyBoxPacks();
-      if (crewUnlockedNow) {
+      const startNewWeek = () => {
+        duplicateWeeklyBoxPacks();
+        if (crewUnlockedNow) {
         // Legacy flow marker: showCopperDraft(() => showCrewUnlockCutscene
         showCopperDraft(() => showModifierDraft(() => showCrewUnlockCutscene(() => { gsm.setState("crew"); refreshAll(); })));
-        return;
-      }
+          return;
+        }
       // Land on the counter, exactly like endDay() does. END WEEK can be pressed
       // from the Ledger while gsm is still on the open screen, and endWeek() has
       // already cleared G.openRoll — staying put would drop the player on the open
       // screen's "NO ROLL CRACKED" empty state instead of the new week's table.
-      showCopperDraft(() => {
-        showModifierDraft(() => {
-        if (gsm.is("counter")) refreshAll();
-        else gsm.setState("counter");
+        showCopperDraft(() => {
+          showModifierDraft(() => {
+            if (gsm.is("counter")) refreshAll();
+            else gsm.setState("counter");
+          });
         });
-      });
+      };
+      if (G.recoveryPlanPending) showRecoveryPlan(startNewWeek);
+      else startNewWeek();
     });
     scheduleSave();
     renderTopbar();
