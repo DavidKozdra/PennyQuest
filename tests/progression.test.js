@@ -64,6 +64,30 @@ describe("prestige reset (resetRun)", () => {
     expect(core.G.lost).toBe(false);
   });
 
+  test("clears item progress just like losing the game", () => {
+    core.G.charms.foleyCharm = 2;
+    const dollar = core.grantDollar("plainSimple", []);
+    core.G.dollarTree.makeItRain = 1;
+    core.G.copperBucket.upgrades.bucket = 2;
+    core.G.gumballRolls = 4;
+    core.G.gumballHistory = [{ outcome: "dollar" }];
+    core.G.gumballLastResult = { outcome: "dollar" };
+    core.G.gumballPity = true;
+
+    core.resetRun();
+
+    expect(Object.values(core.G.charms).every((count) => count === 0)).toBe(true);
+    expect(core.G.dollars).toEqual([]);
+    expect(core.G.wallet).toEqual(Array(core.WALLET_SIZE).fill(null));
+    expect(core.G.wallet).not.toContain(dollar.id);
+    expect(Object.values(core.G.dollarTree).every((level) => level === 0)).toBe(true);
+    expect(Object.values(core.G.copperBucket.upgrades).every((level) => level === 0)).toBe(true);
+    expect(core.G.gumballRolls).toBe(0);
+    expect(core.G.gumballHistory).toEqual([]);
+    expect(core.G.gumballLastResult).toBeNull();
+    expect(core.G.gumballPity).toBe(false);
+  });
+
   test("is refused while the player still owes Raymond", () => {
     seedProgress(core.G);
     core.G.debt = 5000;

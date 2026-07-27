@@ -314,10 +314,11 @@
   // Quotas begin gently, then double from the first late-game checkpoint. This
   // tracks expanding pack, item, and industry options without making the target
   // depend on current cash (which would punish saving).
-  const FIRST_WEEK_GOAL = 3500;       // $35 in cents; the onboarding runway
+  const FIRST_WEEK_GOAL = 5000;       // $50 in cents; the onboarding runway
   const WEEKLY_GOAL_WEEK_TWO = 5000; // $50: a clean premium route has room to build cash after rent
-  const WEEKLY_GOAL_WEEK_INCREMENT = 1000; // week 3 is $60; Opening Bell choices then decide the surplus
-  const WEEKLY_GOAL_WEEK_FOUR_BASE = 250000; // $2,500 in cents
+  const WEEKLY_GOAL_WEEK_THREE = 25000; // $250 in cents
+  const WEEKLY_GOAL_WEEK_FOUR = 60000;  // $600: the last hand-tuned rung before the late curve
+  const WEEKLY_GOAL_WEEK_FIVE_BASE = 500000; // $5,000 in cents; anchors the doubling tail
   const WEEKLY_GOAL_LATE_GROWTH = 2;
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 1000000; // $10,000 in cents
   const RAYMOND_DUEL_INTERVAL = 9;
@@ -348,11 +349,11 @@
 
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 4+
   const CERTIFIED_ENERGY = 40;  // one heavy certified slab competes with the daily route
-  // Certified is the ladder that bridges the $2.5k week into $5k/$10k.
-  // At 80% of the current quota, a neutral week-four route could clear its
-  // payment yet finish just shy of the week-five ticket. 78% preserves the
-  // heavy one-pack-a-day bet while making that intended scaling handoff real.
-  const CERTIFIED_GOAL_COST_RATE = 0.78;
+  // Certified is the ladder that bridges the $600 week into $5k/$10k. Its
+  // payout targets the current quota, so a 44% ticket leaves a neutral route
+  // enough runway to afford the first week-five slab without making each
+  // once-per-day purchase free.
+  const CERTIFIED_GOAL_COST_RATE = 0.44;
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
   const LAWSUIT_GOAL_COST_RATE = 0.22;
@@ -1590,6 +1591,10 @@
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    // The first crack is the onboarding runway. Keep its forced key-date
+    // moment meaningful against the $50 opening quota without changing the
+    // ordinary-pack economy that follows.
+    for (const penny of pennies) penny.value = Math.max(1, Math.round(penny.value * 1.1));
     return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
@@ -2192,8 +2197,9 @@
       G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week)));
       // The early quota curve was reduced after live-route testing. Existing
       // saves should receive that relief immediately instead of being trapped
-      // on a retired week-2/3 target until Monday.
-      if (G.week <= 3) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
+      // on a retired opening target until Monday. Week 4 is included because the
+      // late curve now starts at week 5, dropping week 4 from $2,500 to $600.
+      if (G.week <= 4) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
       // Existing saves retain their stored goal. Raise late-run saves onto the
       // new week-scaled floor immediately rather than waiting for next Monday.
       if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
@@ -8331,15 +8337,18 @@
     mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
-  // The opening curve gives the player time to learn the loop. From week 4 on,
-  // quotas double with the game's larger pack, item, and industry options:
-  // $35, $50, $60, $2,500, $5,000, $10,000.
+  // The opening curve gives the player time to learn the loop across four
+  // hand-tuned rungs. From week 5 on, quotas double with the game's larger
+  // pack, item, and industry options:
+  // $50, $50, $250, $600, $5,000, $10,000, $20,000.
   function weeklyGoalForWeek(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
     if (w === 1) return FIRST_WEEK_GOAL;
-    if (w <= 3) return WEEKLY_GOAL_WEEK_TWO + (w - 2) * WEEKLY_GOAL_WEEK_INCREMENT;
+    if (w === 2) return WEEKLY_GOAL_WEEK_TWO;
+    if (w === 3) return WEEKLY_GOAL_WEEK_THREE;
+    if (w === 4) return WEEKLY_GOAL_WEEK_FOUR;
     return Math.min(Number.MAX_SAFE_INTEGER, Math.round(
-      WEEKLY_GOAL_WEEK_FOUR_BASE * Math.pow(WEEKLY_GOAL_LATE_GROWTH, w - 4)
+      WEEKLY_GOAL_WEEK_FIVE_BASE * Math.pow(WEEKLY_GOAL_LATE_GROWTH, w - 5)
     ));
   }
   function calculateWeeklyGoal(week) {
@@ -8873,7 +8882,6 @@
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
-      ${G.dollars.length ? `<div class="chip chip-dollars" title="Dollars owned; place up to six in the Items wallet">$ Bills: ${G.dollars.length}<span class="chip-sep"></span>${walletDollarCount()}/${WALLET_SIZE} active</div>` : ""}
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);
   }
@@ -9427,34 +9435,35 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
-          <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
-              <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:0.75rem 1.5rem;align-items:center;text-align:center;">
-              <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div>
-              <div style="display:flex;flex-direction:column;gap:.4rem;align-items:center;"><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button></div>
-            </div>
-            <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
-              <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
-                <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" style="width:16rem;height:11rem;"></canvas>
-                <div class="pack-picker">
-                  <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
-                  <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
-                    <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
-                    <div id="pack-mastery" class="pack-mastery" aria-label="Pack mastery progress"></div>
-                    <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
-                    <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                    <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                    <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                  </div>
-                  <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
+        <div class="table-bg counter-screen">
+          <div class="grid-paper pixel-border counter-sheet">
+            <header class="counter-head">
+              <div id="counter-title" class="counter-title"></div>
+              <div id="counter-stats-line" class="counter-stats"></div>
+              <div class="counter-head-badges">
+                <div id="counter-hunt" class="counter-hunt"></div>
+                <button id="btn-buyer-board" class="counter-buyer"></button>
+              </div>
+            </header>
+            <div class="counter-stage">
+              <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" class="counter-sprite"></canvas>
+              <div class="pack-picker">
+                <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
+                <div id="pack-card" class="pixel-border pack-card">
+                  <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
+                  <div id="pack-mastery" class="pack-mastery" aria-label="Pack mastery progress"></div>
+                  <div id="pack-name" class="pack-card-name"></div>
+                  <div id="pack-count" class="pack-card-count"></div>
+                  <div id="pack-lock" class="pack-card-lock"></div>
+                  <div id="pack-desc" class="pack-card-desc"></div>
                 </div>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
-                  <button id="btn-buy-pack"></button>
-                  <button id="btn-crack" style="background:var(--accent);color:white;"></button>
-                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
-                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
-                </div>
+                <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
+              </div>
+              <div class="counter-actions">
+                <button id="btn-buy-pack"></button>
+                <button id="btn-crack" class="counter-act-crack"></button>
+                <button id="btn-copper-god" class="counter-act-god"></button>
+                <button id="btn-end-day" class="counter-act-end"></button>
               </div>
             </div>
           </div>
@@ -9586,7 +9595,7 @@
     huntBadge.innerHTML = huntStreak
       ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
       : "";
-    huntBadge.style.display = huntStreak ? "" : "none";
+    huntBadge.classList.toggle("is-hidden", !huntStreak);
     ensureContracts(false);
     const buyerBoard = el.querySelector("#btn-buyer-board");
     const buyerReady = G.contracts.filter((contract) => contractProgress(contract) >= contract.count).length;
@@ -9597,15 +9606,14 @@
     buyerBoard.innerHTML = `${icon("briefcase")} ${escapeHtml(t("counter.buyerBoard"))} · ${buyerReady
       ? escapeHtml(t("counter.buyerReady", { ready: buyerReady, total: G.contracts.length }))
       : `${buyerNext.title ? `${escapeHtml(buyerNext.title)} · ` : ""}${buyerProgress}`}`;
-    buyerBoard.style.background = buyerReady ? "var(--mint)" : "#5a2a0f";
-    buyerBoard.style.color = buyerReady ? "#1a0f08" : "#f4e4bc";
+    buyerBoard.classList.toggle("ready", buyerReady > 0);
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
     // dead controls, so the carousel only appears once there's somewhere to go.
     const carousel = avail.length > 1;
-    el.querySelector("#pack-prev").style.display = carousel ? "" : "none";
-    el.querySelector("#pack-next").style.display = carousel ? "" : "none";
+    el.querySelector("#pack-prev").classList.toggle("is-hidden", !carousel);
+    el.querySelector("#pack-next").classList.toggle("is-hidden", !carousel);
     const pk = PACKS[selPack] || PACKS.standard;
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
@@ -9644,7 +9652,7 @@
     lock.innerHTML = sample
       ? escapeHtml(t("counter.freeSampleShort"))
       : !unlocked ? escapeHtml(t("counter.locked", { reason: packLockLabel(selPack) })) : "";
-    lock.style.display = sample || !unlocked ? "" : "none";
+    lock.classList.toggle("is-hidden", !(sample || !unlocked));
     const buyingLocked = packBuyingLocked();
     const canBuy = unlocked && affordable && packAvailable && !buyingLocked;
     buy.innerHTML = sample
@@ -9656,8 +9664,7 @@
     buy.disabled = !sample && !canBuy;
     buy.title = !sample && buyingLocked ? t("counter.buyingLockedTitle")
       : !sample && !unlocked ? packLockLabel(selPack) : "";
-    buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
-    buy.style.color = (sample || canBuy) ? "white" : "";
+    buy.classList.toggle("ready", sample || canBuy);
     const crack = el.querySelector("#btn-crack");
     const tooTired = owned > 0 && G.energy < packEnergyCost(selPack);
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
@@ -9668,10 +9675,9 @@
       : `${escapeHtml(t("counter.crack", { owned }))} ${icon("hammer")}`;
     crack.disabled = owned <= 0;
     crack.title = tooTired ? t("counter.tooTiredTitle") : "";
-    crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
-    crack.style.opacity = tooTired ? "0.85" : "1";
+    crack.classList.toggle("tired", tooTired);
     const god = el.querySelector("#btn-copper-god");
-    god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash" ? "" : "none";
+    god.classList.toggle("is-hidden", !(packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash"));
     god.disabled = G.energy < packEnergyCost(selPack) || G.cash < cost;
     // Nudge the player toward END DAY whenever nothing they own is crackable OR
     // the selected pack is too pricey in energy to crack right now.
@@ -13982,7 +13988,7 @@
       return false;
     }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return false;
+    if (!confirm(`Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`)) return false;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
@@ -14016,7 +14022,17 @@
     G.patternShift = normalizePatternShift({});
     G.patternShiftStreak = 0;
     G.stats = resetRunStats(G.stats);
+    G.charms = normalizeCharms({});
     G.pendingCharmEffect = "";
+    G.dollars = [];
+    G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
+    G.nextItemId = 1;
+    G.dollarTree = normalizeDollarTree({});
+    G.copperBucket = normalizeCopperBucket({}, Date.now());
+    G.gumballRolls = 0;
+    G.gumballHistory = [];
+    G.gumballLastResult = null;
+    G.gumballPity = false;
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
@@ -14045,7 +14061,7 @@
     G.openRoll = null; G.current = null;
     processDollarTreeDaily();
     play("thud"); flash(); shake();
-    toast(`${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Items, Dollar Tree, Pennypedia and album tiers retained.`, { html: true });
+    toast(`${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Red Pennies, Pennypedia and album tiers retained.`, { html: true });
     scheduleSave();
     gsm.setState("counter");
     refreshAll();
@@ -14357,7 +14373,7 @@
       GRADES, AUTHS, ERRORS, PACKS, UPGRADE_EFFECTS, UPGRADE_COSTS,
       UPGRADE_LEVEL_SOFTCAP, UPGRADE_COST_RATIO,
       ROLL_SIZE, ENERGY_MAX, RED_PENNY_VALUE, RED_PREMIUM_COST, WEEKLY_RED_EARN_RATE,
-      FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_TWO, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_INCREMENT, WEEKLY_GOAL_WEEK_FOUR_BASE, WEEKLY_GOAL_LATE_GROWTH,
+      FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_TWO, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_THREE, WEEKLY_GOAL_WEEK_FOUR, WEEKLY_GOAL_WEEK_FIVE_BASE, WEEKLY_GOAL_LATE_GROWTH,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
       GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, PEDIA_MILESTONES,

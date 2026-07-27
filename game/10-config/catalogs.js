@@ -289,10 +289,11 @@
   // Quotas begin gently, then double from the first late-game checkpoint. This
   // tracks expanding pack, item, and industry options without making the target
   // depend on current cash (which would punish saving).
-  const FIRST_WEEK_GOAL = 3500;       // $35 in cents; the onboarding runway
+  const FIRST_WEEK_GOAL = 5000;       // $50 in cents; the onboarding runway
   const WEEKLY_GOAL_WEEK_TWO = 5000; // $50: a clean premium route has room to build cash after rent
-  const WEEKLY_GOAL_WEEK_INCREMENT = 1000; // week 3 is $60; Opening Bell choices then decide the surplus
-  const WEEKLY_GOAL_WEEK_FOUR_BASE = 250000; // $2,500 in cents
+  const WEEKLY_GOAL_WEEK_THREE = 25000; // $250 in cents
+  const WEEKLY_GOAL_WEEK_FOUR = 60000;  // $600: the last hand-tuned rung before the late curve
+  const WEEKLY_GOAL_WEEK_FIVE_BASE = 500000; // $5,000 in cents; anchors the doubling tail
   const WEEKLY_GOAL_LATE_GROWTH = 2;
   const WEEKLY_GOAL_WEEK_SIX_MINIMUM = 1000000; // $10,000 in cents
   const RAYMOND_DUEL_INTERVAL = 9;
@@ -323,11 +324,11 @@
 
   const CERTIFIED_COST = 15000; // ChippedCoins certified pack, week 4+
   const CERTIFIED_ENERGY = 40;  // one heavy certified slab competes with the daily route
-  // Certified is the ladder that bridges the $2.5k week into $5k/$10k.
-  // At 80% of the current quota, a neutral week-four route could clear its
-  // payment yet finish just shy of the week-five ticket. 78% preserves the
-  // heavy one-pack-a-day bet while making that intended scaling handoff real.
-  const CERTIFIED_GOAL_COST_RATE = 0.78;
+  // Certified is the ladder that bridges the $600 week into $5k/$10k. Its
+  // payout targets the current quota, so a 44% ticket leaves a neutral route
+  // enough runway to afford the first week-five slab without making each
+  // once-per-day purchase free.
+  const CERTIFIED_GOAL_COST_RATE = 0.44;
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
   const LAWSUIT_GOAL_COST_RATE = 0.22;

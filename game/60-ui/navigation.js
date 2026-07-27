@@ -39,7 +39,6 @@
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
-      ${G.dollars.length ? `<div class="chip chip-dollars" title="Dollars owned; place up to six in the Items wallet">$ Bills: ${G.dollars.length}<span class="chip-sep"></span>${walletDollarCount()}/${WALLET_SIZE} active</div>` : ""}
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);
   }

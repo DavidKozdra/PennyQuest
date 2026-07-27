@@ -5,34 +5,35 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
-          <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
-              <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:0.75rem 1.5rem;align-items:center;text-align:center;">
-              <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div>
-              <div style="display:flex;flex-direction:column;gap:.4rem;align-items:center;"><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button></div>
-            </div>
-            <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
-              <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
-                <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" style="width:16rem;height:11rem;"></canvas>
-                <div class="pack-picker">
-                  <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
-                  <div id="pack-card" class="pixel-border" style="width:19rem;padding:0.625rem;text-align:center;color:#f4e4bc;">
-                    <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
-                    <div id="pack-mastery" class="pack-mastery" aria-label="Pack mastery progress"></div>
-                    <div id="pack-name" style="font-family:'Press Start 2P';font-size:0.625rem;text-shadow:0.125rem 0.125rem 0 #000;"></div>
-                    <div id="pack-count" style="font-family:'VT323';font-size:1.25rem;margin-top:0.25rem;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                    <div id="pack-lock" style="display:none;font-family:'Press Start 2P';font-size:0.4375rem;line-height:1.6;margin-top:0.25rem;color:#ffd166;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                    <div id="pack-desc" style="font-family:'VT323';font-size:1rem;opacity:.9;margin-top:0.25rem;min-height:2.6em;text-shadow:0.0625rem 0.0625rem 0 #000;"></div>
-                  </div>
-                  <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
+        <div class="table-bg counter-screen">
+          <div class="grid-paper pixel-border counter-sheet">
+            <header class="counter-head">
+              <div id="counter-title" class="counter-title"></div>
+              <div id="counter-stats-line" class="counter-stats"></div>
+              <div class="counter-head-badges">
+                <div id="counter-hunt" class="counter-hunt"></div>
+                <button id="btn-buyer-board" class="counter-buyer"></button>
+              </div>
+            </header>
+            <div class="counter-stage">
+              <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" class="counter-sprite"></canvas>
+              <div class="pack-picker">
+                <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
+                <div id="pack-card" class="pixel-border pack-card">
+                  <span id="pack-owned" class="pack-owned" aria-label="Packs owned">0</span>
+                  <div id="pack-mastery" class="pack-mastery" aria-label="Pack mastery progress"></div>
+                  <div id="pack-name" class="pack-card-name"></div>
+                  <div id="pack-count" class="pack-card-count"></div>
+                  <div id="pack-lock" class="pack-card-lock"></div>
+                  <div id="pack-desc" class="pack-card-desc"></div>
                 </div>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
-                  <button id="btn-buy-pack"></button>
-                  <button id="btn-crack" style="background:var(--accent);color:white;"></button>
-                  <button id="btn-copper-god" style="display:none;background:#ffd166;color:#1a0f08;"></button>
-                  <button id="btn-end-day" style="background:#1a0f08;color:#f4e4bc;"></button>
-                </div>
+                <button id="pack-next" class="pack-nav" aria-label="Next penny roll pack">▶</button>
+              </div>
+              <div class="counter-actions">
+                <button id="btn-buy-pack"></button>
+                <button id="btn-crack" class="counter-act-crack"></button>
+                <button id="btn-copper-god" class="counter-act-god"></button>
+                <button id="btn-end-day" class="counter-act-end"></button>
               </div>
             </div>
           </div>
@@ -164,7 +165,7 @@
     huntBadge.innerHTML = huntStreak
       ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
       : "";
-    huntBadge.style.display = huntStreak ? "" : "none";
+    huntBadge.classList.toggle("is-hidden", !huntStreak);
     ensureContracts(false);
     const buyerBoard = el.querySelector("#btn-buyer-board");
     const buyerReady = G.contracts.filter((contract) => contractProgress(contract) >= contract.count).length;
@@ -175,15 +176,14 @@
     buyerBoard.innerHTML = `${icon("briefcase")} ${escapeHtml(t("counter.buyerBoard"))} · ${buyerReady
       ? escapeHtml(t("counter.buyerReady", { ready: buyerReady, total: G.contracts.length }))
       : `${buyerNext.title ? `${escapeHtml(buyerNext.title)} · ` : ""}${buyerProgress}`}`;
-    buyerBoard.style.background = buyerReady ? "var(--mint)" : "#5a2a0f";
-    buyerBoard.style.color = buyerReady ? "#1a0f08" : "#f4e4bc";
+    buyerBoard.classList.toggle("ready", buyerReady > 0);
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
     // dead controls, so the carousel only appears once there's somewhere to go.
     const carousel = avail.length > 1;
-    el.querySelector("#pack-prev").style.display = carousel ? "" : "none";
-    el.querySelector("#pack-next").style.display = carousel ? "" : "none";
+    el.querySelector("#pack-prev").classList.toggle("is-hidden", !carousel);
+    el.querySelector("#pack-next").classList.toggle("is-hidden", !carousel);
     const pk = PACKS[selPack] || PACKS.standard;
     const owned = G.packs[selPack] || 0;
     el.querySelector("#pack-card").style.background = `linear-gradient(135deg, ${pk.colors[0]}, ${pk.colors[1]})`;
@@ -222,7 +222,7 @@
     lock.innerHTML = sample
       ? escapeHtml(t("counter.freeSampleShort"))
       : !unlocked ? escapeHtml(t("counter.locked", { reason: packLockLabel(selPack) })) : "";
-    lock.style.display = sample || !unlocked ? "" : "none";
+    lock.classList.toggle("is-hidden", !(sample || !unlocked));
     const buyingLocked = packBuyingLocked();
     const canBuy = unlocked && affordable && packAvailable && !buyingLocked;
     buy.innerHTML = sample
@@ -234,8 +234,7 @@
     buy.disabled = !sample && !canBuy;
     buy.title = !sample && buyingLocked ? t("counter.buyingLockedTitle")
       : !sample && !unlocked ? packLockLabel(selPack) : "";
-    buy.style.background = (sample || canBuy) ? "var(--copper)" : "";
-    buy.style.color = (sample || canBuy) ? "white" : "";
+    buy.classList.toggle("ready", sample || canBuy);
     const crack = el.querySelector("#btn-crack");
     const tooTired = owned > 0 && G.energy < packEnergyCost(selPack);
     // When too tired the CRACK button stays clickable (it opens the TOO TIRED
@@ -246,10 +245,9 @@
       : `${escapeHtml(t("counter.crack", { owned }))} ${icon("hammer")}`;
     crack.disabled = owned <= 0;
     crack.title = tooTired ? t("counter.tooTiredTitle") : "";
-    crack.style.background = tooTired ? "#5a2a0f" : "var(--accent)";
-    crack.style.opacity = tooTired ? "0.85" : "1";
+    crack.classList.toggle("tired", tooTired);
     const god = el.querySelector("#btn-copper-god");
-    god.style.display = packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash" ? "" : "none";
+    god.classList.toggle("is-hidden", !(packMasteryUpgradeLevel("copperGod") > 0 && !buyingLocked && packCurrency(selPack) === "cash"));
     god.disabled = G.energy < packEnergyCost(selPack) || G.cash < cost;
     // Nudge the player toward END DAY whenever nothing they own is crackable OR
     // the selected pack is too pricey in energy to crack right now.

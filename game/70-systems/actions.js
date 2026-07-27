@@ -333,7 +333,7 @@
       return false;
     }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep Red Pennies, Items, the Dollar Tree, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Run cash, collection and industry reset.`)) return false;
+    if (!confirm(`Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`)) return false;
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
@@ -367,7 +367,17 @@
     G.patternShift = normalizePatternShift({});
     G.patternShiftStreak = 0;
     G.stats = resetRunStats(G.stats);
+    G.charms = normalizeCharms({});
     G.pendingCharmEffect = "";
+    G.dollars = [];
+    G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
+    G.nextItemId = 1;
+    G.dollarTree = normalizeDollarTree({});
+    G.copperBucket = normalizeCopperBucket({}, Date.now());
+    G.gumballRolls = 0;
+    G.gumballHistory = [];
+    G.gumballLastResult = null;
+    G.gumballPity = false;
     G.upgrades = { magnifier: 0, gloves: 0, grader: 0, radar: 0 };
     G.bestFind = 0; G.totalOpened = 0; G.lifetimeEarned = 0;
     G.week = 1; G.day = 1; G.printers = 0; G.printerTune = 0; G.printerPennyRemainder = 0; G.factories = 0; G.factoryLevel = 0; G.mines = 0; G.mineLevel = 0; G.beddingLevel = 0; refillEnergy();
@@ -396,7 +406,7 @@
     G.openRoll = null; G.current = null;
     processDollarTreeDaily();
     play("thud"); flash(); shake();
-    toast(`${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Items, Dollar Tree, Pennypedia and album tiers retained.`, { html: true });
+    toast(`${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Red Pennies, Pennypedia and album tiers retained.`, { html: true });
     scheduleSave();
     gsm.setState("counter");
     refreshAll();

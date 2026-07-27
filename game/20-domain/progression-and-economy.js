@@ -423,15 +423,18 @@
     mult *= dollarPennyValueMultiplier(penny);
     return Math.max(1, redPackDollarAdjust(Math.round(penny.value * mult)));
   }
-  // The opening curve gives the player time to learn the loop. From week 4 on,
-  // quotas double with the game's larger pack, item, and industry options:
-  // $35, $50, $60, $2,500, $5,000, $10,000.
+  // The opening curve gives the player time to learn the loop across four
+  // hand-tuned rungs. From week 5 on, quotas double with the game's larger
+  // pack, item, and industry options:
+  // $50, $50, $250, $600, $5,000, $10,000, $20,000.
   function weeklyGoalForWeek(week) {
     const w = Math.max(1, Math.floor(Number(week) || 1));
     if (w === 1) return FIRST_WEEK_GOAL;
-    if (w <= 3) return WEEKLY_GOAL_WEEK_TWO + (w - 2) * WEEKLY_GOAL_WEEK_INCREMENT;
+    if (w === 2) return WEEKLY_GOAL_WEEK_TWO;
+    if (w === 3) return WEEKLY_GOAL_WEEK_THREE;
+    if (w === 4) return WEEKLY_GOAL_WEEK_FOUR;
     return Math.min(Number.MAX_SAFE_INTEGER, Math.round(
-      WEEKLY_GOAL_WEEK_FOUR_BASE * Math.pow(WEEKLY_GOAL_LATE_GROWTH, w - 4)
+      WEEKLY_GOAL_WEEK_FIVE_BASE * Math.pow(WEEKLY_GOAL_LATE_GROWTH, w - 5)
     ));
   }
   function calculateWeeklyGoal(week) {

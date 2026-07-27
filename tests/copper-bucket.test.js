@@ -73,14 +73,14 @@ describe("upgrade tree", () => {
     };
     const stats = core.copperBucketStats();
 
-    // Week five's $5,000 quota is roughly 143× the $35 onboarding goal, so
-    // the square-root bucket rate is √(500000 / 3500). The maxed 48-hour
-    // bucket returns about $1,291: meaningful, but well below
+    // Week five's $5,000 quota is 100× the $50 onboarding goal, so the
+    // square-root bucket rate is √(500000 / 5000). The maxed 48-hour
+    // bucket returns about $1,080: meaningful, but well below
     // the weekly target and increasingly smaller as quotas continue doubling.
-    expect(stats.quotaScale).toBeCloseTo(Math.sqrt(500000 / 3500), 8);
-    expect(stats.penniesPerMinute).toBeCloseTo(3.75 * Math.sqrt(500000 / 3500), 8);
+    expect(stats.quotaScale).toBeCloseTo(Math.sqrt(500000 / 5000), 8);
+    expect(stats.penniesPerMinute).toBeCloseTo(3.75 * Math.sqrt(500000 / 5000), 8);
     expect(stats.capacityMinutes).toBe(48 * 60);
-    expect(stats.capacityPennies).toBe(129084);
+    expect(stats.capacityPennies).toBe(108000);
   });
 
   test("costs escalate and purchases charge mastery points", () => {

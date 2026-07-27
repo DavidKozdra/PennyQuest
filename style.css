@@ -3272,7 +3272,7 @@ body.large-text {
 .run-mastery-track small { text-align: right; font-size: 0.82rem; }
 .run-mastery-row > strong { text-align: right; font-family: "Press Start 2P", monospace; font-size: 0.52rem; }
 
-.pack-mastery { margin: 0 0 0.45rem; }
+.pack-mastery { margin: 0; }
 .pack-mastery i { display: block; height: 0.3rem; overflow: hidden; border: 0.08rem solid #000; background: rgba(0, 0, 0, 0.55); }
 .pack-mastery i b { display: block; height: 100%; background: #00ff9d; transition: width 180ms ease; }
 .pack-training { padding: 0.85rem; color: #1a0f08; background: #ead9ac; }
@@ -3307,14 +3307,120 @@ body.large-text {
 #pack-card[data-mastery="3"] { box-shadow: 0.25rem 0.25rem 0 #000, 0 0 0.65rem #00ff9d; }
 #pack-card[data-mastery="4"] { box-shadow: 0.25rem 0.25rem 0 #000, 0 0 0.8rem #ffef70, inset 0 0 0 0.18rem #fff; animation: masteryPulse 1.8s steps(2) infinite; }
 
+/* ---- counter screen ----
+   Everything here is spaced in multiples of --counter-unit, which is also the
+   grid-paper cell size, so panel padding and gaps land on the ruled lines
+   instead of cutting across them. */
+.counter-screen {
+  --counter-unit: 1.125rem;
+  display: flex;
+  padding: var(--counter-unit);
+  min-height: 70vh;
+}
+.counter-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  max-width: 61.25rem;
+  margin: 0 auto;
+  padding: calc(var(--counter-unit) * 2);
+  overflow: hidden;
+}
+.counter-stage { flex: 1; }
+
+/* Header: one centred column. The old version was a wrap-flex row, so the
+   title, stats and badges reflowed into a different ragged arrangement at
+   every width. A stacked column stays symmetric at all of them. */
+.counter-head {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--counter-unit) / 2);
+  padding-bottom: var(--counter-unit);
+  border-bottom: 0.125rem solid rgba(26, 15, 8, 0.18);
+  text-align: center;
+}
+.counter-title {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--dark);
+}
+.counter-stats {
+  font-family: "VT323", monospace;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  color: #5a2a0f;
+}
+.counter-head-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--counter-unit) / 2);
+  align-items: stretch;
+  justify-content: center;
+}
+/* The two badges are a matched pair, so they share one size spec — previously
+   they were separate inline styles that happened to nearly agree. */
+.counter-hunt,
+.counter-buyer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.75rem;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.45rem;
+  line-height: 1.5;
+  color: var(--paper);
+  background: #5a2a0f;
+}
+.counter-buyer.ready {
+  color: var(--dark);
+  background: var(--mint);
+}
+
+/* Stage: sprite, picker and actions on one centred axis. Centred in whatever
+   height the sheet gets, so a tall viewport pads above and below equally
+   instead of dropping all the slack into one gap under the header. */
+.counter-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--counter-unit);
+  padding-top: calc(var(--counter-unit) * 1.5);
+}
+/* Kept at the sprite's natural aspect: the idle frames carry headroom above the
+   table, but some packs animate into it, so cropping the box clips them. */
+.counter-sprite {
+  width: 16rem;
+  height: 11rem;
+  max-width: 100%;
+}
+.counter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--counter-unit) / 2);
+  justify-content: center;
+}
+.counter-act-crack { color: #fff; background: var(--accent); }
+.counter-act-crack.tired { opacity: 0.85; background: #5a2a0f; }
+.counter-act-god { color: var(--dark); background: #ffd166; }
+.counter-act-end { color: var(--paper); background: var(--dark); }
+#btn-buy-pack.ready { color: #fff; background: var(--copper); }
+
 /* ---- counter pack picker: a matched nav pair flanking the card ---- */
-.pack-picker { display: flex; gap: 0.5rem; align-items: stretch; }
+/* Arrows sit centred beside the card as square controls. Stretching them to the
+   card's full height read as two heavy slabs framing the artwork. */
+.pack-picker { display: flex; gap: calc(var(--counter-unit) / 2); align-items: center; justify-content: center; max-width: 100%; }
 button.pack-nav {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: 2.75rem;
   min-width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
   font-size: 0.75rem;
   line-height: 1;
@@ -3322,6 +3428,67 @@ button.pack-nav {
   background: var(--copper);
   border: 0.25rem solid var(--dark);
   box-shadow: 0.25rem 0.25rem 0 #000;
+}
+
+/* ---- pack card: one internal rhythm instead of per-element margins ---- */
+.pack-card {
+  display: grid;
+  gap: 0.35rem;
+  width: 19rem;
+  max-width: 100%;
+  padding: calc(var(--counter-unit) * 0.75);
+  text-align: center;
+  color: var(--paper);
+}
+.pack-card > * { margin: 0; }
+.pack-card-name {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  text-shadow: 0.125rem 0.125rem 0 #000;
+}
+.pack-card-count {
+  font-family: "VT323", monospace;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  text-shadow: 0.0625rem 0.0625rem 0 #000;
+}
+.pack-card-lock {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.4375rem;
+  line-height: 1.6;
+  color: #ffd166;
+  text-shadow: 0.0625rem 0.0625rem 0 #000;
+}
+/* Reserved height keeps the card — and the buttons under it — from jumping as
+   the player cycles packs with different description lengths. */
+.pack-card-desc {
+  min-height: 2.6em;
+  font-family: "VT323", monospace;
+  font-size: 1rem;
+  line-height: 1.3;
+  opacity: 0.9;
+  text-shadow: 0.0625rem 0.0625rem 0 #000;
+}
+
+.counter-screen .is-hidden { display: none; }
+
+@media (max-width: 640px) {
+  .counter-screen {
+    /* Halve the rhythm rather than dropping to arbitrary phone values, so the
+       header/stage/card spacing stays proportional to each other. */
+    --counter-unit: 0.75rem;
+    padding: calc(var(--counter-unit) / 2);
+  }
+  .counter-sheet { padding: var(--counter-unit); }
+  .counter-title { font-size: 0.7rem; }
+  .counter-sprite { width: 13rem; height: 8.9rem; }
+  /* Full-width action buttons stack evenly instead of leaving a lone orphan
+     button centred under a ragged row. */
+  .counter-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  .counter-actions button { width: 100%; }
+  /* Keep the arrows square at the 44px tap minimum the phone rules enforce. */
+  button.pack-nav { width: 44px; min-width: 44px; height: 44px; }
 }
 
 /* ---- owned-count badge on the pack card ---- */

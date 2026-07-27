@@ -436,8 +436,9 @@
       G.weeklyGoal = Math.max(1, Math.round(Number(data.weeklyGoal) || calculateWeeklyGoal(G.week)));
       // The early quota curve was reduced after live-route testing. Existing
       // saves should receive that relief immediately instead of being trapped
-      // on a retired week-2/3 target until Monday.
-      if (G.week <= 3) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
+      // on a retired opening target until Monday. Week 4 is included because the
+      // late curve now starts at week 5, dropping week 4 from $2,500 to $600.
+      if (G.week <= 4) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
       // Existing saves retain their stored goal. Raise late-run saves onto the
       // new week-scaled floor immediately rather than waiting for next Monday.
       if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));

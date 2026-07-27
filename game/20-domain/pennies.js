@@ -521,6 +521,10 @@
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    // The first crack is the onboarding runway. Keep its forced key-date
+    // moment meaningful against the $50 opening quota without changing the
+    // ordinary-pack economy that follows.
+    for (const penny of pennies) penny.value = Math.max(1, Math.round(penny.value * 1.1));
     return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 

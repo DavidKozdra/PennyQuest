@@ -38,9 +38,9 @@ describe("weekly goal", () => {
     expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
   });
 
-  test("the target doubles from the week-4 late-game checkpoint", () => {
+  test("the target doubles from the week-5 late-game checkpoint", () => {
     expect([1, 2, 3, 4, 5, 6].map(core.weeklyGoalForWeek))
-      .toEqual([3500, 5000, 6000, 250000, 500000, 1000000]);
+      .toEqual([5000, 5000, 25000, 60000, 500000, 1000000]);
     expect(core.weeklyGoalForWeek(7)).toBe(2000000);
   });
 
@@ -605,6 +605,7 @@ describe("pack unlock schedule", () => {
   });
 
   test("a neutral Certified week-four route can buy into week five", () => {
+    core.G.runTerms = [];
     core.G.week = 4;
     core.G.weeklyGoal = core.calculateWeeklyGoal(4);
     const ticket = core.packCost("certified");
