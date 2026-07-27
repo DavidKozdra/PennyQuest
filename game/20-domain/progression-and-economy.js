@@ -364,7 +364,6 @@
     let mult = 1;
     if (packMasteryUpgradeHas("redValue3")) mult *= 1.02;
     if (packMasteryUpgradeHas("redGoalRisk") && G.debt <= 0) mult *= 1.10;
-    if (packMasteryUpgradeHas("redDollar")) mult *= 10;
     return mult;
   }
   function redPackDollarAdjust(value) {

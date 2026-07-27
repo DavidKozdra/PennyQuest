@@ -327,6 +327,15 @@
     refreshAll();
   }
 
+  function resetActiveIndustryState() {
+    G.industryUpgrades = normalizeIndustryUpgrades({});
+    G.energyOverflow = 0;
+    G.printerParts = [];
+    G.printerRig = Array.from({ length: PRINTER_RIG_SIZE }, () => null);
+    G.printerScrap = 0;
+    G.nextPrinterPartId = 1;
+  }
+
   function resetRun() {
     if (G.debt > 0) {
       toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
@@ -357,6 +366,7 @@
     G.packMastery = normalizePackMastery(G.packMastery);
     G.runPerks = normalizeRunPerks({});
     G.supplyUpgrades = normalizeSupplyUpgrades({});
+    resetActiveIndustryState();
     resetDailySupplies();
     G.draftOffers = [];
     G.draftPending = true;
@@ -440,8 +450,7 @@
     G.packMasteryPoints = 0;
     G.packMasteryUpgrades = normalizePackMasteryUpgrades({});
     G.packMasteryInvestments = normalizePackMasteryInvestments({});
-    G.industryUpgrades = normalizeIndustryUpgrades({});
-    G.energyOverflow = 0;
+    resetActiveIndustryState();
     G.charms = normalizeCharms({});
     G.pendingCharmEffect = "";
     G.dollars = [];

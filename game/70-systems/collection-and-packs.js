@@ -22,7 +22,9 @@
     }
     const rollCollectedCount = G.openRoll
       ? G.openRoll.collected.length + (batch ? batch.collected.length : 0) + 1
-      : 0;
+      : batch && batch.packKey
+        ? (batch.packCollectedCount = Math.max(0, Number(batch.packCollectedCount) || 0) + 1)
+        : 0;
     if (packMasteryUpgradeHas("coffeeRaymond6") && rollCollectedCount > 0 && rollCollectedCount % 6 === 0) {
       grantFreeCoffee("six in the pack");
     }
@@ -68,8 +70,10 @@
     const last = Math.max(0, Number(G.autoCharmLastOpenedAt) || current);
     const cycles = Math.min(10, Math.floor((current - last) / AUTO_CHARM_INTERVAL_MS));
     if (cycles < 1) return false;
-    G.autoCharmLastOpenedAt = last + cycles * AUTO_CHARM_INTERVAL_MS;
-    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    // Consume the whole elapsed window. Otherwise repeatedly reloading at the
+    // same timestamp replays the ten-cycle catch-up cap indefinitely.
+    G.autoCharmLastOpenedAt = current;
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0, packKey: "standard", packCollectedCount: 0 };
     for (let cycle = 0; cycle < cycles; cycle += 1) {
       const seed = rollRng.int(1, 2 ** 31 - 1);
       generateRoll(seed, G.upgrades, "standard").slice(0, 3).forEach((penny) => collectPenny(penny, batch));
@@ -92,6 +96,10 @@
   function keepCurrent() {
     const roll = G.openRoll;
     if (!roll || !G.current || roll.phase !== "reveal") return;
+    // Keyboard input can arrive twice before the reveal timer advances. The
+    // button is disabled visually, but keyboard handlers do not honor that DOM
+    // state, so reject a penny that is already in this roll's collected list.
+    if (roll.collected.some((penny) => penny && penny.id === G.current.id)) return;
     const el = openEls().el;
     el.querySelector("#btn-keep").disabled = true;
     const kept = collectPenny(G.current);
@@ -308,9 +316,12 @@
     let total = 0;
     let saved = 0;
     const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    batch.packKey = key;
+    batch.packCollectedCount = 0;
     const masteryGifts = {};
     G.stats = normalizeStats(G.stats);
     for (let opened = 0; opened < count; opened += 1) {
+      batch.packCollectedCount = 0;
       G.energy = normalizeEnergy(G.energy - energySpent(packEnergyCost(key)));
       maybeAutoCoffee(`pack ${PACKS[key].name}`);
       if (consumePack(key)) saved += 1;
