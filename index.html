@@ -132,12 +132,19 @@
       }
 
       // A new worker took over: the code on this page is now the old deploy.
-      // Reload once (guarded — controllerchange also fires on first install).
+      // The first controller claim belongs to the initial install, not an update
+      // of the code already running in this page. Reload only after a page that
+      // was already controlled changes hands.
       // Flush the save first: the game debounces writes, so a reload landing in
       // that window would silently drop the player's last few actions.
       let reloading = false;
+      let controllerWasPresent = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (reloading || !navigator.serviceWorker.controller) return;
+        if (!controllerWasPresent) {
+          controllerWasPresent = true;
+          return;
+        }
         reloading = true;
         try { window.PQ_saveNow?.(); } catch (_e) {}
         location.reload();

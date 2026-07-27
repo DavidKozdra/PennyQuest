@@ -88,10 +88,27 @@
   G.weeklyGoal = calculateWeeklyGoal(G.week);
 
   SeededRNG.startRun(Date.now(), { installGlobalMathRandom: false });
-  const rollRng = SeededRNG.stream("rolls");
-  const marketRng = SeededRNG.stream("market");
-  const pipeRng = SeededRNG.stream("pipes");
-  const itemRng = SeededRNG.stream("items");
+  let rollRng = SeededRNG.stream("rolls");
+  let marketRng = SeededRNG.stream("market");
+  let pipeRng = SeededRNG.stream("pipes");
+  let itemRng = SeededRNG.stream("items");
+
+  function restoreRngState(value) {
+    if (!value || typeof value !== "object") return false;
+    try {
+      SeededRNG.setState(value);
+      // setState rebuilds the manager's stream objects, so refresh the local
+      // references too. Keeping the old objects would silently continue from
+      // the new page's Date.now() seed after a reload.
+      rollRng = SeededRNG.stream("rolls");
+      marketRng = SeededRNG.stream("market");
+      pipeRng = SeededRNG.stream("pipes");
+      itemRng = SeededRNG.stream("items");
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
 
   const saveApi = new SaveAPI({
     driver: createLocalStorageDriver(),
@@ -193,6 +210,7 @@
           irFirmsThisWeek: G.irFirmsThisWeek,
           settings: G.settings,
           openRoll: G.openRoll,
+          rng: SeededRNG.getState(),
         });
       } catch (_e) {}
   }
@@ -525,6 +543,7 @@
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
       G.settings = Object.assign({ volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = normalizeWeekStats(data.weekStats);
+      restoreRngState(data.rng);
       return true;
     } catch (_e) { return false; }
   }

@@ -47,6 +47,7 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
+    const rollInProgress = !!(G.openRoll && G.openRoll.phase !== "done");
     const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
     const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
     const crewNeedsBudget = G.pennyWorkers.some((worker) => worker.enabled && worker.budget < workerPackCost(worker.packKey));
@@ -77,7 +78,16 @@
         b.classList.add("tab-notifier");
         b.setAttribute("aria-label", `${label} (!)`);
       }
-      b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
+      b.addEventListener("click", () => {
+        play("pop");
+        if (rollInProgress) {
+          // A live roll owns the screen until it is finished. Navigation used
+          // to hide it permanently while leaving G.openRoll in memory.
+          gsm.setState("open");
+          return;
+        }
+        gsm.setState(tab.state);
+      });
       tabrow.appendChild(b);
     }
   }

@@ -4,6 +4,7 @@ const { join } = require("node:path");
 
 const root = join(__dirname, "..");
 const gamePath = join(root, "game.js");
+const indexPath = join(root, "index.html");
 
 describe("game contract", () => {
   test("main browser script passes Node syntax validation", () => {
@@ -36,11 +37,19 @@ describe("game contract", () => {
     const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));
 
     expect(source).toContain('["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost")');
-    expect(source).toContain('if (hasSave) { gsm.setState("counter"); return; }');
+    expect(source).toContain('if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }');
     expect(fullRestart).toContain('G.settings.tutorialSeen = false;');
     expect(fullRestart).toContain('gsm.setState("intro");');
     expect(fullRestart).toContain("startIntro();");
     expect(fullRestart).not.toContain('gsm.setState("counter");');
+  });
+
+  test("first service-worker claim does not trigger an update reload", () => {
+    const source = readFileSync(indexPath, "utf8");
+
+    expect(source).toContain("let controllerWasPresent = !!navigator.serviceWorker.controller;");
+    expect(source).toContain("if (!controllerWasPresent) {");
+    expect(source).toContain("controllerWasPresent = true;");
   });
 
   test("opening Raymond cutscene has a right-aligned full skip", () => {

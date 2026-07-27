@@ -173,7 +173,9 @@
       certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier, auctionHeatProfile, balanceAuctionRoll,
       pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt, dailyLeadDef, dailyLeadBonus, dailyLeadEffectMultiplier,
       // save/load
-      loadSave, saveNow, saveApi,
+      loadSave, saveNow, saveApi, restoreRngState,
+      rngState: () => SeededRNG.getState(),
+      rngNext: (name) => SeededRNG.stream(name).random(),
       normalizeSavedPenny, normalizeContracts, normalizeContractStats, normalizeDailyLead, normalizeDailyLeadStamp,
       normalizePatternShift,
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats, pennypediaCatalogCount, pennypediaMilestoneProgress, checkPennypediaMilestones,

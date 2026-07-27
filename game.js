@@ -1857,10 +1857,27 @@
   G.weeklyGoal = calculateWeeklyGoal(G.week);
 
   SeededRNG.startRun(Date.now(), { installGlobalMathRandom: false });
-  const rollRng = SeededRNG.stream("rolls");
-  const marketRng = SeededRNG.stream("market");
-  const pipeRng = SeededRNG.stream("pipes");
-  const itemRng = SeededRNG.stream("items");
+  let rollRng = SeededRNG.stream("rolls");
+  let marketRng = SeededRNG.stream("market");
+  let pipeRng = SeededRNG.stream("pipes");
+  let itemRng = SeededRNG.stream("items");
+
+  function restoreRngState(value) {
+    if (!value || typeof value !== "object") return false;
+    try {
+      SeededRNG.setState(value);
+      // setState rebuilds the manager's stream objects, so refresh the local
+      // references too. Keeping the old objects would silently continue from
+      // the new page's Date.now() seed after a reload.
+      rollRng = SeededRNG.stream("rolls");
+      marketRng = SeededRNG.stream("market");
+      pipeRng = SeededRNG.stream("pipes");
+      itemRng = SeededRNG.stream("items");
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
 
   const saveApi = new SaveAPI({
     driver: createLocalStorageDriver(),
@@ -1962,6 +1979,7 @@
           irFirmsThisWeek: G.irFirmsThisWeek,
           settings: G.settings,
           openRoll: G.openRoll,
+          rng: SeededRNG.getState(),
         });
       } catch (_e) {}
   }
@@ -2294,6 +2312,7 @@
       G.energy = normalizeEnergy(data.energy ?? currentEnergyMax());
       G.settings = Object.assign({ volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" }, data.settings);
       G.weekStats = normalizeWeekStats(data.weekStats);
+      restoreRngState(data.rng);
       return true;
     } catch (_e) { return false; }
   }
@@ -8932,6 +8951,7 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
+    const rollInProgress = !!(G.openRoll && G.openRoll.phase !== "done");
     const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
     const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
     const crewNeedsBudget = G.pennyWorkers.some((worker) => worker.enabled && worker.budget < workerPackCost(worker.packKey));
@@ -8962,7 +8982,16 @@
         b.classList.add("tab-notifier");
         b.setAttribute("aria-label", `${label} (!)`);
       }
-      b.addEventListener("click", () => { play("pop"); gsm.setState(tab.state); });
+      b.addEventListener("click", () => {
+        play("pop");
+        if (rollInProgress) {
+          // A live roll owns the screen until it is finished. Navigation used
+          // to hide it permanently while leaving G.openRoll in memory.
+          gsm.setState("open");
+          return;
+        }
+        gsm.setState(tab.state);
+      });
       tabrow.appendChild(b);
     }
   }
@@ -9059,7 +9088,15 @@
   function continueFromMenu() {
     play("pop");
     if (G.lost) { gsm.setState("lost"); return; }
-    if (hasSave) { gsm.setState("counter"); return; }
+    if (hasSave) {
+      // A page reload can interrupt the crack animation or a reveal. The
+      // consumed pack and its roll are already saved, so return to the live
+      // opening screen instead of sending the player to a counter with no
+      // owned pack left to press.
+      if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }
+      gsm.setState("counter");
+      return;
+    }
     gsm.setState("intro");
     startIntro();
   }
@@ -14492,7 +14529,9 @@
       certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier, auctionHeatProfile, balanceAuctionRoll,
       pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt, dailyLeadDef, dailyLeadBonus, dailyLeadEffectMultiplier,
       // save/load
-      loadSave, saveNow, saveApi,
+      loadSave, saveNow, saveApi, restoreRngState,
+      rngState: () => SeededRNG.getState(),
+      rngNext: (name) => SeededRNG.stream(name).random(),
       normalizeSavedPenny, normalizeContracts, normalizeContractStats, normalizeDailyLead, normalizeDailyLeadStamp,
       normalizePatternShift,
       normalizeAlbums, normalizePennypedia, normalizePackMastery, normalizePackMasteryUpgrades, normalizeStats, pennypediaCatalogCount, pennypediaMilestoneProgress, checkPennypediaMilestones,

@@ -27,6 +27,44 @@ describe("bug-hunt regressions", () => {
     expect(reloaded.G.openRoll.pennies).toHaveLength(reloaded.PACKS.standard.size);
   });
 
+  test("Continue resumes a saved roll on the opening screen", () => {
+    const core = bootGame();
+    core.G.packs.standard = 1;
+    core.G.energy = 60;
+    core.crackRoll("standard");
+    core.saveNow();
+
+    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    document.querySelector("#menu-continue").click();
+
+    expect(reloaded.gsm.is("open")).toBe(true);
+  });
+
+  test("navigation cannot hide an active roll", () => {
+    const core = bootGame();
+    core.G.packs.standard = 1;
+    core.G.energy = 60;
+    core.crackRoll("standard");
+
+    document.querySelector('[data-tab="collection"]').click();
+
+    expect(core.gsm.is("open")).toBe(true);
+    expect(core.G.openRoll).not.toBeNull();
+  });
+
+  test("named RNG streams resume at the saved positions", () => {
+    const core = bootGame();
+    for (const name of ["rolls", "market", "pipes", "items"]) core.rngNext(name);
+    core.saveNow();
+    const saved = window.localStorage.getItem(SAVE_KEY);
+    const expected = ["rolls", "market", "pipes", "items"].map((name) => core.rngNext(name));
+
+    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: saved } });
+    const actual = ["rolls", "market", "pipes", "items"].map((name) => reloaded.rngNext(name));
+
+    expect(actual).toEqual(expected);
+  });
+
   test("prestige reset clears active printer parts and industry progress", () => {
     const core = bootGame();
     window.confirm = () => true;

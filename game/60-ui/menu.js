@@ -91,7 +91,15 @@
   function continueFromMenu() {
     play("pop");
     if (G.lost) { gsm.setState("lost"); return; }
-    if (hasSave) { gsm.setState("counter"); return; }
+    if (hasSave) {
+      // A page reload can interrupt the crack animation or a reveal. The
+      // consumed pack and its roll are already saved, so return to the live
+      // opening screen instead of sending the player to a counter with no
+      // owned pack left to press.
+      if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }
+      gsm.setState("counter");
+      return;
+    }
     gsm.setState("intro");
     startIntro();
   }
