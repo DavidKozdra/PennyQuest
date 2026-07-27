@@ -557,7 +557,15 @@
   }
   function marketActivityBonus() {
     if (!packMasteryUpgradeHas("hideSupply") || !G.marketSupplyHidden) return 0;
+    return hiddenSupplyActivityPreview();
+  }
+  // The activity bonus hiding supply *would* grant, ignoring whether it is hidden
+  // right now — lets the button advertise what you are buying before you buy it.
+  function hiddenSupplyActivityPreview() {
     return Math.floor(Math.max(0, G.totalOpened) / 5000) * 0.01;
+  }
+  function hideSupplyCost() {
+    return Math.floor(Math.max(0, G.cash) * 0.5);
   }
   function marketBetActive() {
     return G.marketDirectionBet && G.marketDirectionBet.week === G.week && G.marketDirectionBet.day === G.day;
@@ -565,7 +573,7 @@
   function toggleMarketSupply() {
     if (!packMasteryUpgradeHas("hideSupply")) return;
     if (!G.marketSupplyHidden) {
-      const hiddenCost = Math.floor(Math.max(0, G.cash) * 0.5);
+      const hiddenCost = hideSupplyCost();
       G.cash -= hiddenCost;
       toast(`Genius Move hid supply for ${fmt$(hiddenCost)}.`);
     }
@@ -8872,15 +8880,15 @@
         <span class="chip-sep"></span>
         <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
       </div>
-      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
-        ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
-        <span class="chip-sep"></span>
-        MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
-      </div>
       <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
         <span class="chip-sep"></span>
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
+      </div>
+      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
+        ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
+        <span class="chip-sep"></span>
+        MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
       </div>
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);
@@ -10139,7 +10147,10 @@
     if (foundSmudge) {
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
-    if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
+    const rollCollectedCount = G.openRoll
+      ? G.openRoll.collected.length + (batch ? batch.collected.length : 0) + 1
+      : 0;
+    if (packMasteryUpgradeHas("coffeeRaymond6") && rollCollectedCount > 0 && rollCollectedCount % 6 === 0) {
       grantFreeCoffee("six in the pack");
     }
     if (p.isRed) {
@@ -10230,15 +10241,31 @@
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal") return;
     clearTimeout(advanceTimer);
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    G.stats = normalizeStats(G.stats);
+    G.pennypedia = normalizePennypedia(G.pennypedia);
     // Collect current penny + everything still wrapped, in one sweep.
     for (let i = roll.index; i < roll.pennies.length; i++) {
-      const kept = collectPenny(roll.pennies[i]);
+      const kept = collectPenny(roll.pennies[i], batch);
       roll.collected.push(kept);
       roll.collectedCents += kept.value;
     }
+    // Match repeated unshift ordering while settling the expensive
+    // collection-wide work once for the entire roll.
+    G.collection.unshift(...batch.collected.reverse());
+    trimCollection();
+    G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+    refreshAlbumCompletion(true);
+    checkPennypediaMilestones(true);
+    checkAchievements(true);
+    const finds = [
+      batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
+      batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+    ].filter(Boolean).join(" · ");
+    if (finds) toast(finds, { html: true });
     play("win"); shake(); flash();
     copperExplosion(openEls().el.querySelector("#pcard"));
-    renderTopbar(); renderTabs(); scheduleSave();
+    renderTopbar(); renderTabs();
     finishRoll(showSummary);
   }
 
@@ -11099,6 +11126,9 @@
   let itemsTab = "wallet";
   let selectedDollarId = "";
   let selectedPrinterPartId = "";
+  // The inventory shows one fixed 3-across, 2-down page of cards at a time.
+  const DOLLAR_PAGE_SIZE = 6;
+  let dollarPage = 1;
 
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
@@ -11130,6 +11160,7 @@
       itemsTab = button.dataset.itemsTab;
       selectedDollarId = "";
       selectedPrinterPartId = "";
+      dollarPage = 1;
       play("pop");
       renderItems();
     }));
@@ -11154,7 +11185,11 @@
         <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))} · ${escapeHtml(rarity)}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
       </button>`;
     }).join("");
-    const inventory = dollars.map((dollar) => {
+    const totalPages = Math.max(1, Math.ceil(dollars.length / DOLLAR_PAGE_SIZE));
+    dollarPage = Math.min(Math.max(1, dollarPage), totalPages);
+    const pageStart = (dollarPage - 1) * DOLLAR_PAGE_SIZE;
+    const pageDollars = dollars.slice(pageStart, pageStart + DOLLAR_PAGE_SIZE);
+    const inventory = pageDollars.map((dollar) => {
       const slot = wallet.indexOf(dollar.id);
       const selected = selectedDollarId === dollar.id;
       const rarity = dollarRarity(dollar.type);
@@ -11183,9 +11218,20 @@
       <section class="dollar-inventory pixel-border" data-wallet-inventory-drop>
         <header><div><span>${escapeHtml(t("items.ownedDollars"))}</span><h2>${escapeHtml(t("items.walletInventory"))}</h2></div><strong>${dollars.length}</strong></header>
         <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">${escapeHtml(t("items.noDollars"))}</div>`}</div>
+        ${totalPages > 1 ? `<div class="dollar-inventory-pager">
+          <button type="button" data-dollar-page="prev" ${dollarPage <= 1 ? "disabled" : ""}>PREV</button>
+          <span>PAGE ${dollarPage} / ${totalPages}</span>
+          <button type="button" data-dollar-page="next" ${dollarPage >= totalPages ? "disabled" : ""}>NEXT</button>
+        </div>` : ""}
       </section>`;
 
     const finishEdit = () => { selectedDollarId = ""; play("pop"); scheduleSave(); renderItems(); renderTopbar(); };
+    root.querySelectorAll("[data-dollar-page]").forEach((button) => {
+      button.addEventListener("click", () => {
+        dollarPage += button.dataset.dollarPage === "next" ? 1 : -1;
+        play("pop"); renderItems();
+      });
+    });
     root.querySelectorAll("[data-dollar-pick]").forEach((button) => {
       button.addEventListener("click", () => {
         const id = button.dataset.dollarPick;
@@ -11768,8 +11814,8 @@
         ` : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🇺🇸 Trump unlocks <b>week ${TRUMP_UNLOCK_WEEK}</b></div>`}
 
         ${supplyUnlocked ? `
-          <button id="${ns}-toggle-supply" style="background:${G.marketSupplyHidden ? "#5a2a0f" : "#1a0f08"};color:#f4e4bc;">${G.marketSupplyHidden ? "SHOW SUPPLY" : "HIDE SUPPLY"}</button>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">${G.marketSupplyHidden ? "Supply is hidden. Market activity bonus: " + Math.round(marketActivityBonus() * 100) + "%" : "Hide supply for 50% of current cash; gain 1% activity per 5,000 pennies opened."}</div>
+          <button id="${ns}-toggle-supply" ${!G.marketSupplyHidden && hideSupplyCost() <= 0 ? "disabled" : ""} style="background:${G.marketSupplyHidden ? "#5a2a0f" : "#1a0f08"};color:#f4e4bc;">${G.marketSupplyHidden ? "SHOW SUPPLY — FREE" : `HIDE SUPPLY ${fmt$(hideSupplyCost())}`}</button>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">${G.marketSupplyHidden ? "Supply is hidden. Market activity bonus: " + Math.round(marketActivityBonus() * 100) + "%" : `Costs 50% of your current cash (${fmt$(hideSupplyCost())}); gain 1% activity per 5,000 pennies opened — currently <b>${Math.round(hiddenSupplyActivityPreview() * 100)}%</b>.`}</div>
         ` : ``}
 
         ${marketBetUnlocked ? `
@@ -13311,7 +13357,10 @@
       ? `Energy restored to ${energyAfterRest}${icon("energy")}; automation used ${automationEnergy}${icon("energy")}, leaving ${G.energy}${icon("energy")}`
       : `Energy back to ${G.energy}${icon("energy")}`;
     toast(`${icon("moon")} Day ${G.day} begins. ${energyMessage}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
-    scheduleSave();
+    // A day boundary is the checkpoint players expect to survive a crash or a
+    // closed tab, and it commits a lot at once (income, energy, daily resets).
+    // Write it through immediately rather than leaving it on the debounce.
+    saveNow();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
     // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing state
     // rerenders the destination screen, but not the global topbar, so refresh the
@@ -13650,7 +13699,8 @@
     if (bankVictory) bankVictory.addEventListener("click", () => {
       if (resetRun()) wrap.remove();
     });
-    scheduleSave();
+    // Same reasoning as the day rollover: a new week is a checkpoint.
+    saveNow();
     renderTopbar();
   }
   function buyDrink(full) {

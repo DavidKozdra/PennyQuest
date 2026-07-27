@@ -347,6 +347,21 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.gsm.getState()).toBe("counter");
   });
 
+  test("Collect All settles the whole roll in newest-first order", () => {
+    crackAndReveal();
+    const roll = core.G.openRoll;
+    const expectedValues = roll.pennies.map((penny) => core.finalPennyValue(penny)).reverse();
+    const startingCollectionSize = core.G.collection.length;
+    const startingOpened = core.G.totalOpened;
+
+    core.collectAllAndContinue(false);
+
+    expect(core.G.openRoll).toBeNull();
+    expect(core.G.totalOpened).toBe(startingOpened + roll.pennies.length);
+    expect(core.G.collection.length).toBe(startingCollectionSize + roll.pennies.length);
+    expect(core.G.collection.slice(0, roll.pennies.length).map((penny) => penny.collectedValue)).toEqual(expectedValues);
+  });
+
   test("ending the week from the open screen lands on the counter, not NO ROLL CRACKED", () => {
     // Regression: endWeek() clears G.openRoll but the #week-continue handler only
     // called setState on the crew-unlock branch. A normal week-end left gsm on

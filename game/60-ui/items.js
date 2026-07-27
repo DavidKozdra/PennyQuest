@@ -21,6 +21,9 @@
   let itemsTab = "wallet";
   let selectedDollarId = "";
   let selectedPrinterPartId = "";
+  // The inventory shows one fixed 3-across, 2-down page of cards at a time.
+  const DOLLAR_PAGE_SIZE = 6;
+  let dollarPage = 1;
 
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
@@ -52,6 +55,7 @@
       itemsTab = button.dataset.itemsTab;
       selectedDollarId = "";
       selectedPrinterPartId = "";
+      dollarPage = 1;
       play("pop");
       renderItems();
     }));
@@ -76,7 +80,11 @@
         <span>${escapeHtml(t("items.slotActive", { n: index + 1 }))} · ${escapeHtml(rarity)}</span><b>${escapeHtml(dollarName(dollar.type))}</b><div class="wallet-bill">$1</div><small>${escapeHtml(dollarDesc(dollar.type))}</small><div class="item-marks">${itemMarkBadges(dollar.marks)}</div><em>${escapeHtml(selectedDollarId ? t("items.clickToReplace") : t("items.clickToRemove"))}</em>
       </button>`;
     }).join("");
-    const inventory = dollars.map((dollar) => {
+    const totalPages = Math.max(1, Math.ceil(dollars.length / DOLLAR_PAGE_SIZE));
+    dollarPage = Math.min(Math.max(1, dollarPage), totalPages);
+    const pageStart = (dollarPage - 1) * DOLLAR_PAGE_SIZE;
+    const pageDollars = dollars.slice(pageStart, pageStart + DOLLAR_PAGE_SIZE);
+    const inventory = pageDollars.map((dollar) => {
       const slot = wallet.indexOf(dollar.id);
       const selected = selectedDollarId === dollar.id;
       const rarity = dollarRarity(dollar.type);
@@ -105,9 +113,20 @@
       <section class="dollar-inventory pixel-border" data-wallet-inventory-drop>
         <header><div><span>${escapeHtml(t("items.ownedDollars"))}</span><h2>${escapeHtml(t("items.walletInventory"))}</h2></div><strong>${dollars.length}</strong></header>
         <div class="dollar-inventory-grid">${inventory || `<div class="items-empty">${escapeHtml(t("items.noDollars"))}</div>`}</div>
+        ${totalPages > 1 ? `<div class="dollar-inventory-pager">
+          <button type="button" data-dollar-page="prev" ${dollarPage <= 1 ? "disabled" : ""}>PREV</button>
+          <span>PAGE ${dollarPage} / ${totalPages}</span>
+          <button type="button" data-dollar-page="next" ${dollarPage >= totalPages ? "disabled" : ""}>NEXT</button>
+        </div>` : ""}
       </section>`;
 
     const finishEdit = () => { selectedDollarId = ""; play("pop"); scheduleSave(); renderItems(); renderTopbar(); };
+    root.querySelectorAll("[data-dollar-page]").forEach((button) => {
+      button.addEventListener("click", () => {
+        dollarPage += button.dataset.dollarPage === "next" ? 1 : -1;
+        play("pop"); renderItems();
+      });
+    });
     root.querySelectorAll("[data-dollar-pick]").forEach((button) => {
       button.addEventListener("click", () => {
         const id = button.dataset.dollarPick;

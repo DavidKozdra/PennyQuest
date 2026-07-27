@@ -132,7 +132,15 @@
   }
   function marketActivityBonus() {
     if (!packMasteryUpgradeHas("hideSupply") || !G.marketSupplyHidden) return 0;
+    return hiddenSupplyActivityPreview();
+  }
+  // The activity bonus hiding supply *would* grant, ignoring whether it is hidden
+  // right now — lets the button advertise what you are buying before you buy it.
+  function hiddenSupplyActivityPreview() {
     return Math.floor(Math.max(0, G.totalOpened) / 5000) * 0.01;
+  }
+  function hideSupplyCost() {
+    return Math.floor(Math.max(0, G.cash) * 0.5);
   }
   function marketBetActive() {
     return G.marketDirectionBet && G.marketDirectionBet.week === G.week && G.marketDirectionBet.day === G.day;
@@ -140,7 +148,7 @@
   function toggleMarketSupply() {
     if (!packMasteryUpgradeHas("hideSupply")) return;
     if (!G.marketSupplyHidden) {
-      const hiddenCost = Math.floor(Math.max(0, G.cash) * 0.5);
+      const hiddenCost = hideSupplyCost();
       G.cash -= hiddenCost;
       toast(`Genius Move hid supply for ${fmt$(hiddenCost)}.`);
     }

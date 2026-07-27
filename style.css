@@ -3590,7 +3590,10 @@ button.wallet-slot.empty { justify-content: center; text-align: center; color: #
 .item-mark.clean { color: #5b4a38; background: #d8c8a4; }
 .wallet-locked-note,
 .items-empty { padding: 1rem; text-align: center; color: #68442d; font-size: 1.1rem; }
-.dollar-inventory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.55rem; margin-top: 0.7rem; }
+.dollar-inventory-grid .items-empty { grid-column: 1 / -1; }
+.dollar-inventory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 0.55rem; margin-top: 0.7rem; }
+.dollar-inventory-pager { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; margin-top: 0.7rem; flex-wrap: wrap; }
+.dollar-inventory-pager span { color: #1a0f08; font-family: "Press Start 2P", monospace; font-size: 0.5rem; }
 button.dollar-inventory-card { display: flex; min-width: 0; min-height: 13rem; padding: 0.65rem; flex-direction: column; text-align: left; color: #f4e4bc; background: #2a1a0f; }
 button.dollar-inventory-card.equipped { background: #174a46; }
 button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animation: masteryPulse 900ms ease-in-out infinite; }
@@ -3773,6 +3776,7 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   .sorting-tray-head strong { max-width: 10rem; }
   .sorting-tray-panel iframe { height: 48rem; min-height: 0; }
   .wallet-grid { grid-template-columns:1fr; }
+  .dollar-inventory-grid { grid-template-columns:1fr; }
   .wallet-panel > header,.dollar-inventory > header,.items-panel-head,.gumball-head { align-items:flex-start; flex-direction:column; }
   .gumball-odds { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .gumball-ledger-row { grid-template-columns:1.45rem minmax(0,1fr) auto; gap:.3rem; }

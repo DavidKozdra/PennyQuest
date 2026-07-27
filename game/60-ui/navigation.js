@@ -29,15 +29,15 @@
         <span class="chip-sep"></span>
         <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
       </div>
-      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
-        ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
-        <span class="chip-sep"></span>
-        MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
-      </div>
       <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
         <span class="chip-sep"></span>
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
+      </div>
+      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
+        ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
+        <span class="chip-sep"></span>
+        MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
       </div>
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);

@@ -40,8 +40,8 @@
         ` : `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">🇺🇸 Trump unlocks <b>week ${TRUMP_UNLOCK_WEEK}</b></div>`}
 
         ${supplyUnlocked ? `
-          <button id="${ns}-toggle-supply" style="background:${G.marketSupplyHidden ? "#5a2a0f" : "#1a0f08"};color:#f4e4bc;">${G.marketSupplyHidden ? "SHOW SUPPLY" : "HIDE SUPPLY"}</button>
-          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">${G.marketSupplyHidden ? "Supply is hidden. Market activity bonus: " + Math.round(marketActivityBonus() * 100) + "%" : "Hide supply for 50% of current cash; gain 1% activity per 5,000 pennies opened."}</div>
+          <button id="${ns}-toggle-supply" ${!G.marketSupplyHidden && hideSupplyCost() <= 0 ? "disabled" : ""} style="background:${G.marketSupplyHidden ? "#5a2a0f" : "#1a0f08"};color:#f4e4bc;">${G.marketSupplyHidden ? "SHOW SUPPLY — FREE" : `HIDE SUPPLY ${fmt$(hideSupplyCost())}`}</button>
+          <div style="font-family:'VT323';font-size:1rem;opacity:.78;">${G.marketSupplyHidden ? "Supply is hidden. Market activity bonus: " + Math.round(marketActivityBonus() * 100) + "%" : `Costs 50% of your current cash (${fmt$(hideSupplyCost())}); gain 1% activity per 5,000 pennies opened — currently <b>${Math.round(hiddenSupplyActivityPreview() * 100)}%</b>.`}</div>
         ` : ``}
 
         ${marketBetUnlocked ? `

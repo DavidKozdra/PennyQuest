@@ -449,7 +449,10 @@
       ? `Energy restored to ${energyAfterRest}${icon("energy")}; automation used ${automationEnergy}${icon("energy")}, leaving ${G.energy}${icon("energy")}`
       : `Energy back to ${G.energy}${icon("energy")}`;
     toast(`${icon("moon")} Day ${G.day} begins. ${energyMessage}${carryover ? ` (${carryover} carried)` : ""}.`, { html: true });
-    scheduleSave();
+    // A day boundary is the checkpoint players expect to survive a crash or a
+    // closed tab, and it commits a lot at once (income, energy, daily resets).
+    // Write it through immediately rather than leaving it on the debounce.
+    saveNow();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
     // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing state
     // rerenders the destination screen, but not the global topbar, so refresh the
@@ -788,6 +791,7 @@
     if (bankVictory) bankVictory.addEventListener("click", () => {
       if (resetRun()) wrap.remove();
     });
-    scheduleSave();
+    // Same reasoning as the day rollover: a new week is a checkpoint.
+    saveNow();
     renderTopbar();
   }

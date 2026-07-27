@@ -20,7 +20,10 @@
     if (foundSmudge) {
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
-    if (packMasteryUpgradeHas("coffeeRaymond6") && G.openRoll && (G.openRoll.collected.length + 1) % 6 === 0) {
+    const rollCollectedCount = G.openRoll
+      ? G.openRoll.collected.length + (batch ? batch.collected.length : 0) + 1
+      : 0;
+    if (packMasteryUpgradeHas("coffeeRaymond6") && rollCollectedCount > 0 && rollCollectedCount % 6 === 0) {
       grantFreeCoffee("six in the pack");
     }
     if (p.isRed) {
@@ -111,15 +114,31 @@
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal") return;
     clearTimeout(advanceTimer);
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    G.stats = normalizeStats(G.stats);
+    G.pennypedia = normalizePennypedia(G.pennypedia);
     // Collect current penny + everything still wrapped, in one sweep.
     for (let i = roll.index; i < roll.pennies.length; i++) {
-      const kept = collectPenny(roll.pennies[i]);
+      const kept = collectPenny(roll.pennies[i], batch);
       roll.collected.push(kept);
       roll.collectedCents += kept.value;
     }
+    // Match repeated unshift ordering while settling the expensive
+    // collection-wide work once for the entire roll.
+    G.collection.unshift(...batch.collected.reverse());
+    trimCollection();
+    G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
+    refreshAlbumCompletion(true);
+    checkPennypediaMilestones(true);
+    checkAchievements(true);
+    const finds = [
+      batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
+      batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+    ].filter(Boolean).join(" · ");
+    if (finds) toast(finds, { html: true });
     play("win"); shake(); flash();
     copperExplosion(openEls().el.querySelector("#pcard"));
-    renderTopbar(); renderTabs(); scheduleSave();
+    renderTopbar(); renderTabs();
     finishRoll(showSummary);
   }
 
