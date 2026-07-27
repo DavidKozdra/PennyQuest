@@ -25,10 +25,10 @@
     { name: "Mystery Goo",        bonus: 0.7,  bad: true },
     // Character marks are real penny marks, but have no base payout by
     // themselves. Charms, Dollars and the Dollar Tree decide what they do.
-    { name: "Raymond Mark",       bonus: 1, rare: true, raymond: true },
+    { name: "Raymond Mark",       bonus: 1.5, rare: true, raymond: true },
     // Smudge Mark has no bonus of its own. Its value comes from
     // SMUDGE_COMPANION_BONUS, applied per non-smudge penny sharing its pack.
-    { name: "Smudge Mark",        bonus: 1, rare: true, smudge: true },
+    { name: "Smudge Mark",        bonus: 2, rare: true, smudge: true },
     { name: "None",               bonus: 1 },
   ];
   const ERROR_NONE = ERRORS[ERRORS.length - 1];
@@ -38,19 +38,56 @@
   const SMUDGE_COMPANION_BONUS = 0.05;
   const MINTS = ["D", "S", "P", ""];
 
+  // Curated Lincoln cent key dates and major varieties. The list is deliberately
+  // data-first: adding a specimen here automatically adds it to the item
+  // registry, key-date rolls, and the Pennypedia catalog below. Values are game
+  // balance knobs, not claims about current coin-market prices.
+  //
+  // The regular issues and varieties are based on the key-date/variety lists
+  // maintained by PCGS and NGC (1909-S, 1914-D, 1922 Plain, 1931-S, 1955 DDO,
+  // 1969-S DDO, 1972 DDO, 1992 Close AM, and other scarce early S-mints).
+  const KEY_DATE_LIST = [
+    // Early Lincoln cent regular-issue keys and semi-keys.
+    { label: "1909-S",          year: 1909, baseValue: 120, rarity: 24 },
+    { label: "1909-S VDB",      year: 1909, baseValue: 120, rarity: 35 },
+    { label: "1909 VDB",        year: 1909, baseValue: 100, rarity: 24 },
+    { label: "1910-S",           year: 1910, baseValue: 100, rarity: 18 },
+    { label: "1911-S",           year: 1911, baseValue: 100, rarity: 20 },
+    { label: "1912-S",           year: 1912, baseValue: 100, rarity: 18 },
+    { label: "1913-S",           year: 1913, baseValue: 100, rarity: 18 },
+    { label: "1914-D",           year: 1914, baseValue: 90,  rarity: 18 },
+    { label: "1914-S",           year: 1914, baseValue: 90,  rarity: 18 },
+    { label: "1915-S",           year: 1915, baseValue: 90,  rarity: 18 },
+    { label: "1922 No D",        year: 1922, baseValue: 70,  rarity: 12 },
+    { label: "1924-D",           year: 1924, baseValue: 100, rarity: 20 },
+    { label: "1931-S",           year: 1931, baseValue: 40,  rarity: 8 },
+
+    // Recognized doubled dies and wrong-planchet/metal errors.
+    { label: "1917 DDO",         year: 1917, baseValue: 110, rarity: 20 },
+    { label: "1936 DDO",         year: 1936, baseValue: 100, rarity: 18 },
+    { label: "1943 Copper",      year: 1943, baseValue: 200, rarity: 50, ultra: true },
+    { label: "1943-D Bronze",    year: 1943, baseValue: 180, rarity: 45, ultra: true },
+    { label: "1943-S Bronze",    year: 1943, baseValue: 180, rarity: 45, ultra: true },
+    { label: "1943 Steel",       year: 1943, baseValue: 8,   rarity: 3 },
+    { label: "1944 Steel",       year: 1944, baseValue: 100, rarity: 18 },
+    { label: "1955 DDO",         year: 1955, baseValue: 85,  rarity: 15 },
+    { label: "1958 DDO",         year: 1958, baseValue: 100, rarity: 18 },
+    { label: "1969-S DDO",       year: 1969, baseValue: 110, rarity: 20 },
+    { label: "1970-S Small Date", year: 1970, baseValue: 90, rarity: 16 },
+    { label: "1970-S DDO",       year: 1970, baseValue: 100, rarity: 20 },
+    { label: "1971 DDO",         year: 1971, baseValue: 100, rarity: 18 },
+    { label: "1972 DDO",         year: 1972, baseValue: 25,  rarity: 5 },
+    { label: "1984 DDO",         year: 1984, baseValue: 90,  rarity: 16 },
+    { label: "1992 Close AM",    year: 1992, baseValue: 100, rarity: 18 },
+  ];
+
   // Key dates live in the engine item registry so byTag / lookup helpers work.
   function PennyKeyDate(props) { Object.assign(this, props); }
-  const KEY_DATE_DEFS = {
-    "1909-S VDB":  { label: "1909-S VDB", year: 1909, baseValue: 120, rarity: 35, tags: ["key"] },
-    "1914-D":      { label: "1914-D",     year: 1914, baseValue: 90,  rarity: 18, tags: ["key"] },
-    "1922 No D":   { label: "1922 No D",  year: 1922, baseValue: 70,  rarity: 12, tags: ["key"] },
-    "1931-S":      { label: "1931-S",     year: 1931, baseValue: 40,  rarity: 8,  tags: ["key"] },
-    "1943 Copper": { label: "1943 Copper", year: 1943, baseValue: 200, rarity: 50, tags: ["key", "ultra"], ultra: true },
-    "1943 Steel":  { label: "1943 Steel", year: 1943, baseValue: 8,   rarity: 3,  tags: ["key"] },
-    "1955 DDO":    { label: "1955 DDO",   year: 1955, baseValue: 85,  rarity: 15, tags: ["key"] },
-    "1969-S DDO":  { label: "1969-S DDO", year: 1969, baseValue: 110, rarity: 20, tags: ["key"] },
-    "1972 DDO":    { label: "1972 DDO",   year: 1972, baseValue: 25,  rarity: 5,  tags: ["key"] },
-  };
+  const KEY_DATE_DEFS = KEY_DATE_LIST.reduce((defs, specimen) => {
+    defs[specimen.label] = Object.assign({ tags: ["key"] }, specimen);
+    if (specimen.ultra) defs[specimen.label].tags = ["key", "ultra"];
+    return defs;
+  }, {});
   const keyDateRegistry = itemFactory.createRegistryFromLibrary(
     itemFactory.createLibrary(KEY_DATE_DEFS, PennyKeyDate)
   );

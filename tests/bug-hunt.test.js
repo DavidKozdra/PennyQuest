@@ -14,6 +14,22 @@ function bootWithSave(data) {
 }
 
 describe("bug-hunt regressions", () => {
+  test("key-date catalog is generated from realistic Lincoln cent specimens", () => {
+    const core = bootGame();
+    const expected = [
+      "1909-S", "1909-S VDB", "1914-D", "1922 No D", "1931-S",
+      "1917 DDO", "1936 DDO", "1943-D Bronze", "1944 Steel", "1955 DDO",
+      "1969-S DDO", "1970-S Small Date", "1971 DDO", "1972 DDO", "1992 Close AM",
+    ];
+
+    expect(Object.keys(core.KEY_DATE_DEFS)).toEqual(expect.arrayContaining(expected));
+    expect(Object.values(core.KEY_DATE_DEFS).every((specimen) => (
+      specimen.label && Number.isInteger(specimen.year) && specimen.baseValue > 0 && specimen.rarity > 0
+    ))).toBe(true);
+    expect(core.KEY_DATE_DEFS["1943-D Bronze"].ultra).toBe(true);
+    expect(core.KEY_DATE_DEFS["1943-D Bronze"].tags).toEqual(["key", "ultra"]);
+  });
+
   test("an in-progress roll survives a save and reload", () => {
     const core = bootGame();
     core.G.packs.standard = 1;
