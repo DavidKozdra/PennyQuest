@@ -84,6 +84,17 @@ describe("round trip", () => {
     expect(reloaded.G.gumballPity).toBe(true);
   });
 
+  test("ending a day writes the new day to the save immediately", () => {
+    const core = bootGame();
+    core.G.energy = 0;
+
+    core.endDay();
+
+    const saved = JSON.parse(window.localStorage.getItem(SAVE_KEY));
+    expect(saved.day).toBe(2);
+    expect(saved.energy).toBe(core.G.energy);
+  });
+
   test("a stale or unknown daily lead cannot survive save loading", () => {
     const core = bootWithSave({ week: 3, day: 2, dailyLead: "not-real", dailyLeadStamp: "3:2" });
     expect(core.G.dailyLead).toBe("");

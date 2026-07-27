@@ -3630,7 +3630,8 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
 .printer-rig-slot.empty { color:#6a5138; border-style:dashed; background:rgba(255,255,255,.35); }.printer-rig-slot.core { display:flex; min-height:7.4rem; padding:.5rem; flex-direction:column; align-items:center; justify-content:center; color:#ffd166; border:.18rem solid #000; background:#6f3c22; text-align:center; }
 .printer-rig-slot.filled { background:#174a46; }.printer-rig-slot.inactive { opacity:.54; background:#514642; }.printer-rig-slot > span { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.3rem; line-height:1.35; }.printer-rig-slot > b { margin-top:.35rem; font-family:"Press Start 2P",monospace; font-size:.45rem; line-height:1.45; }.printer-rig-slot > small { margin-top:.35rem; font-family:"VT323",monospace; font-size:.9rem; line-height:1; }
 .printer-rig-note { margin:.65rem 0 0; color:#68442d; font-size:.95rem; }
-.printer-part-inventory > header button { align-self:center; background:#315a2d; color:#fff; font-size:.44rem; }.printer-part-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:.55rem; margin-top:.7rem; }
+.printer-part-inventory > header button { align-self:center; background:#315a2d; color:#fff; font-size:.44rem; }.printer-part-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap:.55rem; margin-top:.7rem; }
+.printer-part-grid .items-empty { grid-column: 1 / -1; }
 .printer-part-card { min-width:0; padding:.65rem; color:#f4e4bc; border:.14rem solid #000; background:#2a1a0f; cursor:pointer; }.printer-part-card.installed { background:#174a46; }.printer-part-card.selected { outline:.22rem solid #ff8fcb; animation:masteryPulse 900ms ease-in-out infinite; }.printer-part-card > span { color:#ffd166; font-family:"Press Start 2P",monospace; font-size:.3rem; }.printer-part-card h3 { margin:.45rem 0 0; font-family:"Press Start 2P",monospace; font-size:.52rem; line-height:1.4; }.printer-part-card p { min-height:2.5rem; margin:.35rem 0; font-family:"VT323",monospace; font-size:1rem; line-height:1.05; }.printer-part-card small { color:#c9b995; font-size:.8rem; }.printer-part-card button { display:block; width:100%; margin-top:.55rem; background:#8d3c2c; color:#fff; font-size:.4rem; }
 
 /* ---- Gumball shop ---- */
@@ -3777,6 +3778,7 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   .sorting-tray-panel iframe { height: 48rem; min-height: 0; }
   .wallet-grid { grid-template-columns:1fr; }
   .dollar-inventory-grid { grid-template-columns:1fr; }
+  .printer-part-grid { grid-template-columns:1fr; }
   .wallet-panel > header,.dollar-inventory > header,.items-panel-head,.gumball-head { align-items:flex-start; flex-direction:column; }
   .gumball-odds { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .gumball-ledger-row { grid-template-columns:1.45rem minmax(0,1fr) auto; gap:.3rem; }

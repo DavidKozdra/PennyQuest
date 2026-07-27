@@ -11129,6 +11129,8 @@
   // The inventory shows one fixed 3-across, 2-down page of cards at a time.
   const DOLLAR_PAGE_SIZE = 6;
   let dollarPage = 1;
+  const PRINTER_PAGE_SIZE = 6;
+  let printerPage = 1;
 
   function itemMarkBadges(marks) {
     const list = normalizeDollarMarks(marks);
@@ -11161,6 +11163,7 @@
       selectedDollarId = "";
       selectedPrinterPartId = "";
       dollarPage = 1;
+      printerPage = 1;
       play("pop");
       renderItems();
     }));
@@ -11288,7 +11291,11 @@
         ${part ? `<span>${escapeHtml(def.rarity)}${functional ? "" : " · INACTIVE"}</span><b>${icon(def.icon, "spr-lg")} ${escapeHtml(def.name)}</b><small>${escapeHtml(def.desc)}</small>` : `<span>SLOT ${index + 1}</span><b>${escapeHtml(selectedPrinterPartId ? "INSTALL HERE" : "EMPTY")}</b><small>${escapeHtml(selectedPrinterPartId ? "Click or drop selected part" : "Drop a part here")}</small>`}
       </button>`;
     }).join("");
-    const parts = G.printerParts.map((part) => {
+    const totalPages = Math.max(1, Math.ceil(G.printerParts.length / PRINTER_PAGE_SIZE));
+    printerPage = Math.min(Math.max(1, printerPage), totalPages);
+    const pageStart = (printerPage - 1) * PRINTER_PAGE_SIZE;
+    const pageParts = G.printerParts.slice(pageStart, pageStart + PRINTER_PAGE_SIZE);
+    const parts = pageParts.map((part) => {
       const def = PRINTER_PART_DEFS[part.type]; const slot = G.printerRig.indexOf(part.id); const selected = selectedPrinterPartId === part.id;
       return `<article class="printer-part-card ${slot >= 0 ? "installed" : ""} ${selected ? "selected" : ""}" data-printer-pick="${escapeHtml(part.id)}" draggable="true">
         <span>${escapeHtml(def.rarity)}${slot >= 0 ? ` · GRID ${slot + 1}` : ""}</span><h3>${icon(def.icon)} ${escapeHtml(def.name)}</h3><p>${escapeHtml(def.desc)}</p><small>Scrap: ${def.scrap}</small><button data-printer-scrap="${escapeHtml(part.id)}">SCRAP</button>
@@ -11304,8 +11311,19 @@
       <section class="printer-part-inventory pixel-border" data-printer-inventory-drop>
         <header><div><span>PART LOCKER</span><h2>PRINTER PARTS</h2><p>Manual paid packs can find parts. Scrap duplicates to craft a Common replacement.</p></div><button data-printer-craft ${G.printerScrap >= 10 ? "" : "disabled"}>CRAFT COMMON · 10 SCRAP</button></header>
         <div class="printer-part-grid">${parts || `<div class="items-empty">No parts yet. Keep cracking paid packs.</div>`}</div>
+        ${totalPages > 1 ? `<div class="dollar-inventory-pager">
+          <button type="button" data-printer-page="prev" ${printerPage <= 1 ? "disabled" : ""}>PREV</button>
+          <span>PAGE ${printerPage} / ${totalPages}</span>
+          <button type="button" data-printer-page="next" ${printerPage >= totalPages ? "disabled" : ""}>NEXT</button>
+        </div>` : ""}
       </section>`;
     const finish = () => { selectedPrinterPartId = ""; play("pop"); scheduleSave(); renderItems(); };
+    root.querySelectorAll("[data-printer-page]").forEach((button) => {
+      button.addEventListener("click", () => {
+        printerPage += button.dataset.printerPage === "next" ? 1 : -1;
+        play("pop"); renderItems();
+      });
+    });
     root.querySelectorAll("[data-printer-pick]").forEach((card) => {
       card.addEventListener("click", (event) => {
         if (event.target.closest("[data-printer-scrap]")) return;
@@ -13477,7 +13495,10 @@
       G.openRoll = null; G.current = null;
       track("game_over", { week: G.week, lifetimeCents: G.lifetimeEarned });
       play("thud"); shake(); flash();
-      scheduleSave();
+      // Losing at the weekly boundary is still a day-ending checkpoint. Flush
+      // it synchronously so the final debt/loss state survives an immediate
+      // close or reload.
+      saveNow();
       gsm.setState("lost");
       renderTopbar(); renderTabs();
       return;

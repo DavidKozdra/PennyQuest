@@ -569,7 +569,10 @@
       G.openRoll = null; G.current = null;
       track("game_over", { week: G.week, lifetimeCents: G.lifetimeEarned });
       play("thud"); shake(); flash();
-      scheduleSave();
+      // Losing at the weekly boundary is still a day-ending checkpoint. Flush
+      // it synchronously so the final debt/loss state survives an immediate
+      // close or reload.
+      saveNow();
       gsm.setState("lost");
       renderTopbar(); renderTabs();
       return;
