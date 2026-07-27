@@ -183,7 +183,6 @@
         ${buyerSummary}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-          ${buyerTarget && buyerTarget.ready ? `<button id="sum-turn-in-buyer" style="background:var(--mint);color:#1a0f08;">TURN IN BUYER</button>` : ""}
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
           <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
           <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
@@ -205,14 +204,6 @@
     const stuck = tooTired || G.energy < nextEnergy;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
-    const turnInBuyer = wrap.querySelector("#sum-turn-in-buyer");
-    if (turnInBuyer && buyerTarget) turnInBuyer.addEventListener("click", () => {
-      const contract = G.contracts.find((entry) => entry.id === buyerTarget.id);
-      if (!contract || contractProgress(contract) < contract.count) return;
-      completeContract(contract.id);
-      wrap.remove();
-      gsm.setState("counter");
-    });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
     endday.addEventListener("click", () => { wrap.remove(); endDay(); });
   }

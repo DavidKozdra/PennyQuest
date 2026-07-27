@@ -192,7 +192,7 @@
       normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, completeContract, contractSettlementReward, recordPennypedia,
+      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, contractSettlementReward, recordPennypedia,
       WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,

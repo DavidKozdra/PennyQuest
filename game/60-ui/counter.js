@@ -7,9 +7,10 @@
       s.el.innerHTML = `
         <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
-              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+              <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:0.75rem 1.5rem;align-items:center;text-align:center;">
               <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;"><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button><div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div></div>
+              <div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div>
+              <div style="display:flex;flex-direction:column;gap:.4rem;align-items:center;"><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">

@@ -8873,7 +8873,6 @@
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
-      ${G.crewUnlocked ? `<div class="chip">${icon("pipe")} Pipes: ${G.pipes}</div>` : ""}
       ${G.dollars.length ? `<div class="chip chip-dollars" title="Dollars owned; place up to six in the Items wallet">$ Bills: ${G.dollars.length}<span class="chip-sep"></span>${walletDollarCount()}/${WALLET_SIZE} active</div>` : ""}
       ${G.debt > 0 ? `<div class="chip debt">DEBT: ${fmt$(G.debt)}</div>` : ""}`;
     paintIcons(topbar);
@@ -9430,9 +9429,10 @@
       s.el.innerHTML = `
         <div class="table-bg" style="min-height:70vh;padding:1.125rem;">
           <div class="grid-paper pixel-border" style="max-width:61.25rem;margin:0 auto;padding:1.125rem;position:relative;overflow:hidden;">
-              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+              <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:0.75rem 1.5rem;align-items:center;text-align:center;">
               <div id="counter-title" style="font-family:'Press Start 2P';font-size:0.875rem;color:#1a0f08;"></div>
-              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button><div id="counter-lead" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#1a0f08;color:#ffd166;"></div><div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div></div>
+              <div id="counter-hunt" style="display:none;font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></div>
+              <div style="display:flex;flex-direction:column;gap:.4rem;align-items:center;"><div id="counter-stats-line" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div><button id="btn-buyer-board" style="font-family:'Press Start 2P';font-size:.45rem;padding:.32rem .4rem;background:#5a2a0f;color:#f4e4bc;"></button></div>
             </div>
             <div style="margin-top:1.125rem;display:flex;gap:1.125rem;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div style="display:flex;flex-direction:column;gap:0.625rem;align-items:center;">
@@ -9581,11 +9581,6 @@
     el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
     el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
     el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
-    const lead = dailyLeadDef();
-    const leadBadge = el.querySelector("#counter-lead");
-    leadBadge.innerHTML = lead ? `${icon(lead.icon)} ${escapeHtml(t("counter.dailyLead"))}: ${escapeHtml(t(`dailyLead.${G.dailyLead}.name`))}${G.overdrive ? " ×2" : ""}` : "";
-    leadBadge.title = lead && G.overdrive ? t("dailyLead.overdriveBoost") : "";
-    leadBadge.style.display = lead ? "" : "none";
     const huntBadge = el.querySelector("#counter-hunt");
     const huntStreak = Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0));
     huntBadge.innerHTML = huntStreak
@@ -10301,7 +10296,6 @@
         ${buyerSummary}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-          ${buyerTarget && buyerTarget.ready ? `<button id="sum-turn-in-buyer" style="background:var(--mint);color:#1a0f08;">TURN IN BUYER</button>` : ""}
           <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
           <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
           <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
@@ -10323,14 +10317,6 @@
     const stuck = tooTired || G.energy < nextEnergy;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
-    const turnInBuyer = wrap.querySelector("#sum-turn-in-buyer");
-    if (turnInBuyer && buyerTarget) turnInBuyer.addEventListener("click", () => {
-      const contract = G.contracts.find((entry) => entry.id === buyerTarget.id);
-      if (!contract || contractProgress(contract) < contract.count) return;
-      completeContract(contract.id);
-      wrap.remove();
-      gsm.setState("counter");
-    });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
     endday.addEventListener("click", () => { wrap.remove(); endDay(); });
   }
@@ -14402,7 +14388,7 @@
       normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
-      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, completeContract, contractSettlementReward, recordPennypedia,
+      collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, contractSettlementReward, recordPennypedia,
       WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,

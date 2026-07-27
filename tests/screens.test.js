@@ -90,7 +90,8 @@ describe("the open screen is never left showing an empty roll", () => {
 
     expect(document.querySelector(".daily-lead-wrap").textContent).toContain("OVERDRIVE · ALL LEADS ×2");
     document.querySelector('[data-daily-lead="cashRoute"]').click();
-    expect(document.querySelector("#counter-lead").textContent).toContain("CASH LEAD ×2");
+    expect(core.G.dailyLead).toBe("cashRoute");
+    expect(core.dailyLeadEffectMultiplier()).toBe(core.OVERDRIVE_DAILY_LEAD_MULT);
   });
 
   test("the Buyer Board localizes its daily sweep reward", () => {
@@ -185,7 +186,7 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#collection-panel").textContent).toContain("Sweep every buyer today for +1 MP");
   });
 
-  test("a completed roll makes a ready buyer turn-in immediate", () => {
+  test("a completed roll surfaces a ready buyer without an inline turn-in", () => {
     const penny = core.generateRoll(41, {}, "standard")[0];
     penny.isCopper = true;
     core.G.collection = [penny];
@@ -200,11 +201,11 @@ describe("the open screen is never left showing an empty roll", () => {
     core.showRollSummary(core.computeBreakdown([penny]), "standard");
     expect(document.querySelector(".modal-wrap").textContent).toContain("BUYER READY");
     expect(document.querySelector(".modal-wrap").textContent).toContain("Summary Copper Buyer");
-    document.querySelector("#sum-turn-in-buyer").click();
-
-    expect(core.G.contractStats.completed).toBe(1);
-    expect(core.G.contracts).toHaveLength(0);
+    // The turn-in moved to the Buyer Board: the summary reports readiness only,
+    // so the contract stays open until the player claims it there.
     expect(document.querySelector("#sum-turn-in-buyer")).toBeNull();
+    expect(core.G.contracts).toHaveLength(1);
+    expect(core.G.contractStats.completed).toBe(0);
   });
 
   test("a manual roll summary celebrates a true new table record", () => {
