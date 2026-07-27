@@ -1156,6 +1156,19 @@ body[data-state="menu"] .tabrow {
     radial-gradient(circle at 14% 74%, rgba(0, 255, 157, 0.1), transparent 16rem),
     linear-gradient(180deg, rgba(26, 15, 8, 0.25), rgba(26, 15, 8, 0.9));
 }
+/* Rare wallpaper variant: scrolling icon-tile GIF instead of falling pennies.
+   A GIF's own animation can't be paused via prefers-reduced-motion, so this
+   variant is never selected while reduce-motion is on (see menu.js) — no
+   CSS override needed here. */
+.main-menu-tiled {
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 168, 80, 0.24), transparent 22rem),
+    radial-gradient(circle at 14% 74%, rgba(0, 255, 157, 0.1), transparent 16rem),
+    linear-gradient(180deg, rgba(26, 15, 8, 0.55), rgba(26, 15, 8, 0.92)),
+    url("assets/images/pattern-scroll.gif");
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-size: auto, auto, auto, 12rem 12rem;
+}
 .penny-rain {
   position: absolute;
   inset: -7rem 0 0;
@@ -1173,7 +1186,7 @@ body[data-state="menu"] .tabrow {
   /* Use the game's penny sprite rather than a CSS-drawn stand-in. Scale the
      complete atlas so the selected 16px frame grows with each rain drop. */
   background-size: calc(46.4rem * var(--s)) calc(1.45rem * var(--s));
-  background-position: calc(-15.95rem * var(--s)) 0;
+  background-position: calc(var(--sprite-x, -15.95rem) * var(--s)) 0;
   filter: drop-shadow(0 0.25rem 0.35rem rgba(0, 0, 0, 0.34));
   transform: translate3d(0, 0, 0) rotate(var(--r));
   animation: pennyRainFall var(--t) linear var(--d) infinite;
