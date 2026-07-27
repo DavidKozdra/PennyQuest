@@ -3,26 +3,9 @@
     validStates: ["menu"],
     create() {
       const s = makeScreen(screensRoot);
-      const rain = Array.from({ length: 64 }, (_, i) => {
-        const left = (i * 37) % 100;
-        const delay = -((i * 0.29) % 7.5).toFixed(2);
-        const duration = (5.5 + (i % 9) * 0.42).toFixed(2);
-        const size = (0.72 + (i % 5) * 0.13).toFixed(2);
-        const drift = ((i % 11) - 5) * 0.45;
-        // Roughly one in seven drops is a red penny — a rare-pull nod, same
-        // sprite sheet, just a different atlas offset (see .penny-rain-coin).
-        const isRed = i % 7 === 3;
-        const spriteX = isRed ? "-17.4rem" : "-15.95rem";
-        return `<i class="penny-rain-coin spr ${isRed ? "spr-redpenny2" : "spr-penny"}" style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;--sprite-x:${spriteX};"></i>`;
-      }).join("");
-      // The scrolling icon-tile pattern is the default backdrop; one in five
-      // loads swaps in the falling-penny rain instead.
-      // Reduce-motion always forces the tile: a GIF's own animation can't be
-      // paused via CSS, unlike the DOM/CSS-driven penny rain.
-      const useTileBg = G.settings.reduceMotion || Math.random() >= 0.2;
       s.el.innerHTML = `
-        <section class="main-menu${useTileBg ? " main-menu-tiled" : ""}" aria-label="Main menu">
-          <div class="penny-rain" aria-hidden="true">${useTileBg ? "" : rain}</div>
+        <section class="main-menu" aria-label="Main menu">
+          <div class="penny-rain" id="menu-penny-rain" aria-hidden="true"></div>
           <button id="menu-translation" class="main-menu-translate" type="button" aria-label=""></button>
           <div class="main-menu-stack">
             <div class="main-menu-card pixel-border">
@@ -48,8 +31,44 @@
       s.el.querySelector("#menu-settings").addEventListener("click", () => { play("pop"); gsm.setState("settings"); });
       return s;
     },
-    show() { renderMenu(); },
+    show() { menuWantsTileBg = Math.random() >= 0.2; renderMenu(); },
   });
+
+  // Rolled once per menu visit (not per render) so toggling settings mid-visit
+  // doesn't shuffle the backdrop out from under the player.
+  let menuWantsTileBg = true;
+
+  // The scrolling icon-tile pattern is the default backdrop; menuWantsTileBg
+  // is false on roughly one in five visits, showing the falling-penny rain
+  // instead. Reduce-motion always forces the tile off the GIF and onto the
+  // (freezable) rain markup — a GIF's own animation can't be paused via CSS,
+  // unlike the DOM/CSS-driven penny rain, so under reduce-motion we always
+  // render the rain container (CSS then dims/freezes it, same as elsewhere).
+  function renderMenuBackground() {
+    const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
+    const el = scr.container.el;
+    const section = el.querySelector(".main-menu");
+    const rainEl = el.querySelector("#menu-penny-rain");
+    if (!section || !rainEl) return;
+    const useTile = menuWantsTileBg && !G.settings.reduceMotion;
+    section.classList.toggle("main-menu-tiled", useTile);
+    if (useTile) {
+      rainEl.innerHTML = "";
+      return;
+    }
+    rainEl.innerHTML = Array.from({ length: 64 }, (_, i) => {
+      const left = (i * 37) % 100;
+      const delay = -((i * 0.29) % 7.5).toFixed(2);
+      const duration = (5.5 + (i % 9) * 0.42).toFixed(2);
+      const size = (0.72 + (i % 5) * 0.13).toFixed(2);
+      const drift = ((i % 11) - 5) * 0.45;
+      // Roughly one in seven drops is a red penny — a rare-pull nod, same
+      // sprite sheet, just a different atlas offset (see .penny-rain-coin).
+      const isRed = i % 7 === 3;
+      const spriteX = isRed ? "-17.4rem" : "-15.95rem";
+      return `<i class="penny-rain-coin spr ${isRed ? "spr-redpenny2" : "spr-penny"}" style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;--sprite-x:${spriteX};"></i>`;
+    }).join("");
+  }
 
   // Per-letter spans drive the title's staggered wave animation.
   function menuTitleLetters(title) {
@@ -67,6 +86,7 @@
   function renderMenu() {
     const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
     const el = scr.container.el;
+    renderMenuBackground();
     el.querySelector("#menu-title").innerHTML = menuTitleLetters(t("menu.title"));
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
     const marqueeTrack = el.querySelector("#menu-marquee-track");

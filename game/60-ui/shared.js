@@ -9,6 +9,10 @@
     document.documentElement.style.setProperty("--ui-scale", String(G.settings.uiScale ?? 2));
     document.documentElement.lang = G.settings.language;
     document.body.dataset.filter = G.settings.visualFilter || "film";
+    // A toggled reduce-motion needs to swap the menu's animated GIF backdrop
+    // immediately if it's the currently visible screen — renderMenuBackground()
+    // is a no-op when the menu screen hasn't been created yet.
+    renderMenuBackground();
   }
 
   const FINE_POINTER = matchMedia("(pointer:fine)").matches;
