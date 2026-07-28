@@ -12743,10 +12743,10 @@
     const gumball = gumballOdds();
     const gumballHistory = normalizeGumballHistory(G.gumballHistory);
     const gumballLastResult = normalizeGumballHistory([G.gumballLastResult])[0];
-    const gumballPanel = `
+      const gumballPanel = `
       <section class="gumball-panel">
         <div class="gumball-machine pixel-border" aria-label="Raymond's mastery point gumball machine">
-          <div class="gumball-globe"><i></i><i></i><i></i><i></i><i></i><i></i><span>MP</span></div>
+          <div class="gumball-machine-visual" id="gumball-machine-visual" role="img" aria-label="Animated gumball machine"></div>
           <div class="gumball-base"><b>${escapeHtml(t("gumball.raymonds"))}</b><span>${escapeHtml(t("gumball.itemMachine"))}</span><div class="gumball-knob">↻</div><small>5 MP</small></div>
         </div>
         <div class="gumball-copy">
@@ -12795,7 +12795,14 @@
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
     const gz = body.querySelector("#shop-glizzy"); if (gz) gz.addEventListener("click", buyGlizzy);
-    const gb = body.querySelector("#shop-gumball-roll"); if (gb) gb.addEventListener("click", () => rollGumball());
+      const gb = body.querySelector("#shop-gumball-roll"); if (gb) gb.addEventListener("click", () => {
+        const machine = body.querySelector("#gumball-machine-visual");
+        if (machine) {
+          machine.classList.add("gumball-machine-visual--spin");
+          window.setTimeout(() => machine.classList.remove("gumball-machine-visual--spin"), 1100);
+        }
+        rollGumball();
+      });
     body.querySelectorAll("[data-go-run-supplies]").forEach((b) => b.addEventListener("click", () => goToSupplyUpgrade(b.dataset.goRunSupplies)));
     body.querySelectorAll("[data-shop-supply-upgrade]").forEach((b) => b.addEventListener("click", () => buySupplyUpgrade(b.dataset.shopSupplyUpgrade)));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);

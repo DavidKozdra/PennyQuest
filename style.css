@@ -3786,15 +3786,20 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
 /* ---- Gumball shop ---- */
 .gumball-panel { display: grid; grid-template-columns: 12rem minmax(0,1fr); gap: 0.8rem; align-items: center; }
 .gumball-machine { position: relative; width: 11rem; margin: 0 auto; padding: 0.65rem; background: #b62f2f; }
-.gumball-globe { position: relative; width: 8rem; height: 8rem; margin: 0 auto; overflow: hidden; border: 0.25rem solid #1a0f08; border-radius: 50% 50% 42% 42%; background: rgba(190,230,255,0.82); box-shadow: inset -0.7rem -0.8rem 0 rgba(0,0,0,.12); }
-.gumball-globe i { position: absolute; width: 1.55rem; height: 1.55rem; border: 0.14rem solid #1a0f08; border-radius: 50%; background: #ffd166; }
-.gumball-globe i:nth-child(1) { left: .7rem; bottom: .65rem; background:#ff6b6b; }
-.gumball-globe i:nth-child(2) { left: 2.1rem; bottom: .35rem; background:#8fffd2; }
-.gumball-globe i:nth-child(3) { left: 3.7rem; bottom: .7rem; background:#c77dff; }
-.gumball-globe i:nth-child(4) { right: .65rem; bottom: .4rem; background:#ffd166; }
-.gumball-globe i:nth-child(5) { left: 1.5rem; bottom: 2rem; background:#79c7ff; }
-.gumball-globe i:nth-child(6) { right: 1.4rem; bottom: 2rem; background:#ff8fcb; }
-.gumball-globe span { position: absolute; top: 1.2rem; left: 50%; color: #5a2a0f; font-family: "Press Start 2P", monospace; font-size: .65rem; transform: translateX(-50%) rotate(-8deg); }
+.gumball-machine-visual {
+  width: min(8rem, 100%);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  border: 0.25rem solid #1a0f08;
+  background: #1a0f08 url("assets/images/gumball-machine-sprite.svg") left center/300% 100% no-repeat;
+  image-rendering: pixelated;
+  box-shadow: inset -0.35rem -0.45rem 0 rgba(0,0,0,.12);
+}
+.gumball-machine-visual--spin { animation: gumballMachineLoop 0.7s steps(3) 1; }
+@keyframes gumballMachineLoop {
+  0% { background-position: 0 0; }
+  100% { background-position: -100% 0; }
+}
 .gumball-base { display: grid; min-height: 6.5rem; margin-top: -.5rem; padding: .8rem; place-items: center; color:#f4e4bc; border:.2rem solid #1a0f08; background:#b62f2f; text-align:center; }
 .gumball-base b,.gumball-base span { font-family:"Press Start 2P",monospace; font-size:.42rem; }
 .gumball-knob { display:grid; width:2rem; height:2rem; margin:.35rem; place-items:center; color:#1a0f08; border:.18rem solid #000; background:#ffd166; font-size:1.5rem; }
