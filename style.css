@@ -3439,6 +3439,7 @@ body.large-text {
    title, stats and badges reflowed into a different ragged arrangement at
    every width. A stacked column stays symmetric at all of them. */
 .counter-head {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 0.5rem;
@@ -3460,31 +3461,65 @@ body.large-text {
   color: #5a2a0f;
 }
 .counter-head-badges {
+  position: absolute;
   display: flex;
-  flex-wrap: wrap;
+  top: 0.25rem;
+  right: 0.25rem;
+  flex-wrap: nowrap;
   gap: calc(var(--counter-unit) / 2);
   align-items: stretch;
-  justify-content: center;
+  justify-content: flex-end;
 }
-/* The two badges are a matched pair, so they share one size spec — previously
-   they were separate inline styles that happened to nearly agree. */
+/* The three badges are a matched row, so they share one size spec. */
 .counter-hunt,
-.counter-buyer {
+.counter-buyer,
+.counter-bell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 1.75rem;
+  min-height: 1.3rem;
   margin: 0;
-  padding: 0.4rem 0.6rem;
+  padding: 0.15rem 0.34rem;
   font-family: "Press Start 2P", monospace;
   font-size: 0.45rem;
   line-height: 1.5;
   color: var(--paper);
   background: #5a2a0f;
+  border: none;
+  border-radius: 0.25rem;
+  position: relative;
+}
+.counter-bell {
+  padding: 0 0.3rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  border: none;
+  border-radius: 0.25rem;
+  min-width: 1.45rem;
 }
 .counter-buyer.ready {
   color: var(--dark);
   background: var(--mint);
+}
+
+.counter-buyer-count {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  min-width: 0.9rem;
+  height: 0.9rem;
+  padding: 0 0.18rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #1a0f08;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.34rem;
+  line-height: 0.9rem;
+  text-align: center;
+  border: 0.06rem solid #1a0f08;
+  box-shadow: 0 0 0 0.04rem rgba(26, 15, 8, 0.4);
+  pointer-events: none;
 }
 
 /* Stage: sprite, picker and actions on one centred axis. Centred in whatever

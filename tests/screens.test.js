@@ -39,57 +39,48 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector(".chip-goal").title).toContain("$20.00 debt is paid first");
   });
 
-  test("a new day asks the player to commit to one Opening Bell lead", () => {
+  test("a new day auto-assigns one Opening Bell lead the player can review", () => {
     core.G.settings.tutorialSeen = true;
     core.gsm.setState("counter");
     core.G.energy = 0;
 
     core.endDay();
-    expect(document.querySelector(".daily-lead-wrap")).not.toBeNull();
-
-    document.querySelector('[data-daily-lead="cashRoute"]').click();
-    expect(core.G.dailyLead).toBe("cashRoute");
+    expect(core.G.dailyLead).toBeTruthy();
     expect(core.G.dailyLeadStamp).toBe("1:2");
+    expect(document.querySelector(".daily-lead-wrap")).toBeNull();
+
+    document.querySelector("#btn-opening-bell").click();
+    const panel = document.querySelector(".daily-lead-wrap");
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toContain(core.dailyLeadDef().name);
+
+    document.querySelector("#daily-lead-close").click();
     expect(document.querySelector(".daily-lead-wrap")).toBeNull();
   });
 
-  test("Opening Bell marks only the buyer routes its leads can actually advance", () => {
+  test("Opening Bell surfaces the assigned lead's name and description on the bell and desk", () => {
     core.G.day = 2;
-    core.G.contracts = [
-      { id: "key-buyer", title: "Museum Clerk", req: { key: true }, count: 1, reward: {}, pinned: false, pinnedDays: 0 },
-      { id: "grade-buyer", title: "Mint Snob", req: { minGradeIndex: 1 }, count: 5, reward: {}, pinned: false, pinnedDays: 0 },
-    ];
-    core.G.contractStats.generatedWeek = core.G.week;
-    core.G.contractStats.generatedDay = core.G.day;
-
+    core.gsm.setState("counter");
     core.showDailyLead();
+    const activeLead = core.dailyLeadDef();
 
-    expect(document.querySelector('[data-daily-lead="keyOverdrive"]').textContent).toContain("BUYER MATCH · Museum Clerk 0/1");
-    expect(document.querySelector('[data-daily-lead="cashRoute"]').textContent).not.toContain("BUYER MATCH");
+    const bell = document.querySelector("#btn-opening-bell");
+    expect(bell.title).toContain(activeLead.name);
+    expect(bell.title).toContain(activeLead.desc);
+
+    const desk = document.querySelector("#counter-sprite");
+    expect(desk.title).toContain(activeLead.name);
+    expect(desk.title).toContain(activeLead.desc);
   });
 
-  test("Opening Bell localizes its Buyer Match cue with the buyer name", () => {
-    core.G.day = 2;
-    core.G.contracts = [{ id: "key-buyer", title: "Museum Clerk", req: { key: true }, count: 1, reward: {}, pinned: false, pinnedDays: 0 }];
-    core.G.contractStats.generatedWeek = core.G.week;
-    core.G.contractStats.generatedDay = core.G.day;
-    core.setLanguage("ja");
-
-    core.showDailyLead();
-
-    expect(document.querySelector('[data-daily-lead="keyOverdrive"]').textContent).toContain("買い手一致 · 博物館の係員 0/1");
-  });
-
-  test("Overdrive makes the existing Opening Bell and counter lead visibly stronger", () => {
+  test("Overdrive doubles the daily lead's effect multiplier", () => {
     core.G.week = 7;
     core.G.day = 2;
     core.G.overdrive = true;
     core.gsm.setState("counter");
     core.showDailyLead();
 
-    expect(document.querySelector(".daily-lead-wrap").textContent).toContain("OVERDRIVE · ALL LEADS ×2");
-    document.querySelector('[data-daily-lead="cashRoute"]').click();
-    expect(core.G.dailyLead).toBe("cashRoute");
+    expect(core.G.dailyLead).toBeTruthy();
     expect(core.dailyLeadEffectMultiplier()).toBe(core.OVERDRIVE_DAILY_LEAD_MULT);
   });
 
@@ -176,8 +167,8 @@ describe("the open screen is never left showing an empty roll", () => {
       .map((contract) => ({ title: contract.title, have: core.contractProgress(contract), count: contract.count }))
       .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0];
     const buyerBoard = document.querySelector("#btn-buyer-board");
-    expect(buyerBoard.textContent).toContain("BUYER BOARD");
-    expect(buyerBoard.textContent).toContain(nextBuyer.title);
+    expect(buyerBoard.title).toContain("BUYER BOARD");
+    expect(buyerBoard.title).toContain(nextBuyer.title);
     buyerBoard.click();
 
     expect(core.gsm.is("collection")).toBe(true);

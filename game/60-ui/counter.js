@@ -13,6 +13,7 @@
               <div class="counter-head-badges">
                 <div id="counter-hunt" class="counter-hunt"></div>
                 <button id="btn-buyer-board" class="counter-buyer"></button>
+                <button id="btn-opening-bell" class="counter-bell" aria-label=""></button>
               </div>
             </header>
             <div class="counter-stage">
@@ -45,6 +46,7 @@
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
       s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
       s.el.querySelector("#btn-buyer-board").addEventListener("click", openCollectionContracts);
+      s.el.querySelector("#btn-opening-bell").addEventListener("click", showOpeningBellPanel);
       return s;
     },
     show() {
@@ -150,6 +152,37 @@
     overlayRoot.appendChild(wrap);
   }
 
+  function showOpeningBellPanel() {
+    if (document.querySelector(".daily-lead-wrap")) return;
+    const activeLead = dailyLeadDef();
+    const leadCopy = activeLead
+      ? `${escapeHtml(t("counter.dailyLead"))}: ${escapeHtml(activeLead.name)}${icon("megaphone")}`
+      : t("counter.dailyLead");
+    const leadDesc = activeLead
+      ? escapeHtml(activeLead.desc)
+      : "No lead selected yet today.";
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap daily-lead-wrap";
+    wrap.innerHTML = `
+      <div class="paper-bg pixel-border" style="width:min(36rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
+        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;">
+          ${icon("megaphone", "spr-lg")}
+          <div>
+            <div style="font-family:'Press Start 2P';font-size:.72rem;">OPENING BELL · W${G.week}D${G.day}</div>
+            <div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;margin-top:.25rem;">${leadCopy}</div>
+          </div>
+        </div>
+        <p style="margin-top:.9rem;font-family:'VT323';font-size:1.15rem;line-height:1.25;">${leadDesc}</p>
+        <div style="margin-top:.8rem;display:flex;justify-content:center;">
+          <button id="daily-lead-close" style="background:var(--dark);color:var(--paper);">CLOSE</button>
+        </div>
+      </div>`;
+    overlayRoot.appendChild(wrap);
+    paintIcons(wrap);
+    const close = wrap.querySelector("#daily-lead-close");
+    if (close) close.addEventListener("click", () => wrap.remove());
+  }
+
   function renderCounter() {
     const scr = screensCtl.screens.counter; if (!scr || !scr.container) return;
     const el = scr.container.el;
@@ -166,17 +199,36 @@
       ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
       : "";
     huntBadge.classList.toggle("is-hidden", !huntStreak);
+    const desk = el.querySelector("#counter-sprite");
+    const activeLead = dailyLeadDef();
+    const deskLeadText = activeLead ? `${t("counter.dailyLead")} · ${activeLead.name} — ${activeLead.desc}` : "";
+    const bell = el.querySelector("#btn-opening-bell");
+    const leadText = activeLead ? deskLeadText : t("counter.dailyLead");
+  if (bell) {
+      const leadIconLabel = `Opening Bell · ${leadText}`;
+      bell.innerHTML = icon("megaphone", "spr-lg");
+      bell.title = leadIconLabel;
+      bell.setAttribute("aria-label", leadIconLabel);
+    }
+    if (desk) {
+      desk.title = deskLeadText;
+      desk.setAttribute("aria-label", deskLeadText || "Raymond waiting at the penny counter");
+    }
     ensureContracts(false);
-    const buyerBoard = el.querySelector("#btn-buyer-board");
-    const buyerReady = G.contracts.filter((contract) => contractProgress(contract) >= contract.count).length;
-    const buyerNext = G.contracts
-      .map((contract) => ({ title: contractTitle(contract), have: contractProgress(contract), count: contract.count }))
-      .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0] || { title: "", have: 0, count: 0 };
-    const buyerProgress = escapeHtml(t("counter.buyerNext", { have: Math.min(buyerNext.have, buyerNext.count), count: buyerNext.count }));
-    buyerBoard.innerHTML = `${icon("briefcase")} ${escapeHtml(t("counter.buyerBoard"))} · ${buyerReady
-      ? escapeHtml(t("counter.buyerReady", { ready: buyerReady, total: G.contracts.length }))
-      : `${buyerNext.title ? `${escapeHtml(buyerNext.title)} · ` : ""}${buyerProgress}`}`;
-    buyerBoard.classList.toggle("ready", buyerReady > 0);
+  const buyerBoard = el.querySelector("#btn-buyer-board");
+  const buyerReady = G.contracts.filter((contract) => contractProgress(contract) >= contract.count).length;
+  const buyerNext = G.contracts
+    .map((contract) => ({ title: contractTitle(contract), have: contractProgress(contract), count: contract.count }))
+    .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0] || { title: "", have: 0, count: 0 };
+  const buyerProgress = escapeHtml(t("counter.buyerNext", { have: Math.min(buyerNext.have, buyerNext.count), count: buyerNext.count }));
+  const buyerTradableText = `Tradable: ${buyerReady}`;
+  const buyerText = `${t("counter.buyerBoard")} · ${buyerReady
+      ? t("counter.buyerReady", { ready: buyerReady, total: G.contracts.length })
+      : `${buyerNext.title ? `${buyerNext.title} · ` : ""}${buyerProgress}` } · ${buyerTradableText}`;
+  buyerBoard.innerHTML = `${icon("briefcase", "spr-lg")}<span class="counter-buyer-count" aria-hidden="true">${escapeHtml(String(buyerReady))}</span>`;
+  buyerBoard.title = buyerText;
+  buyerBoard.setAttribute("aria-label", buyerText);
+  buyerBoard.classList.toggle("ready", buyerReady > 0);
     const avail = availablePacks();
     if (!avail.includes(selPack)) selPack = avail[0] || "standard";
     // Week 1 has only Copper Gold: arrows that cycle back to the same pack are
