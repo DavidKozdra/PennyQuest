@@ -2,7 +2,7 @@
   "name": "Raymond's Penny Quest",
   "short_name": "Penny Quest",
   "description": "Crack bank rolls, collect valuable pennies, ride copper hype, and keep Raymond paid in this pixel-art arcade economy game.",
-  "id": "/",
+  "id": "./",
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
