@@ -4,7 +4,12 @@
   }
   function normalizePennyMarks(value, fallbackError) {
     const source = Array.isArray(value) ? value : [];
-    const marks = source.map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE);
+    const seen = new Set();
+    const marks = source.map(markDefinition).filter((mark) => {
+      if (!mark || mark === ERROR_NONE || seen.has(mark.name)) return false;
+      seen.add(mark.name);
+      return true;
+    });
     if (!marks.length) {
       const fallback = markDefinition(fallbackError);
       if (fallback && fallback !== ERROR_NONE) marks.push(fallback);
@@ -45,6 +50,10 @@
     const mark = markDefinition(markValue);
     if (!mark || mark === ERROR_NONE) return false;
     const marks = pennyMarks(penny);
+    // Marks are identities, not stackable modifiers. Allowing a second copy
+    // multiplied value again and let Princess/large Dollar wallets manufacture
+    // exponential payouts from one specimen.
+    if (marks.some((owned) => owned.name === mark.name)) return false;
     const copy = Object.assign({}, mark);
     if (options.first) marks.unshift(copy);
     else marks.push(copy);
@@ -504,6 +513,13 @@
     if (packKey === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
     if (packKey === "auction") balanceAuctionRoll(rollSeed, pennies);
+    // Magnet is an extra ordinary find, never a second settlement/slab/jackpot
+    // from a one-result special pack. Add it before roll-wide Lead, Dollar and
+    // Smudge effects so "every penny" mechanics really include the bonus.
+    if (options.magnetBonus === true) {
+      const bonusSeed = ((rollSeed >>> 0) ^ fnv1a("magnet-bonus")) >>> 0;
+      pennies.push(generatePenny(bonusSeed, 0, upgrades, false, "standard", options));
+    }
     return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
@@ -521,6 +537,10 @@
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    if (options.magnetBonus === true) {
+      const bonusSeed = ((rollSeed >>> 0) ^ fnv1a("magnet-bonus")) >>> 0;
+      pennies.push(generatePenny(bonusSeed, 0, upgrades, false, "standard", options));
+    }
     // The first crack is the onboarding runway. Keep its forced key-date
     // moment meaningful against the $50 opening quota without changing the
     // ordinary-pack economy that follows.

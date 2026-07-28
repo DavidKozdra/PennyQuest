@@ -315,9 +315,13 @@
     play("win"); moneyBurst(); scheduleSave(); refreshAll();
     return true;
   }
-  function applyPendingCharmToManualRoll(pennies) {
+  function applyPendingCharmToManualRoll(pennies, rollSeed) {
     if (pendingCharmEffect() !== "rubberStampCharm" || !Array.isArray(pennies) || !pennies.length) return false;
-    const rng = new SeededStream((rollRng.int(1, 2 ** 31 - 1) >>> 0) ^ fnv1a("rubber-stamp"));
+    const seed = Number.isFinite(Number(rollSeed))
+      ? Number(rollSeed) >>> 0
+      : rollRng.int(1, 2 ** 31 - 1) >>> 0;
+    // The stamp changes this pack, not the RNG position of the next one.
+    const rng = new SeededStream(seed ^ fnv1a("rubber-stamp"));
     for (const penny of pennies) addPennyMark(penny, randomBonusMark(rng, penny));
     balanceSmudgeRoll(pennies);
     G.pendingCharmEffect = "";

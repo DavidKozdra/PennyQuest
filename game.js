@@ -1119,7 +1119,12 @@
   }
   function normalizePennyMarks(value, fallbackError) {
     const source = Array.isArray(value) ? value : [];
-    const marks = source.map(markDefinition).filter((mark) => mark && mark !== ERROR_NONE);
+    const seen = new Set();
+    const marks = source.map(markDefinition).filter((mark) => {
+      if (!mark || mark === ERROR_NONE || seen.has(mark.name)) return false;
+      seen.add(mark.name);
+      return true;
+    });
     if (!marks.length) {
       const fallback = markDefinition(fallbackError);
       if (fallback && fallback !== ERROR_NONE) marks.push(fallback);
@@ -1160,6 +1165,10 @@
     const mark = markDefinition(markValue);
     if (!mark || mark === ERROR_NONE) return false;
     const marks = pennyMarks(penny);
+    // Marks are identities, not stackable modifiers. Allowing a second copy
+    // multiplied value again and let Princess/large Dollar wallets manufacture
+    // exponential payouts from one specimen.
+    if (marks.some((owned) => owned.name === mark.name)) return false;
     const copy = Object.assign({}, mark);
     if (options.first) marks.unshift(copy);
     else marks.push(copy);
@@ -1619,6 +1628,13 @@
     if (packKey === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (packKey === "certified") balanceCertifiedRoll(rollSeed, pennies);
     if (packKey === "auction") balanceAuctionRoll(rollSeed, pennies);
+    // Magnet is an extra ordinary find, never a second settlement/slab/jackpot
+    // from a one-result special pack. Add it before roll-wide Lead, Dollar and
+    // Smudge effects so "every penny" mechanics really include the bonus.
+    if (options.magnetBonus === true) {
+      const bonusSeed = ((rollSeed >>> 0) ^ fnv1a("magnet-bonus")) >>> 0;
+      pennies.push(generatePenny(bonusSeed, 0, upgrades, false, "standard", options));
+    }
     return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
   }
 
@@ -1636,6 +1652,10 @@
     );
     if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
     if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
+    if (options.magnetBonus === true) {
+      const bonusSeed = ((rollSeed >>> 0) ^ fnv1a("magnet-bonus")) >>> 0;
+      pennies.push(generatePenny(bonusSeed, 0, upgrades, false, "standard", options));
+    }
     // The first crack is the onboarding runway. Keep its forced key-date
     // moment meaningful against the $50 opening quota without changing the
     // ordinary-pack economy that follows.
@@ -1898,6 +1918,7 @@
   let marketRng = SeededRNG.stream("market");
   let pipeRng = SeededRNG.stream("pipes");
   let itemRng = SeededRNG.stream("items");
+  let energyRng = SeededRNG.stream("energy");
 
   function restoreRngState(value) {
     if (!value || typeof value !== "object") return false;
@@ -1910,6 +1931,7 @@
       marketRng = SeededRNG.stream("market");
       pipeRng = SeededRNG.stream("pipes");
       itemRng = SeededRNG.stream("items");
+      energyRng = SeededRNG.stream("energy");
       return true;
     } catch (_e) {
       return false;
@@ -2175,12 +2197,31 @@
     if (!source || !PACKS[source.pack] || !Array.isArray(source.pennies) || !source.pennies.length) return null;
     const pennies = source.pennies.map(normalizeSavedPenny);
     if (pennies.some((penny) => !penny)) return null;
-    const collected = Array.isArray(source.collected)
-      ? source.collected.map(normalizeSavedPenny).filter(Boolean).slice(0, pennies.length)
-      : [];
-    const phase = source.phase === "reveal" ? "reveal" : source.phase === "crack" ? "crack" : "";
+    const pennyIds = new Set(pennies.map((penny) => penny.id));
+    const collectedIds = new Set();
+    const collected = (Array.isArray(source.collected) ? source.collected : [])
+      .map(normalizeSavedPenny)
+      .filter((penny) => {
+        if (!penny || !pennyIds.has(penny.id) || collectedIds.has(penny.id)) return false;
+        collectedIds.add(penny.id);
+        return true;
+      })
+      .slice(0, pennies.length);
+    // A valid live roll always has at least one unpaid penny. If a save caught
+    // the tiny window after the final payment but before finishRoll(), the cash
+    // and collection are already authoritative, so discard only the stale shell.
+    if (collected.length >= pennies.length) return null;
+    let phase = source.phase === "reveal" ? "reveal" : source.phase === "crack" ? "crack" : "";
     if (!phase) return null;
-    const index = Math.max(0, Math.min(pennies.length - 1, Math.floor(finiteNumber(source.index, 0))));
+    // A page can close after keepCurrent() pays a penny but before its reveal
+    // timer paints the next card. IDs, not the stale timer index, are proof of
+    // progress. A crack-phase save with paid entries is the same interrupted
+    // transition and must resume in reveal.
+    if (collected.length) phase = "reveal";
+    const firstUnpaid = pennies.findIndex((penny) => !collectedIds.has(penny.id));
+    const index = phase === "reveal"
+      ? Math.max(0, firstUnpaid)
+      : 0;
     const options = Array.isArray(source.princessOptions)
       ? source.princessOptions.filter((name) => markDefinition(name)).map((name) => markDefinition(name).name).slice(0, PRINCESS_DOLLAR_CHOICES)
       : [];
@@ -2190,7 +2231,7 @@
       pennies,
       index,
       collected,
-      collectedCents: Math.round(finiteNumber(source.collectedCents, 0)),
+      collectedCents: collected.reduce((sum, penny) => sum + Math.round(finiteNumber(penny.collectedValue, 0)), 0),
       phase,
       princessUsed: source.princessUsed === true,
       princessOptions: options,
@@ -7521,9 +7562,13 @@
     play("win"); moneyBurst(); scheduleSave(); refreshAll();
     return true;
   }
-  function applyPendingCharmToManualRoll(pennies) {
+  function applyPendingCharmToManualRoll(pennies, rollSeed) {
     if (pendingCharmEffect() !== "rubberStampCharm" || !Array.isArray(pennies) || !pennies.length) return false;
-    const rng = new SeededStream((rollRng.int(1, 2 ** 31 - 1) >>> 0) ^ fnv1a("rubber-stamp"));
+    const seed = Number.isFinite(Number(rollSeed))
+      ? Number(rollSeed) >>> 0
+      : rollRng.int(1, 2 ** 31 - 1) >>> 0;
+    // The stamp changes this pack, not the RNG position of the next one.
+    const rng = new SeededStream(seed ^ fnv1a("rubber-stamp"));
     for (const penny of pennies) addPennyMark(penny, randomBonusMark(rng, penny));
     balanceSmudgeRoll(pennies);
     G.pendingCharmEffect = "";
@@ -8358,7 +8403,10 @@
   }
   function energySpent(amount) {
     const cost = Math.max(0, Math.floor(Number(amount) || 0));
-    if (cost > 0 && hasCharm("energyCharm") && rollRng.random() < ENERGY_CHARM_RETAIN_CHANCE) return Math.max(0, cost - 1);
+    // Retention is an energy outcome, not part of pack generation. Keeping it
+    // off the roll stream means equipping the charm cannot secretly reroll the
+    // contents of every pack the player cracks.
+    if (cost > 0 && hasCharm("energyCharm") && energyRng.random() < ENERGY_CHARM_RETAIN_CHANCE) return Math.max(0, cost - 1);
     return cost;
   }
 
@@ -9137,7 +9185,7 @@
         "RAYMOND IS WATCHING",
         "Public companies that need third party IR are not worth investing in",
         "Parody law RULES", 
-        ""
+
       ];
       const sequence = `<div class="main-menu-marquee-sequence">${messages.map((message, index) => `<span style="--word-delay:${index * 140}ms">${escapeHtml(message)}</span>`).join("")}</div>`;
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
@@ -10106,13 +10154,15 @@
   function usePrincessDollarMark(markValue) {
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal" || !G.current || roll.princessUsed || !hasWalletDollar("princess")) return false;
+    const mark = markDefinition(markValue);
+    if (!mark) return false;
     const options = princessDollarOptions(roll);
-    if (!options.includes(markDefinition(markValue).name)) return false;
-    if (!addPennyMark(G.current, markValue)) return false;
+    if (!options.includes(mark.name)) return false;
+    if (!addPennyMark(G.current, mark)) return false;
     roll.princessUsed = true;
     balanceSmudgeRoll(roll.pennies);
     play("win");
-    toast(`Princess Dollar added ${markDefinition(markValue).name}.`);
+    toast(`Princess Dollar added ${mark.name}.`);
     scheduleSave();
     renderCurrentPenny();
     return true;
@@ -10120,14 +10170,23 @@
 
   function princessDollarOptions(roll = G.openRoll) {
     if (!roll) return [];
-    if (Array.isArray(roll.princessOptions) && roll.princessOptions.length) return roll.princessOptions;
-    const pool = bonusMarkPool().map((mark) => mark.name);
+    const current = roll === G.openRoll && G.current
+      ? G.current
+      : Array.isArray(roll.pennies) ? roll.pennies[roll.index || 0] : null;
+    const owned = new Set(markNames(current));
+    const saved = Array.isArray(roll.princessOptions)
+      ? [...new Set(roll.princessOptions.filter((name) => markDefinition(name) && !owned.has(markDefinition(name).name))
+        .map((name) => markDefinition(name).name))]
+      : [];
+    const savedSet = new Set(saved);
+    const pool = bonusMarkPool().map((mark) => mark.name)
+      .filter((name) => !owned.has(name) && !savedSet.has(name));
     const rng = new SeededStream((roll.seed >>> 0) ^ fnv1a(`princess-options-${roll.index || 0}`));
     for (let index = pool.length - 1; index > 0; index -= 1) {
       const swap = Math.floor(rng.random() * (index + 1));
       [pool[index], pool[swap]] = [pool[swap], pool[index]];
     }
-    roll.princessOptions = pool.slice(0, Math.min(PRINCESS_DOLLAR_CHOICES, pool.length));
+    roll.princessOptions = [...saved, ...pool].slice(0, PRINCESS_DOLLAR_CHOICES);
     return roll.princessOptions;
   }
 
@@ -10135,6 +10194,7 @@
     const roll = G.openRoll;
     if (!roll || roll.princessUsed || !G.current || !hasWalletDollar("princess")) return;
     const options = princessDollarOptions(roll);
+    if (!options.length) return;
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap princess-mark-modal";
     wrap.innerHTML = `
@@ -10232,7 +10292,7 @@
     el.querySelector("#btn-keep").disabled = false;
     const princess = el.querySelector("#btn-princess-mark");
     if (princess) {
-      const available = hasWalletDollar("princess") && !roll.princessUsed;
+      const available = hasWalletDollar("princess") && !roll.princessUsed && princessDollarOptions(roll).length > 0;
       princess.style.display = available ? "inline-block" : "none";
       princess.disabled = !available;
     }
@@ -10288,10 +10348,14 @@
     if (foundSmudge) {
       G.smudgeLastSeen = { week: G.week, day: G.day };
     }
-    const rollCollectedCount = G.openRoll
-      ? G.openRoll.collected.length + (batch ? batch.collected.length : 0) + 1
-      : batch && batch.packKey
-        ? (batch.packCollectedCount = Math.max(0, Number(batch.packCollectedCount) || 0) + 1)
+    const batchTracksPack = !!batch && Number.isFinite(Number(batch.packCollectedCount));
+    const rollCollectedCount = batchTracksPack
+      ? (batch.packCollectedCount = Math.max(0, Number(batch.packCollectedCount) || 0) + 1)
+      // A no-batch collection counts as part of the open roll only when it is
+      // the penny actually on the table. Side awards (coffee Smudges, bucket
+      // returns) must not masquerade as another penny in that pack.
+      : G.openRoll && G.current === p
+        ? G.openRoll.collected.length + 1
         : 0;
     if (packMasteryUpgradeHas("coffeeRaymond6") && rollCollectedCount > 0 && rollCollectedCount % 6 === 0) {
       grantFreeCoffee("six in the pack");
@@ -10341,7 +10405,7 @@
     // Consume the whole elapsed window. Otherwise repeatedly reloading at the
     // same timestamp replays the ten-cycle catch-up cap indefinitely.
     G.autoCharmLastOpenedAt = current;
-    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0, packKey: "standard", packCollectedCount: 0 };
+    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
     for (let cycle = 0; cycle < cycles; cycle += 1) {
       const seed = rollRng.int(1, 2 ** 31 - 1);
       generateRoll(seed, G.upgrades, "standard").slice(0, 3).forEach((penny) => collectPenny(penny, batch));
@@ -10379,6 +10443,9 @@
 
     const next = roll.index + 1;
     if (next >= roll.pennies.length) { finishRoll(); return; }
+    // Persist the paid position immediately. The old card can stay visible for
+    // the short transition, but a reload must resume on the unpaid card.
+    roll.index = next;
     renderLiveTally();
     clearTimeout(advanceTimer);
     advanceTimer = setTimeout(() => {
@@ -10390,11 +10457,17 @@
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal") return;
     clearTimeout(advanceTimer);
-    const batch = { collected: [], setDeltas: [], red: 0, pipes: 0 };
+    const alreadyCollected = new Set(roll.collected.map((penny) => penny && penny.id).filter(Boolean));
+    const batch = {
+      collected: [], setDeltas: [], red: 0, pipes: 0,
+      packCollectedCount: alreadyCollected.size,
+    };
     G.stats = normalizeStats(G.stats);
     G.pennypedia = normalizePennypedia(G.pennypedia);
-    // Collect current penny + everything still wrapped, in one sweep.
-    for (let i = roll.index; i < roll.pennies.length; i++) {
+    // IDs are the payment ledger. Sweep every unpaid entry so a stale save index
+    // can neither skip an earlier penny nor pay the current penny twice.
+    for (let i = 0; i < roll.pennies.length; i++) {
+      if (alreadyCollected.has(roll.pennies[i].id)) continue;
       const kept = collectPenny(roll.pennies[i], batch);
       roll.collected.push(kept);
       roll.collectedCents += kept.value;
@@ -10485,18 +10558,20 @@
       </div>`;
     overlayRoot.appendChild(wrap);
     const nextPack = PACKS[packKey] ? packKey : selPack;
-    const nextPk = PACKS[nextPack] || PACKS.standard;
     const nextOwned = G.packs[nextPack] || 0;
     const nextEnergy = packEnergyCost(nextPack);
     const again = wrap.querySelector("#sum-again");
     const tooTired = nextOwned > 0 && G.energy < nextEnergy;
-    again.disabled = nextOwned <= 0;
+    again.disabled = nextOwned <= 0 || tooTired;
     again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextEnergy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
     again.style.opacity = tooTired ? "0.85" : "1";
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.
     const endday = wrap.querySelector("#sum-endday");
-    const stuck = tooTired || G.energy < nextEnergy;
+    const canCrackOwnedPack = Object.keys(PACKS).some((key) => (
+      (G.packs[key] || 0) > 0 && G.energy >= packEnergyCost(key)
+    ));
+    const stuck = !canCrackOwnedPack;
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
@@ -10718,18 +10793,21 @@
     // still 0 here — it's incremented per revealed penny below/in the open screen.
     const firstEverCrack = (G.totalOpened || 0) === 0 && !G.stats.welcomeRollUsed;
     if (firstEverCrack) { G.stats.welcomeRollUsed = true; track("first_crack", { pack: key }); }
+    const magnetChance = MAGNET_CHARM_EXTRA_PENNY_CHANCE * charmLogBonus("magnetCharm");
+    const magnetAdded = packCurrency(key) === "cash"
+      && magnetChance > 0
+      && itemRng.random() < Math.min(0.5, magnetChance);
+    const rollOptions = { keyHunt: true, magnetBonus: magnetAdded };
     const pennies = firstEverCrack
-      ? generateWelcomeRoll(seed, G.upgrades, key, { keyHunt: true })
-      : generateRoll(seed, G.upgrades, key, { keyHunt: true });
+      ? generateWelcomeRoll(seed, G.upgrades, key, rollOptions)
+      : generateRoll(seed, G.upgrades, key, rollOptions);
+    if (applyPendingCharmToManualRoll(pennies, seed)) {
+      toast(`${icon("receipt")} RUBBER STAMP marked every penny in this pack.`, { html: true });
+    }
     const huntStreak = advanceKeyHunt(pennies);
     if (huntStreak > 0) toast(`${icon("magnifier")} HUNT HEAT ${huntStreak}/${KEY_HUNT_STREAK_MAX}: next manual pack has +${(huntStreak * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}% key chance per penny.`, { html: true });
     else if (pennies.some((penny) => penny.isKey)) toast(`${icon("trophy")} KEY DATE FOUND — HUNT HEAT reset.`, { html: true });
-    if (applyPendingCharmToManualRoll(pennies)) {
-      toast(`${icon("receipt")} RUBBER STAMP marked every penny in this pack.`, { html: true });
-    }
-    const magnetChance = MAGNET_CHARM_EXTRA_PENNY_CHANCE * charmLogBonus("magnetCharm");
-    if (packCurrency(key) === "cash" && magnetChance > 0 && itemRng.random() < Math.min(0.5, magnetChance)) {
-      pennies.push(generatePenny(seed, pennies.length + 1000, G.upgrades, null, key));
+    if (magnetAdded) {
       toast(`${icon("penny")} MAGNET CHARM pulled in one extra penny.`, { html: true });
     }
     const part = tryFindPrinterPart({ manual: true, paid: packCurrency(key) === "cash" });

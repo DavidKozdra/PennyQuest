@@ -262,13 +262,15 @@
   function usePrincessDollarMark(markValue) {
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal" || !G.current || roll.princessUsed || !hasWalletDollar("princess")) return false;
+    const mark = markDefinition(markValue);
+    if (!mark) return false;
     const options = princessDollarOptions(roll);
-    if (!options.includes(markDefinition(markValue).name)) return false;
-    if (!addPennyMark(G.current, markValue)) return false;
+    if (!options.includes(mark.name)) return false;
+    if (!addPennyMark(G.current, mark)) return false;
     roll.princessUsed = true;
     balanceSmudgeRoll(roll.pennies);
     play("win");
-    toast(`Princess Dollar added ${markDefinition(markValue).name}.`);
+    toast(`Princess Dollar added ${mark.name}.`);
     scheduleSave();
     renderCurrentPenny();
     return true;
@@ -276,14 +278,23 @@
 
   function princessDollarOptions(roll = G.openRoll) {
     if (!roll) return [];
-    if (Array.isArray(roll.princessOptions) && roll.princessOptions.length) return roll.princessOptions;
-    const pool = bonusMarkPool().map((mark) => mark.name);
+    const current = roll === G.openRoll && G.current
+      ? G.current
+      : Array.isArray(roll.pennies) ? roll.pennies[roll.index || 0] : null;
+    const owned = new Set(markNames(current));
+    const saved = Array.isArray(roll.princessOptions)
+      ? [...new Set(roll.princessOptions.filter((name) => markDefinition(name) && !owned.has(markDefinition(name).name))
+        .map((name) => markDefinition(name).name))]
+      : [];
+    const savedSet = new Set(saved);
+    const pool = bonusMarkPool().map((mark) => mark.name)
+      .filter((name) => !owned.has(name) && !savedSet.has(name));
     const rng = new SeededStream((roll.seed >>> 0) ^ fnv1a(`princess-options-${roll.index || 0}`));
     for (let index = pool.length - 1; index > 0; index -= 1) {
       const swap = Math.floor(rng.random() * (index + 1));
       [pool[index], pool[swap]] = [pool[swap], pool[index]];
     }
-    roll.princessOptions = pool.slice(0, Math.min(PRINCESS_DOLLAR_CHOICES, pool.length));
+    roll.princessOptions = [...saved, ...pool].slice(0, PRINCESS_DOLLAR_CHOICES);
     return roll.princessOptions;
   }
 
@@ -291,6 +302,7 @@
     const roll = G.openRoll;
     if (!roll || roll.princessUsed || !G.current || !hasWalletDollar("princess")) return;
     const options = princessDollarOptions(roll);
+    if (!options.length) return;
     const wrap = document.createElement("div");
     wrap.className = "modal-wrap princess-mark-modal";
     wrap.innerHTML = `
@@ -388,7 +400,7 @@
     el.querySelector("#btn-keep").disabled = false;
     const princess = el.querySelector("#btn-princess-mark");
     if (princess) {
-      const available = hasWalletDollar("princess") && !roll.princessUsed;
+      const available = hasWalletDollar("princess") && !roll.princessUsed && princessDollarOptions(roll).length > 0;
       princess.style.display = available ? "inline-block" : "none";
       princess.disabled = !available;
     }

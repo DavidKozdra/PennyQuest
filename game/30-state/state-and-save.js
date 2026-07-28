@@ -92,6 +92,7 @@
   let marketRng = SeededRNG.stream("market");
   let pipeRng = SeededRNG.stream("pipes");
   let itemRng = SeededRNG.stream("items");
+  let energyRng = SeededRNG.stream("energy");
 
   function restoreRngState(value) {
     if (!value || typeof value !== "object") return false;
@@ -104,6 +105,7 @@
       marketRng = SeededRNG.stream("market");
       pipeRng = SeededRNG.stream("pipes");
       itemRng = SeededRNG.stream("items");
+      energyRng = SeededRNG.stream("energy");
       return true;
     } catch (_e) {
       return false;
@@ -369,12 +371,31 @@
     if (!source || !PACKS[source.pack] || !Array.isArray(source.pennies) || !source.pennies.length) return null;
     const pennies = source.pennies.map(normalizeSavedPenny);
     if (pennies.some((penny) => !penny)) return null;
-    const collected = Array.isArray(source.collected)
-      ? source.collected.map(normalizeSavedPenny).filter(Boolean).slice(0, pennies.length)
-      : [];
-    const phase = source.phase === "reveal" ? "reveal" : source.phase === "crack" ? "crack" : "";
+    const pennyIds = new Set(pennies.map((penny) => penny.id));
+    const collectedIds = new Set();
+    const collected = (Array.isArray(source.collected) ? source.collected : [])
+      .map(normalizeSavedPenny)
+      .filter((penny) => {
+        if (!penny || !pennyIds.has(penny.id) || collectedIds.has(penny.id)) return false;
+        collectedIds.add(penny.id);
+        return true;
+      })
+      .slice(0, pennies.length);
+    // A valid live roll always has at least one unpaid penny. If a save caught
+    // the tiny window after the final payment but before finishRoll(), the cash
+    // and collection are already authoritative, so discard only the stale shell.
+    if (collected.length >= pennies.length) return null;
+    let phase = source.phase === "reveal" ? "reveal" : source.phase === "crack" ? "crack" : "";
     if (!phase) return null;
-    const index = Math.max(0, Math.min(pennies.length - 1, Math.floor(finiteNumber(source.index, 0))));
+    // A page can close after keepCurrent() pays a penny but before its reveal
+    // timer paints the next card. IDs, not the stale timer index, are proof of
+    // progress. A crack-phase save with paid entries is the same interrupted
+    // transition and must resume in reveal.
+    if (collected.length) phase = "reveal";
+    const firstUnpaid = pennies.findIndex((penny) => !collectedIds.has(penny.id));
+    const index = phase === "reveal"
+      ? Math.max(0, firstUnpaid)
+      : 0;
     const options = Array.isArray(source.princessOptions)
       ? source.princessOptions.filter((name) => markDefinition(name)).map((name) => markDefinition(name).name).slice(0, PRINCESS_DOLLAR_CHOICES)
       : [];
@@ -384,7 +405,7 @@
       pennies,
       index,
       collected,
-      collectedCents: Math.round(finiteNumber(source.collectedCents, 0)),
+      collectedCents: collected.reduce((sum, penny) => sum + Math.round(finiteNumber(penny.collectedValue, 0)), 0),
       phase,
       princessUsed: source.princessUsed === true,
       princessOptions: options,

@@ -341,7 +341,10 @@
   }
   function energySpent(amount) {
     const cost = Math.max(0, Math.floor(Number(amount) || 0));
-    if (cost > 0 && hasCharm("energyCharm") && rollRng.random() < ENERGY_CHARM_RETAIN_CHANCE) return Math.max(0, cost - 1);
+    // Retention is an energy outcome, not part of pack generation. Keeping it
+    // off the roll stream means equipping the charm cannot secretly reroll the
+    // contents of every pack the player cracks.
+    if (cost > 0 && hasCharm("energyCharm") && energyRng.random() < ENERGY_CHARM_RETAIN_CHANCE) return Math.max(0, cost - 1);
     return cost;
   }
 
