@@ -6,6 +6,8 @@
 "use strict";
 
 const { bootGame } = require("./helpers/boot-game");
+const { readFileSync } = require("node:fs");
+const { resolve } = require("node:path");
 
 const SAVE_KEY = "raymond-quest-koz-v1";
 
@@ -99,6 +101,23 @@ describe("cracked-roll progress is transactional", () => {
     expect(core.G.cash - cashBefore).toBe(
       roll.pennies.slice(1).reduce((sum, penny) => sum + core.finalPennyValue(penny), 0)
     );
+  });
+
+  test("collect all end-day flow defers async milestone/achievement work with toasts off", () => {
+    const source = readFileSync(resolve(__dirname, "../game/70-systems/collection-and-packs.js"), "utf8");
+    const fnBlockMatch = source.match(/function collectAllAndContinue[\s\S]*?(?=\n  function finishRoll\()/);
+    expect(fnBlockMatch).not.toBeNull();
+    const block = fnBlockMatch[0];
+    const branchMatch = /\}\s*else if \(\s*forEndDay\s*\)\s*\{([\s\S]*?)\n\s*\}\s*else\s*\{/m.exec(block);
+    expect(branchMatch).not.toBeNull();
+    const branch = branchMatch[1];
+    expect(branch).toContain("setTimeout(() => {");
+    expect(branch).toContain("refreshAlbumCompletion(false)");
+    expect(branch).toContain("checkPennypediaMilestones(false)");
+    expect(branch).toContain("checkAchievements(false)");
+    expect(branch).not.toContain("refreshAlbumCompletion(true)");
+    expect(branch).not.toContain("checkPennypediaMilestones(true)");
+    expect(branch).not.toContain("checkAchievements(true)");
   });
 });
 

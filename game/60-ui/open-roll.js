@@ -12,13 +12,13 @@
       s.el.innerHTML = `
         <div class="table-bg" style="min-height:72vh;padding:0.875rem;position:relative;overflow:hidden;">
           <div id="open-empty" style="max-width:35rem;margin:3.75rem auto;text-align:center;display:none;">
-            <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.875rem;color:#1a0f08;">NO ROLL CRACKED</div>
-            <button id="btn-go-counter" style="background:var(--accent);color:white;">GO TO COUNTER</button>
+            <div id="open-empty-title" style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.875rem;color:#1a0f08;"></div>
+            <button id="btn-go-counter" style="background:var(--accent);color:white;"></button>
           </div>
 
           <div id="open-crack" style="display:none;text-align:center;padding:2.5rem 0;">
             <div id="crack-title" class="crack-wave"></div>
-            <canvas id="crack-sprite" width="384" height="264" role="img" aria-label="Animated penny roll opening" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
+            <canvas id="crack-sprite" width="384" height="264" role="img" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
           </div>
 
           <div id="open-active" style="max-width:56.25rem;margin:0 auto;position:relative;display:none;">
@@ -29,7 +29,7 @@
             <div id="raymond-inspection" class="raymond-inspection" aria-live="polite">
               <div class="raymond-inspection-portrait">${pixelIcon("raymond", 2.5)}</div>
               <div class="raymond-inspection-copy">
-                <span id="raymond-inspection-kicker">RAYMOND IS INSPECTING...</span>
+                <span id="raymond-inspection-kicker"></span>
                 <strong id="raymond-inspection-line"></strong>
               </div>
             </div>
@@ -39,11 +39,11 @@
                   <div class="holo"></div>
                   <div class="penny-circle" id="penny-face"></div>
                   <div class="shine"></div>
-                  <div id="key-badge" style="display:none;position:absolute;top:-0.375rem;right:-0.375rem;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:0.4375rem;padding:0.25rem 0.375rem;border:0.125rem solid #000;">KEY!</div>
+                  <div id="key-badge" style="display:none;position:absolute;top:-0.375rem;right:-0.375rem;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:0.4375rem;padding:0.25rem 0.375rem;border:0.125rem solid #000;"></div>
                 </div>
                 <div id="base-line" style="font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:white;padding:0.375rem 0.5rem;"></div>
-                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:var(--accent);animation:casinoPop 400ms ease-out;">COPPER GOLD!!!</div>
-                <div id="sad-line" style="display:none;font-family:'VT323';font-size:1.25rem;color:#8d5a2b;">*sad thunk*</div>
+                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:var(--accent);animation:casinoPop 400ms ease-out;"></div>
+                <div id="sad-line" style="display:none;font-family:'VT323';font-size:1.25rem;color:#8d5a2b;"></div>
               </div>
 
               <div style="flex:1;min-width:16.25rem;color:#1a0f08;">
@@ -57,7 +57,7 @@
                 <div style="margin-top:0.75rem;display:grid;grid-template-columns:1fr;gap:0.5rem;">
                   <div class="pixel-border" style="background:#fff;padding:0.5rem;position:relative;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-family:'Press Start 2P';font-size:0.5625rem;">GRADE</span>
+                      <span id="open-grade-label" style="font-family:'Press Start 2P';font-size:0.5625rem;"></span>
                       <span id="p-grademult" style="font-family:'Press Start 2P';font-size:0.5625rem;color:#fff;background:#1a0f08;padding:0.125rem 0.375rem;"></span>
                     </div>
                     <div style="display:flex;align-items:center;gap:0.625rem;margin-top:0.375rem;position:relative;height:1.75rem;">
@@ -68,32 +68,32 @@
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">COIN MARKS</div>
+                      <div id="open-marks-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></div>
                       <div id="p-error" style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;"></div>
                     </div>
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">AUTH</div>
+                      <div id="open-auth-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></div>
                       <div id="p-auth" style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;line-height:1.1;"></div>
                     </div>
                   </div>
                   <div class="pixel-border" style="background:#fff;padding:0.5rem;">
                     <div style="display:flex;justify-content:space-between;">
-                      <span style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</span>
+                      <span id="open-market-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
                       <span id="p-demandnum" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
                     </div>
                     <div class="demand-bar" style="margin-top:0.375rem;"><div id="p-demandfill" class="demand-fill"></div></div>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-top:0.25rem;">
                     <div style="font-family:'Press Start 2P';font-size:0.625rem;display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap;">
-                      <span style="opacity:.7;">THIS PENNY</span>
+                      <span id="open-value-label" style="opacity:.7;"></span>
                       <span id="p-final" style="font-size:1.75rem;"></span>
-                      <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
+                      <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;"></span>
                     </div>
                     <div style="display:flex;gap:0.5rem;">
-                      <button id="btn-princess-mark" style="display:none;background:#ff8fcb;color:#1a0f08;">PRINCESS MARK</button>
-                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">Next ▶</button>
-                      <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
-                      <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
+                      <button id="btn-princess-mark" style="display:none;background:#ff8fcb;color:#1a0f08;"></button>
+                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;"></button>
+                      <button id="btn-collect-all" style="background:var(--copper);color:white;"></button>
+                      <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;"></button>
                     </div>
                   </div>
                 </div>
@@ -108,7 +108,7 @@
       s.el.querySelector("#btn-princess-mark").addEventListener("click", showPrincessMarkPicker);
       // Collect the rest of the roll, skip the summary modal entirely, end the day.
       s.el.querySelector("#btn-open-endday").addEventListener("click", () => {
-        if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false);
+        if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false, { forEndDay: true });
         endDay();
       });
       attachTilt(s.el.querySelector("#pcard"));
@@ -131,6 +131,22 @@
   function renderOpen() {
     const scr = screensCtl.screens.open; if (!scr || !scr.container) return;
     const { empty, crack, active } = openEls();
+    const el = openEls().el;
+    el.querySelector("#open-empty-title").textContent = t("open.noRoll");
+    el.querySelector("#btn-go-counter").textContent = t("open.goCounter");
+    el.querySelector("#crack-sprite").setAttribute("aria-label", t("open.crackAria"));
+    el.querySelector("#gold-line").textContent = t("open.copperGold");
+    el.querySelector("#sad-line").textContent = t("open.sadThunk");
+    el.querySelector("#open-grade-label").textContent = t("penny.grade").toUpperCase();
+    el.querySelector("#open-marks-label").textContent = t("penny.marks").toUpperCase();
+    el.querySelector("#open-auth-label").textContent = t("penny.auth").toUpperCase();
+    el.querySelector("#open-market-label").textContent = t("open.marketDemand");
+    el.querySelector("#open-value-label").textContent = t("open.thisPenny");
+    el.querySelector("#p-jackpot").textContent = t("open.jackpot");
+    el.querySelector("#btn-princess-mark").textContent = t("open.princessMark");
+    el.querySelector("#btn-keep").textContent = `${t("open.next")} ▶`;
+    el.querySelector("#btn-collect-all").textContent = `${t("open.collectAll")} ▶▶`;
+    el.querySelector("#btn-open-endday").innerHTML = `${escapeHtml(t("open.endDay"))} ${icon("moon")}`;
     const roll = G.openRoll;
     empty.style.display = !roll ? "block" : "none";
     crack.style.display = roll && roll.phase === "crack" ? "block" : "none";
@@ -143,12 +159,13 @@
   // producing a wave that travels across the word.
   function paintCrackTitle() {
     const title = openEls().el.querySelector("#crack-title");
-    if (!title || title.dataset.built === "1") return;
-    const word = "CRACKING\u2026";
+    const locale = currentLocale();
+    if (!title || title.dataset.locale === locale) return;
+    const word = t("open.cracking");
     title.innerHTML = [...word]
       .map((ch, i) => `<span style="animation-delay:${(i * 0.07).toFixed(2)}s;">${ch}</span>`)
       .join("");
-    title.dataset.built = "1";
+    title.dataset.locale = locale;
   }
 
   let crackPlaying = false;
@@ -187,31 +204,27 @@
   function pennyRevealTier(p) {
     const value = finalPennyValue(p);
     const marks = pennyMarks(p);
-    if (p.isRed) return { id: "red", label: "RED PENNY", rank: 5 };
-    if (p.isKey && marks.some((mark) => mark.rare)) return { id: "legendary", label: "IMPOSSIBLE FIND", rank: 5 };
-    if (p.isKey || value >= 500) return { id: "jackpot", label: "COPPER JACKPOT", rank: 4 };
-    if (marks.some((mark) => mark.rare) || value >= 100) return { id: "rare", label: "RARE FIND", rank: 3 };
-    if (isGoodPull(p) || value >= 25) return { id: "good", label: "KEEPER", rank: 2 };
-    if (p.value <= 1) return { id: "trash", label: "FACE VALUE", rank: 0 };
-    return { id: "ordinary", label: "CIRCULATED", rank: 1 };
+    if (p.isRed) return { id: "red", label: t("open.tier.red"), rank: 5 };
+    if (p.isKey && marks.some((mark) => mark.rare)) return { id: "legendary", label: t("open.tier.legendary"), rank: 5 };
+    if (p.isKey || value >= 500) return { id: "jackpot", label: t("open.tier.jackpot"), rank: 4 };
+    if (marks.some((mark) => mark.rare) || value >= 100) return { id: "rare", label: t("open.tier.rare"), rank: 3 };
+    if (isGoodPull(p) || value >= 25) return { id: "good", label: t("open.tier.good"), rank: 2 };
+    if (p.value <= 1) return { id: "trash", label: t("open.tier.trash"), rank: 0 };
+    return { id: "ordinary", label: t("open.tier.ordinary"), rank: 1 };
   }
 
   function raymondPennyReaction(p) {
     const tier = pennyRevealTier(p);
     const marks = pennyMarks(p);
     const mark = marks.find((entry) => entry.rare) || marks.find((entry) => !entry.bad) || marks[0];
-    const lines = {
-      red: ["Put that one somewhere I cannot reach it.", "Red. Illegal-looking. Beautiful.", "That penny has more job security than you."],
-      legendary: ["Do not breathe on it. Actually, stop breathing entirely.", "This is why I hired you. I mean exploited you.", "The copper market is about to hear me scream."],
-      jackpot: ["Now THAT is a penny with ambition.", "Nobody moves. I am calling three collectors and lying to all of them.", "Copper gold, kid. Try to look employable."],
-      rare: [mark ? `${mark.name}. Weird enough to be profitable.` : "Collectors love anything they have to squint at.", "That one goes under the good lamp.", "Ugly, unusual, valuable. My three favorite traits."],
-      good: ["Keep the rhythm. The roll is warming up.", "Not retirement money. Lunch money, maybe.", "A respectable little circle of copper."],
-      ordinary: ["It spends. That is the nicest thing I can say.", "Another soldier for the copper pile.", "One cent pretending it has a future."],
-      trash: ["The bank has robbed us of one cent.", "Put it with the emotional-support pennies.", "Technically money. Spiritually lint."],
-    };
-    const pool = lines[tier.id] || lines.ordinary;
     const seed = (Number(p.year) || 0) + String(p.mint || "P").charCodeAt(0) + Math.round(finalPennyValue(p));
-    return { tier, line: pool[Math.abs(seed) % pool.length] };
+    return {
+      tier,
+      line: t(`open.reaction.${tier.id}`, {
+        index: Math.abs(seed) % 3,
+        mark: mark ? errorName(mark) : "",
+      }),
+    };
   }
 
   function renderRaymondInspection(p) {
@@ -254,7 +267,7 @@
     if (!badge) return;
     if (comboCount < 3) { badge.style.display = "none"; return; }
     badge.style.display = "inline-block";
-    badge.textContent = `${comboCount}x STREAK`;
+    badge.textContent = t("open.streak", { count: comboCount });
     badge.style.animation = "none"; void badge.offsetWidth;
     badge.style.animation = "casinoPop 320ms ease-out";
   }
@@ -270,7 +283,7 @@
     roll.princessUsed = true;
     balanceSmudgeRoll(roll.pennies);
     play("win");
-    toast(`Princess Dollar added ${mark.name}.`);
+    toast(t("open.princessAdded", { mark: errorName(mark) }));
     scheduleSave();
     renderCurrentPenny();
     return true;
@@ -307,9 +320,9 @@
     wrap.className = "modal-wrap princess-mark-modal";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border princess-mark-picker">
-        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE 1 OF ${options.length} FREE MARKS</h2></div><button data-princess-close>×</button></div>
-        <p>Princess pulled ${options.length} random marks from the six available. One choice per pack.</p>
-        <div class="princess-mark-grid">${options.map((name) => markDefinition(name)).filter(Boolean).map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
+        <div class="princess-mark-head"><div><span>${escapeHtml(t("open.princessTitle"))}</span><h2>${escapeHtml(t("open.chooseMarks", { count: options.length }))}</h2></div><button data-princess-close aria-label="${escapeHtml(t("menu.closeTranslation"))}">×</button></div>
+        <p>${escapeHtml(t("open.princessHelp", { count: options.length }))}</p>
+        <div class="princess-mark-grid">${options.map((name) => markDefinition(name)).filter(Boolean).map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(errorName(mark))}</b><small>${mark.bonus === 1 ? escapeHtml(t("open.special")) : escapeHtml(t("open.baseMultiplier", { mult: mark.bonus }))}</small></button>`).join("")}</div>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.querySelector("[data-princess-close]").addEventListener("click", () => wrap.remove());
@@ -337,13 +350,13 @@
     // plate instead: the gradient becomes a frame, contrast is guaranteed.
     chip.innerHTML = `<span class="chip-plate"></span>`;
     chip.querySelector(".chip-plate").textContent =
-      `${chipPack.name} — PENNY ${roll.index + 1} / ${roll.pennies.length}`;
+      t("open.pennyProgress", { pack: packName(roll.pack), current: roll.index + 1, total: roll.pennies.length });
     chip.style.background = `linear-gradient(135deg, ${chipPack.colors[0]}, ${chipPack.colors[1]})`;
     const face = el.querySelector("#penny-face");
     face.innerHTML = `<div style="transform:rotate(-8deg);">
         <div>${escapeHtml(p.year)}</div>
         <div style="font-size:1rem;margin-top:0.25rem;">${escapeHtml(p.mint || "•")}</div>
-        <div style="font-size:0.4375rem;margin-top:0.375rem;opacity:.8;">ONE CENT</div>
+        <div style="font-size:0.4375rem;margin-top:0.375rem;opacity:.8;">${escapeHtml(t("open.oneCent"))}</div>
       </div>`;
     face.style.animation = "none"; void face.offsetWidth;
     face.style.animation = p.value <= 1 ? "thud 260ms ease-out" : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
@@ -352,14 +365,17 @@
     el.querySelector("#pcard").dataset.tier = revealTier.id;
     const badge = el.querySelector("#key-badge");
     badge.style.display = (p.isKey || p.isRed) ? "block" : "none";
-    badge.textContent = p.isRed ? "RED!" : "KEY!";
-    el.querySelector("#base-line").textContent = `BASE ${p.base}¢ × ${p.rarityMod.toFixed(1)} RARE`;
+    badge.textContent = p.isRed ? t("open.red") : t("open.key");
+    el.querySelector("#base-line").textContent = t("open.baseRare", { base: p.base, rarity: p.rarityMod.toFixed(1) });
     el.querySelector("#gold-line").style.display = finalValue > 60 ? "block" : "none";
     el.querySelector("#sad-line").style.display = p.value <= 1 ? "block" : "none";
 
     el.querySelector("#p-year").textContent = p.year;
-    el.querySelector("#p-mintline").textContent = `Mint: ${p.mint || "P (Philly)"} • ${p.isCopper ? "Copper" : "Zinc"}`;
-    el.querySelector("#p-sofar").textContent = `ROLL TOTAL: ${fmt$(roll.collectedCents)}`;
+    el.querySelector("#p-mintline").textContent = t("open.mintLine", {
+      mint: p.mint || t("open.philly"),
+      metal: p.isCopper ? t("open.copper") : t("open.zinc"),
+    });
+    el.querySelector("#p-sofar").textContent = t("open.rollTotal", { amount: fmt$(roll.collectedCents) });
     el.querySelector("#p-grademult").textContent = `${p.grade.mult}x`;
     el.querySelector("#p-gradename").textContent = gradeName(p.grade);
     el.querySelector("#p-gradeflavor").textContent = gradeFlavor(p.grade);
@@ -369,7 +385,11 @@
     err.style.color = marks.some((mark) => mark.bad) ? "#a05a00" : marks.some((mark) => mark.rare) ? "#7a00ff" : "#1a0f08";
     err.style.animation = (marks.length && marks.some((mark) => !mark.bad)) ? "glitch 0.4s steps(2) infinite" : "";
     el.querySelector("#p-auth").innerHTML = `${escapeHtml(authName(p.authenticator))} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
-    el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${redPennyValueMult().toFixed(2)}x`;
+    el.querySelector("#p-demandnum").textContent = t("open.demandLine", {
+      demand: p.marketDemand.toFixed(2),
+      hype: G.hype.toFixed(2),
+      red: redPennyValueMult().toFixed(2),
+    });
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
 
     // stamp slam (delayed, with sound)

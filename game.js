@@ -2430,6 +2430,13 @@
     ko: { name: "한국어" },
   };
 
+  function chooseLocalizedLine(choices) {
+    return ({ index = 0, mark = "" } = {}) => {
+      const choice = choices[Math.abs(Number(index) || 0) % choices.length];
+      return typeof choice === "function" ? choice(mark) : choice;
+    };
+  }
+
   const STRINGS = {
     en: {
       // ---- Main menu ----
@@ -6227,6 +6234,90 @@
     "contract.museumClerk": "Employé du musée",
     "contract.slabCollector": "Collectionneur de slabs",
     "contract.redWhisperer": "Chuchoteur de pièces rouges",
+    "menu.aria": "Menu principal",
+    "menu.actionsAria": "Actions du menu principal",
+    "menu.marquee.attack": "ATTAQUE ATTAQUE ATTAQUE",
+    "menu.marquee.sue": "TRAITEZ-MOI DE DROGUEUX",
+    "menu.marquee.copper": "LE CUIVRE C'EST LA VIE",
+    "menu.marquee.watching": "RAYMOND VOUS REGARDE",
+    "menu.marquee.ir": "Les entreprises cotées qui ont besoin de relations investisseurs externes ne valent pas l'investissement",
+    "menu.marquee.parody": "LA PARODIE EST LA LOI",
+    "menu.restartConfirm": "Recommencer depuis le début ? La partie en cours sera remplacée. Les paramètres sont conservés.",
+    "menu.creditsTitle": "L'AVENTURE DE CENTS DE RAYMOND",
+    "menu.creditsLede": "Ce jeu est basé sur une histoire réelle.",
+    "menu.creditsQuote": "Ne jouez pas à ce jeu ou ma famille entière sera poursuivie. Chaque cent que ce jeu rapporte doit aller au roi du cuivre, Raymond.",
+    "menu.creditsStatement1": "Je vous prie de ne pas y jouer. Si vous le faites, je perdrai mon logement et Celui Dont Le Nom N'Est Pas Évoqué tuera mon chat Smudge. Chaque cent que je gagne ira à lui. En jouant, vous rapprochez ma mort seconde après seconde, comme je vieillis.",
+    "menu.creditsStatement2": "Pour la forme : je n'ai pas fait cela. Je ne l'ai même pas demandé. Un matin je me suis réveillé et Claude avait fait tout ce travail et me l'avait envoyé par courriel. Bonne raison de ne jamais coder au gré des humeurs. Ce jeu est dédié à Smudge.",
+    "menu.creditsByline": "Conception, logique du jeu, économie des cents et intégration de l'Engine Koz par",
+    "menu.creditsRedacted": "CENSURÉ",
+    "menu.creditsRedactedAria": "Nom caché sur avis juridique",
+    "menu.creditsCoda": "Raymond supervise toutes les opérations au cuivre. Toute diffamation sur le zinc est diégétique.",
+    "open.noRoll": "AUCUN ROULEAU OUVERT",
+    "open.goCounter": "ALLER AU BANCAIRE",
+    "open.crackAria": "Animation d'ouverture de rouleau de cents",
+    "open.cracking": "OUVERTURE…",
+    "open.copperGold": "OR DE CUIVRE !!!",
+    "open.sadThunk": "*boum triste*",
+    "open.marketDemand": "DEMANDE MARCHÉ",
+    "open.thisPenny": "CE CENT",
+    "open.jackpot": "JACKPOT",
+    "open.princessMark": "MARQUE DE PRINCESS",
+    "open.next": "SUIVANT",
+    "open.collectAll": "TOUT RÉCOLTER",
+    "open.endDay": "FIN DE JOURNÉE",
+    "open.key": "CLÉ !",
+    "open.red": "ROUGE !",
+    "open.oneCent": "UN CENTIME",
+    "open.philly": "P (Philadelphie)",
+    "open.copper": "Cuivre",
+    "open.zinc": "Zinc",
+    "open.special": "SPÉCIAL",
+    "open.streak": ({ count }) => `${count}x SÉRIE`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar a ajouté ${mark}.`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `CHOISISSEZ 1 MARQUE GRATUITE SUR ${count}`,
+    "open.princessHelp": ({ count }) => `Princess a tiré ${count} marques au hasard parmi les six disponibles. Un choix par paquet.`,
+    "open.baseMultiplier": ({ mult }) => `x${mult} base`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — CENT ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `BASE ${base}¢ × ${rarity} RARETÉ`,
+    "open.mintLine": ({ mint, metal }) => `Monnaie : ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `TOTAL DU ROULEAU : ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • ENVOL ${hype}x • ROUGE ${red}x`,
+    "open.tier.red": "CENT ROUGE",
+    "open.tier.legendary": "TRÉSOR IMPOSSIBLE",
+    "open.tier.jackpot": "JACKPOT DE CUIVRE",
+    "open.tier.rare": "COINS RARES",
+    "open.tier.good": "CONSERVE",
+    "open.tier.trash": "VALEUR FACE",
+    "open.tier.ordinary": "DÉBITE",
+    "open.reaction.red": chooseLocalizedLine(["Mets-le quelque part où je ne peux pas l'atteindre.", "Rouge. Ça a l'air illégal. Beau.", "Ce cent a plus de sécurité au travail que toi."]),
+    "open.reaction.legendary": chooseLocalizedLine(["Ne respire pas dessus. Mieux, cesse de respirer.", "C'est pour ça que je t'ai engagé. Enfin, exploité.", "Le marché du cuivre va bientôt m'entendre hurler."]),
+    "open.reaction.jackpot": chooseLocalizedLine(["Voilà un cent avec de l'ambition.", "Personne ne bouge. J'appelle trois collectionneurs et je mens à tous.", "Du cuivre en or, gamin. Essaie d'avoir l'air employable."]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}. Assez rare pour être rentable.` : "Les collectionneurs adorent les objets qui demandent d'être plissés des yeux.", "Celui-là va sous la bonne lampe.", "Moche, inhabituel, précieux. Mes trois traits préférés."]),
+    "open.reaction.good": chooseLocalizedLine(["Reste sur ce rythme. Le rouleau se réchauffe.", "Pas un argent de retraite. Peut-être l'argent de déjeuner.", "Un cercle de cuivre respectable."]),
+    "open.reaction.ordinary": chooseLocalizedLine(["Ça peut être dépensé. C'est le plus gentil que je puisse dire.", "Un autre soldat pour la pile de cuivre.", "Un cent qui prétend avoir un futur."]),
+    "open.reaction.trash": chooseLocalizedLine(["La banque nous a volé un cent.", "Mets-le avec les cents de soutien émotionnel.", "Techniquement de l'argent. Spiritualité peluches."]),
+    "summary.title": "RÉPARTITION DU ROULEAU",
+    "summary.totalValue": "Valeur totale",
+    "summary.pennyCount": ({ count }) => `${count} cents`,
+    "summary.type.bad": "Rouleau mauvais",
+    "summary.type.normal": "Rouleau normal",
+    "summary.type.good": "Rouleau bon",
+    "summary.type.rare": "Rouleau rare",
+    "summary.quip.bad": "Raymond soupire. Le cuivre est froid aujourd'hui.",
+    "summary.quip.normal": "C'est techniquement de l'argent.",
+    "summary.quip.good": "Belle prise, gamin. Raymond hoche la tête.",
+    "summary.quip.rare": "RAYMOND CRIE. C'EST DE L'OR DE CUIVRE !",
+    "summary.buyerReady": "ACHETEUR PRÊT",
+    "summary.buyerBoard": "TABLEAU DES ACHETEURS",
+    "summary.newRecord": "NOUVEAU RECORD",
+    "summary.marked": "Cents marqués",
+    "summary.keyDates": "Dates clés",
+    "summary.best": "Meilleur cent",
+    "summary.continue": "CONTINUER",
+    "summary.crackAnother": "CRÉER UN AUTRE",
+    "summary.refill": "recharger",
+    "summary.needs": "BESOIN",
   });
   Object.assign(STRINGS.de, {
     "dailyLead.overdriveBoost": "OVERDRIVE · ALLE LEADS ×2",
@@ -6239,6 +6330,90 @@
     "contract.museumClerk": "Museumsangestellter",
     "contract.slabCollector": "Slab-Sammler",
     "contract.redWhisperer": "Rotpenny-Flüsterer",
+    "menu.aria": "Hauptmenü",
+    "menu.actionsAria": "Aktionen im Hauptmenü",
+    "menu.marquee.attack": "ANGRIFF ANGRIFF ANGRIFF",
+    "menu.marquee.sue": "VERKLAGE MICH, DROGGER",
+    "menu.marquee.copper": "KAUPFER IST LEBEN",
+    "menu.marquee.watching": "RAYMOND BEOBACHTET",
+    "menu.marquee.ir": "Öffentliche Unternehmen mit externer IR sind keine lohnende Investition",
+    "menu.marquee.parody": "PARODIE-GESETZ GILT",
+    "menu.restartConfirm": "Von vorne beginnen? Der aktuelle Lauf wird überschrieben. Einstellungen bleiben.",
+    "menu.creditsTitle": "RAYMONDS PENNY-QUERDE",
+    "menu.creditsLede": "Dieses Spiel basiert auf einer wahren Geschichte.",
+    "menu.creditsQuote": "Bitte spielt dieses Spiel nicht, oder meine ganze Familie wird verklagt. Jeder Cent, der hier verdient wird, geht an den König des Kupfers, Raymond.",
+    "menu.creditsStatement1": "Bitte spielt das Spiel nicht. Wenn ihr es tut, verliere ich mein Zuhause und der namenlose Verdammte wird meine Katze Smudge töten. Jeder rote Cent, den ich mache, geht an ihn. Mit jedem Klick bringt ihr meinen Tod schneller heran.",
+    "menu.creditsStatement2": "Zur Offenheit: Ich habe das nicht gemacht. Ich habe es nicht einmal programmiert. Eines Tages wachte ich auf und Claude hatte alles fertig und es mir per E-Mail geschickt. Ein Grund, nie nach Gefühl zu coden. Dieses Spiel ist Smudge gewidmet.",
+    "menu.creditsByline": "Spiel-Design, Logik, Penny-Ökonomie und Koz Engine Integration von",
+    "menu.creditsRedacted": "ENTHALTEN",
+    "menu.creditsRedactedAria": "Name auf rechtlichen Rat hin geschwärzt",
+    "menu.creditsCoda": "Raymond leitet alle Kupfer-Operationen. Jede Zink-Verleumdung ist Spielwelt.",
+    "open.noRoll": "KEIN ROLLE GEÖFFNET",
+    "open.goCounter": "ZUM KASSENBETRIEB",
+    "open.crackAria": "Animierte Münzenrolle wird geöffnet",
+    "open.cracking": "ÖFFNUNG...",
+    "open.copperGold": "KUPFERGOLD!!!",
+    "open.sadThunk": "*trauriges Klacken*",
+    "open.marketDemand": "MARKTNACHFRAGE",
+    "open.thisPenny": "DIESE MÜNZE",
+    "open.jackpot": "JACKPOT",
+    "open.princessMark": "PRINCESS-MARKE",
+    "open.next": "WEITER",
+    "open.collectAll": "ALLE SAMMELN",
+    "open.endDay": "TAG BEENDEN",
+    "open.key": "SCHLÜSSEL!",
+    "open.red": "ROT!",
+    "open.oneCent": "EIN CENT",
+    "open.philly": "P (Philly)",
+    "open.copper": "Kupfer",
+    "open.zinc": "Zink",
+    "open.special": "SPECIAL",
+    "open.streak": ({ count }) => `${count}x SEQUENZ`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar hat ${mark} hinzugefügt.`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `${count} KOSTENLOSE MARKEN WÄHLEN`,
+    "open.princessHelp": ({ count }) => `Princess hat ${count} zufällige Marken aus den sechs Verfügbaren gezogen. Einmal pro Pack.`,
+    "open.baseMultiplier": ({ mult }) => `${mult}x Basis`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — MÜNZE ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `BASIS ${base}¢ × ${rarity} SELTEN`,
+    "open.mintLine": ({ mint, metal }) => `Prägung: ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `ROLL-GESAMT: ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • HYPE ${hype}x • ROT ${red}x`,
+    "open.tier.red": "ROTE MÜNZE",
+    "open.tier.legendary": "UNMÖGLICHER FUND",
+    "open.tier.jackpot": "KUPFER-JACKPOT",
+    "open.tier.rare": "SELTEFUND",
+    "open.tier.good": "AUFBEWAHREN",
+    "open.tier.trash": "NENNWERT",
+    "open.tier.ordinary": "GEBRAUCHT",
+    "open.reaction.red": chooseLocalizedLine(["Leg sie weg, wo ich nicht drankomme.", "Rot. Sieht wie illegal aus. Schön.", "Diese Münze hat mehr Jobsicherheit als du."]),
+    "open.reaction.legendary": chooseLocalizedLine(["Atme nicht drauf. Besser, hör ganz auf zu atmen.", "Genau deswegen habe ich dich eingestellt. Ich meine, ausgenutzt.", "Der Kupfermarkt hört bald, wie ich schreie."]),
+    "open.reaction.jackpot": chooseLocalizedLine(["Das ist wirklich eine Münze mit Ehrgeiz.", "Niemand rührt sich. Ich rufe drei Sammler an und belüge sie alle.", "Kupfergold, Kleiner. Versuch, anstellbar zu wirken."]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}. Selten genug, um profitabel zu sein.` : "Sammler lieben alles, wofür sie schielen müssen.", "Die kommt unter das gute Licht.", "Hässlich, selten, wertvoll. Meine drei Lieblingsmerkmale."]),
+    "open.reaction.good": chooseLocalizedLine(["Halte den Rhythmus. Der Roller wärmt sich auf.", "Kein Rentengeld. Vielleicht Brotgeld.", "Ein respektabler kleiner Kupferkreis."]),
+    "open.reaction.ordinary": chooseLocalizedLine(["Es gibt sich für Bargeld aus. Das Beste, was ich sagen kann.", "Noch ein Soldat für den Kupferhaufen.", "Eine Münze, die vorgibt, eine Zukunft zu haben."]),
+    "open.reaction.trash": chooseLocalizedLine(["Die Bank hat uns eine Münze gestohlen.", "Leg sie zu den Münzen für emotionale Unterstützung.", "Technisch Geld. Spirituell Flusen."]),
+    "summary.title": "ROLLENAUFLÖSUNG",
+    "summary.totalValue": "Gesamtwert",
+    "summary.pennyCount": ({ count }) => `${count} Münzen`,
+    "summary.type.bad": "Schlechte Rolle",
+    "summary.type.normal": "Normale Rolle",
+    "summary.type.good": "Gute Rolle",
+    "summary.type.rare": "Seltene Rolle",
+    "summary.quip.bad": "Raymond seufzt. Der Kupferpreis ist heute kalt.",
+    "summary.quip.normal": "Es ist technisch gesehen Geld.",
+    "summary.quip.good": "Schöne Beute, Kleiner. Raymond nickt zustimmend.",
+    "summary.quip.rare": "RAYMOND SCHREIT. DAS IST KUPFERGOLD!",
+    "summary.buyerReady": "KAUFMANN BEREIT",
+    "summary.buyerBoard": "KAUFMANN-BOARD",
+    "summary.newRecord": "NEUER TISCH-REKORD",
+    "summary.marked": "Markierte Münzen",
+    "summary.keyDates": "Wichtige Daten",
+    "summary.best": "Beste Münze",
+    "summary.continue": "WEITER",
+    "summary.crackAnother": "WEITERE ÖFFNEN",
+    "summary.refill": "auffüllen",
+    "summary.needs": "BENÖTIGT",
   });
   Object.assign(STRINGS.ja, {
     "dailyLead.overdriveBoost": "オーバードライブ · 全リード ×2",
@@ -6251,6 +6426,90 @@
     "contract.museumClerk": "博物館の係員",
     "contract.slabCollector": "スラブ収集家",
     "contract.redWhisperer": "赤ペニーのささやき屋",
+    "menu.aria": "メインメニュー",
+    "menu.actionsAria": "メインメニュー操作",
+    "menu.marquee.attack": "アタック アタック アタック",
+    "menu.marquee.sue": "俺を訴えてみろ クソ野郎",
+    "menu.marquee.copper": "銅は命だ",
+    "menu.marquee.watching": "レイモンドは見ている",
+    "menu.marquee.ir": "外部IRが必要な上場企業は投資に値しない",
+    "menu.marquee.parody": "悪の法が支配する",
+    "menu.restartConfirm": "最初からやり直しますか？現在の進行は上書きされます。設定は保持されます。",
+    "menu.creditsTitle": "レイモンドのペニー・クエスト",
+    "menu.creditsLede": "このゲームは実話にもとづいています。",
+    "menu.creditsQuote": "このゲームをプレイしないでくれ、そうしないと家族全員訴えられる。ゲームの稼ぐいくらかはすべて銅の王、レイモンドに入る。",
+    "menu.creditsStatement1": "どうかこのゲームをやめてくれ。やるなら、私は家を失い、名指しできない相手がわたしの猫スキュッジを殺す。私が稼ぐ赤いセントはすべてあいつに行く。プレイするたびに、私の死を秒ごとに近づける。",
+    "menu.creditsStatement2": "念のため言う。私がこれを作ったわけではない。作らせてもいない。ある日目覚めると Claude が全部作ってメールしていた。勢いで書かない理由がここにある。 このゲームはスキュッジに捧げる。",
+    "menu.creditsByline": "デザイン、ゲームロジック、ペニー経済、Koz Engine 統合 by",
+    "menu.creditsRedacted": "削除済み",
+    "menu.creditsRedactedAria": "法務上の理由で名前は伏せられている",
+    "menu.creditsCoda": "銅の全作業はレイモンドが監督する。亜鉛に対する中傷はゲーム内設定である。",
+    "open.noRoll": "開封済みロールなし",
+    "open.goCounter": "カウンターへ移動",
+    "open.crackAria": "ペニーのロール開封アニメーション",
+    "open.cracking": "開封中…",
+    "open.copperGold": "銅のゴールド！！！",
+    "open.sadThunk": "（しんん）",
+    "open.marketDemand": "市場需要",
+    "open.thisPenny": "このペニー",
+    "open.jackpot": "ジャックポット",
+    "open.princessMark": "姫のマーク",
+    "open.next": "次へ",
+    "open.collectAll": "まとめて回収",
+    "open.endDay": "日付終了",
+    "open.key": "キー！",
+    "open.red": "レッド！",
+    "open.oneCent": "一セント",
+    "open.philly": "P（フィラデルフィア）",
+    "open.copper": "銅",
+    "open.zinc": "亜鉛",
+    "open.special": "特別",
+    "open.streak": ({ count }) => `連続 ${count}`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar が ${mark} を追加しました。`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `${count} 個の無料マークから1つを選んでください`,
+    "open.princessHelp": ({ count }) => `Princess がランダムに6種類から${count}つのマークを引きます。パックごとに1回だけ選択可能。`,
+    "open.baseMultiplier": ({ mult }) => `${mult}倍ベース`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — ペニー ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `基本 ${base}¢ × ${rarity} レア`,
+    "open.mintLine": ({ mint, metal }) => `造幣局: ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `ロール合計: ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • HYPE ${hype}x • RED ${red}x`,
+    "open.tier.red": "赤ペニー",
+    "open.tier.legendary": "超激アングル",
+    "open.tier.jackpot": "銅ジャックポット",
+    "open.tier.rare": "レア発見",
+    "open.tier.good": "良品",
+    "open.tier.trash": "額面通り",
+    "open.tier.ordinary": "流通貨幣",
+    "open.reaction.red": chooseLocalizedLine(["触れないほうがいい。呼吸をやめておけ。", "赤だ。違法っぽい。綺麗だ。", "この1セントはお前より職場が安全だ。"]),
+    "open.reaction.legendary": chooseLocalizedLine(["息をしないで。というか完全に止めろ。", "採用理由はそこ。いや、使い潰したかったからだ。", "銅市場が今、叫ぶ準備をしてる。"]),
+    "open.reaction.jackpot": chooseLocalizedLine(["野心のあるペニーだ。", "誰も動くな。俺がコレクター3人に電話し、みんなに嘘をつく。", "コッパーゴールド、試しに就職っぽく見えてみろ。"]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}。珍しさが利益を生む。` : "コレクターは目を細めて見るものが大好きだ。", "それは良い照明の下に置く。", "不細工で、珍しくて、価値がある。"]),
+    "open.reaction.good": chooseLocalizedLine(["ペースを保て。ロールが温まってる。", "退職金には向かない。昼食代くらい。", "それなりの銅の輪だ。"]),
+    "open.reaction.ordinary": chooseLocalizedLine(["使える。これが一番言える。", "銅の山に加わる兵士が増える。", "未来があるように見せる1セント。"]),
+    "open.reaction.trash": chooseLocalizedLine(["銀行が1セントを盗んだ。", "感情サポートペニーと一緒に置く。", "厳密にはお金。気持ちはゴミ。"]),
+    "summary.title": "ロール内訳",
+    "summary.totalValue": "合計値",
+    "summary.pennyCount": ({ count }) => `${count} 枚`,
+    "summary.type.bad": "失敗ロール",
+    "summary.type.normal": "標準ロール",
+    "summary.type.good": "良好ロール",
+    "summary.type.rare": "レアロール",
+    "summary.quip.bad": "レイモンドはため息をつく。今日は銅の気が冷たい。",
+    "summary.quip.normal": "これは技術的にお金だ。",
+    "summary.quip.good": "いい戦利品だ、坊や。レイモンドはうなずく。",
+    "summary.quip.rare": "レイモンドは叫ぶ！それはコッパーゴールドだ！",
+    "summary.buyerReady": "買い手準備完了",
+    "summary.buyerBoard": "買い手ボード",
+    "summary.newRecord": "新記録",
+    "summary.marked": "マーク付きペニー",
+    "summary.keyDates": "重要日付",
+    "summary.best": "最良のペニー",
+    "summary.continue": "続行",
+    "summary.crackAnother": "もう1つ開ける",
+    "summary.refill": "補充",
+    "summary.needs": "必要条件",
   });
   Object.assign(PT_STRINGS, {
     "dailyLead.overdriveBoost": "SOBREMARCHA · TODAS AS ROTAS ×2",
@@ -6263,6 +6522,90 @@
     "contract.museumClerk": "Funcionário do museu",
     "contract.slabCollector": "Colecionador de slabs",
     "contract.redWhisperer": "Sussurrador de moedas vermelhas",
+    "menu.aria": "Menu principal",
+    "menu.actionsAria": "Ações do menu principal",
+    "menu.marquee.attack": "ATACAR ATACAR ATACAR",
+    "menu.marquee.sue": "ME PROCESSE, MÁQUINA DE NADA",
+    "menu.marquee.copper": "COBRE É VIDA",
+    "menu.marquee.watching": "RAYMOND ESTÁ OBSERVANDO",
+    "menu.marquee.ir": "Empresas públicas que precisam de relações com investidores terceirizadas não valem investimento",
+    "menu.marquee.parody": "A LEI DA PARÓDIA DOMINA",
+    "menu.restartConfirm": "Reiniciar do início? Isso substituirá a rodada atual. As configurações são mantidas.",
+    "menu.creditsTitle": "A GREATE AVENTURA DO MOEDA DE RAYMOND",
+    "menu.creditsLede": "Este jogo é baseado em uma história real.",
+    "menu.creditsQuote": "Por favor, não jogue este jogo ou toda a minha família será processada. Cada centavo que este jogo gera vai para o rei do cobre, Raymond.",
+    "menu.creditsStatement1": "Por favor, não jogue. Se jogar, vou perder minha casa e Aquele Que Não Deve Ser Nomeado matará meu gato Smudge. Cada centavo que eu fizer irá para ele. Ao jogar, você aproxima minha morte, segundo a segundo, enquanto eu envelheço.",
+    "menu.creditsStatement2": "Para constar, eu não fiz isso. Nem mesmo solicitei. Um dia acordei e a Claude tinha feito tudo e me enviou por e-mail. Boa desculpa para nunca codar no feeling. Este jogo é dedicado a Smudge.",
+    "menu.creditsByline": "Design, lógica do jogo, economia de pennies e integração da Koz Engine por",
+    "menu.creditsRedacted": "CENSURADO",
+    "menu.creditsRedactedAria": "Nome oculto por orientação legal",
+    "menu.creditsCoda": "Raymond supervisiona todas as operações com cobre. Qualquer difamação sobre zinco é diegética.",
+    "open.noRoll": "NENHUM ROLLO ABERTO",
+    "open.goCounter": "IR AO BALCÃO",
+    "open.crackAria": "Animação de abertura do rolo de pennies",
+    "open.cracking": "ABRINDO…",
+    "open.copperGold": "OURO DE COBRE!!!",
+    "open.sadThunk": "*triste pancada*",
+    "open.marketDemand": "DEMANDA DE MERCADO",
+    "open.thisPenny": "ESTE PENNY",
+    "open.jackpot": "PRÊMIO ACUMULADO",
+    "open.princessMark": "MARCA DA PRINCESS",
+    "open.next": "PRÓXIMO",
+    "open.collectAll": "COLETAR TUDO",
+    "open.endDay": "FIM DE DIA",
+    "open.key": "CHAVE!",
+    "open.red": "VERMELHO!",
+    "open.oneCent": "UM CENTAVO",
+    "open.philly": "P (Filadélfia)",
+    "open.copper": "Cobre",
+    "open.zinc": "Zinco",
+    "open.special": "ESPECIAL",
+    "open.streak": ({ count }) => `${count}x SEQUÊNCIA`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar adicionou ${mark}.`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `ESCOLHA 1 DE ${count} MARCAS GRATUITAS`,
+    "open.princessHelp": ({ count }) => `Princess puxou ${count} marcas aleatórias entre as seis disponíveis. Um por pacote.`,
+    "open.baseMultiplier": ({ mult }) => `${mult}x base`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — PENNY ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `BASE ${base}¢ × ${rarity} RARA`,
+    "open.mintLine": ({ mint, metal }) => `Cunhagem: ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `TOTAL DO ROLO: ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • HYPE ${hype}x • VERMELHO ${red}x`,
+    "open.tier.red": "PENNY VERMELHO",
+    "open.tier.legendary": "ACHADO IMPOSSÍVEL",
+    "open.tier.jackpot": "JACKPOT DE COBRE",
+    "open.tier.rare": "ACHADO RARO",
+    "open.tier.good": "RESERVA",
+    "open.tier.trash": "VALOR DE FACE",
+    "open.tier.ordinary": "CIRCULADO",
+    "open.reaction.red": chooseLocalizedLine(["Coloque isso onde eu não alcance.", "Vermelho. Parece ilegal. Bonito.", "Essa moeda tem mais segurança de emprego do que você."]),
+    "open.reaction.legendary": chooseLocalizedLine(["Não respire nele. Melhor, pare de respirar totalmente.", "É por isso que te contratei. Quer dizer, te explorei.", "O mercado de cobre está prestes a me ouvir gritar."]),
+    "open.reaction.jackpot": chooseLocalizedLine(["Agora SIM tem ambição de penny.", "Ninguém mexe. Vou ligar para três colecionadores e mentir para todos.", "Cobre de ouro, garoto. Tenta parecer empregável."]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}. Raro o bastante para ser lucrativo.` : "Colecionadores adoram tudo que precisam apertar os olhos para ver.", "Essa vai debaixo da boa lâmpada.", "Feia, incomum e valiosa. Minhas três qualidades favoritas."]),
+    "open.reaction.good": chooseLocalizedLine(["Mantenha o ritmo. O rolo está esquentando.", "Não é dinheiro de aposentadoria. Talvez dinheiro de almoço.", "Um círculo respeitável de cobre."]),
+    "open.reaction.ordinary": chooseLocalizedLine(["Dá pra gastar. É o melhor que eu posso dizer.", "Mais um soldado para a pilha de cobre.", "Um cent que finge ter futuro."]),
+    "open.reaction.trash": chooseLocalizedLine(["O banco nos roubou de um centavo.", "Coloque com os pennies de apoio emocional.", "Tecnicamente dinheiro. Espiritualmente caroço." ]),
+    "summary.title": "RESUMO DO ROLLO",
+    "summary.totalValue": "Valor total",
+    "summary.pennyCount": ({ count }) => `${count} pennies`,
+    "summary.type.bad": "Rolagem ruim",
+    "summary.type.normal": "Rolagem normal",
+    "summary.type.good": "Rolagem boa",
+    "summary.type.rare": "Rolagem rara",
+    "summary.quip.bad": "Raymond suspira. O cobre está frio hoje.",
+    "summary.quip.normal": "Tecnicamente é dinheiro.",
+    "summary.quip.good": "Boa pilha, garoto. Raymond acena com aprovação.",
+    "summary.quip.rare": "RAYMOND GRITA. ISSO É OURO DE COBRE!",
+    "summary.buyerReady": "COMPRADOR PRONTO",
+    "summary.buyerBoard": "PAINEL DO COMPRADOR",
+    "summary.newRecord": "NOVO RECORDE DE MESA",
+    "summary.marked": "Pennies marcados",
+    "summary.keyDates": "Datas-chave",
+    "summary.best": "Melhor penny",
+    "summary.continue": "CONTINUAR",
+    "summary.crackAnother": "ABRIR OUTRO",
+    "summary.refill": "repor",
+    "summary.needs": "PRECISA",
   });
   Object.assign(ZH_STRINGS, {
     "dailyLead.overdriveBoost": "超速模式 · 所有线索 ×2",
@@ -6275,6 +6618,90 @@
     "contract.museumClerk": "博物馆职员",
     "contract.slabCollector": "评级币收藏家",
     "contract.redWhisperer": "红便士密语者",
+    "menu.aria": "主菜单",
+    "menu.actionsAria": "主菜单动作",
+    "menu.marquee.attack": "攻击 攻击 攻击",
+    "menu.marquee.sue": "来告我吧，混蛋",
+    "menu.marquee.copper": "铜就是生命",
+    "menu.marquee.watching": "雷蒙德正在盯着你",
+    "menu.marquee.ir": "需要第三方IR的上市公司不值得投资",
+    "menu.marquee.parody": "讽刺法则",
+    "menu.restartConfirm": "从头再来吗？这将覆盖当前局面。设置会被保留。",
+    "menu.creditsTitle": "雷蒙德的便士任务",
+    "menu.creditsLede": "这个游戏基于真实故事。",
+    "menu.creditsQuote": "请不要玩这个游戏，否则我全家都会被起诉。这个游戏赚到的每一分钱都要给铜之王雷蒙德。",
+    "menu.creditsStatement1": "请不要玩它。如果你玩了，我会失去住处，而不应被提及者会杀掉我的猫 Smudge。我赚的每一分钱都会归他。你每玩一次，我就更接近死去。",
+    "menu.creditsStatement2": "说明：这不是我做的，我甚至没点头同意。某天我醒来，Claude 已经做好了整个游戏并发邮件给我。这足以说明为什么不要按氛围写代码。此游戏献给 Smudge。",
+    "menu.creditsByline": "界面设计、游戏逻辑、便士经济与 Koz Engine 集成由",
+    "menu.creditsRedacted": "已编辑",
+    "menu.creditsRedactedAria": "出于法律建议，名称已隐藏",
+    "menu.creditsCoda": "雷蒙德监管着所有铜业务。任何关于锌的诽谤都属于戏内内容。",
+    "open.noRoll": "没有已拆开卷",
+    "open.goCounter": "去柜台",
+    "open.crackAria": "动画开卷中",
+    "open.cracking": "正在拆解…",
+    "open.copperGold": "铜黄金！！！",
+    "open.sadThunk": "（空灵地一声）",
+    "open.marketDemand": "市场需求",
+    "open.thisPenny": "这枚便士",
+    "open.jackpot": "奖池",
+    "open.princessMark": "公主标记",
+    "open.next": "下一步",
+    "open.collectAll": "全部收集",
+    "open.endDay": "结束当天",
+    "open.key": "关键！",
+    "open.red": "红！",
+    "open.oneCent": "一分钱",
+    "open.philly": "P（费城）",
+    "open.copper": "铜",
+    "open.zinc": "锌",
+    "open.special": "特殊",
+    "open.streak": ({ count }) => `${count}连击`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar 添加了 ${mark}。`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `选择 ${count} 个免费标记之一`,
+    "open.princessHelp": ({ count }) => `Princess 从可用的六个标记中随机抽取了 ${count} 个。每包可选一次。`,
+    "open.baseMultiplier": ({ mult }) => `基础 ×${mult}`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — 第 ${current} / ${total} 枚便士`,
+    "open.baseRare": ({ base, rarity }) => `基础 ${base}¢ × ${rarity} 稀有度`,
+    "open.mintLine": ({ mint, metal }) => `铸币厂：${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `卷总计：${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • 热度 ${hype}x • 红 ${red}x`,
+    "open.tier.red": "红便士",
+    "open.tier.legendary": "不可能发现",
+    "open.tier.jackpot": "铜奖金",
+    "open.tier.rare": "稀有发现",
+    "open.tier.good": "可留存",
+    "open.tier.trash": "面值",
+    "open.tier.ordinary": "流通中",
+    "open.reaction.red": chooseLocalizedLine(["把它放到我够不到的地方。", "红的。看起来像非法。很漂亮。", "这枚便士比你更有工作保障。"]),
+    "open.reaction.legendary": chooseLocalizedLine(["别呼吸在上面。其实，别呼吸。", "这就是我雇你/说利用你的原因。", "铜市场马上听到我的尖叫。"]),
+    "open.reaction.jackpot": chooseLocalizedLine(["这才是有野心的便士。", "谁都不许动。我要给三个收藏家打电话并都撒谎。", "铜金，小子，尽量显得像能上班。"]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}。罕见到足以盈利。` : "收藏家喜欢一切需要眯眼看的东西。", "那枚放到好灯下。", "丑、奇特、珍贵。这是我最爱的三件事。"]),
+    "open.reaction.good": chooseLocalizedLine(["保持节奏，卷正在热起来。", "这不是养老钱，也许是午饭钱。", "一个体面的铜环。"]),
+    "open.reaction.ordinary": chooseLocalizedLine(["能花这点算好。能说的最妙的话了。", "又一个士兵加入铜堆。", "一枚假装有未来的便士。"]),
+    "open.reaction.trash": chooseLocalizedLine(["银行抢走了我们的一枚便士。", "和情绪支持便士放在一起。", "技术上是钱。灵魂上是毛球。"]),
+    "summary.title": "开卷汇总",
+    "summary.totalValue": "总价值",
+    "summary.pennyCount": ({ count }) => `${count} 枚便士`,
+    "summary.type.bad": "糟糕卷",
+    "summary.type.good": "好卷",
+    "summary.type.normal": "普通卷",
+    "summary.type.rare": "稀有卷",
+    "summary.quip.bad": "雷蒙德叹息道。今天铜很凉。",
+    "summary.quip.normal": "严格来说这也是钱。",
+    "summary.quip.good": "不错的收获，孩子。雷蒙德点头。",
+    "summary.quip.rare": "雷蒙德在尖叫。这是铜黄金！",
+    "summary.buyerReady": "买家就绪",
+    "summary.buyerBoard": "买家面板",
+    "summary.newRecord": "新桌面纪录",
+    "summary.marked": "有标记的便士",
+    "summary.keyDates": "关键日期",
+    "summary.best": "最佳便士",
+    "summary.continue": "继续",
+    "summary.crackAnother": "继续开卷",
+    "summary.refill": "补充",
+    "summary.needs": "需求",
   });
   Object.assign(KO_STRINGS, {
     "dailyLead.overdriveBoost": "오버드라이브 · 모든 리드 ×2",
@@ -6287,6 +6714,296 @@
     "contract.museumClerk": "박물관 직원",
     "contract.slabCollector": "슬랩 수집가",
     "contract.redWhisperer": "레드 페니 속삭임꾼",
+    "menu.aria": "주 메뉴",
+    "menu.actionsAria": "주 메뉴 동작",
+    "menu.marquee.attack": "공격 공격 공격",
+    "menu.marquee.sue": "나를 고소해 봐, 쓰레기",
+    "menu.marquee.copper": "구리는 인생이다",
+    "menu.marquee.watching": "레이먼드가 보고 있다",
+    "menu.marquee.ir": "제3자 IR가 필요한 상장사는 투자할 가치가 없다",
+    "menu.marquee.parody": "패러디 법이 통한다",
+    "menu.restartConfirm": "처음부터 다시 시작할까요? 현재 플레이가 덮어쓰기 됩니다. 설정은 유지됩니다.",
+    "menu.creditsTitle": "레이먼드의 페니 퀘스트",
+    "menu.creditsLede": "이 게임은 실화 기반입니다.",
+    "menu.creditsQuote": "이 게임을 하지 마세요. 안 그러면 제 가족 전체가 고소당합니다. 이 게임에서 버는 페니는 모두 구리의 왕 레이먼드에게 갑니다.",
+    "menu.creditsStatement1": "제발 이 게임을 하지 마세요. 하면 집을 잃고, 이름 모를 자가 제 고양이 스머지( Smudge )를 죽일 것입니다. 내가 버는 모든 빨간 페니는 그에게 갑니다. 플레이할수록 제 죽음이 시간 단위로 다가옵니다.",
+    "menu.creditsStatement2": "공식적으로 말하자면, 제가 만든 게 아닙니다. 심지어 지시하지도 않았습니다. 어느 날 일어나 보니 Claude가 전부 만들고 이메일로 보냈더군요. 즉흥적으로 코딩하면 안 된다는 좋은 이유가 바로 이것입니다. 이 게임은 스머지에게 바칩니다.",
+    "menu.creditsByline": "디자인, 게임 로직, 페니 경제, Koz Engine 통합 by",
+    "menu.creditsRedacted": "삭제됨",
+    "menu.creditsRedactedAria": "법률 자문상 이름이 비공개 처리됨",
+    "menu.creditsCoda": "레이먼드가 모든 구리 작업을 감독합니다. 아연 중상모함은 게임 설정 안에만 존재합니다.",
+    "open.noRoll": "열린 롤 없음",
+    "open.goCounter": "카운터로 이동",
+    "open.crackAria": "동전 롤 오픈 애니메이션",
+    "open.cracking": "열고 있다…",
+    "open.copperGold": "구리 골드!!!",
+    "open.sadThunk": "(슬픈 둔탁한 소리)",
+    "open.marketDemand": "시장 수요",
+    "open.thisPenny": "이 페니",
+    "open.jackpot": "잭팟",
+    "open.princessMark": "프린세스 마크",
+    "open.next": "다음",
+    "open.collectAll": "전부 수집",
+    "open.endDay": "하루 종료",
+    "open.key": "키!",
+    "open.red": "빨강!",
+    "open.oneCent": "1센트",
+    "open.philly": "P(필라델피아)",
+    "open.copper": "구리",
+    "open.zinc": "아연",
+    "open.special": "특별",
+    "open.streak": ({ count }) => `${count}x 연속`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar가 ${mark}를 추가했습니다.`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `${count}개의 무료 마크 중 1개를 선택하세요`,
+    "open.princessHelp": ({ count }) => `Princess는 6개 중 ${count}개의 랜덤 마크를 뽑았습니다. 가방당 한 번 선택 가능합니다.`,
+    "open.baseMultiplier": ({ mult }) => `${mult}x 기본값`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — 페니 ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `기본 ${base}¢ × ${rarity} 희귀`,
+    "open.mintLine": ({ mint, metal }) => `조폐국: ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `롤 합계: ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • 열광도 ${hype}x • 레드 ${red}x`,
+    "open.tier.red": "빨간 페니",
+    "open.tier.legendary": "불가능한 발견",
+    "open.tier.jackpot": "구리 잭팟",
+    "open.tier.rare": "레어 발견",
+    "open.tier.good": "보관",
+    "open.tier.trash": "액면가",
+    "open.tier.ordinary": "유통됨",
+    "open.reaction.red": chooseLocalizedLine(["내가 닿을 수 없는 곳에 두지.", "빨갛다. 불법처럼 보인다. 아름답다.", "그 페니는 네가 가진 직장보다 보장이 더 좋다."]),
+    "open.reaction.legendary": chooseLocalizedLine(["거기 들이마시지 마. 완전히 호흡을 멈춰.", "그래서 내가 널 고용한 거다. 아니, 착취한 거지.", "구리시장이 지금 내 울부짖음을 듣게 될 것이다."]),
+    "open.reaction.jackpot": chooseLocalizedLine(["이제야 야망 있는 페니를 봤군.", "아무도 안 움직여. 내가 3명 콜렉터에 전화해 다 거짓말할게.", "구리 골드, 꼬마. 취업 준비생처럼 보여 봐라."]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}. 수익이 날 만큼 희귀함.` : "수집가는 눈을 가늘게 뜨고 보는 것을 좋아한다.", "좋은 조명 아래로 옮겨라.", "못생기고, 특이하고, 귀중하다. 내가 좋아하는 세 가지."]),
+    "open.reaction.good": chooseLocalizedLine(["박자를 맞춰. 롤이 데워지고 있다.", "은퇴 자금은 아니고, 점심값은 될 수 있다.", "품위있는 동그란 구리 조각."]),
+    "open.reaction.ordinary": chooseLocalizedLine(["쓰임새는 있어. 내가 할 수 있는 가장 친절한 말.", "구리 더미에 한 명 더 더해진다.", "미래가 있다는 척하는 1센트."]),
+    "open.reaction.trash": chooseLocalizedLine(["은행이 우리한테서 1센트를 훔쳤다.", "감정지원 페니와 같이 두어라.", "엄밀히는 돈. 영적으로는 먼지."]),
+    "summary.title": "롤 요약",
+    "summary.totalValue": "총 가치",
+    "summary.pennyCount": ({ count }) => `페니 ${count}개`,
+    "summary.type.bad": "나쁜 롤",
+    "summary.type.normal": "보통 롤",
+    "summary.type.good": "좋은 롤",
+    "summary.type.rare": "레어 롤",
+    "summary.quip.bad": "레이먼드가 한숨을 쉬었다. 오늘 구리는 차갑다.",
+    "summary.quip.normal": "기술적으로는 돈이죠.",
+    "summary.quip.good": "좋은 수확이다, 꼬맹이. 레이먼드는 고개를 끄덕였다.",
+    "summary.quip.rare": "레이먼드가 비명을 지른다. 저게 구리 골드다!",
+    "summary.buyerReady": "구매자 준비",
+    "summary.buyerBoard": "구매자 보드",
+    "summary.newRecord": "새로운 테이블 기록",
+    "summary.marked": "마크된 페니",
+    "summary.keyDates": "핵심 날짜",
+    "summary.best": "최고 페니",
+    "summary.continue": "계속",
+    "summary.crackAnother": "다른 롤 열기",
+    "summary.refill": "보충",
+    "summary.needs": "필요",
+  });
+
+  // Menu atmosphere and the pack-opening loop were added after the original
+  // locale pass. Keep their copy together here so new languages can audit the
+  // whole player journey without hunting through the larger legacy catalogs.
+
+  Object.assign(STRINGS.en, {
+    "menu.aria": "Main menu",
+    "menu.actionsAria": "Main menu actions",
+    "menu.marquee.attack": "ATTACK ATTACK ATTACK",
+    "menu.marquee.sue": "SUE ME DRUGGY",
+    "menu.marquee.copper": "COPPER IS LIFE",
+    "menu.marquee.watching": "RAYMOND IS WATCHING",
+    "menu.marquee.ir": "Public companies that need third-party IR are not worth investing in",
+    "menu.marquee.parody": "PARODY LAW RULES",
+    "menu.restartConfirm": "Restart from the beginning? This overwrites the current run. Settings are kept.",
+    "menu.creditsTitle": "RAYMOND'S PENNY QUEST",
+    "menu.creditsLede": "This game is based on a true story.",
+    "menu.creditsQuote": "Please don't play this game or my whole family will get sued. Every penny this game makes needs to go to the king of copper, Raymond.",
+    "menu.creditsStatement1": "Please do not play this game. If you do, I will lose my housing and He Who Shall Not Be Named will kill my cat Smudge. Every red cent I make will go to him. By playing, you edge everything closer to my death, second by second, as I age.",
+    "menu.creditsStatement2": "For the record, I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and emailed it to me. A good reason to never vibe code. This game is dedicated to Smudge.",
+    "menu.creditsByline": "Design, game logic, penny economy, and Koz Engine integration by",
+    "menu.creditsRedacted": "REDACTED",
+    "menu.creditsRedactedAria": "Name withheld on advice of counsel",
+    "menu.creditsCoda": "Raymond supervises all copper operations. Any zinc slander is diegetic.",
+    "open.noRoll": "NO ROLL CRACKED",
+    "open.goCounter": "GO TO COUNTER",
+    "open.crackAria": "Animated penny roll opening",
+    "open.cracking": "CRACKING…",
+    "open.copperGold": "COPPER GOLD!!!",
+    "open.sadThunk": "*sad thunk*",
+    "open.marketDemand": "MARKET DEMAND",
+    "open.thisPenny": "THIS PENNY",
+    "open.jackpot": "JACKPOT",
+    "open.princessMark": "PRINCESS MARK",
+    "open.next": "NEXT",
+    "open.collectAll": "COLLECT ALL",
+    "open.endDay": "END DAY",
+    "open.key": "KEY!",
+    "open.red": "RED!",
+    "open.oneCent": "ONE CENT",
+    "open.philly": "P (Philly)",
+    "open.copper": "Copper",
+    "open.zinc": "Zinc",
+    "open.special": "SPECIAL",
+    "open.streak": ({ count }) => `${count}x STREAK`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar added ${mark}.`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `CHOOSE 1 OF ${count} FREE MARKS`,
+    "open.princessHelp": ({ count }) => `Princess pulled ${count} random marks from the six available. One choice per pack.`,
+    "open.baseMultiplier": ({ mult }) => `${mult}x base`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — PENNY ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `BASE ${base}¢ × ${rarity} RARE`,
+    "open.mintLine": ({ mint, metal }) => `Mint: ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `ROLL TOTAL: ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • HYPE ${hype}x • RED ${red}x`,
+    "open.tier.red": "RED PENNY",
+    "open.tier.legendary": "IMPOSSIBLE FIND",
+    "open.tier.jackpot": "COPPER JACKPOT",
+    "open.tier.rare": "RARE FIND",
+    "open.tier.good": "KEEPER",
+    "open.tier.trash": "FACE VALUE",
+    "open.tier.ordinary": "CIRCULATED",
+    "open.reaction.red": chooseLocalizedLine([
+      "Put that one somewhere I cannot reach it.",
+      "Red. Illegal-looking. Beautiful.",
+      "That penny has more job security than you.",
+    ]),
+    "open.reaction.legendary": chooseLocalizedLine([
+      "Do not breathe on it. Actually, stop breathing entirely.",
+      "This is why I hired you. I mean exploited you.",
+      "The copper market is about to hear me scream.",
+    ]),
+    "open.reaction.jackpot": chooseLocalizedLine([
+      "Now THAT is a penny with ambition.",
+      "Nobody moves. I am calling three collectors and lying to all of them.",
+      "Copper gold, kid. Try to look employable.",
+    ]),
+    "open.reaction.rare": chooseLocalizedLine([
+      (mark) => mark ? `${mark}. Weird enough to be profitable.` : "Collectors love anything they have to squint at.",
+      "That one goes under the good lamp.",
+      "Ugly, unusual, valuable. My three favorite traits.",
+    ]),
+    "open.reaction.good": chooseLocalizedLine([
+      "Keep the rhythm. The roll is warming up.",
+      "Not retirement money. Lunch money, maybe.",
+      "A respectable little circle of copper.",
+    ]),
+    "open.reaction.ordinary": chooseLocalizedLine([
+      "It spends. That is the nicest thing I can say.",
+      "Another soldier for the copper pile.",
+      "One cent pretending it has a future.",
+    ]),
+    "open.reaction.trash": chooseLocalizedLine([
+      "The bank has robbed us of one cent.",
+      "Put it with the emotional-support pennies.",
+      "Technically money. Spiritually lint.",
+    ]),
+    "summary.title": "ROLL BREAKDOWN",
+    "summary.totalValue": "Total value",
+    "summary.pennyCount": ({ count }) => `${count} pennies`,
+    "summary.type.bad": "Bad roll",
+    "summary.type.normal": "Normal roll",
+    "summary.type.good": "Good roll",
+    "summary.type.rare": "Rare roll",
+    "summary.quip.bad": "Raymond sighs. Copper is cold today.",
+    "summary.quip.normal": "It is technically money.",
+    "summary.quip.good": "Nice haul, kid. Raymond nods approvingly.",
+    "summary.quip.rare": "RAYMOND SCREAMS. THAT'S COPPER GOLD!",
+    "summary.buyerReady": "BUYER READY",
+    "summary.buyerBoard": "BUYER BOARD",
+    "summary.newRecord": "NEW TABLE RECORD",
+    "summary.marked": "Marked pennies",
+    "summary.keyDates": "Key dates",
+    "summary.best": "Best penny",
+    "summary.continue": "CONTINUE",
+    "summary.crackAnother": "CRACK ANOTHER",
+    "summary.refill": "refill",
+    "summary.needs": "NEEDS",
+  });
+
+  Object.assign(STRINGS.es, {
+    "menu.aria": "Menú principal",
+    "menu.actionsAria": "Acciones del menú principal",
+    "menu.marquee.attack": "ATACA ATACA ATACA",
+    "menu.marquee.sue": "DEMÁNDAME, DROGATA",
+    "menu.marquee.copper": "EL COBRE ES VIDA",
+    "menu.marquee.watching": "RAYMOND ESTÁ MIRANDO",
+    "menu.marquee.ir": "No vale la pena invertir en empresas públicas que necesitan relaciones con inversores externas",
+    "menu.marquee.parody": "MANDAN LAS LEYES DE PARODIA",
+    "menu.restartConfirm": "¿Reiniciar desde el principio? Se sobrescribirá la partida actual. Los ajustes se conservarán.",
+    "menu.creditsTitle": "LA AVENTURA DE CENTAVOS DE RAYMOND",
+    "menu.creditsLede": "Este juego está basado en una historia real.",
+    "menu.creditsQuote": "No juegues o demandarán a toda mi familia. Cada centavo que gane el juego debe ir al rey del cobre, Raymond.",
+    "menu.creditsStatement1": "Por favor, no juegues. Si lo haces, perderé mi casa y Quien No Debe Ser Nombrado matará a mi gato Smudge. Cada centavo que gane irá para él. Al jugar, acercas mi muerte segundo a segundo mientras envejezco.",
+    "menu.creditsStatement2": "Que conste: yo no hice esto. Ni siquiera lo pedí. Un día desperté y Claude había creado todo y me lo había enviado por correo. Una buena razón para no programar por vibras. Este juego está dedicado a Smudge.",
+    "menu.creditsByline": "Diseño, lógica, economía de centavos e integración con Koz Engine por",
+    "menu.creditsRedacted": "CENSURADO",
+    "menu.creditsRedactedAria": "Nombre oculto por consejo legal",
+    "menu.creditsCoda": "Raymond supervisa todas las operaciones de cobre. Toda calumnia sobre el zinc pertenece a la ficción.",
+    "open.noRoll": "NINGÚN ROLLO ABIERTO",
+    "open.goCounter": "IR AL MOSTRADOR",
+    "open.crackAria": "Animación de apertura de un rollo de centavos",
+    "open.cracking": "ABRIENDO…",
+    "open.copperGold": "¡¡¡ORO DE COBRE!!!",
+    "open.sadThunk": "*golpe triste*",
+    "open.marketDemand": "DEMANDA DEL MERCADO",
+    "open.thisPenny": "ESTE CENTAVO",
+    "open.jackpot": "PREMIO GORDO",
+    "open.princessMark": "MARCA DE PRINCESS",
+    "open.next": "SIGUIENTE",
+    "open.collectAll": "RECOGER TODO",
+    "open.endDay": "TERMINAR DÍA",
+    "open.key": "¡CLAVE!",
+    "open.red": "¡ROJO!",
+    "open.oneCent": "UN CENTAVO",
+    "open.philly": "P (Filadelfia)",
+    "open.copper": "Cobre",
+    "open.zinc": "Zinc",
+    "open.special": "ESPECIAL",
+    "open.streak": ({ count }) => `RACHA ×${count}`,
+    "open.princessAdded": ({ mark }) => `Princess Dollar añadió ${mark}.`,
+    "open.princessTitle": "PRINCESS DOLLAR",
+    "open.chooseMarks": ({ count }) => `ELIGE 1 DE ${count} MARCAS GRATIS`,
+    "open.princessHelp": ({ count }) => `Princess sacó ${count} marcas al azar de las seis disponibles. Una elección por paquete.`,
+    "open.baseMultiplier": ({ mult }) => `base ×${mult}`,
+    "open.pennyProgress": ({ pack, current, total }) => `${pack} — CENTAVO ${current} / ${total}`,
+    "open.baseRare": ({ base, rarity }) => `BASE ${base}¢ × ${rarity} RAREZA`,
+    "open.mintLine": ({ mint, metal }) => `Ceca: ${mint} • ${metal}`,
+    "open.rollTotal": ({ amount }) => `TOTAL DEL ROLLO: ${amount}`,
+    "open.demandLine": ({ demand, hype, red }) => `${demand}x • FAMA ${hype}x • ROJO ${red}x`,
+    "open.tier.red": "CENTAVO ROJO",
+    "open.tier.legendary": "HALLAZGO IMPOSIBLE",
+    "open.tier.jackpot": "PREMIO DE COBRE",
+    "open.tier.rare": "HALLAZGO RARO",
+    "open.tier.good": "PARA GUARDAR",
+    "open.tier.trash": "VALOR NOMINAL",
+    "open.tier.ordinary": "CIRCULADO",
+    "open.reaction.red": chooseLocalizedLine(["Ponlo donde no pueda alcanzarlo.", "Rojo. Parece ilegal. Precioso.", "Ese centavo tiene más seguridad laboral que tú."]),
+    "open.reaction.legendary": chooseLocalizedLine(["No respires encima. Mejor deja de respirar.", "Por esto te contraté. Quiero decir, te exploté.", "El mercado del cobre está a punto de oírme gritar."]),
+    "open.reaction.jackpot": chooseLocalizedLine(["Eso SÍ es un centavo con ambición.", "Que nadie se mueva. Llamaré a tres coleccionistas y mentiré a todos.", "Oro de cobre. Intenta parecer empleable."]),
+    "open.reaction.rare": chooseLocalizedLine([(mark) => mark ? `${mark}. Lo bastante raro para ser rentable.` : "A los coleccionistas les encanta entrecerrar los ojos.", "Ese va bajo la lámpara buena.", "Feo, inusual y valioso. Mis tres rasgos favoritos."]),
+    "open.reaction.good": chooseLocalizedLine(["Sigue el ritmo. El rollo se calienta.", "No paga la jubilación. Quizá el almuerzo.", "Un respetable circulito de cobre."]),
+    "open.reaction.ordinary": chooseLocalizedLine(["Se puede gastar. Es lo mejor que puedo decir.", "Otro soldado para la pila de cobre.", "Un centavo fingiendo que tiene futuro."]),
+    "open.reaction.trash": chooseLocalizedLine(["El banco nos ha robado un centavo.", "Ponlo con los centavos de apoyo emocional.", "Técnicamente dinero. Espiritualmente pelusa."]),
+    "summary.title": "RESUMEN DEL ROLLO",
+    "summary.totalValue": "Valor total",
+    "summary.pennyCount": ({ count }) => `${count} centavos`,
+    "summary.type.bad": "Rollo malo",
+    "summary.type.normal": "Rollo normal",
+    "summary.type.good": "Rollo bueno",
+    "summary.type.rare": "Rollo raro",
+    "summary.quip.bad": "Raymond suspira. Hoy el cobre está frío.",
+    "summary.quip.normal": "Técnicamente es dinero.",
+    "summary.quip.good": "Buen botín. Raymond asiente.",
+    "summary.quip.rare": "¡RAYMOND GRITA! ¡ES ORO DE COBRE!",
+    "summary.buyerReady": "COMPRADOR LISTO",
+    "summary.buyerBoard": "TABLÓN DE COMPRADORES",
+    "summary.newRecord": "NUEVO RÉCORD DE MESA",
+    "summary.marked": "Centavos marcados",
+    "summary.keyDates": "Fechas clave",
+    "summary.best": "Mejor centavo",
+    "summary.continue": "CONTINUAR",
+    "summary.crackAnother": "ABRIR OTRO",
+    "summary.refill": "recargar",
+    "summary.needs": "REQUIERE",
   });
 
   Object.assign(STRINGS, {
@@ -9090,14 +9807,14 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <section class="main-menu" aria-label="Main menu">
+        <section class="main-menu" id="main-menu-root">
           <div class="penny-rain" id="menu-penny-rain" aria-hidden="true"></div>
           <button id="menu-translation" class="main-menu-translate" type="button" aria-label=""></button>
           <div class="main-menu-stack">
             <div class="main-menu-card pixel-border">
               <div class="main-menu-kicker" id="menu-kicker"></div>
-              <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
-              <nav class="main-menu-actions" aria-label="Main menu actions">
+              <h1 class="main-menu-title brand-wave" id="menu-title"></h1>
+              <nav class="main-menu-actions" id="main-menu-actions">
                 <button id="menu-continue" type="button"></button>
                 <button id="menu-restart" type="button"></button>
                 <button id="menu-credits" type="button"></button>
@@ -9173,19 +9890,21 @@
     const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
     const el = scr.container.el;
     renderMenuBackground();
+    el.querySelector("#main-menu-root").setAttribute("aria-label", t("menu.aria"));
+    el.querySelector("#main-menu-actions").setAttribute("aria-label", t("menu.actionsAria"));
+    el.querySelector("#menu-title").setAttribute("aria-label", t("menu.title"));
     el.querySelector("#menu-title").innerHTML = menuTitleLetters(t("menu.title"));
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
     const marqueeTrack = el.querySelector("#menu-marquee-track");
     if (marqueeTrack) {
       const messages = [
         ...t("menu.subtitle").split("//").map((message) => message.trim()).filter(Boolean),
-        "ATTACK ATTACK ATTACK",
-        "SUE ME DRUGGY",
-        "COPPER IS LIFE",
-        "RAYMOND IS WATCHING",
-        "Public companies that need third party IR are not worth investing in",
-        "Parody law RULES", 
-
+        t("menu.marquee.attack"),
+        t("menu.marquee.sue"),
+        t("menu.marquee.copper"),
+        t("menu.marquee.watching"),
+        t("menu.marquee.ir"),
+        t("menu.marquee.parody"),
       ];
       const sequence = `<div class="main-menu-marquee-sequence">${messages.map((message, index) => `<span style="--word-delay:${index * 140}ms">${escapeHtml(message)}</span>`).join("")}</div>`;
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
@@ -9221,7 +9940,7 @@
 
   function restartFromMenu() {
     play("pop");
-    if (!confirm("Restart from the beginning? This overwrites the current run. Settings are kept.")) return;
+    if (!confirm(t("menu.restartConfirm"))) return;
     startOverAfterLoss();
   }
 
@@ -9233,34 +9952,18 @@
       <div class="paper-bg pixel-border menu-modal-card credits-modal-card" role="dialog" aria-modal="true" aria-labelledby="credits-title">
         <div class="menu-modal-head">
           <div>
-            <div class="menu-modal-kicker">CREDITS</div>
-            <h2 id="credits-title">RAYMOND'S PENNY QUEST</h2>
+            <div class="menu-modal-kicker">${escapeHtml(t("menu.credits"))}</div>
+            <h2 id="credits-title">${escapeHtml(t("menu.creditsTitle"))}</h2>
           </div>
-          <button id="credits-close" type="button" aria-label="Close credits">×</button>
+          <button id="credits-close" type="button" aria-label="${escapeHtml(t("menu.closeCredits"))}">×</button>
         </div>
         <div class="menu-modal-body credits-modal-body">
-          <p class="credits-lede"> This game is based on a true story</p>
-          
-      <p class="credits-quote"> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
-</p>
-
-          <p class="credits-statement">
-                      Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
-
-          Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
-
-          Please be advised just by playing this game you edge everything closer to my death second by second as I age
- </p>
-   <p class="credits-statement">
-          For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
-
-          Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
-
-          </p>
-
-          <p class="credits-byline">Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
-          <p class="credits-coda">Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
-         
+          <p class="credits-lede">${escapeHtml(t("menu.creditsLede"))}</p>
+          <p class="credits-quote">“${escapeHtml(t("menu.creditsQuote"))}”</p>
+          <p class="credits-statement">${escapeHtml(t("menu.creditsStatement1"))}</p>
+          <p class="credits-statement">${escapeHtml(t("menu.creditsStatement2"))}</p>
+          <p class="credits-byline">${escapeHtml(t("menu.creditsByline"))} <span id="redacted-text" class="redacted" role="img" aria-label="${escapeHtml(t("menu.creditsRedactedAria"))}" title="${escapeHtml(t("menu.creditsRedactedAria"))}">${escapeHtml(t("menu.creditsRedacted"))}</span></p>
+          <p class="credits-coda">${escapeHtml(t("menu.creditsCoda"))}</p>
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
@@ -9904,13 +10607,13 @@
       s.el.innerHTML = `
         <div class="table-bg" style="min-height:72vh;padding:0.875rem;position:relative;overflow:hidden;">
           <div id="open-empty" style="max-width:35rem;margin:3.75rem auto;text-align:center;display:none;">
-            <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.875rem;color:#1a0f08;">NO ROLL CRACKED</div>
-            <button id="btn-go-counter" style="background:var(--accent);color:white;">GO TO COUNTER</button>
+            <div id="open-empty-title" style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.875rem;color:#1a0f08;"></div>
+            <button id="btn-go-counter" style="background:var(--accent);color:white;"></button>
           </div>
 
           <div id="open-crack" style="display:none;text-align:center;padding:2.5rem 0;">
             <div id="crack-title" class="crack-wave"></div>
-            <canvas id="crack-sprite" width="384" height="264" role="img" aria-label="Animated penny roll opening" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
+            <canvas id="crack-sprite" width="384" height="264" role="img" style="width:24rem;height:16.5rem;max-width:92vw;"></canvas>
           </div>
 
           <div id="open-active" style="max-width:56.25rem;margin:0 auto;position:relative;display:none;">
@@ -9921,7 +10624,7 @@
             <div id="raymond-inspection" class="raymond-inspection" aria-live="polite">
               <div class="raymond-inspection-portrait">${pixelIcon("raymond", 2.5)}</div>
               <div class="raymond-inspection-copy">
-                <span id="raymond-inspection-kicker">RAYMOND IS INSPECTING...</span>
+                <span id="raymond-inspection-kicker"></span>
                 <strong id="raymond-inspection-line"></strong>
               </div>
             </div>
@@ -9931,11 +10634,11 @@
                   <div class="holo"></div>
                   <div class="penny-circle" id="penny-face"></div>
                   <div class="shine"></div>
-                  <div id="key-badge" style="display:none;position:absolute;top:-0.375rem;right:-0.375rem;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:0.4375rem;padding:0.25rem 0.375rem;border:0.125rem solid #000;">KEY!</div>
+                  <div id="key-badge" style="display:none;position:absolute;top:-0.375rem;right:-0.375rem;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:0.4375rem;padding:0.25rem 0.375rem;border:0.125rem solid #000;"></div>
                 </div>
                 <div id="base-line" style="font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:white;padding:0.375rem 0.5rem;"></div>
-                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:var(--accent);animation:casinoPop 400ms ease-out;">COPPER GOLD!!!</div>
-                <div id="sad-line" style="display:none;font-family:'VT323';font-size:1.25rem;color:#8d5a2b;">*sad thunk*</div>
+                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:var(--accent);animation:casinoPop 400ms ease-out;"></div>
+                <div id="sad-line" style="display:none;font-family:'VT323';font-size:1.25rem;color:#8d5a2b;"></div>
               </div>
 
               <div style="flex:1;min-width:16.25rem;color:#1a0f08;">
@@ -9949,7 +10652,7 @@
                 <div style="margin-top:0.75rem;display:grid;grid-template-columns:1fr;gap:0.5rem;">
                   <div class="pixel-border" style="background:#fff;padding:0.5rem;position:relative;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-family:'Press Start 2P';font-size:0.5625rem;">GRADE</span>
+                      <span id="open-grade-label" style="font-family:'Press Start 2P';font-size:0.5625rem;"></span>
                       <span id="p-grademult" style="font-family:'Press Start 2P';font-size:0.5625rem;color:#fff;background:#1a0f08;padding:0.125rem 0.375rem;"></span>
                     </div>
                     <div style="display:flex;align-items:center;gap:0.625rem;margin-top:0.375rem;position:relative;height:1.75rem;">
@@ -9960,32 +10663,32 @@
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">COIN MARKS</div>
+                      <div id="open-marks-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></div>
                       <div id="p-error" style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;"></div>
                     </div>
                     <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div style="font-family:'Press Start 2P';font-size:0.5rem;">AUTH</div>
+                      <div id="open-auth-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></div>
                       <div id="p-auth" style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;line-height:1.1;"></div>
                     </div>
                   </div>
                   <div class="pixel-border" style="background:#fff;padding:0.5rem;">
                     <div style="display:flex;justify-content:space-between;">
-                      <span style="font-family:'Press Start 2P';font-size:0.5rem;">MARKET DEMAND</span>
+                      <span id="open-market-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
                       <span id="p-demandnum" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
                     </div>
                     <div class="demand-bar" style="margin-top:0.375rem;"><div id="p-demandfill" class="demand-fill"></div></div>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-top:0.25rem;">
                     <div style="font-family:'Press Start 2P';font-size:0.625rem;display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap;">
-                      <span style="opacity:.7;">THIS PENNY</span>
+                      <span id="open-value-label" style="opacity:.7;"></span>
                       <span id="p-final" style="font-size:1.75rem;"></span>
-                      <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;">JACKPOT</span>
+                      <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;"></span>
                     </div>
                     <div style="display:flex;gap:0.5rem;">
-                      <button id="btn-princess-mark" style="display:none;background:#ff8fcb;color:#1a0f08;">PRINCESS MARK</button>
-                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;">Next ▶</button>
-                      <button id="btn-collect-all" style="background:var(--copper);color:white;">COLLECT ALL ▶▶</button>
-                      <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")}</button>
+                      <button id="btn-princess-mark" style="display:none;background:#ff8fcb;color:#1a0f08;"></button>
+                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;"></button>
+                      <button id="btn-collect-all" style="background:var(--copper);color:white;"></button>
+                      <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;"></button>
                     </div>
                   </div>
                 </div>
@@ -10000,7 +10703,7 @@
       s.el.querySelector("#btn-princess-mark").addEventListener("click", showPrincessMarkPicker);
       // Collect the rest of the roll, skip the summary modal entirely, end the day.
       s.el.querySelector("#btn-open-endday").addEventListener("click", () => {
-        if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false);
+        if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false, { forEndDay: true });
         endDay();
       });
       attachTilt(s.el.querySelector("#pcard"));
@@ -10023,6 +10726,22 @@
   function renderOpen() {
     const scr = screensCtl.screens.open; if (!scr || !scr.container) return;
     const { empty, crack, active } = openEls();
+    const el = openEls().el;
+    el.querySelector("#open-empty-title").textContent = t("open.noRoll");
+    el.querySelector("#btn-go-counter").textContent = t("open.goCounter");
+    el.querySelector("#crack-sprite").setAttribute("aria-label", t("open.crackAria"));
+    el.querySelector("#gold-line").textContent = t("open.copperGold");
+    el.querySelector("#sad-line").textContent = t("open.sadThunk");
+    el.querySelector("#open-grade-label").textContent = t("penny.grade").toUpperCase();
+    el.querySelector("#open-marks-label").textContent = t("penny.marks").toUpperCase();
+    el.querySelector("#open-auth-label").textContent = t("penny.auth").toUpperCase();
+    el.querySelector("#open-market-label").textContent = t("open.marketDemand");
+    el.querySelector("#open-value-label").textContent = t("open.thisPenny");
+    el.querySelector("#p-jackpot").textContent = t("open.jackpot");
+    el.querySelector("#btn-princess-mark").textContent = t("open.princessMark");
+    el.querySelector("#btn-keep").textContent = `${t("open.next")} ▶`;
+    el.querySelector("#btn-collect-all").textContent = `${t("open.collectAll")} ▶▶`;
+    el.querySelector("#btn-open-endday").innerHTML = `${escapeHtml(t("open.endDay"))} ${icon("moon")}`;
     const roll = G.openRoll;
     empty.style.display = !roll ? "block" : "none";
     crack.style.display = roll && roll.phase === "crack" ? "block" : "none";
@@ -10035,12 +10754,13 @@
   // producing a wave that travels across the word.
   function paintCrackTitle() {
     const title = openEls().el.querySelector("#crack-title");
-    if (!title || title.dataset.built === "1") return;
-    const word = "CRACKING\u2026";
+    const locale = currentLocale();
+    if (!title || title.dataset.locale === locale) return;
+    const word = t("open.cracking");
     title.innerHTML = [...word]
       .map((ch, i) => `<span style="animation-delay:${(i * 0.07).toFixed(2)}s;">${ch}</span>`)
       .join("");
-    title.dataset.built = "1";
+    title.dataset.locale = locale;
   }
 
   let crackPlaying = false;
@@ -10079,31 +10799,27 @@
   function pennyRevealTier(p) {
     const value = finalPennyValue(p);
     const marks = pennyMarks(p);
-    if (p.isRed) return { id: "red", label: "RED PENNY", rank: 5 };
-    if (p.isKey && marks.some((mark) => mark.rare)) return { id: "legendary", label: "IMPOSSIBLE FIND", rank: 5 };
-    if (p.isKey || value >= 500) return { id: "jackpot", label: "COPPER JACKPOT", rank: 4 };
-    if (marks.some((mark) => mark.rare) || value >= 100) return { id: "rare", label: "RARE FIND", rank: 3 };
-    if (isGoodPull(p) || value >= 25) return { id: "good", label: "KEEPER", rank: 2 };
-    if (p.value <= 1) return { id: "trash", label: "FACE VALUE", rank: 0 };
-    return { id: "ordinary", label: "CIRCULATED", rank: 1 };
+    if (p.isRed) return { id: "red", label: t("open.tier.red"), rank: 5 };
+    if (p.isKey && marks.some((mark) => mark.rare)) return { id: "legendary", label: t("open.tier.legendary"), rank: 5 };
+    if (p.isKey || value >= 500) return { id: "jackpot", label: t("open.tier.jackpot"), rank: 4 };
+    if (marks.some((mark) => mark.rare) || value >= 100) return { id: "rare", label: t("open.tier.rare"), rank: 3 };
+    if (isGoodPull(p) || value >= 25) return { id: "good", label: t("open.tier.good"), rank: 2 };
+    if (p.value <= 1) return { id: "trash", label: t("open.tier.trash"), rank: 0 };
+    return { id: "ordinary", label: t("open.tier.ordinary"), rank: 1 };
   }
 
   function raymondPennyReaction(p) {
     const tier = pennyRevealTier(p);
     const marks = pennyMarks(p);
     const mark = marks.find((entry) => entry.rare) || marks.find((entry) => !entry.bad) || marks[0];
-    const lines = {
-      red: ["Put that one somewhere I cannot reach it.", "Red. Illegal-looking. Beautiful.", "That penny has more job security than you."],
-      legendary: ["Do not breathe on it. Actually, stop breathing entirely.", "This is why I hired you. I mean exploited you.", "The copper market is about to hear me scream."],
-      jackpot: ["Now THAT is a penny with ambition.", "Nobody moves. I am calling three collectors and lying to all of them.", "Copper gold, kid. Try to look employable."],
-      rare: [mark ? `${mark.name}. Weird enough to be profitable.` : "Collectors love anything they have to squint at.", "That one goes under the good lamp.", "Ugly, unusual, valuable. My three favorite traits."],
-      good: ["Keep the rhythm. The roll is warming up.", "Not retirement money. Lunch money, maybe.", "A respectable little circle of copper."],
-      ordinary: ["It spends. That is the nicest thing I can say.", "Another soldier for the copper pile.", "One cent pretending it has a future."],
-      trash: ["The bank has robbed us of one cent.", "Put it with the emotional-support pennies.", "Technically money. Spiritually lint."],
-    };
-    const pool = lines[tier.id] || lines.ordinary;
     const seed = (Number(p.year) || 0) + String(p.mint || "P").charCodeAt(0) + Math.round(finalPennyValue(p));
-    return { tier, line: pool[Math.abs(seed) % pool.length] };
+    return {
+      tier,
+      line: t(`open.reaction.${tier.id}`, {
+        index: Math.abs(seed) % 3,
+        mark: mark ? errorName(mark) : "",
+      }),
+    };
   }
 
   function renderRaymondInspection(p) {
@@ -10146,7 +10862,7 @@
     if (!badge) return;
     if (comboCount < 3) { badge.style.display = "none"; return; }
     badge.style.display = "inline-block";
-    badge.textContent = `${comboCount}x STREAK`;
+    badge.textContent = t("open.streak", { count: comboCount });
     badge.style.animation = "none"; void badge.offsetWidth;
     badge.style.animation = "casinoPop 320ms ease-out";
   }
@@ -10162,7 +10878,7 @@
     roll.princessUsed = true;
     balanceSmudgeRoll(roll.pennies);
     play("win");
-    toast(`Princess Dollar added ${mark.name}.`);
+    toast(t("open.princessAdded", { mark: errorName(mark) }));
     scheduleSave();
     renderCurrentPenny();
     return true;
@@ -10199,9 +10915,9 @@
     wrap.className = "modal-wrap princess-mark-modal";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border princess-mark-picker">
-        <div class="princess-mark-head"><div><span>PRINCESS DOLLAR</span><h2>CHOOSE 1 OF ${options.length} FREE MARKS</h2></div><button data-princess-close>×</button></div>
-        <p>Princess pulled ${options.length} random marks from the six available. One choice per pack.</p>
-        <div class="princess-mark-grid">${options.map((name) => markDefinition(name)).filter(Boolean).map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(mark.name)}</b><small>${mark.bonus === 1 ? "SPECIAL" : `${mark.bonus}x base`}</small></button>`).join("")}</div>
+        <div class="princess-mark-head"><div><span>${escapeHtml(t("open.princessTitle"))}</span><h2>${escapeHtml(t("open.chooseMarks", { count: options.length }))}</h2></div><button data-princess-close aria-label="${escapeHtml(t("menu.closeTranslation"))}">×</button></div>
+        <p>${escapeHtml(t("open.princessHelp", { count: options.length }))}</p>
+        <div class="princess-mark-grid">${options.map((name) => markDefinition(name)).filter(Boolean).map((mark) => `<button data-princess-mark="${escapeHtml(mark.name)}"><b>${escapeHtml(errorName(mark))}</b><small>${mark.bonus === 1 ? escapeHtml(t("open.special")) : escapeHtml(t("open.baseMultiplier", { mult: mark.bonus }))}</small></button>`).join("")}</div>
       </div>`;
     overlayRoot.appendChild(wrap);
     wrap.querySelector("[data-princess-close]").addEventListener("click", () => wrap.remove());
@@ -10229,13 +10945,13 @@
     // plate instead: the gradient becomes a frame, contrast is guaranteed.
     chip.innerHTML = `<span class="chip-plate"></span>`;
     chip.querySelector(".chip-plate").textContent =
-      `${chipPack.name} — PENNY ${roll.index + 1} / ${roll.pennies.length}`;
+      t("open.pennyProgress", { pack: packName(roll.pack), current: roll.index + 1, total: roll.pennies.length });
     chip.style.background = `linear-gradient(135deg, ${chipPack.colors[0]}, ${chipPack.colors[1]})`;
     const face = el.querySelector("#penny-face");
     face.innerHTML = `<div style="transform:rotate(-8deg);">
         <div>${escapeHtml(p.year)}</div>
         <div style="font-size:1rem;margin-top:0.25rem;">${escapeHtml(p.mint || "•")}</div>
-        <div style="font-size:0.4375rem;margin-top:0.375rem;opacity:.8;">ONE CENT</div>
+        <div style="font-size:0.4375rem;margin-top:0.375rem;opacity:.8;">${escapeHtml(t("open.oneCent"))}</div>
       </div>`;
     face.style.animation = "none"; void face.offsetWidth;
     face.style.animation = p.value <= 1 ? "thud 260ms ease-out" : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
@@ -10244,14 +10960,17 @@
     el.querySelector("#pcard").dataset.tier = revealTier.id;
     const badge = el.querySelector("#key-badge");
     badge.style.display = (p.isKey || p.isRed) ? "block" : "none";
-    badge.textContent = p.isRed ? "RED!" : "KEY!";
-    el.querySelector("#base-line").textContent = `BASE ${p.base}¢ × ${p.rarityMod.toFixed(1)} RARE`;
+    badge.textContent = p.isRed ? t("open.red") : t("open.key");
+    el.querySelector("#base-line").textContent = t("open.baseRare", { base: p.base, rarity: p.rarityMod.toFixed(1) });
     el.querySelector("#gold-line").style.display = finalValue > 60 ? "block" : "none";
     el.querySelector("#sad-line").style.display = p.value <= 1 ? "block" : "none";
 
     el.querySelector("#p-year").textContent = p.year;
-    el.querySelector("#p-mintline").textContent = `Mint: ${p.mint || "P (Philly)"} • ${p.isCopper ? "Copper" : "Zinc"}`;
-    el.querySelector("#p-sofar").textContent = `ROLL TOTAL: ${fmt$(roll.collectedCents)}`;
+    el.querySelector("#p-mintline").textContent = t("open.mintLine", {
+      mint: p.mint || t("open.philly"),
+      metal: p.isCopper ? t("open.copper") : t("open.zinc"),
+    });
+    el.querySelector("#p-sofar").textContent = t("open.rollTotal", { amount: fmt$(roll.collectedCents) });
     el.querySelector("#p-grademult").textContent = `${p.grade.mult}x`;
     el.querySelector("#p-gradename").textContent = gradeName(p.grade);
     el.querySelector("#p-gradeflavor").textContent = gradeFlavor(p.grade);
@@ -10261,7 +10980,11 @@
     err.style.color = marks.some((mark) => mark.bad) ? "#a05a00" : marks.some((mark) => mark.rare) ? "#7a00ff" : "#1a0f08";
     err.style.animation = (marks.length && marks.some((mark) => !mark.bad)) ? "glitch 0.4s steps(2) infinite" : "";
     el.querySelector("#p-auth").innerHTML = `${escapeHtml(authName(p.authenticator))} <span style="font-family:'Press Start 2P';font-size:0.5rem;">×${p.authenticator.mult}</span>`;
-    el.querySelector("#p-demandnum").textContent = `${p.marketDemand.toFixed(2)}x • HYPE ${G.hype.toFixed(2)}x • RED ${redPennyValueMult().toFixed(2)}x`;
+    el.querySelector("#p-demandnum").textContent = t("open.demandLine", {
+      demand: p.marketDemand.toFixed(2),
+      hype: G.hype.toFixed(2),
+      red: redPennyValueMult().toFixed(2),
+    });
     el.querySelector("#p-demandfill").style.width = `${Math.min(100, (p.marketDemand / 1.85) * 100)}%`;
 
     // stamp slam (delayed, with sound)
@@ -10453,7 +11176,8 @@
     }, revealDelayMs());
   }
 
-  function collectAllAndContinue(showSummary = true) {
+  function collectAllAndContinue(showSummary = true, options = {}) {
+    const { forEndDay = false } = options || {};
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal") return;
     clearTimeout(advanceTimer);
@@ -10477,45 +11201,61 @@
     G.collection.unshift(...batch.collected.reverse());
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
-    refreshAlbumCompletion(true);
-    checkPennypediaMilestones(true);
-    checkAchievements(true);
-    const finds = [
-      batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
-      batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
-    ].filter(Boolean).join(" · ");
-    if (finds) toast(finds, { html: true });
-    play("win"); shake(); flash();
-    copperExplosion(openEls().el.querySelector("#pcard"));
-    renderTopbar(); renderTabs();
-    finishRoll(showSummary);
+    if (showSummary) {
+      refreshAlbumCompletion(true);
+      checkPennypediaMilestones(true);
+      checkAchievements(true);
+      const finds = [
+        batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
+        batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+      ].filter(Boolean).join(" · ");
+      if (finds) toast(finds, { html: true });
+      play("win"); shake(); flash();
+      copperExplosion(openEls().el.querySelector("#pcard"));
+      renderTopbar(); renderTabs();
+    } else if (forEndDay) {
+      setTimeout(() => {
+        refreshAlbumCompletion(false);
+        checkPennypediaMilestones(false);
+        checkAchievements(false);
+        scheduleSave();
+      }, 0);
+    } else {
+      refreshAlbumCompletion(true);
+      checkPennypediaMilestones(true);
+      checkAchievements(true);
+    }
+    finishRoll(showSummary, { skipSave: forEndDay && !showSummary });
   }
 
-  function finishRoll(showSummary = true) {
+  function finishRoll(showSummary = true, options = {}) {
+    const { skipSave = false } = options || {};
     const roll = G.openRoll; if (!roll) return;
     roll.phase = "done";
     const packKey = roll.pack;
+    G.openRoll = null; G.current = null;
+    if (!showSummary) {
+      if (!skipSave) scheduleSave();
+      return;
+    }
     const breakdown = computeBreakdown(roll.collected);
     const previousBest = Math.max(0, Number(roll.bestFindBefore) || 0);
     const rollBest = breakdown.best ? Math.max(0, Number(breakdown.best.collectedValue != null ? breakdown.best.collectedValue : breakdown.best.value) || 0) : 0;
     const newTableRecord = rollBest > previousBest;
-    G.openRoll = null; G.current = null;
-    if (showSummary) showRollSummary(breakdown, packKey, newTableRecord);
+    showRollSummary(breakdown, packKey, newTableRecord);
     scheduleSave();
   }
 
   function showRollSummary(b, packKey = selPack, newTableRecord = false) {
-    const type = rollTypeFor(b.total);
-    const badgeBg = type.includes("Rare") ? "var(--accent)" : type.includes("Good") ? "var(--mint)" : type.includes("Bad") ? "#ff4444" : "#1a0f08";
-    const badgeCol = type.includes("Good") ? "#1a0f08" : "white";
-    const quip = b.total <= 49 ? "Raymond sighs. Copper is cold today."
-      : b.total <= 65 ? "It is technically money."
-      : b.total <= 125 ? "Nice haul, kid. Raymond nods approvingly."
-      : "RAYMOND SCREAMS. THAT'S COPPER GOLD!";
+    const typeId = b.total <= 49 ? "bad" : b.total <= 65 ? "normal" : b.total <= 125 ? "good" : "rare";
+    const type = t(`summary.type.${typeId}`);
+    const badgeBg = typeId === "rare" ? "var(--accent)" : typeId === "good" ? "var(--mint)" : typeId === "bad" ? "#ff4444" : "#1a0f08";
+    const badgeCol = typeId === "good" ? "#1a0f08" : "white";
+    const quip = t(`summary.quip.${typeId}`);
     const gradeRows = GRADES.filter((g) => b.byGrade[g.name]).map((g) => `
       <div style="display:flex;justify-content:space-between;gap:0.75rem;font-family:'VT323';font-size:1.1875rem;">
         <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
-        <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
+        <span style="flex:1;text-align:left;">${escapeHtml(gradeName(g))}</span><b>×${b.byGrade[g.name]}</b>
       </div>`).join("");
     // A completed roll already has the matching pennies in the collection.
     // Surface the nearest buyer here, at the moment that progress feels earned,
@@ -10531,7 +11271,7 @@
         || (b.have / b.count) - (a.have / a.count))[0] || null;
     const buyerSummary = buyerTarget ? `
       <div style="margin:0.75rem auto 0;max-width:21rem;padding:0.5rem 0.625rem;border:0.125rem solid #1a0f08;background:${buyerTarget.ready ? "var(--mint)" : "#ead5a4"};font-family:'VT323';font-size:1.1rem;text-align:left;">
-        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${buyerTarget.ready ? "BUYER READY" : "BUYER BOARD"}</b>
+        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t(buyerTarget.ready ? "summary.buyerReady" : "summary.buyerBoard"))}</b>
         <span style="display:block;margin-top:0.25rem;">${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span>
       </div>` : "";
 
@@ -10539,21 +11279,21 @@
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:28.75rem;width:100%;text-align:center;">
-        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">ROLL BREAKDOWN</div>
-        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${b.count} pennies)</span></div>
+        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">${escapeHtml(t("summary.title"))}</div>
+        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">${escapeHtml(t("summary.totalValue"))}: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${escapeHtml(t("summary.pennyCount", { count: b.count }))})</span></div>
         <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
-        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">NEW TABLE RECORD · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
+        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">${escapeHtml(t("summary.newRecord"))} · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
         <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
         <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
-          Marked pennies: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+          ${escapeHtml(t("summary.marked"))}: <b>${b.errors}</b>${b.keys.length ? ` • ${escapeHtml(t("summary.keyDates"))}: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
-        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">${escapeHtml(t("summary.best"))}: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
         ${buyerSummary}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-          <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
-          <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
-          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
+          <button id="sum-continue" style="background:var(--accent);color:white;">${escapeHtml(t("summary.continue"))}</button>
+          <button id="sum-again" style="background:var(--copper);color:white;">${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}</button>
+          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">${escapeHtml(t("open.endDay"))} ${icon("moon")} (${escapeHtml(t("summary.refill"))} ${icon("energy")})</button>
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
@@ -10563,7 +11303,9 @@
     const again = wrap.querySelector("#sum-again");
     const tooTired = nextOwned > 0 && G.energy < nextEnergy;
     again.disabled = nextOwned <= 0 || tooTired;
-    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextEnergy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
+    again.innerHTML = tooTired
+      ? `${escapeHtml(t("summary.crackAnother"))} — ${escapeHtml(t("summary.needs"))} ${nextEnergy}${icon("energy")}`
+      : `${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}`;
     again.style.opacity = tooTired ? "0.85" : "1";
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.
@@ -13592,11 +14334,13 @@
     // Write it through immediately rather than leaving it on the debounce.
     saveNow();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
-    // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing state
-    // rerenders the destination screen, but not the global topbar, so refresh the
-    // whole active UI after the transition or its energy chip can stay stale.
+    // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing
+    // state rerenders the destination screen, but not the global topbar, so
+    // refresh the visible area and active top bar after transition.
     if (!gsm.is("counter")) gsm.setState("counter");
-    refreshAll();
+    renderTopbar();
+    renderTabs();
+    renderCounter();
     showDailyLead();
   }
 

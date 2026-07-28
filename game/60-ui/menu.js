@@ -4,14 +4,14 @@
     create() {
       const s = makeScreen(screensRoot);
       s.el.innerHTML = `
-        <section class="main-menu" aria-label="Main menu">
+        <section class="main-menu" id="main-menu-root">
           <div class="penny-rain" id="menu-penny-rain" aria-hidden="true"></div>
           <button id="menu-translation" class="main-menu-translate" type="button" aria-label=""></button>
           <div class="main-menu-stack">
             <div class="main-menu-card pixel-border">
               <div class="main-menu-kicker" id="menu-kicker"></div>
-              <h1 class="main-menu-title brand-wave" id="menu-title" aria-label="Penny Quest"></h1>
-              <nav class="main-menu-actions" aria-label="Main menu actions">
+              <h1 class="main-menu-title brand-wave" id="menu-title"></h1>
+              <nav class="main-menu-actions" id="main-menu-actions">
                 <button id="menu-continue" type="button"></button>
                 <button id="menu-restart" type="button"></button>
                 <button id="menu-credits" type="button"></button>
@@ -87,19 +87,21 @@
     const scr = screensCtl.screens.menu; if (!scr || !scr.container) return;
     const el = scr.container.el;
     renderMenuBackground();
+    el.querySelector("#main-menu-root").setAttribute("aria-label", t("menu.aria"));
+    el.querySelector("#main-menu-actions").setAttribute("aria-label", t("menu.actionsAria"));
+    el.querySelector("#menu-title").setAttribute("aria-label", t("menu.title"));
     el.querySelector("#menu-title").innerHTML = menuTitleLetters(t("menu.title"));
     el.querySelector("#menu-kicker").textContent = t("menu.kicker");
     const marqueeTrack = el.querySelector("#menu-marquee-track");
     if (marqueeTrack) {
       const messages = [
         ...t("menu.subtitle").split("//").map((message) => message.trim()).filter(Boolean),
-        "ATTACK ATTACK ATTACK",
-        "SUE ME DRUGGY",
-        "COPPER IS LIFE",
-        "RAYMOND IS WATCHING",
-        "Public companies that need third party IR are not worth investing in",
-        "Parody law RULES", 
-
+        t("menu.marquee.attack"),
+        t("menu.marquee.sue"),
+        t("menu.marquee.copper"),
+        t("menu.marquee.watching"),
+        t("menu.marquee.ir"),
+        t("menu.marquee.parody"),
       ];
       const sequence = `<div class="main-menu-marquee-sequence">${messages.map((message, index) => `<span style="--word-delay:${index * 140}ms">${escapeHtml(message)}</span>`).join("")}</div>`;
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
@@ -135,7 +137,7 @@
 
   function restartFromMenu() {
     play("pop");
-    if (!confirm("Restart from the beginning? This overwrites the current run. Settings are kept.")) return;
+    if (!confirm(t("menu.restartConfirm"))) return;
     startOverAfterLoss();
   }
 
@@ -147,34 +149,18 @@
       <div class="paper-bg pixel-border menu-modal-card credits-modal-card" role="dialog" aria-modal="true" aria-labelledby="credits-title">
         <div class="menu-modal-head">
           <div>
-            <div class="menu-modal-kicker">CREDITS</div>
-            <h2 id="credits-title">RAYMOND'S PENNY QUEST</h2>
+            <div class="menu-modal-kicker">${escapeHtml(t("menu.credits"))}</div>
+            <h2 id="credits-title">${escapeHtml(t("menu.creditsTitle"))}</h2>
           </div>
-          <button id="credits-close" type="button" aria-label="Close credits">×</button>
+          <button id="credits-close" type="button" aria-label="${escapeHtml(t("menu.closeCredits"))}">×</button>
         </div>
         <div class="menu-modal-body credits-modal-body">
-          <p class="credits-lede"> This game is based on a true story</p>
-          
-      <p class="credits-quote"> “Please don’t play this game or me and my whole family will get sued every penny this game makes needs to go to the king of Copper Raymond”
-</p>
-
-          <p class="credits-statement">
-                      Please please do not play this game if you do I will lose my housing and He who shall not be named will kill my cat Smudge … 
-
-          Every Red Cent I make from this video game will go to him , better than every penny my whole family has so I feel overall like I got a good deal. 
-
-          Please be advised just by playing this game you edge everything closer to my death second by second as I age
- </p>
-   <p class="credits-statement">
-          For the record I didn't make this. I didn't even prompt it. I woke up one day and Claude had made the whole thing and sent it to me in an email Claude@BearPenny.com … ODD a good reason to NEVER VIBE CODE 
-
-          Game Dedicated to Smudge I will miss you but your death was worth every penny :( 
-
-          </p>
-
-          <p class="credits-byline">Design, game logic, penny economy, and Koz Engine integration by <span id="redacted-text" class="redacted" role="img" aria-label="name withheld on advice of counsel" title="Name withheld on advice of counsel"> REDACTED</span></p>
-          <p class="credits-coda">Raymond supervises all copper operations. Any zinc slander is diegetic.</p>
-         
+          <p class="credits-lede">${escapeHtml(t("menu.creditsLede"))}</p>
+          <p class="credits-quote">“${escapeHtml(t("menu.creditsQuote"))}”</p>
+          <p class="credits-statement">${escapeHtml(t("menu.creditsStatement1"))}</p>
+          <p class="credits-statement">${escapeHtml(t("menu.creditsStatement2"))}</p>
+          <p class="credits-byline">${escapeHtml(t("menu.creditsByline"))} <span id="redacted-text" class="redacted" role="img" aria-label="${escapeHtml(t("menu.creditsRedactedAria"))}" title="${escapeHtml(t("menu.creditsRedactedAria"))}">${escapeHtml(t("menu.creditsRedacted"))}</span></p>
+          <p class="credits-coda">${escapeHtml(t("menu.creditsCoda"))}</p>
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);

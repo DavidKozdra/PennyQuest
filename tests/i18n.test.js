@@ -149,4 +149,35 @@ describe("localization", () => {
       expect([...new Set(words)]).toEqual([]);
     },
   );
+
+  test("menu marquee text is locale-aware", () => {
+    const core = bootGame();
+    core.gsm.setState("menu");
+
+    for (const code of Object.keys(core.LOCALES)) {
+      core.setLanguage(code);
+      const track = document.getElementById("menu-marquee-track");
+      expect(track).toBeTruthy();
+      expect(track.textContent).toContain(core.t("menu.marquee.attack"));
+      expect(track.textContent).toContain(core.t("menu.marquee.sue"));
+      expect(track.textContent).toContain(core.t("menu.marquee.parody"));
+    }
+  });
+
+  test("open and roll summary use locale strings", () => {
+    const core = bootGame();
+    const roll = core.generateRoll(77, {}, "standard");
+
+    core.setLanguage("fr");
+    core.gsm.setState("open");
+    let openBody = document.querySelector("#screens .screen.on");
+    expect(openBody.textContent).toContain(core.t("open.noRoll"));
+    expect(openBody.textContent).toContain(core.t("open.goCounter"));
+
+    core.showRollSummary(core.computeBreakdown(roll), "standard", true);
+    const summary = document.querySelector(".modal-wrap");
+    expect(summary).not.toBeNull();
+    expect(summary.textContent).toContain(core.t("summary.title"));
+    expect(summary.textContent).toContain(core.t("summary.totalValue"));
+  });
 });

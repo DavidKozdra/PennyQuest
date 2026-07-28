@@ -125,7 +125,8 @@
     }, revealDelayMs());
   }
 
-  function collectAllAndContinue(showSummary = true) {
+  function collectAllAndContinue(showSummary = true, options = {}) {
+    const { forEndDay = false } = options || {};
     const roll = G.openRoll;
     if (!roll || roll.phase !== "reveal") return;
     clearTimeout(advanceTimer);
@@ -149,45 +150,61 @@
     G.collection.unshift(...batch.collected.reverse());
     trimCollection();
     G.setCounts = collectionModel.applyDelta(G.setCounts, batch.setDeltas);
-    refreshAlbumCompletion(true);
-    checkPennypediaMilestones(true);
-    checkAchievements(true);
-    const finds = [
-      batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
-      batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
-    ].filter(Boolean).join(" · ");
-    if (finds) toast(finds, { html: true });
-    play("win"); shake(); flash();
-    copperExplosion(openEls().el.querySelector("#pcard"));
-    renderTopbar(); renderTabs();
-    finishRoll(showSummary);
+    if (showSummary) {
+      refreshAlbumCompletion(true);
+      checkPennypediaMilestones(true);
+      checkAchievements(true);
+      const finds = [
+        batch.red ? `${icon("redpenny2")} ${batch.red}` : "",
+        batch.pipes ? `${icon("pipe")} ${batch.pipes}` : "",
+      ].filter(Boolean).join(" · ");
+      if (finds) toast(finds, { html: true });
+      play("win"); shake(); flash();
+      copperExplosion(openEls().el.querySelector("#pcard"));
+      renderTopbar(); renderTabs();
+    } else if (forEndDay) {
+      setTimeout(() => {
+        refreshAlbumCompletion(false);
+        checkPennypediaMilestones(false);
+        checkAchievements(false);
+        scheduleSave();
+      }, 0);
+    } else {
+      refreshAlbumCompletion(true);
+      checkPennypediaMilestones(true);
+      checkAchievements(true);
+    }
+    finishRoll(showSummary, { skipSave: forEndDay && !showSummary });
   }
 
-  function finishRoll(showSummary = true) {
+  function finishRoll(showSummary = true, options = {}) {
+    const { skipSave = false } = options || {};
     const roll = G.openRoll; if (!roll) return;
     roll.phase = "done";
     const packKey = roll.pack;
+    G.openRoll = null; G.current = null;
+    if (!showSummary) {
+      if (!skipSave) scheduleSave();
+      return;
+    }
     const breakdown = computeBreakdown(roll.collected);
     const previousBest = Math.max(0, Number(roll.bestFindBefore) || 0);
     const rollBest = breakdown.best ? Math.max(0, Number(breakdown.best.collectedValue != null ? breakdown.best.collectedValue : breakdown.best.value) || 0) : 0;
     const newTableRecord = rollBest > previousBest;
-    G.openRoll = null; G.current = null;
-    if (showSummary) showRollSummary(breakdown, packKey, newTableRecord);
+    showRollSummary(breakdown, packKey, newTableRecord);
     scheduleSave();
   }
 
   function showRollSummary(b, packKey = selPack, newTableRecord = false) {
-    const type = rollTypeFor(b.total);
-    const badgeBg = type.includes("Rare") ? "var(--accent)" : type.includes("Good") ? "var(--mint)" : type.includes("Bad") ? "#ff4444" : "#1a0f08";
-    const badgeCol = type.includes("Good") ? "#1a0f08" : "white";
-    const quip = b.total <= 49 ? "Raymond sighs. Copper is cold today."
-      : b.total <= 65 ? "It is technically money."
-      : b.total <= 125 ? "Nice haul, kid. Raymond nods approvingly."
-      : "RAYMOND SCREAMS. THAT'S COPPER GOLD!";
+    const typeId = b.total <= 49 ? "bad" : b.total <= 65 ? "normal" : b.total <= 125 ? "good" : "rare";
+    const type = t(`summary.type.${typeId}`);
+    const badgeBg = typeId === "rare" ? "var(--accent)" : typeId === "good" ? "var(--mint)" : typeId === "bad" ? "#ff4444" : "#1a0f08";
+    const badgeCol = typeId === "good" ? "#1a0f08" : "white";
+    const quip = t(`summary.quip.${typeId}`);
     const gradeRows = GRADES.filter((g) => b.byGrade[g.name]).map((g) => `
       <div style="display:flex;justify-content:space-between;gap:0.75rem;font-family:'VT323';font-size:1.1875rem;">
         <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
-        <span style="flex:1;text-align:left;">${g.name}</span><b>×${b.byGrade[g.name]}</b>
+        <span style="flex:1;text-align:left;">${escapeHtml(gradeName(g))}</span><b>×${b.byGrade[g.name]}</b>
       </div>`).join("");
     // A completed roll already has the matching pennies in the collection.
     // Surface the nearest buyer here, at the moment that progress feels earned,
@@ -203,7 +220,7 @@
         || (b.have / b.count) - (a.have / a.count))[0] || null;
     const buyerSummary = buyerTarget ? `
       <div style="margin:0.75rem auto 0;max-width:21rem;padding:0.5rem 0.625rem;border:0.125rem solid #1a0f08;background:${buyerTarget.ready ? "var(--mint)" : "#ead5a4"};font-family:'VT323';font-size:1.1rem;text-align:left;">
-        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${buyerTarget.ready ? "BUYER READY" : "BUYER BOARD"}</b>
+        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t(buyerTarget.ready ? "summary.buyerReady" : "summary.buyerBoard"))}</b>
         <span style="display:block;margin-top:0.25rem;">${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span>
       </div>` : "";
 
@@ -211,21 +228,21 @@
     wrap.className = "modal-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:28.75rem;width:100%;text-align:center;">
-        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">ROLL BREAKDOWN</div>
-        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">Total Value: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${b.count} pennies)</span></div>
+        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">${escapeHtml(t("summary.title"))}</div>
+        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">${escapeHtml(t("summary.totalValue"))}: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${escapeHtml(t("summary.pennyCount", { count: b.count }))})</span></div>
         <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
-        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">NEW TABLE RECORD · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
+        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">${escapeHtml(t("summary.newRecord"))} · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
         <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
         <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
-          Marked pennies: <b>${b.errors}</b>${b.keys.length ? ` • Key dates: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+          ${escapeHtml(t("summary.marked"))}: <b>${b.errors}</b>${b.keys.length ? ` • ${escapeHtml(t("summary.keyDates"))}: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
         </div>
-        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">Best penny: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">${escapeHtml(t("summary.best"))}: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
         ${buyerSummary}
         <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
         <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-          <button id="sum-continue" style="background:var(--accent);color:white;">CONTINUE</button>
-          <button id="sum-again" style="background:var(--copper);color:white;">CRACK ANOTHER ${icon("pack")}</button>
-          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">END DAY ${icon("moon")} (refill ${icon("energy")})</button>
+          <button id="sum-continue" style="background:var(--accent);color:white;">${escapeHtml(t("summary.continue"))}</button>
+          <button id="sum-again" style="background:var(--copper);color:white;">${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}</button>
+          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">${escapeHtml(t("open.endDay"))} ${icon("moon")} (${escapeHtml(t("summary.refill"))} ${icon("energy")})</button>
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
@@ -235,7 +252,9 @@
     const again = wrap.querySelector("#sum-again");
     const tooTired = nextOwned > 0 && G.energy < nextEnergy;
     again.disabled = nextOwned <= 0 || tooTired;
-    again.innerHTML = tooTired ? `CRACK ANOTHER — NEEDS ${nextEnergy}${icon("energy")}` : `CRACK ANOTHER ${icon("pack")}`;
+    again.innerHTML = tooTired
+      ? `${escapeHtml(t("summary.crackAnother"))} — ${escapeHtml(t("summary.needs"))} ${nextEnergy}${icon("energy")}`
+      : `${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}`;
     again.style.opacity = tooTired ? "0.85" : "1";
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.

@@ -454,11 +454,13 @@
     // Write it through immediately rather than leaving it on the debounce.
     saveNow();
     // Always land on a freshly rendered counter. END DAY can be pressed from the
-    // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing state
-    // rerenders the destination screen, but not the global topbar, so refresh the
-    // whole active UI after the transition or its energy chip can stay stale.
+    // TOO TIRED modal, the live roll, its summary, or the Ledger. Changing
+    // state rerenders the destination screen, but not the global topbar, so
+    // refresh the visible area and active top bar after transition.
     if (!gsm.is("counter")) gsm.setState("counter");
-    refreshAll();
+    renderTopbar();
+    renderTabs();
+    renderCounter();
     showDailyLead();
   }
 
