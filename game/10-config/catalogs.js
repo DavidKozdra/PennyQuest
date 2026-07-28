@@ -179,13 +179,28 @@
     },
     qualityDesk: {
       icon: "receipt", tag: "QUALITY DESK",
-      name: "QUALITY LEAD", desc: "+8 grade-roll points in today's rolls.",
+      name: "QUALITY LEAD", desc: "+0.08 grade-roll points in today's rolls.",
       gradeRoll: 0.08,
     },
     cashRoute: {
       icon: "cash", tag: "CASH ROUTE",
-      name: "CASH LEAD", desc: "+12% non-red penny value in today's rolls.",
-      valueMult: 1.12,
+      name: "CASH LEAD", desc: "+10% non-red penny value in today's rolls.",
+      valueMult: 1.1,
+    },
+    copperAlarm: {
+      icon: "receipt", tag: "PRIME ROUTE",
+      name: "PRIME ROUTE", desc: "+10% penny value in today's rolls.",
+      valueMult: 1.10,
+    },
+    keyOverdrive: {
+      icon: "magnifier", tag: "KEY HUNGER",
+      name: "KEY HUNTER", desc: "+0.1% key-date chance in today's rolls.",
+      keyChance: 0.001,
+    },
+    gradePush: {
+      icon: "receipt", tag: "QUALITY SPURT",
+      name: "GRADE PUSH", desc: "+0.08 grade-roll points in today's rolls.",
+      gradeRoll: 0.08,
     },
   });
 
@@ -296,7 +311,7 @@
   const PRINTER_TUNE_COST = 1500;     // cost of the first effectiveness upgrade
   const PRINTER_TUNE_RATIO = 3.1;     // cost growth per tune level
   const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
-  const PRINTER_PENNIES_PER_DAY = 2;  // per printer, at tune level 0
+  const PRINTER_PENNIES_PER_DAY = 3;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
   const PRINTER_RIG_SIZE = 9;
   const PRINTER_RIG_CORE_SLOT = 4;

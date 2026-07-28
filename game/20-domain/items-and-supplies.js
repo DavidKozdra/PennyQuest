@@ -330,9 +330,9 @@
   function gumballOdds() {
     const rain = Math.min(5, dollarTreeLevel("makeItRain"));
     return {
-      item: 0.50 - rain * 0.05,
+      item: 0.48 - rain * 0.05,
       bundle: 0.20,
-      dollar: 0.20 + rain * 0.05,
+      dollar: 0.22 + rain * 0.05,
       nothing: 0.10,
     };
   }

@@ -22,9 +22,9 @@ describe("Gumball Machine", () => {
     expect(core.dollarRarity(core.nextDollarType(() => 0.99))).toBe("GOD LEVEL");
   });
 
-  test("uses the requested 50/20/20/10 base table and charges 5 MP", () => {
-    expect(core.gumballOdds()).toEqual({ item: 0.5, bundle: 0.2, dollar: 0.2, nothing: 0.1 });
-    expect(core.gumballOutcomeForRoll(0.49)).toBe("item");
+  test("uses the requested 48/20/22/10 base table and charges 5 MP", () => {
+    expect(core.gumballOdds()).toEqual({ item: 0.48, bundle: 0.2, dollar: 0.22, nothing: 0.1 });
+    expect(core.gumballOutcomeForRoll(0.47)).toBe("item");
     expect(core.gumballOutcomeForRoll(0.50)).toBe("bundle");
     expect(core.gumballOutcomeForRoll(0.70)).toBe("dollar");
     expect(core.gumballOutcomeForRoll(0.90)).toBe("nothing");
@@ -38,7 +38,11 @@ describe("Gumball Machine", () => {
 
   test("Make It Rain shifts five points per stack from items to Dollars", () => {
     core.G.dollarTree.makeItRain = 5;
-    expect(core.gumballOdds()).toEqual({ item: 0.25, bundle: 0.2, dollar: 0.45, nothing: 0.1 });
+    const odds = core.gumballOdds();
+    expect(odds.item).toBeCloseTo(0.23, 8);
+    expect(odds.bundle).toBeCloseTo(0.2, 8);
+    expect(odds.dollar).toBeCloseTo(0.47, 8);
+    expect(odds.nothing).toBeCloseTo(0.1, 8);
   });
 
   test("an empty pull refunds MP and protects the following pull from another dud", () => {
@@ -274,7 +278,7 @@ describe("Dollar effects", () => {
     const printedBase = core.printerCost(0);
     core.grantDollar("printedDollar", []);
     expect(core.printerCost(0)).toBe(Math.round(printedBase * 0.8));
-    expect(core.printerPenniesPerPrinter(1)).toBe(5);
+    expect(core.printerPenniesPerPrinter(1)).toBe(8);
   });
 
   test("All Work and No Play primes the next day's 1.5 value bonus", () => {

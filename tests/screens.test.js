@@ -64,8 +64,7 @@ describe("the open screen is never left showing an empty roll", () => {
 
     core.showDailyLead();
 
-    expect(document.querySelector('[data-daily-lead="keyScout"]').textContent).toContain("BUYER MATCH · Museum Clerk 0/1");
-    expect(document.querySelector('[data-daily-lead="qualityDesk"]').textContent).toContain("BUYER MATCH · Mint Snob 0/5");
+    expect(document.querySelector('[data-daily-lead="keyOverdrive"]').textContent).toContain("BUYER MATCH · Museum Clerk 0/1");
     expect(document.querySelector('[data-daily-lead="cashRoute"]').textContent).not.toContain("BUYER MATCH");
   });
 
@@ -78,7 +77,7 @@ describe("the open screen is never left showing an empty roll", () => {
 
     core.showDailyLead();
 
-    expect(document.querySelector('[data-daily-lead="keyScout"]').textContent).toContain("買い手一致 · 博物館の係員 0/1");
+    expect(document.querySelector('[data-daily-lead="keyOverdrive"]').textContent).toContain("買い手一致 · 博物館の係員 0/1");
   });
 
   test("Overdrive makes the existing Opening Bell and counter lead visibly stronger", () => {

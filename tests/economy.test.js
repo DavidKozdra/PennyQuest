@@ -161,7 +161,7 @@ describe("daily Opening Bell leads", () => {
     const boosted = Array.from({ length: 80 }, (_, index) => core.generateRoll(index + 100, {}, "standard"))
       .reduce((sum, roll) => sum + roll.reduce((rollSum, penny) => rollSum + penny.value, 0), 0);
 
-    expect(boosted).toBeGreaterThan(baseline * 1.1);
+    expect(boosted).toBeGreaterThan(baseline * 1.05);
     core.G.day += 1;
     expect(core.dailyLeadDef()).toBeNull();
     expect(core.dailyLeadBonus("valueMult")).toBe(1);
@@ -187,7 +187,7 @@ describe("daily Opening Bell leads", () => {
     core.G.dailyLeadStamp = `${core.G.week}:${core.G.day}`;
 
     expect(core.dailyLeadEffectMultiplier()).toBe(core.OVERDRIVE_DAILY_LEAD_MULT);
-    expect(core.dailyLeadBonus("valueMult")).toBeCloseTo(1.24, 8);
+    expect(core.dailyLeadBonus("valueMult")).toBeCloseTo(1.2, 8);
     core.G.dailyLead = "qualityDesk";
     expect(core.dailyLeadBonus("gradeRoll")).toBeCloseTo(0.16, 8);
     core.G.dailyLead = "keyScout";

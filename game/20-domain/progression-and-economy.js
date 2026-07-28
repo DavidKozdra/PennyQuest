@@ -412,7 +412,7 @@
     if (season.authBonus && penny.authenticator && penny.authenticator.name !== "Raw / Unverified") mult *= season.authBonus;
     if (pennyMarkCount(penny) > 0) mult *= 1 + (albums.errorValue || 0);
     if (pennyMarkCount(penny) > 0) mult *= 1 + runTermTotal("errorValue", 0);
-    mult *= penny.isCopper ? runTermTotal("copperValue", 1) : runTermTotal("zincValue", 1);
+    mult *= penny.isCopper ? runTermTotal("copperValue", 1) * 1.10 : runTermTotal("zincValue", 1);
     mult *= runTermTotal("value", 1);
     const isRaw = penny.authenticator && penny.authenticator.name === "Raw / Unverified";
     mult *= isRaw ? runTermTotal("rawValue", 1) : runTermTotal("authValue", 1);

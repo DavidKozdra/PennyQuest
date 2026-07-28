@@ -204,13 +204,28 @@
     },
     qualityDesk: {
       icon: "receipt", tag: "QUALITY DESK",
-      name: "QUALITY LEAD", desc: "+8 grade-roll points in today's rolls.",
+      name: "QUALITY LEAD", desc: "+0.08 grade-roll points in today's rolls.",
       gradeRoll: 0.08,
     },
     cashRoute: {
       icon: "cash", tag: "CASH ROUTE",
-      name: "CASH LEAD", desc: "+12% non-red penny value in today's rolls.",
-      valueMult: 1.12,
+      name: "CASH LEAD", desc: "+10% non-red penny value in today's rolls.",
+      valueMult: 1.1,
+    },
+    copperAlarm: {
+      icon: "receipt", tag: "PRIME ROUTE",
+      name: "PRIME ROUTE", desc: "+10% penny value in today's rolls.",
+      valueMult: 1.10,
+    },
+    keyOverdrive: {
+      icon: "magnifier", tag: "KEY HUNGER",
+      name: "KEY HUNTER", desc: "+0.1% key-date chance in today's rolls.",
+      keyChance: 0.001,
+    },
+    gradePush: {
+      icon: "receipt", tag: "QUALITY SPURT",
+      name: "GRADE PUSH", desc: "+0.08 grade-roll points in today's rolls.",
+      gradeRoll: 0.08,
     },
   });
 
@@ -321,7 +336,7 @@
   const PRINTER_TUNE_COST = 1500;     // cost of the first effectiveness upgrade
   const PRINTER_TUNE_RATIO = 3.1;     // cost growth per tune level
   const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
-  const PRINTER_PENNIES_PER_DAY = 2;  // per printer, at tune level 0
+  const PRINTER_PENNIES_PER_DAY = 3;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
   const PRINTER_RIG_SIZE = 9;
   const PRINTER_RIG_CORE_SLOT = 4;
@@ -8294,9 +8309,9 @@
   function gumballOdds() {
     const rain = Math.min(5, dollarTreeLevel("makeItRain"));
     return {
-      item: 0.50 - rain * 0.05,
+      item: 0.48 - rain * 0.05,
       bundle: 0.20,
-      dollar: 0.20 + rain * 0.05,
+      dollar: 0.22 + rain * 0.05,
       nothing: 0.10,
     };
   }
@@ -9191,7 +9206,7 @@
     if (season.authBonus && penny.authenticator && penny.authenticator.name !== "Raw / Unverified") mult *= season.authBonus;
     if (pennyMarkCount(penny) > 0) mult *= 1 + (albums.errorValue || 0);
     if (pennyMarkCount(penny) > 0) mult *= 1 + runTermTotal("errorValue", 0);
-    mult *= penny.isCopper ? runTermTotal("copperValue", 1) : runTermTotal("zincValue", 1);
+    mult *= penny.isCopper ? runTermTotal("copperValue", 1) * 1.10 : runTermTotal("zincValue", 1);
     mult *= runTermTotal("value", 1);
     const isRaw = penny.authenticator && penny.authenticator.name === "Raw / Unverified";
     mult *= isRaw ? runTermTotal("rawValue", 1) : runTermTotal("authValue", 1);
@@ -14167,6 +14182,8 @@ function renderDebt() {
     const supports = {
       keyScout: (req) => !!req.key,
       qualityDesk: (req) => req.minGradeIndex != null,
+      keyOverdrive: (req) => !!req.key,
+      gradePush: (req) => req.minGradeIndex != null,
     }[leadKey];
     if (!supports) return null;
     ensureContracts(false);
@@ -14180,6 +14197,16 @@ function renderDebt() {
       .sort((a, b) => (b.have / b.count) - (a.have / a.count))[0] || null;
   }
 
+  function openingBellLeadOptions(count = 3) {
+    const pool = Object.entries(DAILY_LEAD_DEFS);
+    const choices = pool.slice();
+    for (let index = choices.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(marketRng.random() * (index + 1));
+      [choices[index], choices[swap]] = [choices[swap], choices[index]];
+    }
+    return choices.slice(0, Math.min(count, choices.length));
+  }
+
   function showDailyLead(onDone) {
     // Keep the very first table clean; after that, every new day starts with a
     // small, readable commitment that can steer the packs a player opens.
@@ -14190,6 +14217,7 @@ function renderDebt() {
       return;
     }
     const wrap = document.createElement("div");
+    const leadOptions = openingBellLeadOptions();
     wrap.className = "modal-wrap daily-lead-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border" style="width:min(46rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
@@ -14198,7 +14226,7 @@ function renderDebt() {
           <div><div style="font-family:'Press Start 2P';font-size:.72rem;">OPENING BELL · W${G.week}D${G.day}${G.overdrive ? ` · ${escapeHtml(t("dailyLead.overdriveBoost"))}` : ""}</div><div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;margin-top:.25rem;">Pick one lead for today. It changes every roll you crack before the next bell.</div></div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;margin-top:.9rem;">
-          ${Object.entries(DAILY_LEAD_DEFS).map(([key, def]) => {
+          ${leadOptions.map(([key, def]) => {
             const buyerMatch = openingBellBuyerMatch(key);
             return `<button data-daily-lead="${key}" class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
             <span style="font-family:'Press Start 2P';font-size:.48rem;color:#7a1010;">${escapeHtml(def.tag)}</span>

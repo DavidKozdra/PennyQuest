@@ -267,6 +267,8 @@
     const supports = {
       keyScout: (req) => !!req.key,
       qualityDesk: (req) => req.minGradeIndex != null,
+      keyOverdrive: (req) => !!req.key,
+      gradePush: (req) => req.minGradeIndex != null,
     }[leadKey];
     if (!supports) return null;
     ensureContracts(false);
@@ -280,6 +282,16 @@
       .sort((a, b) => (b.have / b.count) - (a.have / a.count))[0] || null;
   }
 
+  function openingBellLeadOptions(count = 3) {
+    const pool = Object.entries(DAILY_LEAD_DEFS);
+    const choices = pool.slice();
+    for (let index = choices.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(marketRng.random() * (index + 1));
+      [choices[index], choices[swap]] = [choices[swap], choices[index]];
+    }
+    return choices.slice(0, Math.min(count, choices.length));
+  }
+
   function showDailyLead(onDone) {
     // Keep the very first table clean; after that, every new day starts with a
     // small, readable commitment that can steer the packs a player opens.
@@ -290,6 +302,7 @@
       return;
     }
     const wrap = document.createElement("div");
+    const leadOptions = openingBellLeadOptions();
     wrap.className = "modal-wrap daily-lead-wrap";
     wrap.innerHTML = `
       <div class="paper-bg pixel-border" style="width:min(46rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
@@ -298,7 +311,7 @@
           <div><div style="font-family:'Press Start 2P';font-size:.72rem;">OPENING BELL · W${G.week}D${G.day}${G.overdrive ? ` · ${escapeHtml(t("dailyLead.overdriveBoost"))}` : ""}</div><div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;margin-top:.25rem;">Pick one lead for today. It changes every roll you crack before the next bell.</div></div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;margin-top:.9rem;">
-          ${Object.entries(DAILY_LEAD_DEFS).map(([key, def]) => {
+          ${leadOptions.map(([key, def]) => {
             const buyerMatch = openingBellBuyerMatch(key);
             return `<button data-daily-lead="${key}" class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
             <span style="font-family:'Press Start 2P';font-size:.48rem;color:#7a1010;">${escapeHtml(def.tag)}</span>
