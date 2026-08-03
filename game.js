@@ -361,6 +361,39 @@
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
+  const DIFFICULTY_DEFS = {
+    easy: {
+      name: "EASY", tagline: "Raymond almost believes in you.",
+      goalMult: 0.75, energyMax: 75, packCostMult: 0.9,
+      debtWeeksToLose: 3, recoveryPlan: true, rewardMult: 0.75, termsStartWeek: 3,
+    },
+    meh: {
+      name: "MEH", tagline: "The original bad deal.",
+      goalMult: 1, energyMax: 60, packCostMult: 1,
+      debtWeeksToLose: 2, recoveryPlan: true, rewardMult: 1, termsStartWeek: 3,
+    },
+    hard: {
+      name: "HARD", tagline: "Raymond stops pretending this is mentorship.",
+      goalMult: 1.25, energyMax: 55, packCostMult: 1.1,
+      debtWeeksToLose: 2, recoveryPlan: false, rewardMult: 1.25, termsStartWeek: 2,
+    },
+    redchip: {
+      name: "RED CHIP", tagline: "A bad company. A worse contract.",
+      goalMult: 1.6, energyMax: 45, packCostMult: 1.2,
+      debtWeeksToLose: 1, recoveryPlan: false, rewardMult: 1.75, termsStartWeek: 1,
+    },
+  };
+  function normalizeDifficulty(value) {
+    const key = String(value || "").toLowerCase();
+    return Object.prototype.hasOwnProperty.call(DIFFICULTY_DEFS, key) ? key : "meh";
+  }
+  function difficultyDef(value) {
+    let key = value;
+    if (key == null) {
+      try { key = G.difficulty; } catch (_error) { key = "meh"; }
+    }
+    return DIFFICULTY_DEFS[normalizeDifficulty(key)];
+  }
   const SHOP_PROMPT_CASH = 5_000;    // $50 in cents
   const TREE_PROMPT_MP = 10;
   // Quotas begin gently, then double from the first late-game checkpoint. This
@@ -1844,7 +1877,7 @@
   // Game state
   // -------------------------------------------------------------------------
   const G = {
-    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, recoveryPlanPending: false, recoveryPlanClaimed: false, weeklyGoal: 0,
+    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, recoveryPlanPending: false, recoveryPlanClaimed: false, weeklyGoal: 0, difficulty: "meh",
     shopVisited: false,
     treeVisited: false,
     crewVisited: false,
@@ -1974,7 +2007,7 @@
     saveTimer = null;
       try {
         saveApi.save({
-          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, recoveryPlanPending: G.recoveryPlanPending, recoveryPlanClaimed: G.recoveryPlanClaimed, weeklyGoal: G.weeklyGoal,
+          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, recoveryPlanPending: G.recoveryPlanPending, recoveryPlanClaimed: G.recoveryPlanClaimed, weeklyGoal: G.weeklyGoal, difficulty: G.difficulty,
           shopVisited: G.shopVisited,
           treeVisited: G.treeVisited,
           crewVisited: G.crewVisited,
@@ -2258,6 +2291,7 @@
     try {
       const data = saveApi.load();
       if (!data) return false;
+      G.difficulty = normalizeDifficulty(data.difficulty);
       G.cash = finiteNumber(data.cash, STARTING_CASH);
       G.shopVisited = data.shopVisited === true;
       G.treeVisited = data.treeVisited === true;
@@ -2354,7 +2388,10 @@
       if (G.week <= 4) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
       // Existing saves retain their stored goal. Raise late-run saves onto the
       // new week-scaled floor immediately rather than waiting for next Monday.
-      if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
+      if (G.week >= 6) {
+        const difficultyFloor = Math.max(1, Math.round(weeklyGoalForWeek(G.week) * difficultyDef().goalMult));
+        G.weeklyGoal = Math.max(G.weeklyGoal, difficultyFloor);
+      }
       // Pre-crew saves have no flag. G.week is the week about to be played, so a
       // save that banked the unlock week sits at unlockWeek + 1 or later.
       if (!("crewUnlocked" in data) && G.week > crewUnlockWeek()) {
@@ -8530,11 +8567,12 @@
     try { return G.modifiers && G.modifiers.length ? normalizeModifiers(G.modifiers) : []; }
     catch (_error) { return []; }
   }
-  // Raymond doesn't spring his clauses until week 3 — the early game stays clean.
+  // Raymond normally waits until week 3. Hard contracts move that deadline up,
+  // and Red Chip makes all three clauses live from the opening week.
   function activeRunTerms() {
     let week = 1;
     try { week = G.week; } catch (_error) { return []; }
-    if (!(week >= TERMS_START_WEEK)) return [];
+    if (!(week >= difficultyDef().termsStartWeek)) return [];
     const drafted = activeModifiers();
     return drafted.length ? drafted : normalizeRunTerms(G.runTerms);
   }
@@ -9082,7 +9120,8 @@
     const princessDiscount = Math.max(0.5, 1 - PACK_PRINCESS_CHARM_DISCOUNT * charmLogBonus("packPrincessCharm"));
     const moldDiscount = key === "mold" ? activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.moldPackCost) || 1), 1) : 1;
     const copperGodDiscount = packMasteryUpgradeHas("copperGod") ? 0.95 : 1;
-    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1) * copperRouteMultiplier("packCost")));
+    const difficultyCost = difficultyDef().packCostMult;
+    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1) * copperRouteMultiplier("packCost") * difficultyCost));
   }
   function packCurrency(key) {
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
@@ -9242,7 +9281,8 @@
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
     const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
     const adjusted = Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult);
-    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
+    const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(resolved * difficultyDef().goalMult)));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -9326,7 +9366,7 @@
     // materially stronger. Scale only the bought portion so it remains a
     // tradeoff rather than turning the baseline energy into free power.
     const energyUpgradeMult = activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.reward?.energyUpgrade) || 1), 1);
-    const base = ENERGY_MAX + Math.max(0, purchasedMax - ENERGY_MAX) * energyUpgradeMult + runPerkTotal("energy");
+    const base = difficultyDef().energyMax + Math.max(0, purchasedMax - ENERGY_MAX) * energyUpgradeMult + runPerkTotal("energy");
     return Math.max(1, Math.round(base * runTermTotal("energyMax", 1)));
   }
   function normalizeEnergy(value = G.energy) {
@@ -10380,7 +10420,8 @@
 
   function renderClauseTree(root) {
     const active = new Set(activeRunTerms());
-    const available = G.week >= TERMS_START_WEEK;
+    const termsStartWeek = difficultyDef().termsStartWeek;
+    const available = G.week >= termsStartWeek;
     // RUN_TERM_DEFS (legacy random clauses) and MODIFIER_DEFS (drafted cards)
     // can share the same key with different effects/costs (e.g. bank_markup).
     // When a clause is active, activeTermDef() resolves to whichever definition
@@ -10391,7 +10432,7 @@
       const liveDef = active.has(key) ? (activeTermDef(key) || term) : term;
       const desc = active.has(key)
         ? (liveDef.desc || liveDef.description || t(`term.${key}.desc`))
-        : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK });
+        : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: termsStartWeek });
       return treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), desc, "");
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.runRules"), t("tree.clauseTitle"), t("tree.clauseCopy"), t("tree.activeCount", { n: active.size }))}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;
@@ -13909,15 +13950,49 @@ function renderDebt() {
     { id: "l5", text: "Good. Bring me copper, key dates, and anything weird. The penny is dead. The penny market is awake." },
   ];
 
+  function showDifficultySelection(onDone) {
+    if (overlayRoot.querySelector(".difficulty-selection")) return false;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap difficulty-selection";
+    wrap.innerHTML = `
+      <section class="paper-bg pixel-border difficulty-card" role="dialog" aria-modal="true" aria-labelledby="difficulty-title">
+        <div class="difficulty-kicker">RAYMOND'S CONTRACT</div>
+        <h2 id="difficulty-title">HOW BAD A DEAL?</h2>
+        <p>Choose once for this run. You cannot change it after signing.</p>
+        <div class="difficulty-options">
+          ${Object.entries(DIFFICULTY_DEFS).map(([key, def]) => `
+            <button type="button" class="difficulty-option difficulty-${key}" data-difficulty="${key}">
+              <span class="difficulty-name">${escapeHtml(def.name)}</span>
+              <span class="difficulty-tagline">${escapeHtml(def.tagline)}</span>
+              <span class="difficulty-rules">Qouta ×${def.goalMult.toFixed(2)} · ${def.energyMax}${icon("energy")} · Packs ×${def.packCostMult.toFixed(2)}</span>
+              <span class="difficulty-rules">Lose after ${def.debtWeeksToLose} debt week${def.debtWeeksToLose === 1 ? "" : "s"} · Rewards ×${def.rewardMult.toFixed(2)}</span>
+            </button>`).join("")}
+        </div>
+        <div class="difficulty-foot">MEH is the original balance. RED CHIP begins with Raymond's hostile clauses already active.</div>
+      </section>`;
+    paintIcons(wrap);
+    wrap.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => {
+      G.difficulty = normalizeDifficulty(button.dataset.difficulty);
+      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      refillEnergy();
+      hasSave = true;
+      play(G.difficulty === "redchip" ? "thud" : "win");
+      if (G.difficulty === "redchip") { flash(); shake(); }
+      wrap.remove();
+      saveNow();
+      if (typeof onDone === "function") onDone(G.difficulty);
+    }));
+    overlayRoot.appendChild(wrap);
+    return true;
+  }
+
   function startIntro() {
     playCutsceneMusic("assets/audio/Raymonds_Theme.mp3");
     tw.start(INTRO_LINES, {
       onComplete() {
         stopCutsceneMusic();
         play("win"); flash(); shake();
-        hasSave = true;
-        scheduleSave();
-        gsm.setState("counter");
+        showDifficultySelection(() => gsm.setState("counter"));
       },
     });
   }
@@ -14554,7 +14629,7 @@ function renderDebt() {
     G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
     if (G.debt > 0 && hasCharm("snowCharm")) G.debt = Math.max(0, Math.floor(G.debt * (1 - SNOW_CHARM_DEBT_REDUCTION)));
-    const recoveryPlanAvailable = shortfall > 0 && previousDebt <= 0 && !G.recoveryPlanClaimed;
+    const recoveryPlanAvailable = difficultyDef().recoveryPlan && shortfall > 0 && previousDebt <= 0 && !G.recoveryPlanClaimed;
     if (recoveryPlanAvailable) {
       G.recoveryPlanClaimed = true;
       G.recoveryPlanPending = true;
@@ -14564,7 +14639,7 @@ function renderDebt() {
     else G.debtWeeks = 0;
     G.stats.debtAlternationPattern = normalizeDebtPattern([...G.stats.debtAlternationPattern, G.debt > 0 ? "debt" : "clear"]);
     checkAchievements(true);
-    if (G.debtWeeks >= 2) {
+    if (G.debtWeeks >= difficultyDef().debtWeeksToLose) {
       G.lost = true;
       G.openRoll = null; G.current = null;
       track("game_over", { week: G.week, lifetimeCents: G.lifetimeEarned });
@@ -14578,11 +14653,11 @@ function renderDebt() {
       return;
     }
     const finishedWeek = G.week;
-    const weeklyMasteryBase = finishedWeek * 10;
+    const weeklyMasteryBase = Math.max(1, Math.round(finishedWeek * 10 * difficultyDef().rewardMult));
     const weeklyMasteryAwarded = gainMasteryPoints(weeklyMasteryBase);
     const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
     const weeklyRed = finishedWeek;
-    const red = earnedRed + weeklyRed;
+    const red = Math.max(0, Math.round((earnedRed + weeklyRed) * difficultyDef().rewardMult));
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
@@ -14715,7 +14790,7 @@ function renderDebt() {
             <div class="week-debt-card pixel-border">
               <span>DEBT ADDED</span>
               <b>${fmt$(shortfall)}</b>
-              <small>Debt streak ${G.debtWeeks}/2. Ledger can clear it with cash or Red Pennies.</small>
+                  <small>Debt streak ${G.debtWeeks}/${difficultyDef().debtWeeksToLose}. Ledger can clear it with cash or Red Pennies.</small>
             </div>` : ""}
           ${packGift ? `
             <div class="week-pack-gift pixel-border" style="${packGiftStyle}">
@@ -14736,11 +14811,11 @@ function renderDebt() {
             </div>` : ""}
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
-            <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""}</small></div>
+                <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""} · ${difficultyDef().name} ×${difficultyDef().rewardMult}</small></div>
           </div>
           <div class="week-red-card pixel-border hot">
             ${icon("trophy", "spr-lg")}
-            <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} × 10 MP${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
+                <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} · ${difficultyDef().name} ×${difficultyDef().rewardMult}${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
           </div>
         </div>
 
@@ -15247,6 +15322,7 @@ function renderDebt() {
 
   function startOverAfterLoss() {
     const settings = Object.assign({}, G.settings);
+    G.difficulty = "meh";
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.shopVisited = false;
     G.treeVisited = false;
@@ -15579,6 +15655,7 @@ function renderDebt() {
       // progression
       resetRun, startOverAfterLoss,
       RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK, DAILY_LEAD_DEFS,
+      DIFFICULTY_DEFS, normalizeDifficulty, difficultyDef, showDifficultySelection,
       normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,

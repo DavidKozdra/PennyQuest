@@ -3,7 +3,7 @@
   // Game state
   // -------------------------------------------------------------------------
   const G = {
-    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, recoveryPlanPending: false, recoveryPlanClaimed: false, weeklyGoal: 0,
+    cash: STARTING_CASH, debt: 0, debtWeeks: 0, lost: false, recoveryPlanPending: false, recoveryPlanClaimed: false, weeklyGoal: 0, difficulty: "meh",
     shopVisited: false,
     treeVisited: false,
     crewVisited: false,
@@ -133,7 +133,7 @@
     saveTimer = null;
       try {
         saveApi.save({
-          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, recoveryPlanPending: G.recoveryPlanPending, recoveryPlanClaimed: G.recoveryPlanClaimed, weeklyGoal: G.weeklyGoal,
+          v: 1, cash: G.cash, packs: G.packs, debt: G.debt, debtWeeks: G.debtWeeks, lost: G.lost, recoveryPlanPending: G.recoveryPlanPending, recoveryPlanClaimed: G.recoveryPlanClaimed, weeklyGoal: G.weeklyGoal, difficulty: G.difficulty,
           shopVisited: G.shopVisited,
           treeVisited: G.treeVisited,
           crewVisited: G.crewVisited,
@@ -417,6 +417,7 @@
     try {
       const data = saveApi.load();
       if (!data) return false;
+      G.difficulty = normalizeDifficulty(data.difficulty);
       G.cash = finiteNumber(data.cash, STARTING_CASH);
       G.shopVisited = data.shopVisited === true;
       G.treeVisited = data.treeVisited === true;
@@ -513,7 +514,10 @@
       if (G.week <= 4) G.weeklyGoal = Math.min(G.weeklyGoal, calculateWeeklyGoal(G.week));
       // Existing saves retain their stored goal. Raise late-run saves onto the
       // new week-scaled floor immediately rather than waiting for next Monday.
-      if (G.week >= 6) G.weeklyGoal = Math.max(G.weeklyGoal, weeklyGoalForWeek(G.week));
+      if (G.week >= 6) {
+        const difficultyFloor = Math.max(1, Math.round(weeklyGoalForWeek(G.week) * difficultyDef().goalMult));
+        G.weeklyGoal = Math.max(G.weeklyGoal, difficultyFloor);
+      }
       // Pre-crew saves have no flag. G.week is the week about to be played, so a
       // save that banked the unlock week sits at unlockWeek + 1 or later.
       if (!("crewUnlocked" in data) && G.week > crewUnlockWeek()) {

@@ -336,6 +336,39 @@
   const WEEKLY_RED_EARN_RATE = 50000; // $500 earned in a week per bonus red
   const CASH_OUT_RATE = 200; // cents per Red Penny for debt forgiveness math
   const STARTING_CASH = 500;
+  const DIFFICULTY_DEFS = {
+    easy: {
+      name: "EASY", tagline: "Raymond almost believes in you.",
+      goalMult: 0.75, energyMax: 75, packCostMult: 0.9,
+      debtWeeksToLose: 3, recoveryPlan: true, rewardMult: 0.75, termsStartWeek: 3,
+    },
+    meh: {
+      name: "MEH", tagline: "The original bad deal.",
+      goalMult: 1, energyMax: 60, packCostMult: 1,
+      debtWeeksToLose: 2, recoveryPlan: true, rewardMult: 1, termsStartWeek: 3,
+    },
+    hard: {
+      name: "HARD", tagline: "Raymond stops pretending this is mentorship.",
+      goalMult: 1.25, energyMax: 55, packCostMult: 1.1,
+      debtWeeksToLose: 2, recoveryPlan: false, rewardMult: 1.25, termsStartWeek: 2,
+    },
+    redchip: {
+      name: "RED CHIP", tagline: "A bad company. A worse contract.",
+      goalMult: 1.6, energyMax: 45, packCostMult: 1.2,
+      debtWeeksToLose: 1, recoveryPlan: false, rewardMult: 1.75, termsStartWeek: 1,
+    },
+  };
+  function normalizeDifficulty(value) {
+    const key = String(value || "").toLowerCase();
+    return Object.prototype.hasOwnProperty.call(DIFFICULTY_DEFS, key) ? key : "meh";
+  }
+  function difficultyDef(value) {
+    let key = value;
+    if (key == null) {
+      try { key = G.difficulty; } catch (_error) { key = "meh"; }
+    }
+    return DIFFICULTY_DEFS[normalizeDifficulty(key)];
+  }
   const SHOP_PROMPT_CASH = 5_000;    // $50 in cents
   const TREE_PROMPT_MP = 10;
   // Quotas begin gently, then double from the first late-game checkpoint. This

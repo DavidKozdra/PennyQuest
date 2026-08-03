@@ -41,6 +41,7 @@ describe("round trip", () => {
     core.G.debt = 4200;
     core.G.debtWeeks = 2;
     core.G.redPennies = 33;
+    core.G.difficulty = "redchip";
     core.G.lifetimeEarned = 987654;
     core.G.crewUnlocked = true;
     core.G.shopVisited = true;
@@ -69,6 +70,7 @@ describe("round trip", () => {
     expect(reloaded.G.debt).toBe(4200);
     expect(reloaded.G.debtWeeks).toBe(2);
     expect(reloaded.G.redPennies).toBe(33);
+    expect(reloaded.G.difficulty).toBe("redchip");
     expect(reloaded.G.lifetimeEarned).toBe(987654);
     expect(reloaded.G.crewUnlocked).toBe(true);
     expect(reloaded.G.shopVisited).toBe(true);
@@ -108,6 +110,11 @@ describe("round trip", () => {
   test("a legacy post-win save enters mechanical Overdrive on week seven", () => {
     const core = bootWithSave({ week: 7, day: 1, runVictory: true, overdrive: false });
     expect(core.G.overdrive).toBe(true);
+  });
+
+  test("legacy and hostile difficulty values fall back to Meh", () => {
+    expect(bootWithSave({ difficulty: "not-a-contract" }).G.difficulty).toBe("meh");
+    expect(bootWithSave({}).G.difficulty).toBe("meh");
   });
 
   test("an old early-week quota is migrated down to the reachable current curve", () => {

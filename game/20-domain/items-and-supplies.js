@@ -551,11 +551,12 @@
     try { return G.modifiers && G.modifiers.length ? normalizeModifiers(G.modifiers) : []; }
     catch (_error) { return []; }
   }
-  // Raymond doesn't spring his clauses until week 3 — the early game stays clean.
+  // Raymond normally waits until week 3. Hard contracts move that deadline up,
+  // and Red Chip makes all three clauses live from the opening week.
   function activeRunTerms() {
     let week = 1;
     try { week = G.week; } catch (_error) { return []; }
-    if (!(week >= TERMS_START_WEEK)) return [];
+    if (!(week >= difficultyDef().termsStartWeek)) return [];
     const drafted = activeModifiers();
     return drafted.length ? drafted : normalizeRunTerms(G.runTerms);
   }

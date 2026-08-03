@@ -15,6 +15,28 @@ let core;
 beforeEach(() => { core = bootGame(); });
 
 describe("weekly goal", () => {
+  test("difficulty changes quotas, energy, prices, and hostile-term timing", () => {
+    core.G.runTerms = ["raymonds_share"];
+    core.G.modifiers = [];
+    core.G.week = 1;
+
+    core.G.difficulty = "easy";
+    expect(core.calculateWeeklyGoal(1)).toBe(Math.round(core.FIRST_WEEK_GOAL * 0.75));
+    expect(core.currentEnergyMax()).toBe(75);
+    expect(core.packCost("standard")).toBe(Math.round(core.ROLL_COST * 0.9));
+    expect(core.runTermTotal("goal", 1)).toBe(1);
+
+    core.G.difficulty = "hard";
+    expect(core.calculateWeeklyGoal(1)).toBe(Math.round(core.FIRST_WEEK_GOAL * 1.25));
+    expect(core.currentEnergyMax()).toBe(55);
+    expect(core.packCost("standard")).toBe(Math.round(core.ROLL_COST * 1.1));
+    expect(core.runTermTotal("goal", 1)).toBe(1);
+
+    core.G.difficulty = "redchip";
+    expect(core.currentEnergyMax()).toBe(45);
+    expect(core.packCost("standard")).toBe(Math.round(core.ROLL_COST * 1.2));
+    expect(core.runTermTotal("goal", 1)).toBeCloseTo(1.25, 10);
+  });
   test("opening curve keeps the week-one quota within a normal welcome-roll route", () => {
     const values = Array.from({ length: 400 }, (_, seed) => core.generateWelcomeRoll(seed + 1, core.G.upgrades, "standard")
       .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0));

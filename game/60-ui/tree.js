@@ -251,7 +251,8 @@
 
   function renderClauseTree(root) {
     const active = new Set(activeRunTerms());
-    const available = G.week >= TERMS_START_WEEK;
+    const termsStartWeek = difficultyDef().termsStartWeek;
+    const available = G.week >= termsStartWeek;
     // RUN_TERM_DEFS (legacy random clauses) and MODIFIER_DEFS (drafted cards)
     // can share the same key with different effects/costs (e.g. bank_markup).
     // When a clause is active, activeTermDef() resolves to whichever definition
@@ -262,7 +263,7 @@
       const liveDef = active.has(key) ? (activeTermDef(key) || term) : term;
       const desc = active.has(key)
         ? (liveDef.desc || liveDef.description || t(`term.${key}.desc`))
-        : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: TERMS_START_WEEK });
+        : available ? t("tree.notFiled") : t("tree.unlocksWeek", { week: termsStartWeek });
       return treeNode(active.has(key) ? "owned" : available ? "available" : "locked", term.bad ? t("tree.pressure") : t("tree.angle"), t(`term.${key}.name`), desc, "");
     }).join("");
     root.innerHTML = `${treeHeader(t("tree.runRules"), t("tree.clauseTitle"), t("tree.clauseCopy"), t("tree.activeCount", { n: active.size }))}<div class="unlock-tree-grid clause-tree-grid">${nodes}</div>`;

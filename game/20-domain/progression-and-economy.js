@@ -288,7 +288,8 @@
     const princessDiscount = Math.max(0.5, 1 - PACK_PRINCESS_CHARM_DISCOUNT * charmLogBonus("packPrincessCharm"));
     const moldDiscount = key === "mold" ? activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.moldPackCost) || 1), 1) : 1;
     const copperGodDiscount = packMasteryUpgradeHas("copperGod") ? 0.95 : 1;
-    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1) * copperRouteMultiplier("packCost")));
+    const difficultyCost = difficultyDef().packCostMult;
+    return Math.max(1, Math.round(goalScaledBase * seasonMult * memoryDiscount * draftDiscount * masteryDiscount * moldDiscount * copperGodDiscount * princessDiscount * runTermTotal("packCost", 1) * copperRouteMultiplier("packCost") * difficultyCost));
   }
   function packCurrency(key) {
     if (key === "red" && packMasteryUpgradeHas("breakTheGame")) return "cash";
@@ -448,7 +449,8 @@
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
     const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
     const adjusted = Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult);
-    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
+    const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(resolved * difficultyDef().goalMult)));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -532,7 +534,7 @@
     // materially stronger. Scale only the bought portion so it remains a
     // tradeoff rather than turning the baseline energy into free power.
     const energyUpgradeMult = activeRunTerms().reduce((mult, term) => mult * (Number(modifierDef(term)?.reward?.energyUpgrade) || 1), 1);
-    const base = ENERGY_MAX + Math.max(0, purchasedMax - ENERGY_MAX) * energyUpgradeMult + runPerkTotal("energy");
+    const base = difficultyDef().energyMax + Math.max(0, purchasedMax - ENERGY_MAX) * energyUpgradeMult + runPerkTotal("energy");
     return Math.max(1, Math.round(base * runTermTotal("energyMax", 1)));
   }
   function normalizeEnergy(value = G.energy) {

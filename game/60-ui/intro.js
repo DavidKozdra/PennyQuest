@@ -53,15 +53,49 @@
     { id: "l5", text: "Good. Bring me copper, key dates, and anything weird. The penny is dead. The penny market is awake." },
   ];
 
+  function showDifficultySelection(onDone) {
+    if (overlayRoot.querySelector(".difficulty-selection")) return false;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap difficulty-selection";
+    wrap.innerHTML = `
+      <section class="paper-bg pixel-border difficulty-card" role="dialog" aria-modal="true" aria-labelledby="difficulty-title">
+        <div class="difficulty-kicker">RAYMOND'S CONTRACT</div>
+        <h2 id="difficulty-title">HOW BAD A DEAL?</h2>
+        <p>Choose once for this run. You cannot change it after signing.</p>
+        <div class="difficulty-options">
+          ${Object.entries(DIFFICULTY_DEFS).map(([key, def]) => `
+            <button type="button" class="difficulty-option difficulty-${key}" data-difficulty="${key}">
+              <span class="difficulty-name">${escapeHtml(def.name)}</span>
+              <span class="difficulty-tagline">${escapeHtml(def.tagline)}</span>
+              <span class="difficulty-rules">Qouta ×${def.goalMult.toFixed(2)} · ${def.energyMax}${icon("energy")} · Packs ×${def.packCostMult.toFixed(2)}</span>
+              <span class="difficulty-rules">Lose after ${def.debtWeeksToLose} debt week${def.debtWeeksToLose === 1 ? "" : "s"} · Rewards ×${def.rewardMult.toFixed(2)}</span>
+            </button>`).join("")}
+        </div>
+        <div class="difficulty-foot">MEH is the original balance. RED CHIP begins with Raymond's hostile clauses already active.</div>
+      </section>`;
+    paintIcons(wrap);
+    wrap.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => {
+      G.difficulty = normalizeDifficulty(button.dataset.difficulty);
+      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      refillEnergy();
+      hasSave = true;
+      play(G.difficulty === "redchip" ? "thud" : "win");
+      if (G.difficulty === "redchip") { flash(); shake(); }
+      wrap.remove();
+      saveNow();
+      if (typeof onDone === "function") onDone(G.difficulty);
+    }));
+    overlayRoot.appendChild(wrap);
+    return true;
+  }
+
   function startIntro() {
     playCutsceneMusic("assets/audio/Raymonds_Theme.mp3");
     tw.start(INTRO_LINES, {
       onComplete() {
         stopCutsceneMusic();
         play("win"); flash(); shake();
-        hasSave = true;
-        scheduleSave();
-        gsm.setState("counter");
+        showDifficultySelection(() => gsm.setState("counter"));
       },
     });
   }

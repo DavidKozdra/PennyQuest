@@ -54,6 +54,24 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector(".menu-scene-transition")).toBeNull();
   });
 
+  test("the opening cutscene hands off to a required difficulty contract", () => {
+    core.G.settings.reduceMotion = true;
+    document.querySelector("#menu-continue").click();
+    document.querySelector("#intro-skip").click();
+
+    const modal = document.querySelector(".difficulty-selection");
+    expect(modal).not.toBeNull();
+    expect(core.gsm.is("intro")).toBe(true);
+    expect(modal.querySelectorAll("[data-difficulty]")).toHaveLength(4);
+
+    modal.querySelector('[data-difficulty="hard"]').click();
+    expect(core.G.difficulty).toBe("hard");
+    expect(core.G.weeklyGoal).toBe(Math.round(core.FIRST_WEEK_GOAL * 1.25));
+    expect(core.G.energy).toBe(55);
+    expect(core.gsm.is("counter")).toBe(true);
+    expect(document.querySelector(".difficulty-selection")).toBeNull();
+  });
+
   test("the quota meter reserves outstanding debt before declaring the goal covered", () => {
     core.G.cash = 5000;
     core.G.debt = 2000;

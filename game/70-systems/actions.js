@@ -447,6 +447,7 @@
 
   function startOverAfterLoss() {
     const settings = Object.assign({}, G.settings);
+    G.difficulty = "meh";
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);
     G.shopVisited = false;
     G.treeVisited = false;

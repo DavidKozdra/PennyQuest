@@ -533,7 +533,7 @@
     G.stats.raymondPaidCents += debtPayment + cut;
     if (shortfall > 0) G.debt += shortfall;
     if (G.debt > 0 && hasCharm("snowCharm")) G.debt = Math.max(0, Math.floor(G.debt * (1 - SNOW_CHARM_DEBT_REDUCTION)));
-    const recoveryPlanAvailable = shortfall > 0 && previousDebt <= 0 && !G.recoveryPlanClaimed;
+    const recoveryPlanAvailable = difficultyDef().recoveryPlan && shortfall > 0 && previousDebt <= 0 && !G.recoveryPlanClaimed;
     if (recoveryPlanAvailable) {
       G.recoveryPlanClaimed = true;
       G.recoveryPlanPending = true;
@@ -543,7 +543,7 @@
     else G.debtWeeks = 0;
     G.stats.debtAlternationPattern = normalizeDebtPattern([...G.stats.debtAlternationPattern, G.debt > 0 ? "debt" : "clear"]);
     checkAchievements(true);
-    if (G.debtWeeks >= 2) {
+    if (G.debtWeeks >= difficultyDef().debtWeeksToLose) {
       G.lost = true;
       G.openRoll = null; G.current = null;
       track("game_over", { week: G.week, lifetimeCents: G.lifetimeEarned });
@@ -557,11 +557,11 @@
       return;
     }
     const finishedWeek = G.week;
-    const weeklyMasteryBase = finishedWeek * 10;
+    const weeklyMasteryBase = Math.max(1, Math.round(finishedWeek * 10 * difficultyDef().rewardMult));
     const weeklyMasteryAwarded = gainMasteryPoints(weeklyMasteryBase);
     const earnedRed = Math.max(0, Math.floor(s.earned / WEEKLY_RED_EARN_RATE));
     const weeklyRed = finishedWeek;
-    const red = earnedRed + weeklyRed;
+    const red = Math.max(0, Math.round((earnedRed + weeklyRed) * difficultyDef().rewardMult));
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
@@ -694,7 +694,7 @@
             <div class="week-debt-card pixel-border">
               <span>DEBT ADDED</span>
               <b>${fmt$(shortfall)}</b>
-              <small>Debt streak ${G.debtWeeks}/2. Ledger can clear it with cash or Red Pennies.</small>
+                  <small>Debt streak ${G.debtWeeks}/${difficultyDef().debtWeeksToLose}. Ledger can clear it with cash or Red Pennies.</small>
             </div>` : ""}
           ${packGift ? `
             <div class="week-pack-gift pixel-border" style="${packGiftStyle}">
@@ -715,11 +715,11 @@
             </div>` : ""}
           <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
             ${icon("redpenny2", "spr-lg")}
-            <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""}</small></div>
+                <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""} · ${difficultyDef().name} ×${difficultyDef().rewardMult}</small></div>
           </div>
           <div class="week-red-card pixel-border hot">
             ${icon("trophy", "spr-lg")}
-            <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} × 10 MP${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
+                <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} · ${difficultyDef().name} ×${difficultyDef().rewardMult}${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
           </div>
         </div>
 

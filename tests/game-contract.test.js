@@ -583,7 +583,7 @@ describe("game contract", () => {
     const endWeek = source.slice(source.indexOf("function endWeek()"), source.indexOf("function buyDrink(full)"));
 
     expect(endWeek).toContain("const weeklyRed = finishedWeek;");
-    expect(endWeek).toContain("const red = earnedRed + weeklyRed;");
+    expect(endWeek).toContain("const red = Math.max(0, Math.round((earnedRed + weeklyRed) * difficultyDef().rewardMult));");
     expect(endWeek).toContain("${weeklyRed} week bonus");
   });
 
