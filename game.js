@@ -9848,7 +9848,7 @@
       s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
       s.el.querySelector("#menu-settings").addEventListener("click", () => {
         play("pop");
-        transitionFromMenu(() => gsm.setState("settings"));
+        transitionWithCurtains(() => gsm.setState("settings"));
       });
       return s;
     },
@@ -9944,7 +9944,7 @@
   // then part the panels to reveal the destination. Transition events drive
   // the handoff; timers are only fallbacks for background tabs that throttle
   // CSS events. Reduced Motion keeps the same routing with no curtain.
-  function transitionFromMenu(enterScene) {
+  function transitionWithCurtains(enterScene) {
     if (typeof enterScene !== "function") return;
     if (G.settings.reduceMotion) {
       enterScene();
@@ -9990,7 +9990,7 @@
 
   function continueFromMenu() {
     play("pop");
-    transitionFromMenu(() => {
+    transitionWithCurtains(() => {
       if (G.lost) { gsm.setState("lost"); return; }
       if (hasSave) {
         // A page reload can interrupt the crack animation or a reveal. The
@@ -10009,7 +10009,7 @@
   function restartFromMenu() {
     play("pop");
     if (!confirm(t("menu.restartConfirm"))) return;
-    transitionFromMenu(startOverAfterLoss);
+    transitionWithCurtains(startOverAfterLoss);
   }
 
   function showCreditsModal() {
@@ -10441,7 +10441,7 @@
       s.el.querySelector("#btn-buy-pack").addEventListener("click", () => buyPack(selPack));
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
-      s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
+      s.el.querySelector("#btn-end-day").addEventListener("click", requestEndDay);
       s.el.querySelector("#btn-buyer-board").addEventListener("click", openCollectionContracts);
       s.el.querySelector("#btn-opening-bell").addEventListener("click", showOpeningBellPanel);
       return s;
@@ -10497,7 +10497,7 @@
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
-    wrap.querySelector("#tired-sleep").addEventListener("click", () => { wrap.remove(); endDay(); });
+    wrap.querySelector("#tired-sleep").addEventListener("click", () => { wrap.remove(); requestEndDay(); });
     const drink = (full) => {
       wrap.remove();
       if (!buyDrink(full)) return;
@@ -10817,7 +10817,7 @@
       // Collect the rest of the roll, skip the summary modal entirely, end the day.
       s.el.querySelector("#btn-open-endday").addEventListener("click", () => {
         if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false, { forEndDay: true });
-        endDay();
+        requestEndDay();
       });
       attachTilt(s.el.querySelector("#pcard"));
       return s;
@@ -11430,7 +11430,7 @@
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
-    endday.addEventListener("click", () => { wrap.remove(); endDay(); });
+    endday.addEventListener("click", () => { wrap.remove(); requestEndDay(); });
   }
 
   // ---- actions from counter/shop ----
@@ -13344,7 +13344,7 @@ function renderDebt() {
     </div>
     <div class="debt-note">${escapeHtml(t("debt.raymondQuote"))}</div>`;
 
-  scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
+  scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", requestEndDay);
   scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
   scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
   const pd = scr.container.el.querySelector("#btn-pay-debt"); if (pd) pd.addEventListener("click", payDebtWithCash);
@@ -14342,6 +14342,18 @@ function renderDebt() {
     play("thud");
     button._endDayConfirmTimer = setTimeout(() => clearEndDayConfirmation(button), 4500);
     return false;
+  }
+
+  // User-facing day endings get the same copper-curtain handoff as the main
+  // menu. Keep endDay() itself synchronous for simulations and internal flows;
+  // this request layer handles UI validation before the curtains close.
+  function requestEndDay(event) {
+    if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    const trigger = event && event.currentTarget && event.currentTarget.tagName === "BUTTON"
+      ? event.currentTarget
+      : null;
+    if (G.energy >= currentEnergyMax() && !confirmFullEnergyEndDay(trigger)) return;
+    transitionWithCurtains(endDay);
   }
 
   function endDay(event) {

@@ -421,8 +421,13 @@ describe("the open screen is never left showing an empty roll", () => {
 
     endDayButton.click();
 
+    const endDayCurtain = document.querySelector(".menu-scene-transition");
+    expect(endDayCurtain).not.toBeNull();
+    expect(core.G.day).toBe(1);
+    endDayCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
     expect(core.G.day).toBe(2);
     expect(endDayButton.classList.contains("end-day-confirming")).toBe(false);
+    endDayCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
   });
 
   test("resting refills energy and day-start automation leaves a playable reserve", () => {
@@ -447,10 +452,14 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#topbar").textContent).toContain("0/60");
 
     document.querySelector("#btn-end-day-2").click();
+    const ledgerCurtain = document.querySelector(".menu-scene-transition");
+    expect(core.G.energy).toBe(0);
+    ledgerCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
 
     expect(core.G.energy).toBe(core.ENERGY_MAX);
     expect(core.gsm.getState()).toBe("counter");
     expect(document.querySelector("#topbar").textContent).toContain("60/60");
+    ledgerCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
   });
 
   test("the live-roll END DAY button refreshes the global energy display", () => {
@@ -468,10 +477,14 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#topbar").textContent).toContain("0/60");
 
     rest.click();
+    const rollCurtain = document.querySelector(".menu-scene-transition");
+    expect(core.G.energy).toBe(0);
+    rollCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
 
     expect(core.G.energy).toBe(core.ENERGY_MAX);
     expect(core.gsm.getState()).toBe("counter");
     expect(document.querySelector("#topbar").textContent).toContain("60/60");
+    rollCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
   });
 
   test("the roll summary uses the effective energy cost when offering REST", () => {

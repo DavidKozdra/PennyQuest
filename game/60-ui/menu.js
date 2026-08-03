@@ -30,7 +30,7 @@
       s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
       s.el.querySelector("#menu-settings").addEventListener("click", () => {
         play("pop");
-        transitionFromMenu(() => gsm.setState("settings"));
+        transitionWithCurtains(() => gsm.setState("settings"));
       });
       return s;
     },
@@ -126,7 +126,7 @@
   // then part the panels to reveal the destination. Transition events drive
   // the handoff; timers are only fallbacks for background tabs that throttle
   // CSS events. Reduced Motion keeps the same routing with no curtain.
-  function transitionFromMenu(enterScene) {
+  function transitionWithCurtains(enterScene) {
     if (typeof enterScene !== "function") return;
     if (G.settings.reduceMotion) {
       enterScene();
@@ -172,7 +172,7 @@
 
   function continueFromMenu() {
     play("pop");
-    transitionFromMenu(() => {
+    transitionWithCurtains(() => {
       if (G.lost) { gsm.setState("lost"); return; }
       if (hasSave) {
         // A page reload can interrupt the crack animation or a reveal. The
@@ -191,7 +191,7 @@
   function restartFromMenu() {
     play("pop");
     if (!confirm(t("menu.restartConfirm"))) return;
-    transitionFromMenu(startOverAfterLoss);
+    transitionWithCurtains(startOverAfterLoss);
   }
 
   function showCreditsModal() {

@@ -324,6 +324,18 @@
     return false;
   }
 
+  // User-facing day endings get the same copper-curtain handoff as the main
+  // menu. Keep endDay() itself synchronous for simulations and internal flows;
+  // this request layer handles UI validation before the curtains close.
+  function requestEndDay(event) {
+    if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    const trigger = event && event.currentTarget && event.currentTarget.tagName === "BUTTON"
+      ? event.currentTarget
+      : null;
+    if (G.energy >= currentEnergyMax() && !confirmFullEnergyEndDay(trigger)) return;
+    transitionWithCurtains(endDay);
+  }
+
   function endDay(event) {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
     const trigger = event && event.currentTarget && event.currentTarget.tagName === "BUTTON"

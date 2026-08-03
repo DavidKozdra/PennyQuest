@@ -53,7 +53,7 @@ function renderDebt() {
     </div>
     <div class="debt-note">${escapeHtml(t("debt.raymondQuote"))}</div>`;
 
-  scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", endDay);
+  scr.container.el.querySelector("#btn-end-day-2").addEventListener("click", requestEndDay);
   scr.container.el.querySelector("#btn-reset-run").addEventListener("click", resetRun);
   scr.container.el.querySelector("#btn-debt-back").addEventListener("click", () => gsm.setState("counter"));
   const pd = scr.container.el.querySelector("#btn-pay-debt"); if (pd) pd.addEventListener("click", payDebtWithCash);

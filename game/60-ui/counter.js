@@ -43,7 +43,7 @@
       s.el.querySelector("#btn-buy-pack").addEventListener("click", () => buyPack(selPack));
       s.el.querySelector("#btn-crack").addEventListener("click", () => crackRoll(selPack));
       s.el.querySelector("#btn-copper-god").addEventListener("click", () => copperGodOpen(selPack));
-      s.el.querySelector("#btn-end-day").addEventListener("click", endDay);
+      s.el.querySelector("#btn-end-day").addEventListener("click", requestEndDay);
       s.el.querySelector("#btn-buyer-board").addEventListener("click", openCollectionContracts);
       s.el.querySelector("#btn-opening-bell").addEventListener("click", showOpeningBellPanel);
       return s;
@@ -99,7 +99,7 @@
         </div>
       </div>`;
     overlayRoot.appendChild(wrap);
-    wrap.querySelector("#tired-sleep").addEventListener("click", () => { wrap.remove(); endDay(); });
+    wrap.querySelector("#tired-sleep").addEventListener("click", () => { wrap.remove(); requestEndDay(); });
     const drink = (full) => {
       wrap.remove();
       if (!buyDrink(full)) return;

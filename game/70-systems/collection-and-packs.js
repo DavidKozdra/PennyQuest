@@ -266,7 +266,7 @@
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });
-    endday.addEventListener("click", () => { wrap.remove(); endDay(); });
+    endday.addEventListener("click", () => { wrap.remove(); requestEndDay(); });
   }
 
   // ---- actions from counter/shop ----

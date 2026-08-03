@@ -109,7 +109,7 @@
       // Collect the rest of the roll, skip the summary modal entirely, end the day.
       s.el.querySelector("#btn-open-endday").addEventListener("click", () => {
         if (G.openRoll && G.openRoll.phase === "reveal") collectAllAndContinue(false, { forEndDay: true });
-        endDay();
+        requestEndDay();
       });
       attachTilt(s.el.querySelector("#pcard"));
       return s;
