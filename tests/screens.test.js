@@ -348,6 +348,22 @@ describe("the open screen is never left showing an empty roll", () => {
     leftPanel.dispatchEvent(new Event("transitionend"));
   });
 
+  test.each([
+    ["easy", "Three debt weeks in a row", "extra time"],
+    ["meh", "Two debt weeks in a row", "learning lesson"],
+    ["hard", "tears up the contract", "performance management"],
+    ["redchip", "One missed qouta", "standard procedure"],
+  ])("the %s loss screen explains that contract", (difficulty, reason, lesson) => {
+    core.G.difficulty = difficulty;
+    core.G.lost = true;
+    core.gsm.setState("lost");
+
+    const copy = document.querySelector("#lost-body").textContent;
+    expect(copy).toContain(core.DIFFICULTY_DEFS[difficulty].name);
+    expect(copy).toContain(reason);
+    expect(copy.toLowerCase()).toContain(lesson);
+  });
+
   test("the permit draft tells the player when an offer completes a route", () => {
     core.G.draftPending = true;
     core.G.runPerks.bank_friend = 1;

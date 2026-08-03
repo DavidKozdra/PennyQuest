@@ -341,21 +341,29 @@
       name: "EASY", tagline: "Raymond almost believes in you.",
       goalMult: 0.75, energyMax: 75, packCostMult: 0.9,
       debtWeeksToLose: 3, recoveryPlan: true, rewardMult: 0.75, termsStartWeek: 3,
+      lossMessage: "Three debt weeks in a row. Raymond finally closes the ledger and takes the table.",
+      lossLesson: "Raymond gave you extra time. He still wants his money.",
     },
     meh: {
       name: "MEH", tagline: "The original bad deal.",
       goalMult: 1, energyMax: 60, packCostMult: 1,
       debtWeeksToLose: 2, recoveryPlan: true, rewardMult: 1, termsStartWeek: 3,
+      lossMessage: "Two debt weeks in a row. Raymond closes the ledger and takes the table.",
+      lossLesson: "This is a learning lesson.",
     },
     hard: {
       name: "HARD", tagline: "Raymond stops pretending this is mentorship.",
       goalMult: 1.25, energyMax: 55, packCostMult: 1.1,
       debtWeeksToLose: 2, recoveryPlan: false, rewardMult: 1.25, termsStartWeek: 2,
+      lossMessage: "Two debt weeks in a row. Raymond tears up the contract and takes the table.",
+      lossLesson: "Raymond calls this performance management.",
     },
     redchip: {
       name: "RED CHIP", tagline: "A bad company. A worse contract.",
       goalMult: 1.6, energyMax: 45, packCostMult: 1.2,
       debtWeeksToLose: 1, recoveryPlan: false, rewardMult: 1.75, termsStartWeek: 1,
+      lossMessage: "One missed qouta. Red Chip repossesses the table before Raymond can pretend he was in charge.",
+      lossLesson: "Red Chip calls this standard procedure.",
     },
   };
   function normalizeDifficulty(value) {
