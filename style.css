@@ -1137,6 +1137,14 @@ body.flash::before {
   flex: 1;
   flex-direction: column;
 }
+.menu-scene-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  background: #1a0f08;
+  pointer-events: auto;
+  animation: menuSceneReveal 420ms ease-out both;
+}
 body[data-state="menu"] .topbar,
 body[data-state="menu"] .tabrow {
   display: none;
@@ -2712,6 +2720,14 @@ body.reduce-motion .crack-wave span {
     transform: translateX(-50%);
   }
 }
+@keyframes menuSceneReveal {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 @keyframes marqueeWordFlicker {
   0%, 76%, 100% {
     color: #ffb45f;
@@ -3094,6 +3110,9 @@ body.reduce-motion .tabrow button.tab-notifier {
 body.reduce-motion .main-menu-marquee-sequence span {
   animation: none;
 }
+body.reduce-motion .menu-scene-transition {
+  animation: none;
+}
 body.reduce-motion .penny-rain {
   opacity: 0.28;
 }
@@ -3470,8 +3489,7 @@ body.large-text {
   align-items: stretch;
   justify-content: flex-end;
 }
-/* The three badges are a matched row, so they share one size spec. */
-.counter-hunt,
+/* The badges are a matched row, so they share one size spec. */
 .counter-buyer,
 .counter-bell {
   display: inline-flex;

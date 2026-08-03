@@ -28,7 +28,10 @@
       s.el.querySelector("#menu-restart").addEventListener("click", restartFromMenu);
       s.el.querySelector("#menu-credits").addEventListener("click", showCreditsModal);
       s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
-      s.el.querySelector("#menu-settings").addEventListener("click", () => { play("pop"); gsm.setState("settings"); });
+      s.el.querySelector("#menu-settings").addEventListener("click", () => {
+        play("pop");
+        transitionFromMenu(() => gsm.setState("settings"));
+      });
       return s;
     },
     show() { menuWantsTileBg = Math.random() >= 0.2; renderMenu(); },
@@ -119,26 +122,56 @@
     }
   }
 
-  function continueFromMenu() {
-    play("pop");
-    if (G.lost) { gsm.setState("lost"); return; }
-    if (hasSave) {
-      // A page reload can interrupt the crack animation or a reveal. The
-      // consumed pack and its roll are already saved, so return to the live
-      // opening screen instead of sending the player to a counter with no
-      // owned pack left to press.
-      if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }
-      gsm.setState("counter");
+  // Cover the menu before changing state, then reveal the destination through
+  // a short fade. The state switch stays synchronous so menu actions remain
+  // responsive and saved rolls resume without introducing timer-dependent
+  // game state. Reduced Motion keeps the same routing with no curtain.
+  function transitionFromMenu(enterScene) {
+    if (typeof enterScene !== "function") return;
+    if (G.settings.reduceMotion) {
+      enterScene();
       return;
     }
-    gsm.setState("intro");
-    startIntro();
+    if (overlayRoot.querySelector(".menu-scene-transition")) return;
+    const curtain = document.createElement("div");
+    curtain.className = "menu-scene-transition";
+    curtain.setAttribute("aria-hidden", "true");
+    overlayRoot.appendChild(curtain);
+
+    let cleanupTimer = null;
+    const cleanup = () => {
+      if (cleanupTimer) clearTimeout(cleanupTimer);
+      curtain.remove();
+    };
+    curtain.addEventListener("animationend", cleanup, { once: true });
+    // Background tabs can throttle CSS animation events, so never leave the
+    // input-blocking curtain behind if animationend does not fire.
+    cleanupTimer = setTimeout(cleanup, 650);
+    enterScene();
+  }
+
+  function continueFromMenu() {
+    play("pop");
+    transitionFromMenu(() => {
+      if (G.lost) { gsm.setState("lost"); return; }
+      if (hasSave) {
+        // A page reload can interrupt the crack animation or a reveal. The
+        // consumed pack and its roll are already saved, so return to the live
+        // opening screen instead of sending the player to a counter with no
+        // owned pack left to press.
+        if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }
+        gsm.setState("counter");
+        return;
+      }
+      gsm.setState("intro");
+      startIntro();
+    });
   }
 
   function restartFromMenu() {
     play("pop");
     if (!confirm(t("menu.restartConfirm"))) return;
-    startOverAfterLoss();
+    transitionFromMenu(startOverAfterLoss);
   }
 
   function showCreditsModal() {

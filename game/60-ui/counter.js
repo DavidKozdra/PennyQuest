@@ -11,7 +11,6 @@
               <div id="counter-title" class="counter-title"></div>
               <div id="counter-stats-line" class="counter-stats"></div>
               <div class="counter-head-badges">
-                <div id="counter-hunt" class="counter-hunt"></div>
                 <button id="btn-buyer-board" class="counter-buyer"></button>
                 <button id="btn-opening-bell" class="counter-bell" aria-label=""></button>
               </div>
@@ -193,12 +192,6 @@
     el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
     el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
     el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
-    const huntBadge = el.querySelector("#counter-hunt");
-    const huntStreak = Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0));
-    huntBadge.innerHTML = huntStreak
-      ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
-      : "";
-    huntBadge.classList.toggle("is-hidden", !huntStreak);
     const desk = el.querySelector("#counter-sprite");
     const activeLead = dailyLeadDef();
     const deskLeadText = activeLead ? `${t("counter.dailyLead")} · ${activeLead.name} — ${activeLead.desc}` : "";

@@ -27,6 +27,26 @@ function crackAndReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
+  test("the main menu reveals the next scene through a short transition", () => {
+    document.querySelector("#menu-continue").click();
+
+    expect(core.gsm.is("intro")).toBe(true);
+    const curtain = document.querySelector(".menu-scene-transition");
+    expect(curtain).not.toBeNull();
+    expect(curtain.getAttribute("aria-hidden")).toBe("true");
+
+    curtain.dispatchEvent(new Event("animationend"));
+    expect(document.querySelector(".menu-scene-transition")).toBeNull();
+  });
+
+  test("Reduce Motion skips the main-menu scene transition", () => {
+    core.G.settings.reduceMotion = true;
+    document.querySelector("#menu-continue").click();
+
+    expect(core.gsm.is("intro")).toBe(true);
+    expect(document.querySelector(".menu-scene-transition")).toBeNull();
+  });
+
   test("the quota meter reserves outstanding debt before declaring the goal covered", () => {
     core.G.cash = 5000;
     core.G.debt = 2000;
@@ -136,14 +156,12 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#pack-mastery i b").style.width).toBe("0%");
   });
 
-  test("the counter keeps Hunt Heat visible between manual pack cracks", () => {
+  test("Hunt Heat streak still grants its key-odds bonus without a counter badge", () => {
     core.G.keyHuntStreak = 3;
     core.gsm.setState("counter");
 
-    const hunt = document.querySelector("#counter-hunt");
-    expect(hunt.style.display).not.toBe("none");
-    expect(hunt.textContent).toContain("HUNT HEAT 3/5");
-    expect(hunt.textContent).toContain("+0.9% key odds");
+    expect(document.querySelector("#counter-hunt")).toBeNull();
+    expect(core.keyHuntBonus()).toBeCloseTo(0.009, 5);
   });
 
   test("the Red Pack card clearly swaps to its cash capstone after BREAK THE GAME BUTTON", () => {

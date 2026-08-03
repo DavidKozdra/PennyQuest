@@ -9846,7 +9846,10 @@
       s.el.querySelector("#menu-restart").addEventListener("click", restartFromMenu);
       s.el.querySelector("#menu-credits").addEventListener("click", showCreditsModal);
       s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
-      s.el.querySelector("#menu-settings").addEventListener("click", () => { play("pop"); gsm.setState("settings"); });
+      s.el.querySelector("#menu-settings").addEventListener("click", () => {
+        play("pop");
+        transitionFromMenu(() => gsm.setState("settings"));
+      });
       return s;
     },
     show() { menuWantsTileBg = Math.random() >= 0.2; renderMenu(); },
@@ -9937,26 +9940,56 @@
     }
   }
 
-  function continueFromMenu() {
-    play("pop");
-    if (G.lost) { gsm.setState("lost"); return; }
-    if (hasSave) {
-      // A page reload can interrupt the crack animation or a reveal. The
-      // consumed pack and its roll are already saved, so return to the live
-      // opening screen instead of sending the player to a counter with no
-      // owned pack left to press.
-      if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }
-      gsm.setState("counter");
+  // Cover the menu before changing state, then reveal the destination through
+  // a short fade. The state switch stays synchronous so menu actions remain
+  // responsive and saved rolls resume without introducing timer-dependent
+  // game state. Reduced Motion keeps the same routing with no curtain.
+  function transitionFromMenu(enterScene) {
+    if (typeof enterScene !== "function") return;
+    if (G.settings.reduceMotion) {
+      enterScene();
       return;
     }
-    gsm.setState("intro");
-    startIntro();
+    if (overlayRoot.querySelector(".menu-scene-transition")) return;
+    const curtain = document.createElement("div");
+    curtain.className = "menu-scene-transition";
+    curtain.setAttribute("aria-hidden", "true");
+    overlayRoot.appendChild(curtain);
+
+    let cleanupTimer = null;
+    const cleanup = () => {
+      if (cleanupTimer) clearTimeout(cleanupTimer);
+      curtain.remove();
+    };
+    curtain.addEventListener("animationend", cleanup, { once: true });
+    // Background tabs can throttle CSS animation events, so never leave the
+    // input-blocking curtain behind if animationend does not fire.
+    cleanupTimer = setTimeout(cleanup, 650);
+    enterScene();
+  }
+
+  function continueFromMenu() {
+    play("pop");
+    transitionFromMenu(() => {
+      if (G.lost) { gsm.setState("lost"); return; }
+      if (hasSave) {
+        // A page reload can interrupt the crack animation or a reveal. The
+        // consumed pack and its roll are already saved, so return to the live
+        // opening screen instead of sending the player to a counter with no
+        // owned pack left to press.
+        if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }
+        gsm.setState("counter");
+        return;
+      }
+      gsm.setState("intro");
+      startIntro();
+    });
   }
 
   function restartFromMenu() {
     play("pop");
     if (!confirm(t("menu.restartConfirm"))) return;
-    startOverAfterLoss();
+    transitionFromMenu(startOverAfterLoss);
   }
 
   function showCreditsModal() {
@@ -10356,7 +10389,6 @@
               <div id="counter-title" class="counter-title"></div>
               <div id="counter-stats-line" class="counter-stats"></div>
               <div class="counter-head-badges">
-                <div id="counter-hunt" class="counter-hunt"></div>
                 <button id="btn-buyer-board" class="counter-buyer"></button>
                 <button id="btn-opening-bell" class="counter-bell" aria-label=""></button>
               </div>
@@ -10538,12 +10570,6 @@
     el.querySelector("#btn-copper-god").textContent = t("counter.copperGod");
     el.querySelector("#btn-end-day").innerHTML = `${escapeHtml(t("counter.endDay"))} ${icon("moon")}`;
     el.querySelector("#counter-stats-line").textContent = t("counter.stats", { opened: G.totalOpened, avg: fmt$(avg) });
-    const huntBadge = el.querySelector("#counter-hunt");
-    const huntStreak = Math.max(0, Math.floor(Number(G.keyHuntStreak) || 0));
-    huntBadge.innerHTML = huntStreak
-      ? `${icon("magnifier")} ${escapeHtml(t("counter.huntHeat", { streak: huntStreak, max: KEY_HUNT_STREAK_MAX, bonus: (keyHuntBonus() * 100).toFixed(1) }))}`
-      : "";
-    huntBadge.classList.toggle("is-hidden", !huntStreak);
     const desk = el.querySelector("#counter-sprite");
     const activeLead = dailyLeadDef();
     const deskLeadText = activeLead ? `${t("counter.dailyLead")} · ${activeLead.name} — ${activeLead.desc}` : "";
@@ -12743,7 +12769,7 @@
     const gumball = gumballOdds();
     const gumballHistory = normalizeGumballHistory(G.gumballHistory);
     const gumballLastResult = normalizeGumballHistory([G.gumballLastResult])[0];
-      const gumballPanel = `
+    const gumballPanel = `
       <section class="gumball-panel">
         <div class="gumball-machine pixel-border" aria-label="Raymond's mastery point gumball machine">
           <div class="gumball-machine-visual" id="gumball-machine-visual" role="img" aria-label="Animated gumball machine"></div>
@@ -12795,14 +12821,14 @@
     const hd = body.querySelector("#shop-half-drink"); if (hd) hd.addEventListener("click", () => buyDrink(false));
     const fd = body.querySelector("#shop-full-drink"); if (fd) fd.addEventListener("click", () => buyDrink(true));
     const gz = body.querySelector("#shop-glizzy"); if (gz) gz.addEventListener("click", buyGlizzy);
-      const gb = body.querySelector("#shop-gumball-roll"); if (gb) gb.addEventListener("click", () => {
-        const machine = body.querySelector("#gumball-machine-visual");
-        if (machine) {
-          machine.classList.add("gumball-machine-visual--spin");
-          window.setTimeout(() => machine.classList.remove("gumball-machine-visual--spin"), 1100);
-        }
-        rollGumball();
-      });
+    const gb = body.querySelector("#shop-gumball-roll"); if (gb) gb.addEventListener("click", () => {
+      const machine = body.querySelector("#gumball-machine-visual");
+      if (machine) {
+        machine.classList.add("gumball-machine-visual--spin");
+        window.setTimeout(() => machine.classList.remove("gumball-machine-visual--spin"), 1100);
+      }
+      rollGumball();
+    });
     body.querySelectorAll("[data-go-run-supplies]").forEach((b) => b.addEventListener("click", () => goToSupplyUpgrade(b.dataset.goRunSupplies)));
     body.querySelectorAll("[data-shop-supply-upgrade]").forEach((b) => b.addEventListener("click", () => buySupplyUpgrade(b.dataset.shopSupplyUpgrade)));
     const pr = body.querySelector("#shop-printer"); if (pr) pr.addEventListener("click", buyPrinter);
