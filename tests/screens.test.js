@@ -27,15 +27,22 @@ function crackAndReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
-  test("the main menu reveals the next scene through a short transition", () => {
+  test("the main menu curtains close, then part to reveal the next scene", () => {
     document.querySelector("#menu-continue").click();
 
-    expect(core.gsm.is("intro")).toBe(true);
+    expect(core.gsm.is("menu")).toBe(true);
     const curtain = document.querySelector(".menu-scene-transition");
     expect(curtain).not.toBeNull();
     expect(curtain.getAttribute("aria-hidden")).toBe("true");
+    expect(curtain.classList.contains("is-covering")).toBe(true);
+    const leftPanel = curtain.querySelector(".menu-scene-curtain-left");
+    expect(leftPanel).not.toBeNull();
 
-    curtain.dispatchEvent(new Event("animationend"));
+    leftPanel.dispatchEvent(new Event("transitionend"));
+    expect(core.gsm.is("intro")).toBe(true);
+    expect(curtain.classList.contains("is-revealing")).toBe(true);
+
+    leftPanel.dispatchEvent(new Event("transitionend"));
     expect(document.querySelector(".menu-scene-transition")).toBeNull();
   });
 

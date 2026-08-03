@@ -122,10 +122,10 @@
     }
   }
 
-  // Cover the menu before changing state, then reveal the destination through
-  // a short fade. The state switch stays synchronous so menu actions remain
-  // responsive and saved rolls resume without introducing timer-dependent
-  // game state. Reduced Motion keeps the same routing with no curtain.
+  // Pull two copper curtain panels across the menu, change scenes behind them,
+  // then part the panels to reveal the destination. Transition events drive
+  // the handoff; timers are only fallbacks for background tabs that throttle
+  // CSS events. Reduced Motion keeps the same routing with no curtain.
   function transitionFromMenu(enterScene) {
     if (typeof enterScene !== "function") return;
     if (G.settings.reduceMotion) {
@@ -136,18 +136,38 @@
     const curtain = document.createElement("div");
     curtain.className = "menu-scene-transition";
     curtain.setAttribute("aria-hidden", "true");
+    curtain.innerHTML = `
+      <i class="menu-scene-curtain menu-scene-curtain-left"></i>
+      <i class="menu-scene-curtain menu-scene-curtain-right"></i>`;
     overlayRoot.appendChild(curtain);
+    const leadPanel = curtain.querySelector(".menu-scene-curtain-left");
 
-    let cleanupTimer = null;
+    let coverTimer = null;
+    let revealTimer = null;
+    let isRevealing = false;
     const cleanup = () => {
-      if (cleanupTimer) clearTimeout(cleanupTimer);
+      if (coverTimer) clearTimeout(coverTimer);
+      if (revealTimer) clearTimeout(revealTimer);
       curtain.remove();
     };
-    curtain.addEventListener("animationend", cleanup, { once: true });
-    // Background tabs can throttle CSS animation events, so never leave the
-    // input-blocking curtain behind if animationend does not fire.
-    cleanupTimer = setTimeout(cleanup, 650);
-    enterScene();
+    const reveal = () => {
+      if (isRevealing) return;
+      isRevealing = true;
+      if (coverTimer) clearTimeout(coverTimer);
+      enterScene();
+      curtain.classList.remove("is-covering");
+      curtain.classList.add("is-revealing");
+      revealTimer = setTimeout(cleanup, 800);
+    };
+    leadPanel.addEventListener("transitionend", (event) => {
+      if (event.propertyName && event.propertyName !== "transform") return;
+      if (!isRevealing) reveal(); else cleanup();
+    });
+    // Force the transparent first frame to be committed before beginning the
+    // cover, otherwise the browser can coalesce both styles into a hard cut.
+    void curtain.offsetWidth;
+    curtain.classList.add("is-covering");
+    coverTimer = setTimeout(reveal, 400);
   }
 
   function continueFromMenu() {

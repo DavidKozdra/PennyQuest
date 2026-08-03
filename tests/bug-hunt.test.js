@@ -52,6 +52,7 @@ describe("bug-hunt regressions", () => {
 
     const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
     document.querySelector("#menu-continue").click();
+    document.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
 
     expect(reloaded.gsm.is("open")).toBe(true);
   });
