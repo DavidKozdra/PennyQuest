@@ -148,7 +148,7 @@
 
     body.querySelectorAll("[data-settings-tab]").forEach((b) => b.addEventListener("click", () => { settingsTab = b.dataset.settingsTab; play("pop"); renderSettings(); }));
 
-    const reset = body.querySelector("#set-reset"); if (reset) reset.addEventListener("click", resetRun);
+    const reset = body.querySelector("#set-reset"); if (reset) reset.addEventListener("click", requestResetRun);
     const tut = body.querySelector("#set-tutorial"); if (tut) tut.addEventListener("click", showTutorial);
     body.querySelectorAll("[data-prestige]").forEach((b) => b.addEventListener("click", () => buyPrestige(b.dataset.prestige)));
     body.querySelectorAll("[data-sound-test]").forEach((b) => b.addEventListener("click", () => play(b.dataset.soundTest)));

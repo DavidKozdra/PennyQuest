@@ -336,13 +336,35 @@
     G.nextPrinterPartId = 1;
   }
 
+  function resetRunConfirmation(red) {
+    return `Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`;
+  }
+
   function resetRun() {
     if (G.debt > 0) {
       toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
       return false;
     }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`)) return false;
+    if (!confirm(resetRunConfirmation(red))) return false;
+    return performResetRun(red);
+  }
+
+  function requestResetRun(onReset) {
+    if (G.debt > 0) {
+      toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
+      return false;
+    }
+    const red = redPenniesOnReset();
+    if (!confirm(resetRunConfirmation(red))) return false;
+    transitionWithCurtains(() => {
+      const didReset = performResetRun(red);
+      if (didReset && typeof onReset === "function") onReset();
+    });
+    return true;
+  }
+
+  function performResetRun(red) {
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);

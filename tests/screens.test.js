@@ -271,6 +271,65 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(bank.textContent).toContain(String(core.redPenniesOnReset()));
   });
 
+  test("Bank the Win resets the run while the curtains are closed", () => {
+    core.G.week = 6;
+    core.G.weeklyGoal = core.weeklyGoalForWeek(6);
+    core.G.cash = core.weeklyRent();
+    core.G.crewUnlocked = true;
+    core.endWeek();
+
+    const summary = document.querySelector(".week-summary");
+    document.querySelector("#week-bank-victory").click();
+    const curtain = document.querySelector(".menu-scene-transition");
+    expect(curtain).not.toBeNull();
+    expect(core.G.week).toBe(7);
+
+    const leftPanel = curtain.querySelector(".menu-scene-curtain-left");
+    leftPanel.dispatchEvent(new Event("transitionend"));
+    expect(core.G.week).toBe(1);
+    expect(core.gsm.is("counter")).toBe(true);
+    expect(summary.isConnected).toBe(false);
+
+    leftPanel.dispatchEvent(new Event("transitionend"));
+  });
+
+  test("the Settings prestige reset uses the curtain transition", () => {
+    core.G.week = 8;
+    core.G.debt = 0;
+    core.G.settings.tutorialSeen = true;
+    core.gsm.setState("settings");
+
+    document.querySelector("#set-reset").click();
+    const curtain = document.querySelector(".menu-scene-transition");
+    expect(curtain).not.toBeNull();
+    expect(core.G.week).toBe(8);
+
+    const leftPanel = curtain.querySelector(".menu-scene-curtain-left");
+    leftPanel.dispatchEvent(new Event("transitionend"));
+    expect(core.G.week).toBe(1);
+    expect(core.gsm.is("counter")).toBe(true);
+
+    leftPanel.dispatchEvent(new Event("transitionend"));
+  });
+
+  test("Start Over after a loss resets behind the curtains", () => {
+    core.G.lost = true;
+    core.G.debt = 5000;
+    core.gsm.setState("lost");
+
+    document.querySelector("#lost-start-over").click();
+    const curtain = document.querySelector(".menu-scene-transition");
+    expect(curtain).not.toBeNull();
+    expect(core.gsm.is("lost")).toBe(true);
+
+    const leftPanel = curtain.querySelector(".menu-scene-curtain-left");
+    leftPanel.dispatchEvent(new Event("transitionend"));
+    expect(core.gsm.is("intro")).toBe(true);
+    expect(core.G.lost).toBe(false);
+
+    leftPanel.dispatchEvent(new Event("transitionend"));
+  });
+
   test("the permit draft tells the player when an offer completes a route", () => {
     core.G.draftPending = true;
     core.G.runPerks.bank_friend = 1;

@@ -13642,11 +13642,12 @@ function renderDebt() {
       </div>
       <div style="margin-top:0.875rem;">
         <button id="lost-start-over" style="background:var(--accent);color:white;">START OVER</button>
-      </div>`;
+    </div>`;
     paintIcons(scr.container.el);
-    scr.container.el.querySelector("#lost-start-over").addEventListener("click", startOverAfterLoss);
+    scr.container.el.querySelector("#lost-start-over").addEventListener("click", () => {
+      transitionWithCurtains(startOverAfterLoss);
+    });
   }
-
   // ---- SETTINGS screen ----
   const SETTINGS_TABS = [
     ["game", "settings.tab.game"],
@@ -13797,7 +13798,7 @@ function renderDebt() {
 
     body.querySelectorAll("[data-settings-tab]").forEach((b) => b.addEventListener("click", () => { settingsTab = b.dataset.settingsTab; play("pop"); renderSettings(); }));
 
-    const reset = body.querySelector("#set-reset"); if (reset) reset.addEventListener("click", resetRun);
+    const reset = body.querySelector("#set-reset"); if (reset) reset.addEventListener("click", requestResetRun);
     const tut = body.querySelector("#set-tutorial"); if (tut) tut.addEventListener("click", showTutorial);
     body.querySelectorAll("[data-prestige]").forEach((b) => b.addEventListener("click", () => buyPrestige(b.dataset.prestige)));
     body.querySelectorAll("[data-sound-test]").forEach((b) => b.addEventListener("click", () => play(b.dataset.soundTest)));
@@ -14791,7 +14792,7 @@ function renderDebt() {
     });
     const bankVictory = wrap.querySelector("#week-bank-victory");
     if (bankVictory) bankVictory.addEventListener("click", () => {
-      if (resetRun()) wrap.remove();
+      requestResetRun(() => wrap.remove());
     });
     // Same reasoning as the day rollover: a new week is a checkpoint.
     saveNow();
@@ -15135,13 +15136,35 @@ function renderDebt() {
     G.nextPrinterPartId = 1;
   }
 
+  function resetRunConfirmation(red) {
+    return `Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`;
+  }
+
   function resetRun() {
     if (G.debt > 0) {
       toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
       return false;
     }
     const red = redPenniesOnReset();
-    if (!confirm(`Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`)) return false;
+    if (!confirm(resetRunConfirmation(red))) return false;
+    return performResetRun(red);
+  }
+
+  function requestResetRun(onReset) {
+    if (G.debt > 0) {
+      toast(`Clear ${fmt$(G.debt)} debt before resetting.`);
+      return false;
+    }
+    const red = redPenniesOnReset();
+    if (!confirm(resetRunConfirmation(red))) return false;
+    transitionWithCurtains(() => {
+      const didReset = performResetRun(red);
+      if (didReset && typeof onReset === "function") onReset();
+    });
+    return true;
+  }
+
+  function performResetRun(red) {
     track("run_reset", { week: G.week, redGained: red, lifetimeCents: G.lifetimeEarned });
     G.redPennies += red;
     G.cash = STARTING_CASH; G.debt = 0; G.debtWeeks = 0; G.lost = false; G.recoveryPlanPending = false; G.recoveryPlanClaimed = false; G.weeklyGoal = calculateWeeklyGoal(1);

@@ -23,8 +23,9 @@
       </div>
       <div style="margin-top:0.875rem;">
         <button id="lost-start-over" style="background:var(--accent);color:white;">START OVER</button>
-      </div>`;
+    </div>`;
     paintIcons(scr.container.el);
-    scr.container.el.querySelector("#lost-start-over").addEventListener("click", startOverAfterLoss);
+    scr.container.el.querySelector("#lost-start-over").addEventListener("click", () => {
+      transitionWithCurtains(startOverAfterLoss);
+    });
   }
-

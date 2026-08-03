@@ -771,7 +771,7 @@
     });
     const bankVictory = wrap.querySelector("#week-bank-victory");
     if (bankVictory) bankVictory.addEventListener("click", () => {
-      if (resetRun()) wrap.remove();
+      requestResetRun(() => wrap.remove());
     });
     // Same reasoning as the day rollover: a new week is a checkpoint.
     saveNow();
