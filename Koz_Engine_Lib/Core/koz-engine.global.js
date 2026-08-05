@@ -6,7 +6,16 @@
    * @param {Object} root - The global object (window or globalThis)
    */
   if (!root) return;
-  if (typeof XMLHttpRequest !== "function") return;
+
+  // Production builds embed the modules selected by index.html into this
+  // bridge. That makes boot independent of a collection of synchronous XHRs:
+  // if an individual Cache Storage entry is missing or evicted, the installed
+  // PWA can still start with no network. Source/dev builds keep the XHR loader
+  // so engine modules remain individually editable.
+  const embeddedModules = root.KOZ_EMBEDDED_MODULES && typeof root.KOZ_EMBEDDED_MODULES === "object"
+    ? root.KOZ_EMBEDDED_MODULES
+    : null;
+  if (!embeddedModules && typeof XMLHttpRequest !== "function") return;
 
   const engineNamespace = root.KozEngine = root.KozEngine || {};
   const moduleCache = new Map();
@@ -45,12 +54,21 @@
     const normalizedPath = normalizePath(withJsExtension(path));
     if (moduleCache.has(normalizedPath)) return moduleCache.get(normalizedPath);
 
-    const request = new XMLHttpRequest();
-    request.open("GET", normalizedPath + bridgeVersionQuery, false);
-    request.send(null);
+    let moduleSource;
+    if (embeddedModules && Object.prototype.hasOwnProperty.call(embeddedModules, normalizedPath)) {
+      moduleSource = embeddedModules[normalizedPath];
+    } else {
+      if (typeof XMLHttpRequest !== "function") {
+        throw new Error(`Engine module is not embedded: ${normalizedPath}`);
+      }
+      const request = new XMLHttpRequest();
+      request.open("GET", normalizedPath + bridgeVersionQuery, false);
+      request.send(null);
 
-    if (!((request.status >= 200 && request.status < 300) || request.status === 0)) {
-      throw new Error(`Failed to load engine module: ${normalizedPath} (${request.status})`);
+      if (!((request.status >= 200 && request.status < 300) || request.status === 0)) {
+        throw new Error(`Failed to load engine module: ${normalizedPath} (${request.status})`);
+      }
+      moduleSource = request.responseText;
     }
 
     const module = { exports: {} };
@@ -59,7 +77,7 @@
       "module",
       "exports",
       "require",
-      `${request.responseText}\n//# sourceURL=${normalizedPath}`
+      `${moduleSource}\n//# sourceURL=${normalizedPath}`
     );
 
     evaluate(module, exports, function bridgeRequire(id) {
@@ -409,6 +427,12 @@
     if (typeof def.afterLoad === "function") {
       def.afterLoad(api);
     }
+  }
+
+  // Module exports now live in KozEngine/moduleCache; release the much larger
+  // source strings after startup.
+  if (embeddedModules) {
+    try { delete root.KOZ_EMBEDDED_MODULES; } catch (_error) {}
   }
 })(typeof window !== "undefined" ? window : globalThis);
 

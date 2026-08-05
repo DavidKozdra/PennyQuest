@@ -12,6 +12,7 @@ const CACHE_VERSION = "pq-dev-v6"; // @build-cache-version
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const APP_SHELL_PATHS = new Set(["/", "/index.html", "/game.js", "/style.css"]);
+const DEVELOPMENT_BUILD = CACHE_VERSION.startsWith("pq-dev-");
 
 // This source list supports local HTTP testing. build-dist.js replaces it with
 // every file in the staged production bundle, so new shipped assets are added
@@ -145,7 +146,7 @@ self.addEventListener("fetch", (event) => {
       // stable between `build:game` runs. Check the small app shell first so a
       // changed game.js cannot remain trapped behind an otherwise valid cache.
       // The cached copy still keeps the app usable offline.
-      if (APP_SHELL_PATHS.has(url.pathname)) {
+      if (DEVELOPMENT_BUILD && APP_SHELL_PATHS.has(url.pathname)) {
         try {
           const fresh = await fetch(request, { cache: "no-store" });
           if (fresh && fresh.ok && fresh.status === 200) {
