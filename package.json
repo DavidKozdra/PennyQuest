@@ -19,9 +19,17 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
+    "@playwright/browser-chromium": "^1.62.1",
     "esbuild": "^0.28.1",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^30.4.1",
+    "playwright": "^1.62.1",
     "wrangler": "^4.0.0"
+  },
+  "allowScripts": {
+    "@playwright/browser-chromium@1.62.1": true,
+    "esbuild@0.28.1": true,
+    "sharp@0.34.5": true,
+    "workerd@1.20260708.1": true
   }
 }
