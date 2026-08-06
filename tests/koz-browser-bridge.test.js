@@ -8,37 +8,27 @@ const { join } = require("node:path");
 
 const ROOT = join(__dirname, "..");
 
-describe("Koz browser bridge", () => {
-  test("boots from embedded module source without making an XMLHttpRequest", () => {
-    const bridgeSource = readFileSync(
-      join(ROOT, "Koz_Engine_Lib/Core/koz-engine.global.js"),
-      "utf8"
-    );
-    const modulePath = "Koz_Engine_Lib/World/seededRng.js";
-    const moduleSource = readFileSync(join(ROOT, modulePath), "utf8");
+describe("Koz browser bundle", () => {
+  test("publishes the installed package contract without making an XMLHttpRequest", () => {
+    const bundleSource = readFileSync(join(ROOT, "koz-engine.js"), "utf8");
     const OriginalXHR = window.XMLHttpRequest;
 
-    window.KOZ_MODULES = ["World.seededRng"];
-    window.KOZ_AUTO_INIT = false;
-    window.KOZ_EMBEDDED_MODULES = { [modulePath]: moduleSource };
     window.XMLHttpRequest = class ForbiddenXMLHttpRequest {
       constructor() {
-        throw new Error("embedded modules must not use the network loader");
+        throw new Error("the engine bundle must not use a runtime network loader");
       }
     };
 
     try {
-      window.eval(bridgeSource);
+      window.eval(bundleSource);
 
+      expect(window.KozEngine.packageVersion).toBe("0.1.0");
+      expect(typeof window.KozEngine.Core.gameStateManager.GameStateManager).toBe("function");
       expect(typeof window.KozEngine.World.seededRng.SeededStream).toBe("function");
-      expect(window.KOZ_EMBEDDED_MODULES).toBeUndefined();
+      expect(typeof window.KozEngine.Card.collectionModel.applyDelta).toBe("function");
     } finally {
       window.XMLHttpRequest = OriginalXHR;
-      delete window.KOZ_MODULES;
-      delete window.KOZ_AUTO_INIT;
-      delete window.KOZ_EMBEDDED_MODULES;
       delete window.KozEngine;
-      delete window.Koz;
     }
   });
 });

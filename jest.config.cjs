@@ -2,7 +2,7 @@ module.exports = {
   testEnvironment: "node",
   testMatch: ["<rootDir>/tests/**/*.test.js"],
   collectCoverageFrom: [
-    "Koz_Engine_Lib/**/*.js",
+    "game/engine-compat/**/*.js",
     "tools/**/*.js",
     "game.js",
     "!assets/**",

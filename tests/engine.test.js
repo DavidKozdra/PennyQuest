@@ -1,7 +1,7 @@
-const { SeededRNG, SeededStream, fnv1a } = require("../Koz_Engine_Lib/World/seededRng");
-const { computeStageCosts, resolveCurrentStage } = require("../Koz_Engine_Lib/Economy/stagedAcquisition");
-const collectionModel = require("../Koz_Engine_Lib/Card/collectionModel");
-const { SchemaRegistry } = require("../Koz_Engine_Lib/SaveLoad/schemaRegistry");
+const { SeededRNG, SeededStream, fnv1a } = require("../game/engine-compat/seededRng");
+const { computeStageCosts, resolveCurrentStage } = require("koz-engine-lib/Economy/stagedAcquisition");
+const collectionModel = require("../game/engine-compat/collectionModel");
+const { SchemaRegistry } = require("koz-engine-lib/SaveLoad/schemaRegistry");
 
 describe("engine primitives", () => {
   test("SeededStream produces deterministic random, integer, pick, and shuffle results", () => {

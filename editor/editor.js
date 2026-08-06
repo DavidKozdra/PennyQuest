@@ -4854,7 +4854,7 @@
     return {
       schemaVersion: 1,
       kind: "excalibur-game-content",
-      engine: "Koz_Engine_Lib",
+      engine: "koz-engine-lib",
       level,
       npcs: world.listElements("npc").map(npcApi.worldElementToNpc),
       dialogues: Array.from(dialogues.values()).map(function serialize(graph) { return graph.serialize(); }),

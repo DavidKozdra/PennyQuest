@@ -5,13 +5,13 @@
  * Once installed, same-origin reads are cache-first, so starting and playing
  * the game never depend on network availability. A new production build gets
  * a content-derived cache version (in tools/build-dist.js), keeping each
- * release atomic: HTML, code, engine modules, fonts, images, and music always
+ * release atomic: HTML, code, the engine bundle, fonts, images, and music always
  * move to the new version together.
  */
 const CACHE_VERSION = "pq-dev-v6"; // @build-cache-version
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
-const APP_SHELL_PATHS = new Set(["/", "/index.html", "/game.js", "/style.css"]);
+const APP_SHELL_PATHS = new Set(["/", "/index.html", "/koz-engine.js", "/game.js", "/style.css"]);
 const DEVELOPMENT_BUILD = CACHE_VERSION.startsWith("pq-dev-");
 
 // This source list supports local HTTP testing. build-dist.js replaces it with
@@ -21,6 +21,7 @@ const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
+  "./koz-engine.js",
   "./game.js",
   "./manifest.webmanifest",
   "./favicon.ico",
@@ -28,19 +29,6 @@ const PRECACHE_ASSETS = [
   "./favicon.svg",
   "./pattern.png",
   "./puzzle/game.html",
-  "./Koz_Engine_Lib/Core/koz-engine.global.js",
-  "./Koz_Engine_Lib/World/seededRng.js",
-  "./Koz_Engine_Lib/Core/gameStateManager.js",
-  "./Koz_Engine_Lib/Core/uiScreenController.js",
-  "./Koz_Engine_Lib/SaveLoad/storageDrivers.js",
-  "./Koz_Engine_Lib/SaveLoad/saveApi.js",
-  "./Koz_Engine_Lib/Economy/stagedAcquisition.js",
-  "./Koz_Engine_Lib/Card/cardSchema.js",
-  "./Koz_Engine_Lib/Card/collectionModel.js",
-  "./Koz_Engine_Lib/Items/itemFactory.js",
-  "./Koz_Engine_Lib/VisualFX/particleSystemCore.js",
-  "./Koz_Engine_Lib/UI/typewriterDialogue.js",
-  "./Koz_Engine_Lib/Audio/soundRegistry.js",
   "./assets/images/ui-icons.css",
   "./assets/images/ui-icons.png",
   "./assets/fonts/press-start-2p.ttf",

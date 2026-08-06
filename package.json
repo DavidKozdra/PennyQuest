@@ -5,17 +5,19 @@
   "description": "Browser incremental game test harness for Raymond's Penny Quest.",
   "type": "commonjs",
   "scripts": {
+    "build:engine": "node tools/build-engine.js",
     "build:game": "node tools/build-game.js",
+    "check:engine": "node tools/build-engine.js --check",
     "check:game": "node tools/build-game.js --check",
     "check:i18n": "node tools/check-i18n.js",
     "check:pwa-offline": "node tools/check-pwa-offline.js",
     "balance": "node tools/balance-simulator.js",
-    "pretest": "npm run build:game",
+    "pretest": "npm run build:game && npm run build:engine",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "precommit": "npm run check:i18n && npm test && npm run build && npm run check:pwa-offline",
     "prepare": "node tools/install-git-hooks.js",
-    "build": "npm run build:game && node tools/build-dist.js",
+    "build": "npm run build:game && npm run build:engine && node tools/build-dist.js",
     "dev:worker": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy"
   },
@@ -32,5 +34,8 @@
     "esbuild@0.28.1": true,
     "sharp@0.34.5": true,
     "workerd@1.20260708.1": true
+  },
+  "dependencies": {
+    "koz-engine-lib": "0.1.0"
   }
 }

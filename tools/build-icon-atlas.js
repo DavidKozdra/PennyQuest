@@ -7,12 +7,11 @@
 //
 // Emits three files into assets/images/:
 //   ui-icons.png   the sheet: one row of 16x16 frames, RGBA
-//   ui-icons.json  AtlasManager-shaped atlas (Koz_Engine_Lib/Assets/atlasHelper.js)
+//   ui-icons.json  AtlasManager-shaped atlas (koz-engine-lib/Assets/atlasHelper)
 //   ui-icons.css   generated .spr / .spr-<key> rules the game actually uses
 //
-// Node builtins only — this repo has no package.json. The PNG is encoded by
-// hand (zlib deflate + CRC32), which is a few dozen lines for a truecolor sheet
-// and avoids pulling in an image library.
+// The PNG is encoded by hand (zlib deflate + CRC32), which is a few dozen lines
+// for a truecolor sheet and avoids pulling in an image library.
 //
 // Output is deterministic: same input bytes in, same output bytes out. The
 // deflate level is pinned and no timestamps are written.

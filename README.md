@@ -6,17 +6,18 @@ Buy $0.50 bank rolls, crack them for grades, marks, key dates, and the occasiona
 penny; sell into a drifting "copper hype" market; pay Raymond his weekly rent; and reinvest
 into printers, factories, mines, and a hired crew.
 
-Built on **Koz Engine Lib**, a small game-agnostic engine layer that lives in this repo.
+Built on the published **Koz Engine Lib** npm package.
 No image assets for gameplay — coins, icons, and effects are all drawn or sprite-sheeted at build time.
 
 ![Cracking rolls at Raymond's folding table](docs/screenshots/counter.png)
 
 ## Running the game
 
-The game is a static site, but it loads engine modules over HTTP, so opening `index.html`
-from `file://` will show Raymond's "can't find his engine" error.
+Install dependencies and build the browser artifacts once, then serve the static site:
 
 ```sh
+npm install
+npm run build:engine
 python3 -m http.server 8000
 # then open http://localhost:8000/index.html
 ```
@@ -25,7 +26,7 @@ Any static file server works. Progress is saved to `localStorage`, so the same o
 port will restore your run.
 
 The production build is an offline-first PWA. Its service worker installs only after the
-complete gameplay bundle—including local fonts, engine modules, the sorting puzzle, icons,
+complete gameplay bundle—including local fonts, the engine bundle, the sorting puzzle, icons,
 and music—is cached successfully. Run `npm run build` to stage that bundle in `dist/`; the
 build automatically precaches every shipped file and derives a new cache version from those
 files, so new assets require no service-worker edits and updates remain atomic.
@@ -92,21 +93,22 @@ constants at the top of the `PENNY CORE` block in [game.js](game.js).
 
 | Path | What it is |
 | --- | --- |
-| [index.html](index.html) | Entry point; declares which `KOZ_MODULES` to load, then boots `game.js`. |
+| [index.html](index.html) | Entry point; loads the generated engine bundle, then boots `game.js`. |
+| [koz-engine.js](koz-engine.js) | Generated browser bundle for the focused `koz-engine-lib` imports PennyQuest uses. |
 | [game.js](game.js) | The whole game. `PENNY CORE` (headless logic) + DOM screens/rendering. |
 | [style.css](style.css) | All styling — the Balatro-ish CRT / paper look. |
-| [Koz_Engine_Lib/](Koz_Engine_Lib/) | Reusable, game-agnostic engine (state, save/load, cards, economy, FX, audio). See its [README](Koz_Engine_Lib/README.md). |
+| [game/engine-compat/](game/engine-compat/) | Narrow host compatibility modules for APIs not yet shipped by `koz-engine-lib@0.1.0`. |
 | [data/](data/) | `game-content.json` (single content source), item and icon sprite definitions, world maps. |
 | [tools/](tools/) | `build-icon-atlas.js` (rasterizes icon sprites into the atlas) and `editor-server.js`. |
 | [editor/](editor/) | Content/world editor UI served by the editor server. |
 | [assets/images/](assets/images/) | Generated UI icon atlas (`ui-icons.png` / `.json` / `.css`). |
 
-The game only pulls the specific engine modules it needs — the list is in
-[index.html](index.html#L52-L67).
+The game only bundles the specific engine modules it needs; the imports live in
+[game/engine-browser-entry.js](game/engine-browser-entry.js).
 
 ## Tooling
 
-Both tools are plain Node scripts (Node builtins only — there is no `package.json`).
+Project tools run through the dependencies declared in `package.json`.
 
 **Icon atlas.** After editing [data/iconSprites.js](data/iconSprites.js), regenerate the sheet:
 

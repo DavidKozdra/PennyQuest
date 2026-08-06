@@ -3,9 +3,8 @@
  * Browser-level offline PWA regression gate.
  *
  * Serves the production bundle, installs its service worker in Chromium,
- * deletes every standalone Koz module from Cache Storage, disconnects the
- * browser, and proves the game can still reload and reach the counter. This
- * recreates the failure that used to crash on seededRng.js while offline.
+ * verifies the generated Koz Engine browser bundle is cached, disconnects the
+ * browser, and proves the game can still reload and reach the counter.
  */
 "use strict";
 
@@ -102,28 +101,20 @@ async function run() {
     const installed = await page.evaluate(async () => {
       const keys = await caches.keys();
       const appCacheName = keys.find((key) => key.endsWith("-app"));
-      if (!appCacheName) return { keys, appCacheName: null, entries: 0 };
+      if (!appCacheName) return { keys, appCacheName: null, entries: 0, hasEngineBundle: false };
       const cache = await caches.open(appCacheName);
-      return { keys, appCacheName, entries: (await cache.keys()).length };
+      const requests = await cache.keys();
+      return {
+        keys,
+        appCacheName,
+        entries: requests.length,
+        hasEngineBundle: requests.some((request) => new URL(request.url).pathname === "/koz-engine.js"),
+      };
     });
     if (!installed.appCacheName || installed.entries < 1) {
       fail(`service worker did not populate its app cache (${JSON.stringify(installed)})`);
     }
-
-    const removedModuleEntries = await page.evaluate(async () => {
-      let removed = 0;
-      for (const cacheName of await caches.keys()) {
-        const cache = await caches.open(cacheName);
-        for (const request of await cache.keys()) {
-          const pathname = new URL(request.url).pathname;
-          const standaloneKozModule = pathname.startsWith("/Koz_Engine_Lib/")
-            && !pathname.endsWith("/Core/koz-engine.global.js");
-          if (standaloneKozModule && await cache.delete(request)) removed += 1;
-        }
-      }
-      return removed;
-    });
-    if (removedModuleEntries < 1) fail("test setup did not remove any standalone Koz modules");
+    if (!installed.hasEngineBundle) fail("service worker did not cache koz-engine.js");
 
     pageErrors.length = 0;
     failedRequests.length = 0;
@@ -152,25 +143,18 @@ async function run() {
     const failedCriticalRequests = failedRequests.filter((requestUrl) => {
       const pathname = new URL(requestUrl).pathname;
       return pathname === "/game.js"
+        || pathname === "/koz-engine.js"
         || pathname === "/style.css"
-        || pathname.startsWith("/Koz_Engine_Lib/");
+        || pathname === "/index.html";
     });
     if (pageErrors.length) fail(`offline page errors: ${pageErrors.join(" | ")}`);
     if (failedCriticalRequests.length) {
       fail(`offline critical requests failed: ${failedCriticalRequests.join(", ")}`);
     }
 
-    const standaloneModuleLoads = await page.evaluate(() => performance
-      .getEntriesByType("resource")
-      .map((entry) => entry.name)
-      .filter((url) => url.includes("/Koz_Engine_Lib/") && !url.endsWith("/Core/koz-engine.global.js")));
-    if (standaloneModuleLoads.length) {
-      fail(`offline boot requested standalone Koz modules: ${standaloneModuleLoads.join(", ")}`);
-    }
-
     console.log(
       `check-pwa-offline: passed (${installed.entries} cached assets; `
-      + `${removedModuleEntries} standalone Koz entries removed; offline gameplay reached counter)`
+      + `koz-engine.js cached; offline gameplay reached counter)`
     );
   } finally {
     if (browser) await browser.close();

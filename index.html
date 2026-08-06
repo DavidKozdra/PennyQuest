@@ -88,30 +88,13 @@
 <div id="boot-error" hidden>
   <div>
     <div style="font-family:'Press Start 2P';font-size:12px;margin-bottom:14px;">🐻 RAYMOND CAN'T FIND HIS ENGINE</div>
-    Koz_Engine_Lib failed to load. Serve this folder over HTTP:<br><br>
+    Koz Engine failed to load. Install dependencies and serve this folder over HTTP:<br><br>
     <b style="color:#00ff9d">python3 -m http.server 8000</b><br>
     then open <b>http://localhost:8000/index.html</b>
   </div>
 </div>
 
-<script>
-  // Only pull the engine modules this game uses.
-  window.KOZ_MODULES = [
-    "World.seededRng",
-    "Core.gameStateManager",
-    "Core.uiScreenController",
-    "SaveLoad.storageDrivers",
-    "SaveLoad.saveApi",
-    "Economy.stagedAcquisition",
-    "Card.cardSchema",
-    "Card.collectionModel",
-    "Items.itemFactory",
-    "VisualFX.particleSystemCore",
-    "UI.typewriterDialogue",
-    "Audio.soundRegistry",
-  ];
-</script>
-<script src="Koz_Engine_Lib/Core/koz-engine.global.js"></script>
+<script src="koz-engine.js"></script>
 <script src="game.js"></script>
 
 <script>

@@ -4,8 +4,8 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const projectSchema = require("../Koz_Engine_Lib/Project/projectSchema.js");
-const cardValidator = require("../Koz_Engine_Lib/Card/cardValidator.js");
+const projectSchema = require("../game/engine-compat/projectContentSchema.js");
+const cardValidator = require("../game/engine-compat/cardValidator.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const GAME_CONTENT_PATH = process.env.KOZ_GAME_CONTENT_PATH

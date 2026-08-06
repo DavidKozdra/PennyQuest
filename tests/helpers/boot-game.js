@@ -16,26 +16,26 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const ROOT = join(__dirname, "..", "..");
-const LIB = join(ROOT, "Koz_Engine_Lib");
+const COMPAT = join(ROOT, "game", "engine-compat");
 
 function buildEngine() {
-  const req = (p) => require(join(LIB, p));
+  const compat = (p) => require(join(COMPAT, p));
   return {
     Core: {
-      gameStateManager: req("Core/gameStateManager"),
-      uiScreenController: req("Core/uiScreenController"),
+      gameStateManager: require("koz-engine-lib/Core/gameStateManager"),
+      uiScreenController: require("koz-engine-lib/Core/uiScreenController"),
     },
-    World: { seededRng: req("World/seededRng") },
+    World: { seededRng: compat("seededRng") },
     SaveLoad: {
-      saveApi: req("SaveLoad/saveApi"),
-      storageDrivers: req("SaveLoad/storageDrivers"),
+      saveApi: require("koz-engine-lib/SaveLoad/saveApi"),
+      storageDrivers: require("koz-engine-lib/SaveLoad/storageDrivers"),
     },
-    Economy: { stagedAcquisition: req("Economy/stagedAcquisition") },
-    Items: { itemFactory: req("Items/itemFactory") },
-    Card: { collectionModel: req("Card/collectionModel") },
-    VisualFX: { particleSystemCore: req("VisualFX/particleSystemCore") },
-    UI: { typewriterDialogue: req("UI/typewriterDialogue") },
-    Audio: { soundRegistry: req("Audio/soundRegistry") },
+    Economy: { stagedAcquisition: require("koz-engine-lib/Economy/stagedAcquisition") },
+    Items: { itemFactory: require("koz-engine-lib/Items/itemFactory") },
+    Card: { collectionModel: compat("collectionModel") },
+    VisualFX: { particleSystemCore: compat("particleSystemCore") },
+    UI: { typewriterDialogue: compat("typewriterDialogue") },
+    Audio: { soundRegistry: compat("soundRegistry") },
   };
 }
 

@@ -10,7 +10,7 @@
 			"path": "../Raymond'sPennyQuest/editor"
 		},
 		{
-			"path": "../Raymond'sPennyQuest/Koz_Engine_Lib"
+			"path": "node_modules/koz-engine-lib"
 		},
 		{
 			"path": "../Raymond'sPennyQuest/rendering"
