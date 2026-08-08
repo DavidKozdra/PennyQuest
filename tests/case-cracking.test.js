@@ -300,4 +300,16 @@ describe("roll summary actions reflect real affordability", () => {
     expect(document.querySelector("#sum-again").disabled).toBe(true);
     expect(document.querySelector("#sum-endday").style.display).toBe("none");
   });
+
+  test("REST is not offered at full energy merely because no pack is held", () => {
+    const core = bootGame();
+    const penny = core.generateRoll(13, {}, "standard")[0];
+    for (const key of Object.keys(core.G.packs)) core.G.packs[key] = 0;
+    core.G.energy = core.ENERGY_MAX;
+
+    core.showRollSummary(core.computeBreakdown([penny]), "standard");
+
+    expect(document.querySelector("#sum-again").disabled).toBe(true);
+    expect(document.querySelector("#sum-endday").style.display).toBe("none");
+  });
 });

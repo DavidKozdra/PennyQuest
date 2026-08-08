@@ -11473,10 +11473,9 @@
     // When they can't afford another crack, surface END DAY right here so the
     // obvious next action isn't a dimmed button that pops yet another modal.
     const endday = wrap.querySelector("#sum-endday");
-    const canCrackOwnedPack = Object.keys(PACKS).some((key) => (
-      (G.packs[key] || 0) > 0 && G.energy >= packEnergyCost(key)
-    ));
-    const stuck = !canCrackOwnedPack;
+    // REST solves an energy shortage. Having no pack in hand is an inventory
+    // problem, so at usable energy CONTINUE should send the player to buy one.
+    const stuck = G.energy < minimumOwnedPackEnergy();
     endday.style.display = stuck ? "inline-block" : "none";
     wrap.querySelector("#sum-continue").addEventListener("click", () => { wrap.remove(); play("pop"); gsm.setState("counter"); renderCounter(); });
     again.addEventListener("click", () => { wrap.remove(); crackRoll(nextPack); });

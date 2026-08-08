@@ -11,6 +11,8 @@
 
 const { bootGame } = require("./helpers/boot-game");
 
+const SAVE_KEY = "raymond-quest-koz-v1";
+
 let core;
 beforeEach(() => {
   core = bootGame();
@@ -24,6 +26,16 @@ function crackAndReveal(pack = "standard") {
   core.crackRoll(pack);
   core.G.openRoll.phase = "reveal";
   core.G.openRoll.index = 0;
+}
+
+function showCurrentReveal(pack = "standard") {
+  crackAndReveal(pack);
+  core.G.current = core.G.openRoll.pennies[0];
+  // crackRoll already entered "open" while the roll was in its crack phase.
+  // Route away and back so the real screen paints the forced reveal state.
+  core.gsm.setState("counter");
+  core.gsm.setState("open");
+  return core.G.openRoll;
 }
 
 describe("the open screen is never left showing an empty roll", () => {
@@ -455,6 +467,70 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.gsm.getState()).toBe("counter");
   });
 
+  test("NEXT pays one penny and immediately updates the visible cash balance", () => {
+    jest.useFakeTimers();
+    try {
+      const roll = showCurrentReveal();
+      const expectedValue = core.finalPennyValue(roll.pennies[0]);
+      const cashBefore = core.G.cash;
+      const labelBefore = document.querySelector(".chip-cash").textContent;
+
+      document.querySelector("#btn-keep").click();
+
+      expect(core.G.cash).toBe(cashBefore + expectedValue);
+      expect(core.G.collection).toHaveLength(1);
+      expect(roll.collected).toHaveLength(1);
+      expect(roll.index).toBe(1);
+      expect(document.querySelector(".chip-cash").textContent).not.toBe(labelBefore);
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  });
+
+  test("the COLLECT ALL button pays the full roll, updates cash, and opens one summary", () => {
+    const roll = showCurrentReveal();
+    const expectedValue = roll.pennies.reduce((sum, penny) => sum + core.finalPennyValue(penny), 0);
+    const cashBefore = core.G.cash;
+    const labelBefore = document.querySelector(".chip-cash").textContent;
+
+    document.querySelector("#btn-collect-all").click();
+
+    expect(core.G.cash).toBe(cashBefore + expectedValue);
+    expect(core.G.collection).toHaveLength(roll.pennies.length);
+    expect(core.G.openRoll).toBeNull();
+    expect(document.querySelector(".chip-cash").textContent).not.toBe(labelBefore);
+    expect(document.querySelectorAll("#sum-continue")).toHaveLength(1);
+  });
+
+  test("leaving after NEXT collects only the unpaid pennies and reloads as complete", () => {
+    jest.useFakeTimers();
+    try {
+      const roll = showCurrentReveal();
+      const expectedValue = roll.pennies.reduce((sum, penny) => sum + core.finalPennyValue(penny), 0);
+      const cashBefore = core.G.cash;
+
+      document.querySelector("#btn-keep").click();
+      document.querySelector('[data-tab="collection"]').click();
+
+      expect(core.G.cash).toBe(cashBefore + expectedValue);
+      expect(core.G.collection).toHaveLength(roll.pennies.length);
+      expect(new Set(core.G.collection.map((penny) => penny.id)).size).toBe(roll.pennies.length);
+      expect(core.G.openRoll).toBeNull();
+      expect(document.querySelector("#sum-continue")).toBeNull();
+
+      core.saveNow();
+      const saved = window.localStorage.getItem(SAVE_KEY);
+      const reloaded = bootGame({ localStorage: { [SAVE_KEY]: saved } });
+      expect(reloaded.G.cash).toBe(cashBefore + expectedValue);
+      expect(reloaded.G.collection).toHaveLength(roll.pennies.length);
+      expect(reloaded.G.openRoll).toBeNull();
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  });
+
   test("Collect All settles the whole roll in newest-first order", () => {
     crackAndReveal();
     const roll = core.G.openRoll;
@@ -564,6 +640,9 @@ describe("the open screen is never left showing an empty roll", () => {
     core.G.current = core.G.openRoll.pennies[0];
     core.gsm.setState("counter");
     core.gsm.setState("open");
+    const roll = core.G.openRoll;
+    const cashBefore = core.G.cash;
+    const expectedRollValue = roll.pennies.reduce((sum, penny) => sum + core.finalPennyValue(penny), 0);
 
     const rest = document.querySelector("#btn-open-endday");
     expect(rest.style.display).toBe("inline-block");
@@ -572,11 +651,19 @@ describe("the open screen is never left showing an empty roll", () => {
     rest.click();
     const rollCurtain = document.querySelector(".menu-scene-transition");
     expect(core.G.energy).toBe(0);
+    expect(core.G.openRoll).toBeNull();
+    expect(core.G.collection).toHaveLength(roll.pennies.length);
+    expect(core.G.cash).toBe(cashBefore + expectedRollValue);
     rollCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
 
     expect(core.G.energy).toBe(core.ENERGY_MAX);
     expect(core.gsm.getState()).toBe("counter");
     expect(document.querySelector("#topbar").textContent).toContain("60/60");
+    const saved = JSON.parse(window.localStorage.getItem(SAVE_KEY));
+    expect(saved.cash).toBe(cashBefore + expectedRollValue);
+    expect(saved.collection).toHaveLength(roll.pennies.length);
+    expect(saved.openRoll).toBeNull();
+    expect(saved.day).toBe(2);
     rollCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
   });
 

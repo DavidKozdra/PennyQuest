@@ -320,4 +320,5 @@ describe("save-controlled strings are escaped, not executed", () => {
     for (const p of core.generateRoll(9, core.G.upgrades, "standard")) core.collectPenny(p);
     expect(core.G.collection.length).toBeLessThanOrEqual(400);
   });
+
 });
