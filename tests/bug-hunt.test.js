@@ -57,16 +57,19 @@ describe("bug-hunt regressions", () => {
     expect(reloaded.gsm.is("open")).toBe(true);
   });
 
-  test("navigation cannot hide an active roll", () => {
+  test("navigation silently collects an active roll before opening the requested tab", () => {
     const core = bootGame();
     core.G.packs.standard = 1;
     core.G.energy = 60;
     core.crackRoll("standard");
+    const pennyCount = core.G.openRoll.pennies.length;
 
     document.querySelector('[data-tab="collection"]').click();
 
-    expect(core.gsm.is("open")).toBe(true);
-    expect(core.G.openRoll).not.toBeNull();
+    expect(core.gsm.is("collection")).toBe(true);
+    expect(core.G.openRoll).toBeNull();
+    expect(core.G.collection).toHaveLength(pennyCount);
+    expect(document.querySelector("#sum-continue")).toBeNull();
   });
 
   test("named RNG streams resume at the saved positions", () => {

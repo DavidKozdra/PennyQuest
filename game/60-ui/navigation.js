@@ -80,11 +80,11 @@
       }
       b.addEventListener("click", () => {
         play("pop");
-        if (rollInProgress) {
-          // A live roll owns the screen until it is finished. Navigation used
-          // to hide it permanently while leaving G.openRoll in memory.
-          gsm.setState("open");
-          return;
+        if (rollInProgress && G.openRoll) {
+          // Leaving the table means keeping the rest. Settle the roll without
+          // interrupting navigation with the normal roll-summary modal.
+          if (G.openRoll.phase === "crack") G.openRoll.phase = "reveal";
+          collectAllAndContinue(false);
         }
         gsm.setState(tab.state);
       });
