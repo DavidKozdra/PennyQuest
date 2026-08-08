@@ -9858,6 +9858,7 @@
           // interrupting navigation with the normal roll-summary modal.
           if (G.openRoll.phase === "crack") G.openRoll.phase = "reveal";
           collectAllAndContinue(false);
+          renderTopbar();
         }
         gsm.setState(tab.state);
       });

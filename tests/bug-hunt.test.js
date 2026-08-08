@@ -63,12 +63,17 @@ describe("bug-hunt regressions", () => {
     core.G.energy = 60;
     core.crackRoll("standard");
     const pennyCount = core.G.openRoll.pennies.length;
+    const expectedCash = core.G.cash + core.G.openRoll.pennies
+      .reduce((total, penny) => total + core.finalPennyValue(penny), 0);
+    const cashLabelBefore = document.querySelector(".chip-cash").textContent;
 
     document.querySelector('[data-tab="collection"]').click();
 
     expect(core.gsm.is("collection")).toBe(true);
     expect(core.G.openRoll).toBeNull();
+    expect(core.G.cash).toBe(expectedCash);
     expect(core.G.collection).toHaveLength(pennyCount);
+    expect(document.querySelector(".chip-cash").textContent).not.toBe(cashLabelBefore);
     expect(document.querySelector("#sum-continue")).toBeNull();
   });
 
