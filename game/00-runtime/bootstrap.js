@@ -164,7 +164,7 @@
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_TWO, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_THREE, WEEKLY_GOAL_WEEK_FOUR, WEEKLY_GOAL_WEEK_FIVE_BASE, WEEKLY_GOAL_LATE_GROWTH,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
-      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, PEDIA_MILESTONES,
+      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, LAWSUIT_EXPECTED_RETURN_RATIO, LAWSUIT_GOAL_MIN, LAWSUIT_GOAL_MAX, LAWSUIT_CURVE, SMUDGE_COST, SMUDGE_VALUE_SCALE, PEDIA_MILESTONES,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
@@ -202,7 +202,7 @@
       showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
-      packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
+      packEnergyCost, workerPackCost, packUnlockWeek, packLockLabel, printerCost, printerTuneCost, printerPenniesPerPrinter, printerPenniesPerDay, factoryCost, factoryUpgradeCost, factoryDailyIncome, mineCost, mineUpgradeCost, mineDailyPipes, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
       PACK_MASTERY_UPGRADES,
       grantCharm, activateCharm, pendingCharmEffect, applyPendingCharmToManualRoll, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet, dollarGumballRarityForRoll, nextDollarType,
       grantPrinterPart, rollPrinterPart, tryFindPrinterPart, printerPartFindChance, placePrinterPart, removePrinterPartFromRig, scrapPrinterPart, craftCommonPrinterPart,

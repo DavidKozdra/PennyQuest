@@ -155,6 +155,7 @@ describe("full restart (startOverAfterLoss)", () => {
     expect(core.G.lost).toBe(false);
     expect(core.G.debt).toBe(0);
     expect(core.G.packs.standard).toBeGreaterThan(0); // you can actually play
+    expect(core.G.packs.smudge).toBe(0);
 
     // Week 1 is inside the grace period: activeRunTerms() returns nothing until
     // TERMS_START_WEEK, so the restart goal is the plain opening goal even though

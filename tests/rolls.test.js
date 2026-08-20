@@ -164,6 +164,49 @@ describe("lawsuit pack", () => {
     const mean = targets.reduce((a, b) => a + b, 0) / targets.length;
     expect(mean).toBeLessThan(goal * 0.5);
   });
+
+  test("the long-run payout preserves the advertised positive edge", () => {
+    core.G.week = 8;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(8);
+    const ticket = core.packCost("lawsuit");
+    const targets = Array.from({ length: 10000 }, (_, index) => core.lawsuitRollTarget(index + 1));
+    const mean = targets.reduce((sum, target) => sum + target, 0) / targets.length;
+
+    expect(mean / ticket).toBeGreaterThan(1.1);
+    expect(mean / ticket).toBeLessThan(1.3);
+  });
+});
+
+describe("smudge pack", () => {
+  test("uses the intended $1,000 ticket and pays on that scale", () => {
+    core.G.week = 10;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(10);
+    expect(core.PACKS.smudge.cost).toBe(core.SMUDGE_COST);
+    expect(core.packCost("smudge")).toBe(core.SMUDGE_COST);
+
+    const payouts = Array.from({ length: 1000 }, (_, index) => core.generateRoll(index + 1, {}, "smudge")
+      .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0));
+    const mean = payouts.reduce((sum, payout) => sum + payout, 0) / payouts.length;
+    expect(mean / core.packCost("smudge")).toBeGreaterThan(1);
+    expect(mean / core.packCost("smudge")).toBeLessThan(1.15);
+  });
+
+  test("keeps five guaranteed marks and prices their five clean companions", () => {
+    const roll = core.generateRoll(4129, {}, "smudge");
+    const smudges = roll.filter((penny) => core.pennyHasMark(penny, (mark) => mark.smudge));
+
+    expect(smudges).toHaveLength(5);
+    expect(smudges.every((penny) => penny.smudgeCompanions === 5)).toBe(true);
+    expect(smudges.every((penny) => penny.value === Math.max(1, Math.round(penny.markBaseValue * 1.25)))).toBe(true);
+  });
+
+  test("single Smudge awards do not inherit the full pack multiplier", () => {
+    const single = core.generatePenny(4129, 0, {}, false, "smudge");
+    const packed = core.generateRoll(4129, {}, "smudge")[0];
+
+    expect(core.pennyHasMark(single, (mark) => mark.smudge)).toBe(true);
+    expect(packed.value).toBeGreaterThan(single.value * 100);
+  });
 });
 
 describe("welcome roll", () => {

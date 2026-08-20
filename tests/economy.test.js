@@ -53,11 +53,11 @@ describe("weekly goal", () => {
     expect(core.calculateWeeklyGoal(1)).toBe(core.FIRST_WEEK_GOAL);
   });
 
-  test("week 6 has a $10,000 minimum, even with goal discounts", () => {
+  test("week 6 starts at $10,000 and earned goal discounts remain effective", () => {
     expect(core.weeklyGoalForWeek(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
     expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
     core.G.prestige.raymondCredit = 10;
-    expect(core.calculateWeeklyGoal(6)).toBe(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM);
+    expect(core.calculateWeeklyGoal(6)).toBe(Math.round(core.WEEKLY_GOAL_WEEK_SIX_MINIMUM * 0.7));
   });
 
   test("the target doubles from the week-5 late-game checkpoint", () => {
@@ -488,6 +488,30 @@ describe("upgrade costs", () => {
   });
 });
 
+describe("endless automation scale", () => {
+  test("extreme imported levels stay finite and inside the safe-integer range", () => {
+    const values = [
+      core.printerCost(1e6),
+      core.printerTuneCost(1e6),
+      core.printerPenniesPerPrinter(1e6),
+      core.printerPenniesPerDay(1e6, 1e6),
+      core.factoryCost(1e6),
+      core.factoryUpgradeCost(1e6),
+      core.factoryDailyIncome(1e6, 1e6),
+      core.mineCost(1e6),
+      core.mineUpgradeCost(1e6),
+      core.mineDailyPipes(1e6, 1e6),
+      core.pressReleaseCost(1e6),
+    ];
+
+    for (const value of values) {
+      expect(Number.isFinite(value)).toBe(true);
+      expect(Number.isSafeInteger(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe("prestige payout", () => {
   test("red pennies on reset scale with the square root of lifetime earnings", () => {
     core.G.lifetimeEarned = 25000;
@@ -598,6 +622,13 @@ describe("pack unlock schedule", () => {
 
     core.G.week = 4;
     expect(core.packUnlocked("certified")).toBe(true);
+  });
+
+  test("lock labels reflect Pack Memory's earlier effective unlock week", () => {
+    core.G.prestige.packMemory = 2;
+
+    expect(core.packUnlockWeek("smudge")).toBe(8);
+    expect(core.packLockLabel("smudge")).toBe("Unlocks week 8");
   });
 
   test("Certified Slabs are one heavy, goal-priced bet per day", () => {

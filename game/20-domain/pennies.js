@@ -427,6 +427,25 @@
     return pennies;
   }
 
+  // Lift only completed Smudge Packs onto their $1,000 tier. Single Smudge
+  // pennies awarded by coffee, energy, or glizzy effects deliberately bypass
+  // this pack-scale multiplier so those repeatable side effects cannot become
+  // a late-game cash exploit.
+  function scaleSmudgePackRoll(pennies) {
+    for (const penny of pennies) {
+      if (!penny || penny.fixedValue || penny.isRed) continue;
+      if (pennyHasMark(penny, ERROR_SMUDGE)) {
+        const companions = Math.max(0, Number(penny.smudgeCompanions) || 0);
+        const base = Math.max(1, Number(penny.markBaseValue != null ? penny.markBaseValue : penny.value) || 1);
+        penny.markBaseValue = Math.max(1, Math.round(base * SMUDGE_VALUE_SCALE));
+        penny.value = Math.max(1, Math.round(penny.markBaseValue * (1 + SMUDGE_COMPANION_BONUS * companions)));
+      } else {
+        penny.value = Math.max(1, Math.round((Number(penny.value) || 1) * SMUDGE_VALUE_SCALE));
+      }
+    }
+    return pennies;
+  }
+
   // A percentage on individual one-cent pennies rounds away to nothing. Cash
   // Lead therefore rounds once at the finished-roll level, then distributes
   // the extra cents across ordinary pennies. Fixed slabs and Red pennies stay
@@ -520,7 +539,8 @@
       const bonusSeed = ((rollSeed >>> 0) ^ fnv1a("magnet-bonus")) >>> 0;
       pennies.push(generatePenny(bonusSeed, 0, upgrades, false, "standard", options));
     }
-    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    const finished = applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    return packKey === "smudge" ? scaleSmudgePackRoll(finished) : finished;
   }
 
   // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
@@ -545,7 +565,8 @@
     // moment meaningful against the $50 opening quota without changing the
     // ordinary-pack economy that follows.
     for (const penny of pennies) penny.value = Math.max(1, Math.round(penny.value * 1.1));
-    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    const finished = applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    return key === "smudge" ? scaleSmudgePackRoll(finished) : finished;
   }
 
   // Both ends scale with the goal, the way LAW SUIT does. An absolute ceiling
@@ -593,11 +614,11 @@
   function lawsuitRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("lawsuit-distribution"));
     const goal = weeklyRent();
-    const minimum = -0.4 * goal;
-    const maximum = 5 * goal;
-    // E[min + range * U^8] is about +20% of goal: a positive long-term
-    // edge that still leaves real losses and a rare jackpot.
-    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 8));
+    const minimum = LAWSUIT_GOAL_MIN * goal;
+    const maximum = LAWSUIT_GOAL_MAX * goal;
+    // The derived curve pays 1.2x the 22%-of-goal ticket in expectation while
+    // retaining frequent losses and the rare five-goal jackpot.
+    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), LAWSUIT_CURVE));
   }
 
   function auctionHeatProfile() {

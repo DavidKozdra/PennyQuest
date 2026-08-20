@@ -85,9 +85,9 @@ files, so new assets require no service-worker edits and updates remain atomic.
 
   ![Settings](docs/screenshots/settings.png)
 
-Energy caps at 60 and rises with bedding upgrades. Weekly goals scale with the week number and
-your starting cash. Much of the tuning (cost ratios, drop odds, unlock weeks) lives as named
-constants at the top of the `PENNY CORE` block in [game.js](game.js).
+Energy caps at 60 and rises with bedding upgrades. Weekly goals scale with the week number;
+cash on hand does not raise the next quota. Much of the tuning (cost ratios, drop odds, unlock
+weeks) lives as named constants at the top of the `PENNY CORE` block in [game.js](game.js).
 
 ## Project layout
 

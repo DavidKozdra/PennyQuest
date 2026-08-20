@@ -16,11 +16,24 @@
     const def = INDUSTRY_UPGRADE_DEFS[key];
     return !!G.crewUnlocked && treeRequirementsMet(def, industryUpgradeLevel);
   }
+  // Endless systems eventually outrun JavaScript's exact integer range. Keep
+  // their public costs and payouts finite so an imported/high-level save cannot
+  // leak Infinity into cash, pipes, disabled-button checks, or JSON saves.
+  function cappedEconomyInteger(...factors) {
+    let result = 1;
+    for (const factor of factors) {
+      const value = Number(factor);
+      if (!(value > 0)) return 0;
+      if (!Number.isFinite(value) || result > Number.MAX_SAFE_INTEGER / value) return Number.MAX_SAFE_INTEGER;
+      result *= value;
+    }
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.round(result));
+  }
   function industryUpgradeCost(key) {
     const def = INDUSTRY_UPGRADE_DEFS[key];
     if (!def) return 0;
     // Stacking nodes get steadily pricier; one-shot nodes stay at list price.
-    return def.max ? def.cost : Math.round(def.cost * Math.pow(1.8, industryUpgradeLevel(key)));
+    return def.max ? def.cost : cappedEconomyInteger(def.cost, Math.pow(1.8, industryUpgradeLevel(key)));
   }
   function buyIndustryUpgrade(key) {
     const def = INDUSTRY_UPGRADE_DEFS[key];
@@ -74,18 +87,18 @@
   // Endless printer scaling. `count` is how many printers you own, `tune` is
   // how well each one runs.
   function printerCost(count) {
-    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
+    return cappedEconomyInteger(PRINTER_COST, Math.pow(PRINTER_COST_RATIO, Math.max(0, count)), hasWalletDollar("printedDollar") ? 0.8 : 1);
   }
   function printerTuneCost(tune) {
-    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
+    return cappedEconomyInteger(PRINTER_TUNE_COST, Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)), hasWalletDollar("printedDollar") ? 0.8 : 1);
   }
   function printerPenniesPerPrinter(tune = G.printerTune) {
     const t = Math.max(0, Math.floor(tune || 0));
-    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t) * printerOutputMult() * (hasWalletDollar("printedDollar") ? 1.2 : 1));
+    return cappedEconomyInteger(PRINTER_PENNIES_PER_DAY, Math.pow(PRINTER_TUNE_OUTPUT, t), printerOutputMult(), hasWalletDollar("printedDollar") ? 1.2 : 1);
   }
   function printerPenniesPerDay(count = G.printers, tune = G.printerTune) {
     const c = Math.max(0, Math.floor(count || 0));
-    return c * printerPenniesPerPrinter(tune);
+    return cappedEconomyInteger(c, printerPenniesPerPrinter(tune));
   }
   function factoryUnlocked() {
     return G.lifetimeEarned >= FACTORY_UNLOCK_EARNED || G.factories > 0;
@@ -94,37 +107,37 @@
     return G.factories >= MINE_UNLOCK_FACTORIES || G.mines > 0;
   }
   function factoryCost(count = G.factories) {
-    return Math.round(FACTORY_COST * Math.pow(FACTORY_COST_RATIO, Math.max(0, count || 0)));
+    return cappedEconomyInteger(FACTORY_COST, Math.pow(FACTORY_COST_RATIO, Math.max(0, count || 0)));
   }
   function factoryUpgradeCost(level = G.factoryLevel) {
-    return Math.round(FACTORY_UPGRADE_COST * Math.pow(FACTORY_UPGRADE_RATIO, Math.max(0, level || 0)));
+    return cappedEconomyInteger(FACTORY_UPGRADE_COST, Math.pow(FACTORY_UPGRADE_RATIO, Math.max(0, level || 0)));
   }
   function factoryDailyIncome(count = G.factories, level = G.factoryLevel) {
-    return Math.round(Math.max(0, count || 0) * FACTORY_BASE_OUTPUT * Math.pow(FACTORY_UPGRADE_OUTPUT, Math.max(0, level || 0)) * industryOutputMult());
+    return cappedEconomyInteger(Math.max(0, count || 0), FACTORY_BASE_OUTPUT, Math.pow(FACTORY_UPGRADE_OUTPUT, Math.max(0, level || 0)), industryOutputMult());
   }
   function mineCost(count = G.mines) {
-    return Math.round(MINE_PIPE_COST * Math.pow(MINE_PIPE_RATIO, Math.max(0, count || 0)));
+    return cappedEconomyInteger(MINE_PIPE_COST, Math.pow(MINE_PIPE_RATIO, Math.max(0, count || 0)));
   }
   function mineUpgradeCost(level = G.mineLevel) {
-    return Math.round(MINE_UPGRADE_PIPE_COST * Math.pow(MINE_UPGRADE_RATIO, Math.max(0, level || 0)));
+    return cappedEconomyInteger(MINE_UPGRADE_PIPE_COST, Math.pow(MINE_UPGRADE_RATIO, Math.max(0, level || 0)));
   }
   function mineDailyPipes(count = G.mines, level = G.mineLevel) {
-    return Math.round(Math.max(0, count || 0) * MINE_BASE_PIPES * Math.pow(MINE_UPGRADE_OUTPUT, Math.max(0, level || 0)) * industryOutputMult());
+    return cappedEconomyInteger(Math.max(0, count || 0), MINE_BASE_PIPES, Math.pow(MINE_UPGRADE_OUTPUT, Math.max(0, level || 0)), industryOutputMult());
   }
 
   // Marketing costs escalate with how many you have already bought THIS week.
   function pressReleaseCost(bought = G.pressReleasesThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
     const purchaseDiscount = packMasteryUpgradeHas("kuntsButton") ? 0.5 : 1;
-    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * purchaseDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
+    return cappedEconomyInteger(PRESS_RELEASE_COST, Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)), firstActionDiscount, purchaseDiscount, hasWalletDollar("trumpDollar") ? 0.7 : 1);
   }
   function trumpCost(bought = G.trumpsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
+    return cappedEconomyInteger(TRUMP_COST, Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)), firstActionDiscount, hasWalletDollar("trumpDollar") ? 0.7 : 1);
   }
   function irFirmCost(bought = G.irFirmsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
+    return cappedEconomyInteger(IR_FIRM_COST, Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)), firstActionDiscount, hasWalletDollar("trumpDollar") ? 0.7 : 1);
   }
   function marketActionDiscountUsedToday() {
     const last = G.marketActionDiscountLast || { week: 0, day: 0 };

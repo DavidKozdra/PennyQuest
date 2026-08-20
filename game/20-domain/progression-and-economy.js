@@ -235,15 +235,20 @@
     }
     return "steady";
   }
-  function packUnlocked(key) {
+  function packUnlockWeek(key) {
     const pk = PACKS[key];
-    if (runTermBlocksPack(key)) return false;
+    if (!pk) return Infinity;
     const earlyCertified = key === "certified" && activeRunTerms().some((term) => modifierDef(term)?.reward?.certifiedUnlockWeeks);
     const auctionWeek = key === "auction"
       ? activeRunTerms().reduce((earliest, term) => Math.min(earliest, Number(modifierDef(term)?.reward?.auctionUnlockWeek) || Infinity), Infinity)
       : Infinity;
-    const normalWeekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
-    const weekNeed = Math.min(normalWeekNeed, auctionWeek);
+    const normalWeekNeed = Math.max(1, pk.unlockWeek - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
+    return Math.min(normalWeekNeed, auctionWeek);
+  }
+  function packUnlocked(key) {
+    const pk = PACKS[key];
+    if (runTermBlocksPack(key)) return false;
+    const weekNeed = packUnlockWeek(key);
     if (!pk || G.week < weekNeed) return false;
     if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
     if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
@@ -263,7 +268,7 @@
     const pk = PACKS[key];
     if (!pk) return "Locked";
     if (runTermBlocksPack(key)) return "Blocked by this run's terms";
-    return PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk.unlockWeek}`;
+    return PACK_UNLOCK_LABELS[key] || `Unlocks week ${packUnlockWeek(key)}`;
   }
   function packCost(key) {
     const pk = PACKS[key] || PACKS.standard;
@@ -449,7 +454,10 @@
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
     const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
     const adjusted = Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult);
-    const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
+    // The base curve itself enforces the week-six $10,000 rung. Applying that
+    // same value as a post-discount floor made Raymond Credit and album rewards
+    // do literally nothing in a neutral late-game run despite their promises.
+    const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, adjusted));
     return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(resolved * difficultyDef().goalMult)));
   }
   function nextWorkerIdFrom(workers) {

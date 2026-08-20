@@ -452,6 +452,14 @@
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
   const LAWSUIT_GOAL_COST_RATE = 0.22;
+  const LAWSUIT_EXPECTED_RETURN_RATIO = 1.2;
+  const LAWSUIT_GOAL_MIN = -0.4;
+  const LAWSUIT_GOAL_MAX = 5;
+  // Solve E[min + (max-min) * U^curve] for a payout equal to 1.2x the
+  // goal-scaled ticket. Keeping the curve derived from the price prevents the
+  // advertised positive edge from silently turning negative after retuning.
+  const LAWSUIT_CURVE = (LAWSUIT_GOAL_MAX - LAWSUIT_GOAL_MIN)
+    / (LAWSUIT_GOAL_COST_RATE * LAWSUIT_EXPECTED_RETURN_RATIO - LAWSUIT_GOAL_MIN) - 1;
 
   // Smudge pack, week 10+: $1000 for 10 pennies, the first 5 of which are
   // always Smudge Marks. The 5 normal pennies behind them are what make the
@@ -460,6 +468,10 @@
   const SMUDGE_ENERGY = 25;
   const SMUDGE_PACK_SIZE = 10;
   const SMUDGE_GUARANTEED = 5;
+  // Smudge uses the Premium coin pool, whose ordinary cents-scale output would
+  // be invisible beside a week-10 ticket. Lift the raw coins onto the intended
+  // $1,000 tier while retaining their natural spread and mark synergies.
+  const SMUDGE_VALUE_SCALE = 415;
 
   // Hype has no ceiling, so the drift is mean-reverting instead of an absolute
   // reroll: it decays toward HYPE_BASELINE, which lets a bought spike ride for
@@ -537,11 +549,24 @@
     const def = INDUSTRY_UPGRADE_DEFS[key];
     return !!G.crewUnlocked && treeRequirementsMet(def, industryUpgradeLevel);
   }
+  // Endless systems eventually outrun JavaScript's exact integer range. Keep
+  // their public costs and payouts finite so an imported/high-level save cannot
+  // leak Infinity into cash, pipes, disabled-button checks, or JSON saves.
+  function cappedEconomyInteger(...factors) {
+    let result = 1;
+    for (const factor of factors) {
+      const value = Number(factor);
+      if (!(value > 0)) return 0;
+      if (!Number.isFinite(value) || result > Number.MAX_SAFE_INTEGER / value) return Number.MAX_SAFE_INTEGER;
+      result *= value;
+    }
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.round(result));
+  }
   function industryUpgradeCost(key) {
     const def = INDUSTRY_UPGRADE_DEFS[key];
     if (!def) return 0;
     // Stacking nodes get steadily pricier; one-shot nodes stay at list price.
-    return def.max ? def.cost : Math.round(def.cost * Math.pow(1.8, industryUpgradeLevel(key)));
+    return def.max ? def.cost : cappedEconomyInteger(def.cost, Math.pow(1.8, industryUpgradeLevel(key)));
   }
   function buyIndustryUpgrade(key) {
     const def = INDUSTRY_UPGRADE_DEFS[key];
@@ -595,18 +620,18 @@
   // Endless printer scaling. `count` is how many printers you own, `tune` is
   // how well each one runs.
   function printerCost(count) {
-    return Math.round(PRINTER_COST * Math.pow(PRINTER_COST_RATIO, Math.max(0, count)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
+    return cappedEconomyInteger(PRINTER_COST, Math.pow(PRINTER_COST_RATIO, Math.max(0, count)), hasWalletDollar("printedDollar") ? 0.8 : 1);
   }
   function printerTuneCost(tune) {
-    return Math.round(PRINTER_TUNE_COST * Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)) * (hasWalletDollar("printedDollar") ? 0.8 : 1));
+    return cappedEconomyInteger(PRINTER_TUNE_COST, Math.pow(PRINTER_TUNE_RATIO, Math.max(0, tune)), hasWalletDollar("printedDollar") ? 0.8 : 1);
   }
   function printerPenniesPerPrinter(tune = G.printerTune) {
     const t = Math.max(0, Math.floor(tune || 0));
-    return Math.round(PRINTER_PENNIES_PER_DAY * Math.pow(PRINTER_TUNE_OUTPUT, t) * printerOutputMult() * (hasWalletDollar("printedDollar") ? 1.2 : 1));
+    return cappedEconomyInteger(PRINTER_PENNIES_PER_DAY, Math.pow(PRINTER_TUNE_OUTPUT, t), printerOutputMult(), hasWalletDollar("printedDollar") ? 1.2 : 1);
   }
   function printerPenniesPerDay(count = G.printers, tune = G.printerTune) {
     const c = Math.max(0, Math.floor(count || 0));
-    return c * printerPenniesPerPrinter(tune);
+    return cappedEconomyInteger(c, printerPenniesPerPrinter(tune));
   }
   function factoryUnlocked() {
     return G.lifetimeEarned >= FACTORY_UNLOCK_EARNED || G.factories > 0;
@@ -615,37 +640,37 @@
     return G.factories >= MINE_UNLOCK_FACTORIES || G.mines > 0;
   }
   function factoryCost(count = G.factories) {
-    return Math.round(FACTORY_COST * Math.pow(FACTORY_COST_RATIO, Math.max(0, count || 0)));
+    return cappedEconomyInteger(FACTORY_COST, Math.pow(FACTORY_COST_RATIO, Math.max(0, count || 0)));
   }
   function factoryUpgradeCost(level = G.factoryLevel) {
-    return Math.round(FACTORY_UPGRADE_COST * Math.pow(FACTORY_UPGRADE_RATIO, Math.max(0, level || 0)));
+    return cappedEconomyInteger(FACTORY_UPGRADE_COST, Math.pow(FACTORY_UPGRADE_RATIO, Math.max(0, level || 0)));
   }
   function factoryDailyIncome(count = G.factories, level = G.factoryLevel) {
-    return Math.round(Math.max(0, count || 0) * FACTORY_BASE_OUTPUT * Math.pow(FACTORY_UPGRADE_OUTPUT, Math.max(0, level || 0)) * industryOutputMult());
+    return cappedEconomyInteger(Math.max(0, count || 0), FACTORY_BASE_OUTPUT, Math.pow(FACTORY_UPGRADE_OUTPUT, Math.max(0, level || 0)), industryOutputMult());
   }
   function mineCost(count = G.mines) {
-    return Math.round(MINE_PIPE_COST * Math.pow(MINE_PIPE_RATIO, Math.max(0, count || 0)));
+    return cappedEconomyInteger(MINE_PIPE_COST, Math.pow(MINE_PIPE_RATIO, Math.max(0, count || 0)));
   }
   function mineUpgradeCost(level = G.mineLevel) {
-    return Math.round(MINE_UPGRADE_PIPE_COST * Math.pow(MINE_UPGRADE_RATIO, Math.max(0, level || 0)));
+    return cappedEconomyInteger(MINE_UPGRADE_PIPE_COST, Math.pow(MINE_UPGRADE_RATIO, Math.max(0, level || 0)));
   }
   function mineDailyPipes(count = G.mines, level = G.mineLevel) {
-    return Math.round(Math.max(0, count || 0) * MINE_BASE_PIPES * Math.pow(MINE_UPGRADE_OUTPUT, Math.max(0, level || 0)) * industryOutputMult());
+    return cappedEconomyInteger(Math.max(0, count || 0), MINE_BASE_PIPES, Math.pow(MINE_UPGRADE_OUTPUT, Math.max(0, level || 0)), industryOutputMult());
   }
 
   // Marketing costs escalate with how many you have already bought THIS week.
   function pressReleaseCost(bought = G.pressReleasesThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
     const purchaseDiscount = packMasteryUpgradeHas("kuntsButton") ? 0.5 : 1;
-    return Math.round(PRESS_RELEASE_COST * Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * purchaseDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
+    return cappedEconomyInteger(PRESS_RELEASE_COST, Math.pow(PRESS_RELEASE_RATIO, Math.max(0, bought || 0)), firstActionDiscount, purchaseDiscount, hasWalletDollar("trumpDollar") ? 0.7 : 1);
   }
   function trumpCost(bought = G.trumpsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(TRUMP_COST * Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
+    return cappedEconomyInteger(TRUMP_COST, Math.pow(TRUMP_RATIO, Math.max(0, bought || 0)), firstActionDiscount, hasWalletDollar("trumpDollar") ? 0.7 : 1);
   }
   function irFirmCost(bought = G.irFirmsThisWeek) {
     const firstActionDiscount = packMasteryUpgradeHas("irFriends") && !marketActionDiscountUsedToday() ? 0.5 : 1;
-    return Math.round(IR_FIRM_COST * Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)) * firstActionDiscount * (hasWalletDollar("trumpDollar") ? 0.7 : 1));
+    return cappedEconomyInteger(IR_FIRM_COST, Math.pow(IR_FIRM_RATIO, Math.max(0, bought || 0)), firstActionDiscount, hasWalletDollar("trumpDollar") ? 0.7 : 1);
   }
   function marketActionDiscountUsedToday() {
     const last = G.marketActionDiscountLast || { week: 0, day: 0 };
@@ -693,55 +718,55 @@
   const PACKS = {
     standard: {
       name: "COPPER GOLD", cost: ROLL_COST, currency: "cash", size: 50, energy: COPPER_GOLD_ENERGY, unlockWeek: 1,
-      role: "reliable baseline", expectedReturnRatio: 0.98, variance: 0.12,
+      role: "reliable baseline", expectedReturnRatio: 1.41, variance: 0.12,
       colors: ["#8d5a2b", "#e8c07a"],
       desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
     },
     lucky: {
       name: "LUCKY STARS", cost: 12, currency: "cash", size: 5, energy: 5, unlockWeek: 3,
-      role: "cheap key-date variance", expectedReturnRatio: 1.02, variance: 0.42,
+      role: "cheap key-date variance", expectedReturnRatio: 1.76, variance: 0.42,
       colors: ["#2a1a0f", "#c9a86a"],
       desc: "5 pennies Raymond pre-sorted. He's lazy — sometimes he misses a good one.",
     },
     premium: {
       name: "PREMIUM", cost: PREMIUM_COST, currency: "cash", size: 50, energy: CRACK_ENERGY, unlockWeek: 1,
-      role: "expensive quality route", expectedReturnRatio: 1.08, variance: 0.34,
+      role: "expensive quality route", expectedReturnRatio: 1.55, variance: 0.34,
       colors: ["#4b0082", "#c77dff"],
       desc: "Hand-picked mints. Good, not great.",
     },
     certified: {
       name: "CHIPPEDCOINS CERTIFIED", cost: CERTIFIED_COST, currency: "cash", size: 10, energy: CERTIFIED_ENERGY, unlockWeek: 4,
-      role: "qouta-scaled controlled risk", expectedReturnRatio: 1.02, variance: 0.88,
+      role: "qouta-scaled controlled risk", expectedReturnRatio: 2.27, variance: 0.88,
       colors: ["#005f46", "#00ff9d"],
       desc: "Wild certified distribution: 15% of the qouta up to 3x it. Averages about the qouta — but roughly a third of slabs come up short.",
     },
     lawsuit: {
       name: "LAW SUIT PACK", cost: LAWSUIT_COST, currency: "cash", size: 1, energy: LAWSUIT_ENERGY, unlockWeek: 8,
-      role: "positive-edge true gamble", expectedReturnRatio: 1.2, variance: 2.4,
+      role: "positive-edge true gamble", expectedReturnRatio: LAWSUIT_EXPECTED_RETURN_RATIO, variance: 2.4,
       colors: ["#561515", "#ffcf4a"],
       desc: "True gamble: lose 40% of the qouta or win up to 5× it. Average outcome is slightly positive, but variance is brutal.",
     },
     estate: {
       name: "ESTATE JAR", cost: 250, currency: "cash", size: 25, energy: 10, unlockWeek: 5,
-      role: "old-copper key hunt", expectedReturnRatio: 1.03, variance: 0.68,
+      role: "old-copper key hunt", expectedReturnRatio: 1.56, variance: 0.68,
       colors: ["#3d2f1f", "#d6b26a"],
       desc: "Grandma copper. Nothing like the smell of copper to make you happy to grieve.",
     },
     bankbox: {
       name: "CEO PACK", cost: 120, currency: "cash", size: 100, energy: 35, unlockWeek: 6,
-      role: "safe automation volume", expectedReturnRatio: 0.94, variance: 0.18,
+      role: "safe automation volume", expectedReturnRatio: 1.18, variance: 0.18,
       colors: ["#1f4c5c", "#8bd3e6"],
       desc: "A brick straight from the bank counter. Face value in, copper value out.",
     },
     mold: {
       name: "BASKET OF MOLDY OLD PENNIES", cost: 50, currency: "cash", size: 40, energy: 10, unlockWeek: 3,
-      role: "error-focused route", expectedReturnRatio: 1.01, variance: 0.76,
+      role: "error-focused route", expectedReturnRatio: 1.32, variance: 0.76,
       colors: ["#273f21", "#9bc46b"],
       desc: "Cheap old rolls. High error stink, worse condition.",
     },
     auction: {
       name: "AUCTION LOT", cost: 4500, currency: "cash", size: 30, energy: 28, unlockWeek: 7,
-      role: "seed-dependent jackpot", expectedReturnRatio: 1.05, variance: 1.9,
+      role: "seed-dependent jackpot", expectedReturnRatio: 1.58, variance: 1.9,
       colors: ["#512c63", "#ffd166"],
       desc: "Big promises in a velvet bag. Jackpot profile changes by seed.",
     },
@@ -752,7 +777,7 @@
       desc: "Premium pool, 5× red penny odds. Paid in red.",
     },
     smudge: {
-      name: "SMUDGE PACK", cost: 150, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
+      name: "SMUDGE PACK", cost: SMUDGE_COST, currency: "cash", size: SMUDGE_PACK_SIZE, energy: SMUDGE_ENERGY, unlockWeek: 10,
       role: "mark synergy", expectedReturnRatio: 1.06, variance: 0.9,
       colors: ["#3a2f3a", "#b8a1c9"],
       desc: "5 guaranteed Smudge Marks and 5 clean pennies. Every clean penny in the pack makes each smudge worth 5% more.",
@@ -1604,6 +1629,25 @@
     return pennies;
   }
 
+  // Lift only completed Smudge Packs onto their $1,000 tier. Single Smudge
+  // pennies awarded by coffee, energy, or glizzy effects deliberately bypass
+  // this pack-scale multiplier so those repeatable side effects cannot become
+  // a late-game cash exploit.
+  function scaleSmudgePackRoll(pennies) {
+    for (const penny of pennies) {
+      if (!penny || penny.fixedValue || penny.isRed) continue;
+      if (pennyHasMark(penny, ERROR_SMUDGE)) {
+        const companions = Math.max(0, Number(penny.smudgeCompanions) || 0);
+        const base = Math.max(1, Number(penny.markBaseValue != null ? penny.markBaseValue : penny.value) || 1);
+        penny.markBaseValue = Math.max(1, Math.round(base * SMUDGE_VALUE_SCALE));
+        penny.value = Math.max(1, Math.round(penny.markBaseValue * (1 + SMUDGE_COMPANION_BONUS * companions)));
+      } else {
+        penny.value = Math.max(1, Math.round((Number(penny.value) || 1) * SMUDGE_VALUE_SCALE));
+      }
+    }
+    return pennies;
+  }
+
   // A percentage on individual one-cent pennies rounds away to nothing. Cash
   // Lead therefore rounds once at the finished-roll level, then distributes
   // the extra cents across ordinary pennies. Fixed slabs and Red pennies stay
@@ -1697,7 +1741,8 @@
       const bonusSeed = ((rollSeed >>> 0) ^ fnv1a("magnet-bonus")) >>> 0;
       pennies.push(generatePenny(bonusSeed, 0, upgrades, false, "standard", options));
     }
-    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    const finished = applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    return packKey === "smudge" ? scaleSmudgePackRoll(finished) : finished;
   }
 
   // First-90-seconds hook: a brand-new player's very first crack is guaranteed to
@@ -1722,7 +1767,8 @@
     // moment meaningful against the $50 opening quota without changing the
     // ordinary-pack economy that follows.
     for (const penny of pennies) penny.value = Math.max(1, Math.round(penny.value * 1.1));
-    return applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    const finished = applyDollarRollEffects(balanceDailyLeadRoll(pennies, options), rollSeed);
+    return key === "smudge" ? scaleSmudgePackRoll(finished) : finished;
   }
 
   // Both ends scale with the goal, the way LAW SUIT does. An absolute ceiling
@@ -1770,11 +1816,11 @@
   function lawsuitRollTarget(rollSeed) {
     const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("lawsuit-distribution"));
     const goal = weeklyRent();
-    const minimum = -0.4 * goal;
-    const maximum = 5 * goal;
-    // E[min + range * U^8] is about +20% of goal: a positive long-term
-    // edge that still leaves real losses and a rare jackpot.
-    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), 8));
+    const minimum = LAWSUIT_GOAL_MIN * goal;
+    const maximum = LAWSUIT_GOAL_MAX * goal;
+    // The derived curve pays 1.2x the 22%-of-goal ticket in expectation while
+    // retaining frequent losses and the rare five-goal jackpot.
+    return Math.round(minimum + (maximum - minimum) * Math.pow(rng.random(), LAWSUIT_CURVE));
   }
 
   function auctionHeatProfile() {
@@ -1898,7 +1944,7 @@
     autoCharmLastOpenedAt: Date.now(),
     keyHuntStreak: 0,
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
-    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
+    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0, smudge: 0 },
     collection: [],
     setCounts: collectionModel.normalizeCollection({}),
     albums: {},
@@ -9081,15 +9127,20 @@
     }
     return "steady";
   }
-  function packUnlocked(key) {
+  function packUnlockWeek(key) {
     const pk = PACKS[key];
-    if (runTermBlocksPack(key)) return false;
+    if (!pk) return Infinity;
     const earlyCertified = key === "certified" && activeRunTerms().some((term) => modifierDef(term)?.reward?.certifiedUnlockWeeks);
     const auctionWeek = key === "auction"
       ? activeRunTerms().reduce((earliest, term) => Math.min(earliest, Number(modifierDef(term)?.reward?.auctionUnlockWeek) || Infinity), Infinity)
       : Infinity;
-    const normalWeekNeed = Math.max(1, (pk ? pk.unlockWeek : 1) - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
-    const weekNeed = Math.min(normalWeekNeed, auctionWeek);
+    const normalWeekNeed = Math.max(1, pk.unlockWeek - prestigeLevel("packMemory") - (earlyCertified ? 1 : 0));
+    return Math.min(normalWeekNeed, auctionWeek);
+  }
+  function packUnlocked(key) {
+    const pk = PACKS[key];
+    if (runTermBlocksPack(key)) return false;
+    const weekNeed = packUnlockWeek(key);
     if (!pk || G.week < weekNeed) return false;
     if (pk.unlockAlbum && !(G.albums[pk.unlockAlbum] && G.albums[pk.unlockAlbum].completed) && prestigeLevel("packMemory") < 2) return false;
     if (pk.unlockContractTier && (G.contractStats.completed || 0) < pk.unlockContractTier && prestigeLevel("packMemory") < 3) return false;
@@ -9109,7 +9160,7 @@
     const pk = PACKS[key];
     if (!pk) return "Locked";
     if (runTermBlocksPack(key)) return "Blocked by this run's terms";
-    return PACK_UNLOCK_LABELS[key] || `Unlocks week ${pk.unlockWeek}`;
+    return PACK_UNLOCK_LABELS[key] || `Unlocks week ${packUnlockWeek(key)}`;
   }
   function packCost(key) {
     const pk = PACKS[key] || PACKS.standard;
@@ -9295,7 +9346,10 @@
     const masteryBoost = packMasteryUpgradeHas("redGoalRisk") ? 2 : 1;
     const dollarGoalMult = dollarTreeHas("neverWorkAgain") ? 0.95 : 1;
     const adjusted = Math.round(baseGoal * (1 - discount) * runTermTotal("goal", 1) * masteryBoost * dollarGoalMult);
-    const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(w >= 6 ? baseGoal : 1, adjusted));
+    // The base curve itself enforces the week-six $10,000 rung. Applying that
+    // same value as a post-discount floor made Raymond Credit and album rewards
+    // do literally nothing in a neutral late-game run despite their promises.
+    const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, adjusted));
     return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(resolved * difficultyDef().goalMult)));
   }
   function nextWorkerIdFrom(workers) {
@@ -15259,7 +15313,7 @@ function renderDebt() {
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.keyHuntStreak = 0;
     const packMemory = prestigeLevel("packMemory");
-    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
+    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0, smudge: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();
@@ -15343,7 +15397,7 @@ function renderDebt() {
     G.autoCharmLastOpenedAt = Date.now();
     G.keyHuntStreak = 0;
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
-    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
+    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0, smudge: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();
@@ -15641,7 +15695,7 @@ function renderDebt() {
       FIRST_WEEK_GOAL, WEEKLY_GOAL_WEEK_TWO, WEEKLY_GOAL_WEEK_SIX_MINIMUM, WEEKLY_GOAL_WEEK_THREE, WEEKLY_GOAL_WEEK_FOUR, WEEKLY_GOAL_WEEK_FIVE_BASE, WEEKLY_GOAL_LATE_GROWTH,
       PREMIUM_ROLL_MIN, PREMIUM_ROLL_MAX, PACK_MASTERY_THRESHOLDS,
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
-      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, PEDIA_MILESTONES,
+      GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, LAWSUIT_EXPECTED_RETURN_RATIO, LAWSUIT_GOAL_MIN, LAWSUIT_GOAL_MAX, LAWSUIT_CURVE, SMUDGE_COST, SMUDGE_VALUE_SCALE, PEDIA_MILESTONES,
       // economy
       upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
@@ -15679,7 +15733,7 @@ function renderDebt() {
       showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
-      packEnergyCost, workerPackCost, printerCost, printerTuneCost, printerPenniesPerPrinter, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
+      packEnergyCost, workerPackCost, packUnlockWeek, packLockLabel, printerCost, printerTuneCost, printerPenniesPerPrinter, printerPenniesPerDay, factoryCost, factoryUpgradeCost, factoryDailyIncome, mineCost, mineUpgradeCost, mineDailyPipes, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
       PACK_MASTERY_UPGRADES,
       grantCharm, activateCharm, pendingCharmEffect, applyPendingCharmToManualRoll, grantDollar, createDollar, placeDollarInWallet, removeDollarFromWallet, dollarGumballRarityForRoll, nextDollarType,
       grantPrinterPart, rollPrinterPart, tryFindPrinterPart, printerPartFindChance, placePrinterPart, removePrinterPartFromRig, scrapPrinterPart, craftCommonPrinterPart,

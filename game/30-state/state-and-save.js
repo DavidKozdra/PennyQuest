@@ -10,7 +10,7 @@
     autoCharmLastOpenedAt: Date.now(),
     keyHuntStreak: 0,
     pipes: 0, crewUnlocked: false, pennyWorkers: [], nextWorkerId: 1,
-    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 },
+    packs: { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0, smudge: 0 },
     collection: [],
     setCounts: collectionModel.normalizeCollection({}),
     albums: {},

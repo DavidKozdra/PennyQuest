@@ -427,6 +427,14 @@
   const LAWSUIT_COST = 25000;
   const LAWSUIT_ENERGY = 30;
   const LAWSUIT_GOAL_COST_RATE = 0.22;
+  const LAWSUIT_EXPECTED_RETURN_RATIO = 1.2;
+  const LAWSUIT_GOAL_MIN = -0.4;
+  const LAWSUIT_GOAL_MAX = 5;
+  // Solve E[min + (max-min) * U^curve] for a payout equal to 1.2x the
+  // goal-scaled ticket. Keeping the curve derived from the price prevents the
+  // advertised positive edge from silently turning negative after retuning.
+  const LAWSUIT_CURVE = (LAWSUIT_GOAL_MAX - LAWSUIT_GOAL_MIN)
+    / (LAWSUIT_GOAL_COST_RATE * LAWSUIT_EXPECTED_RETURN_RATIO - LAWSUIT_GOAL_MIN) - 1;
 
   // Smudge pack, week 10+: $1000 for 10 pennies, the first 5 of which are
   // always Smudge Marks. The 5 normal pennies behind them are what make the
@@ -435,6 +443,10 @@
   const SMUDGE_ENERGY = 25;
   const SMUDGE_PACK_SIZE = 10;
   const SMUDGE_GUARANTEED = 5;
+  // Smudge uses the Premium coin pool, whose ordinary cents-scale output would
+  // be invisible beside a week-10 ticket. Lift the raw coins onto the intended
+  // $1,000 tier while retaining their natural spread and mark synergies.
+  const SMUDGE_VALUE_SCALE = 415;
 
   // Hype has no ceiling, so the drift is mean-reverting instead of an absolute
   // reroll: it decays toward HYPE_BASELINE, which lets a bought spike ride for

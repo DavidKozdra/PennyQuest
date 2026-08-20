@@ -371,7 +371,7 @@
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
     G.keyHuntStreak = 0;
     const packMemory = prestigeLevel("packMemory");
-    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
+    G.packs = { standard: 3, lucky: packMemory >= 1 ? 1 : 0, premium: packMemory >= 2 ? 1 : 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0, smudge: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();
@@ -455,7 +455,7 @@
     G.autoCharmLastOpenedAt = Date.now();
     G.keyHuntStreak = 0;
     G.pipes = 0; G.crewUnlocked = false; G.pennyWorkers = []; G.nextWorkerId = 1;
-    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0 };
+    G.packs = { standard: 3, lucky: 0, premium: 0, certified: 0, lawsuit: 0, estate: 0, bankbox: 0, mold: 0, auction: 0, red: 0, smudge: 0 };
     G.collection = [];
     G.setCounts = collectionModel.normalizeCollection({});
     colCache.rebuild();

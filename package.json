@@ -12,6 +12,7 @@
     "check:i18n": "node tools/check-i18n.js",
     "check:pwa-offline": "node tools/check-pwa-offline.js",
     "balance": "node tools/balance-simulator.js",
+    "audit:scale": "node tools/scale-audit.js",
     "pretest": "npm run build:game && npm run build:engine",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",

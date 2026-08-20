@@ -275,8 +275,9 @@ describe("game contract", () => {
     expect(source).toContain("const CERTIFIED_GOAL_MAX");
     expect(source).toContain("CERTIFIED_GOAL_MAX * goal");
     expect(source).toContain("function lawsuitRollTarget(rollSeed)");
-    expect(source).toContain("const minimum = -0.4 * goal;");
-    expect(source).toContain("const maximum = 5 * goal;");
+    expect(source).toContain("const minimum = LAWSUIT_GOAL_MIN * goal;");
+    expect(source).toContain("const maximum = LAWSUIT_GOAL_MAX * goal;");
+    expect(source).toContain("Math.pow(rng.random(), LAWSUIT_CURVE)");
     expect(source).toContain("if (penny.fixedValue)");
   });
 
