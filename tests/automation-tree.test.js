@@ -338,19 +338,21 @@ describe("MONKEY LUCK worker pack discount", () => {
   });
 
   test("reduces each monkey's assigned pack cost by 15% per stack", () => {
-    expect(core.workerPackCost("standard")).toBe(core.packCost("standard"));
+    const wholesale = Math.round(core.packCost("standard") * 0.75);
+    expect(core.workerPackCost("standard")).toBe(wholesale);
     core.G.industryUpgrades.monkeyLuck = 1;
-    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.85));
+    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.75 * 0.85));
     core.G.industryUpgrades.monkeyLuck = 2;
-    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.70));
+    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.75 * 0.70));
     core.G.industryUpgrades.monkeyLuck = 7;
-    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.10));
+    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.75 * 0.10));
   });
 
   test("worker processing and its budget use the discounted cost", () => {
     core.G.crewUnlocked = true;
     core.G.industryUpgrades.monkeyLuck = 1;
-    core.G.pennyWorkers = [{ id: 1, name: "Test Monkey", enabled: true, packKey: "standard", budget: 43, energy: 15, earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "" }];
+    const cost = core.workerPackCost("standard");
+    core.G.pennyWorkers = [{ id: 1, name: "Test Monkey", enabled: true, packKey: "standard", budget: cost, energy: 15, earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "" }];
 
     const report = core.processPennyCrew();
 

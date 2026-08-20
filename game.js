@@ -336,7 +336,9 @@
   const PRINTER_TUNE_COST = 1500;     // cost of the first effectiveness upgrade
   const PRINTER_TUNE_RATIO = 3.1;     // cost growth per tune level
   const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
-  const PRINTER_PENNIES_PER_DAY = 3;  // per printer, at tune level 0
+  // The stronger base doubles every tuning level and percentage-based printer
+  // upgrade without making the exponential tune curve outgrow its cost curve.
+  const PRINTER_PENNIES_PER_DAY = 6;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
   const PRINTER_RIG_SIZE = 9;
   const PRINTER_RIG_CORE_SLOT = 4;
@@ -346,7 +348,7 @@
     printHead: { name: "PRINT HEAD", rarity: "RARE", icon: "printer", output: 0.15, heat: 0, scrap: 5, requiresAdjacent: "intake", desc: "+15% output while adjacent to a Copper Intake." },
     coolingFan: { name: "COOLING FAN", rarity: "COMMON", icon: "snow", output: 0, heat: -3, scrap: 2, desc: "Removes 3 Heat." },
     qualityLens: { name: "QUALITY LENS", rarity: "RARE", icon: "magnifier", output: 0, heat: 0, payoutChance: 0.10, payoutMult: 1.5, scrap: 5, desc: "10% chance for nightly printer output to increase by 50%." },
-    copperCoil: { name: "COPPER COIL", rarity: "COMMON", icon: "copper", output: 0, heat: 0, flatPennies: 1, scrap: 2, desc: "+1 penny each night." },
+    copperCoil: { name: "COPPER COIL", rarity: "COMMON", icon: "copper", output: 0, heat: 0, flatPennies: 2, scrap: 2, desc: "+2 pennies each night." },
   };
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const PREMIUM_ROLL_MIN = 200;
@@ -475,6 +477,7 @@
   const WORKER_HIRE_PIPE_COST = 8;
   const WORKER_MAX_ENERGY = 60;
   const WORKER_DAILY_RECOVERY = 15;
+  const WORKER_PACK_DISCOUNT = 0.25;
   const WORKER_DRINK_COST = 25;
   const WORKER_DRINK_ENERGY = 20;
   const PIPE_FIND_CHANCE = 0.018;
@@ -508,7 +511,7 @@
   // so every node has monkeys or machines to act on.
   const CREW_UNLOCK_MASTERY_GRANT = 3;
   const INDUSTRY_UPGRADE_DEFS = {
-    printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
+    printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+40% copper penny printer output per stack." },
     bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
     monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance, +5% crew penny value, and -15% monkey pack cost per stack." },
     industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
@@ -557,7 +560,7 @@
 
   // ---- Industry effects ----
   function printerOutputMult() {
-    return 1 + industryUpgradeLevel("printerGuy") * 0.2;
+    return 1 + industryUpgradeLevel("printerGuy") * 0.4;
   }
   function industryOutputMult() {
     return 1 + industryUpgradeLevel("industrialist") * 0.2;
@@ -573,7 +576,10 @@
     const discount = Math.min(0.9, industryUpgradeLevel("monkeyLuck") * 0.15);
     const hungryCrew = Math.max(1, runTermTotal("crewCost", 1));
     const charmDiscount = hasCharm("bananaCharm") ? BANANA_CHARM_COST_DISCOUNT : 0;
-    return Math.max(1, Math.round(base * (1 - discount) * (1 - charmDiscount) * hungryCrew));
+    // Crew buys wholesale before its earned discounts are applied. This keeps
+    // monkey budgets from burning at the same rate as hand-opened packs while
+    // preserving Monkey Luck and Banana Charm as meaningful upgrades.
+    return Math.max(1, Math.round(base * (1 - WORKER_PACK_DISCOUNT) * (1 - discount) * (1 - charmDiscount) * hungryCrew));
   }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a
@@ -2813,7 +2819,7 @@
       "charm.blurb": "Charm effects are passive as soon as the first copy is owned. Duplicate charms stack logarithmically.",
     
       "crew.pennyCrew": "PENNY CREW",
-      "crew.crewBlurb": "They open assigned packs at day end. Fund budgets now; tired workers recover overnight.",
+      "crew.crewBlurb": "They buy assigned packs at a 25% crew discount and open them at day end. Tired workers recover overnight.",
       "crew.workers": "WORKERS",
       "crew.factories": "FACTORIES",
       "crew.factoriesLocked": "FACTORIES LOCKED",
@@ -3075,7 +3081,7 @@
       "draft.wrapper_twice.desc": "Pack mastery value bonuses count 50% stronger.",
       "industry.printerGuy.name": "THE PRINTER GUY !",
       "industry.printerGuy.tag": "PRINTER",
-      "industry.printerGuy.desc": "+20% copper penny printer output per stack.",
+      "industry.printerGuy.desc": "+40% copper penny printer output per stack.",
       "industry.bananas.name": "BANANAS",
       "industry.bananas.tag": "CREW",
       "industry.bananas.desc": "+50% max energy for every monkey per stack.",
@@ -3484,7 +3490,7 @@
       "charm.blurb": "Los efectos de los amuletos son pasivos en cuanto tienes la primera copia. Los duplicados se coleccionan pero no se acumulan.",
     
       "crew.pennyCrew": "EQUIPO DE CENTAVOS",
-      "crew.crewBlurb": "Abren los paquetes asignados al final del día. Financia los presupuestos ahora; los trabajadores cansados se recuperan por la noche.",
+      "crew.crewBlurb": "Compran los paquetes asignados con un 25 % de descuento y los abren al final del día. Los trabajadores cansados se recuperan por la noche.",
       "crew.workers": "TRABAJADORES",
       "crew.factories": "FÁBRICAS",
       "crew.factoriesLocked": "FÁBRICAS BLOQUEADAS",
@@ -3746,7 +3752,7 @@
       "draft.wrapper_twice.desc": "Los bonos de valor por maestría de paquetes cuentan un 50% más.",
       "industry.printerGuy.name": "¡EL TIPO DE LA IMPRESORA!",
       "industry.printerGuy.tag": "IMPRESORA",
-      "industry.printerGuy.desc": "+20% de producción de la impresora de centavos por acumulación.",
+      "industry.printerGuy.desc": "+40% de producción de la impresora de centavos por acumulación.",
       "industry.bananas.name": "PLÁTANOS",
       "industry.bananas.tag": "EQUIPO",
       "industry.bananas.desc": "+50% de energía máxima para cada mono por acumulación.",
@@ -4155,7 +4161,7 @@
       "charm.blurb": "Les effets des charmes sont passifs dès la première copie possédée. Les doublons sont collectionnables mais ne se cumulent pas.",
     
       "crew.pennyCrew": "ÉQUIPE DES CENTIMES",
-      "crew.crewBlurb": "Ils ouvrent les packs assignés en fin de journée. Financez les budgets maintenant ; les ouvriers fatigués récupèrent la nuit.",
+      "crew.crewBlurb": "Ils achètent les packs assignés avec 25 % de réduction et les ouvrent en fin de journée. Les ouvriers fatigués récupèrent la nuit.",
       "crew.workers": "OUVRIERS",
       "crew.factories": "USINES",
       "crew.factoriesLocked": "USINES VERROUILLÉES",
@@ -4417,7 +4423,7 @@
       "draft.wrapper_twice.desc": "Les bonus de valeur de maîtrise des packs comptent 50 % plus fort.",
       "industry.printerGuy.name": "LE GARS DE L'IMPRIMANTE !",
       "industry.printerGuy.tag": "IMPRIMANTE",
-      "industry.printerGuy.desc": "+20 % de production de l'imprimante à centimes par cumul.",
+      "industry.printerGuy.desc": "+40 % de production de l'imprimante à centimes par cumul.",
       "industry.bananas.name": "BANANES",
       "industry.bananas.tag": "ÉQUIPE",
       "industry.bananas.desc": "+50 % d'énergie max pour chaque singe par cumul.",
@@ -4826,7 +4832,7 @@
       "charm.blurb": "Talisman-Effekte wirken passiv, sobald das erste Exemplar besessen wird. Duplikate sind sammelbar, stapeln sich aber nicht.",
     
       "crew.pennyCrew": "PENNY-TEAM",
-      "crew.crewBlurb": "Sie öffnen die zugewiesenen Packs am Tagesende. Finanziere jetzt die Budgets; müde Arbeiter erholen sich über Nacht.",
+      "crew.crewBlurb": "Sie kaufen zugewiesene Packs mit 25 % Crew-Rabatt und öffnen sie am Tagesende. Müde Arbeiter erholen sich über Nacht.",
       "crew.workers": "ARBEITER",
       "crew.factories": "FABRIKEN",
       "crew.factoriesLocked": "FABRIKEN GESPERRT",
@@ -5088,7 +5094,7 @@
       "draft.wrapper_twice.desc": "Pack-Meisterschafts-Wertboni zählen 50 % stärker.",
       "industry.printerGuy.name": "DER DRUCKER-TYP !",
       "industry.printerGuy.tag": "DRUCKER",
-      "industry.printerGuy.desc": "+20 % Ausstoß des Kupfer-Penny-Druckers je Stapel.",
+      "industry.printerGuy.desc": "+40 % Ausstoß des Kupfer-Penny-Druckers je Stapel.",
       "industry.bananas.name": "BANANEN",
       "industry.bananas.tag": "TEAM",
       "industry.bananas.desc": "+50 % maximale Energie für jeden Affen je Stapel.",
@@ -5497,7 +5503,7 @@
       "charm.blurb": "チャームの効果は1つ目を所持した時点でパッシブに発動する。重複は収集できるが効果は重ならない。",
     
       "crew.pennyCrew": "ペニークルー",
-      "crew.crewBlurb": "割り当てられたパックを1日の終わりに開封する。今のうちに予算を出そう。疲れた作業員は一晩で回復する。",
+      "crew.crewBlurb": "割り当てられたパックをクルー価格の25%オフで購入し、1日の終わりに開封する。疲れた作業員は一晩で回復する。",
       "crew.workers": "作業員",
       "crew.factories": "工場",
       "crew.factoriesLocked": "工場 ロック中",
@@ -5759,7 +5765,7 @@
       "draft.wrapper_twice.desc": "パック熟練度の価値ボーナスが50%強く効く。",
       "industry.printerGuy.name": "印刷機の男 !",
       "industry.printerGuy.tag": "印刷機",
-      "industry.printerGuy.desc": "スタックごとに銅ペニー印刷機の生産量 +20%。",
+      "industry.printerGuy.desc": "スタックごとに銅ペニー印刷機の生産量 +40%。",
       "industry.bananas.name": "バナナ",
       "industry.bananas.tag": "クルー",
       "industry.bananas.desc": "スタックごとに全ての猿の最大エネルギー +50%。",

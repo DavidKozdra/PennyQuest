@@ -223,6 +223,18 @@ describe("wallet and Charms", () => {
 });
 
 describe("Printer Parts", () => {
+  test("printers and their tuning levels produce twice the previous flat output", () => {
+    expect(core.printerPenniesPerPrinter(0)).toBe(6);
+    expect(core.printerPenniesPerPrinter(1)).toBe(13);
+  });
+
+  test("Printer Guy adds 40% output per stack", () => {
+    core.G.industryUpgrades.printerGuy = 1;
+    expect(core.printerPenniesPerPrinter(0)).toBe(8);
+    core.G.industryUpgrades.printerGuy = 2;
+    expect(core.printerPenniesPerPrinter(0)).toBe(11);
+  });
+
   test("only core-connected parts contribute to a rig, and conditional heads need an Intake", () => {
     core.G.printers = 1;
     const intake = core.grantPrinterPart("intake");
@@ -252,6 +264,14 @@ describe("Printer Parts", () => {
     expect(core.G.printerRig).not.toContain(motors[0].id);
   });
 
+  test("Copper Coils add the doubled flat nightly output", () => {
+    core.G.printers = 1;
+    const coil = core.grantPrinterPart("copperCoil");
+    expect(core.placePrinterPart(coil.id, 1)).toBe(true);
+    expect(core.printerRigStats().flatPennies).toBe(2);
+    expect(core.previewPrinterRigPennies(6).raw).toBe(8);
+  });
+
   test("parts only drop from eligible manual paid packs and Blueprint Charm raises the chance", () => {
     core.G.printers = 1;
     expect(core.tryFindPrinterPart({ manual: false, paid: true, random: () => 0 })).toBeNull();
@@ -278,7 +298,7 @@ describe("Dollar effects", () => {
     const printedBase = core.printerCost(0);
     core.grantDollar("printedDollar", []);
     expect(core.printerCost(0)).toBe(Math.round(printedBase * 0.8));
-    expect(core.printerPenniesPerPrinter(1)).toBe(8);
+    expect(core.printerPenniesPerPrinter(1)).toBe(16);
   });
 
   test("All Work and No Play primes the next day's 1.5 value bonus", () => {

@@ -39,7 +39,7 @@
 
   // ---- Industry effects ----
   function printerOutputMult() {
-    return 1 + industryUpgradeLevel("printerGuy") * 0.2;
+    return 1 + industryUpgradeLevel("printerGuy") * 0.4;
   }
   function industryOutputMult() {
     return 1 + industryUpgradeLevel("industrialist") * 0.2;
@@ -55,7 +55,10 @@
     const discount = Math.min(0.9, industryUpgradeLevel("monkeyLuck") * 0.15);
     const hungryCrew = Math.max(1, runTermTotal("crewCost", 1));
     const charmDiscount = hasCharm("bananaCharm") ? BANANA_CHARM_COST_DISCOUNT : 0;
-    return Math.max(1, Math.round(base * (1 - discount) * (1 - charmDiscount) * hungryCrew));
+    // Crew buys wholesale before its earned discounts are applied. This keeps
+    // monkey budgets from burning at the same rate as hand-opened packs while
+    // preserving Monkey Luck and Banana Charm as meaningful upgrades.
+    return Math.max(1, Math.round(base * (1 - WORKER_PACK_DISCOUNT) * (1 - discount) * (1 - charmDiscount) * hungryCrew));
   }
   // Bananas raise the ceiling. Super Energy Man converts energy you would have
   // wasted over your own cap into a standing crew bonus, capped at +200% so a

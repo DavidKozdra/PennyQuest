@@ -311,7 +311,9 @@
   const PRINTER_TUNE_COST = 1500;     // cost of the first effectiveness upgrade
   const PRINTER_TUNE_RATIO = 3.1;     // cost growth per tune level
   const PRINTER_TUNE_OUTPUT = 2.2;    // output growth per tune level
-  const PRINTER_PENNIES_PER_DAY = 3;  // per printer, at tune level 0
+  // The stronger base doubles every tuning level and percentage-based printer
+  // upgrade without making the exponential tune curve outgrow its cost curve.
+  const PRINTER_PENNIES_PER_DAY = 6;  // per printer, at tune level 0
   const PRINTER_PENNY_VALUE = 3; // Raymond pays 3 cents each
   const PRINTER_RIG_SIZE = 9;
   const PRINTER_RIG_CORE_SLOT = 4;
@@ -321,7 +323,7 @@
     printHead: { name: "PRINT HEAD", rarity: "RARE", icon: "printer", output: 0.15, heat: 0, scrap: 5, requiresAdjacent: "intake", desc: "+15% output while adjacent to a Copper Intake." },
     coolingFan: { name: "COOLING FAN", rarity: "COMMON", icon: "snow", output: 0, heat: -3, scrap: 2, desc: "Removes 3 Heat." },
     qualityLens: { name: "QUALITY LENS", rarity: "RARE", icon: "magnifier", output: 0, heat: 0, payoutChance: 0.10, payoutMult: 1.5, scrap: 5, desc: "10% chance for nightly printer output to increase by 50%." },
-    copperCoil: { name: "COPPER COIL", rarity: "COMMON", icon: "copper", output: 0, heat: 0, flatPennies: 1, scrap: 2, desc: "+1 penny each night." },
+    copperCoil: { name: "COPPER COIL", rarity: "COMMON", icon: "copper", output: 0, heat: 0, flatPennies: 2, scrap: 2, desc: "+2 pennies each night." },
   };
   const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
   const PREMIUM_ROLL_MIN = 200;
@@ -450,6 +452,7 @@
   const WORKER_HIRE_PIPE_COST = 8;
   const WORKER_MAX_ENERGY = 60;
   const WORKER_DAILY_RECOVERY = 15;
+  const WORKER_PACK_DISCOUNT = 0.25;
   const WORKER_DRINK_COST = 25;
   const WORKER_DRINK_ENERGY = 20;
   const PIPE_FIND_CHANCE = 0.018;
@@ -483,7 +486,7 @@
   // so every node has monkeys or machines to act on.
   const CREW_UNLOCK_MASTERY_GRANT = 3;
   const INDUSTRY_UPGRADE_DEFS = {
-    printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+20% copper penny printer output per stack." },
+    printerGuy: { name: "THE PRINTER GUY !", tag: "PRINTER", cost: 3, desc: "+40% copper penny printer output per stack." },
     bananas: { name: "BANANAS", tag: "CREW", cost: 4, desc: "+50% max energy for every monkey per stack." },
     monkeyLuck: { name: "MONKEY LUCK", tag: "MARKS", cost: 4, requires: "bananas", desc: "+5% beneficial mark chance, +5% crew penny value, and -15% monkey pack cost per stack." },
     industrialist: { name: "MINES AND FACTORIES", tag: "INDUSTRY", cost: 6, desc: "+20% factory income and mine pipes per stack." },
