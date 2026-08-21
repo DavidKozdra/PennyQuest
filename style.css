@@ -199,6 +199,12 @@ body {
   font-family: "VT323", monospace;
   min-height: 100%;
 }
+/* Effects such as the roll-crack shake translate the entire scene. Contain
+   those at the root viewport only: putting overflow on body makes it a separate
+   scroll container whose expanded height cannot be panned on mobile. */
+html {
+  overflow-x: hidden;
+}
 canvas,
 img,
 .pixel {
@@ -2982,9 +2988,6 @@ footer {
       calc((100vw / 64) * var(--ui-scale, 2)),
       calc(8px * var(--ui-scale, 2))
     );
-  }
-  body {
-    overflow-x: hidden;
   }
   .scene {
     overflow-x: hidden;

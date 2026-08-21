@@ -9880,6 +9880,7 @@
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
     if (gsm.is("lost") || gsm.is("menu")) return;
+    let activeTab = null;
     const rollInProgress = !!(G.openRoll && G.openRoll.phase !== "done");
     const promptShop = G.cash >= SHOP_PROMPT_CASH && !G.shopVisited;
     const promptTree = G.packMasteryPoints >= TREE_PROMPT_MP && !G.treeVisited;
@@ -9898,7 +9899,10 @@
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
-      if (tabIsActive(tab.state)) b.classList.add("active");
+      if (tabIsActive(tab.state)) {
+        b.classList.add("active");
+        activeTab = b;
+      }
       if (tab.id === "shop" && promptShop) {
         b.classList.add("shop-attention");
         b.setAttribute("aria-label", `${label} (!)`);
@@ -9923,6 +9927,12 @@
         gsm.setState(tab.state);
       });
       tabrow.appendChild(b);
+    }
+    // The phone layout uses a horizontal tab rail. State changes can be driven
+    // by overlays and demo/deep links as well as taps, so focus scrolling alone
+    // is not enough to guarantee that the selected destination stays visible.
+    if (activeTab && tabrow.scrollWidth > tabrow.clientWidth) {
+      requestAnimationFrame(() => activeTab.scrollIntoView({ block: "nearest", inline: "nearest" }));
     }
   }
   // ---- MAIN MENU screen ----
