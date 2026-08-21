@@ -58,12 +58,13 @@
       if (tab.id === "crew" && !G.crewUnlocked) continue;
       const b = document.createElement("button");
       const label = t(tab.key);
-      const labelText = tab.id === "collection" ? `${label} (${G.collection.length})`
-        : tab.id === "items" && G.dollars.length ? `${label} (${G.dollars.length})` : label;
-      b.innerHTML = `${icon(tab.icon)}<span>${escapeHtml(labelText)}</span>`;
+      const count = tab.id === "collection" ? G.collection.length
+        : tab.id === "items" && G.dollars.length ? G.dollars.length : null;
+      b.innerHTML = `${icon(tab.icon)}<span class="tab-label">${escapeHtml(label)}</span>${count == null ? "" : `<small class="tab-count" aria-hidden="true">${count}</small>`}`;
       b.type = "button";
       b.dataset.tab = tab.id;
       b.setAttribute("role", "tab");
+      b.setAttribute("aria-label", count == null ? label : `${label} (${count})`);
       b.setAttribute("aria-selected", tabIsActive(tab.state) ? "true" : "false");
       b.setAttribute("aria-controls", "screens");
       if (tabIsActive(tab.state)) {
@@ -99,6 +100,13 @@
     // by overlays and demo/deep links as well as taps, so focus scrolling alone
     // is not enough to guarantee that the selected destination stays visible.
     if (activeTab && tabrow.scrollWidth > tabrow.clientWidth) {
-      requestAnimationFrame(() => activeTab.scrollIntoView({ block: "nearest", inline: "nearest" }));
+      requestAnimationFrame(() => {
+        const mobileNav = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+        activeTab.scrollIntoView({
+          block: "nearest",
+          inline: mobileNav ? "center" : "nearest",
+          behavior: G.settings.reduceMotion ? "auto" : "smooth",
+        });
+      });
     }
   }
