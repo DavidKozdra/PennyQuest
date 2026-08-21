@@ -3777,6 +3777,19 @@ button.pack-nav {
     --grid-line-soft: rgba(0, 0, 0, 0.02);
   }
   .counter-sheet { padding: var(--counter-unit); }
+  /* The global mobile tap-target rule expands these icon buttons to 44px.
+     Keeping that enlarged pair absolutely positioned over the centred copy
+     made it collide with both the title and stats at 320–430px. Give the
+     controls their own header row instead. */
+  .counter-head {
+    gap: 0.35rem;
+    padding-bottom: 0.55rem;
+  }
+  .counter-head-badges {
+    position: static;
+    justify-content: center;
+    margin-top: 0.1rem;
+  }
   .counter-title { font-size: 0.7rem; }
   .counter-sprite { width: 13rem; height: 8.9rem; }
   /* Full-width action buttons stack evenly instead of leaving a lone orphan
