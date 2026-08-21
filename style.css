@@ -1101,6 +1101,31 @@ body.flash::before {
   font-family: "Press Start 2P", monospace;
   font-size: 0.42rem;
 }
+.scroll-cue {
+  z-index: 75;
+  display: none;
+  width: 1.65rem;
+  height: 2.35rem;
+  place-items: center;
+  color: #fff4cf;
+  border: 0.12rem solid #000;
+  background: rgba(26, 15, 8, 0.94);
+  font-family: "Press Start 2P", monospace;
+  font-size: 1rem;
+  line-height: 1;
+  text-shadow: 0.1rem 0.1rem 0 #000;
+  box-shadow: 0.12rem 0.12rem 0 #000;
+  pointer-events: none;
+}
+.scroll-cue.show { display: grid; }
+.scroll-cue.left { animation: scrollCueLeft 850ms ease-in-out infinite; }
+.scroll-cue.right { animation: scrollCueRight 850ms ease-in-out infinite; }
+@keyframes scrollCueLeft {
+  50% { transform: translateX(-0.2rem); }
+}
+@keyframes scrollCueRight {
+  50% { transform: translateX(0.2rem); }
+}
 .tabrow button.shop-attention,
 .tabrow button.tab-notifier {
   position: relative;
@@ -3070,6 +3095,12 @@ footer {
     box-shadow: 0.08rem 0.08rem 0 #000;
   }
   .tabrow button.active { box-shadow: inset 0 -0.25rem 0 #ffd166, 0.12rem 0.12rem 0 #000; }
+  .scroll-cue-mobile-nav {
+    position: fixed;
+    bottom: calc((var(--mobile-nav-height) - 2.35rem) / 2 + env(safe-area-inset-bottom));
+  }
+  .scroll-cue-mobile-nav.left { left: 0.1rem; }
+  .scroll-cue-mobile-nav.right { right: 0.1rem; }
   .main-menu {
     /* "safe" centers the card, but falls back to start-alignment if it grows
        taller than the viewport — otherwise a centered overflowing card has its
@@ -3294,6 +3325,9 @@ body.reduce-motion .tabrow button.tab-notifier {
   animation: none !important;
 }
 body.reduce-motion .main-menu-marquee-sequence span {
+  animation: none;
+}
+body.reduce-motion .scroll-cue {
   animation: none;
 }
 body.reduce-motion .menu-scene-curtain {
@@ -4079,6 +4113,15 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   .tree-sidebar-title { display: none; }
   #tree-category-tabs { display: flex; overflow-x: auto; gap: 0.35rem; padding: 0.45rem; scrollbar-width: none; }
   #tree-category-tabs::-webkit-scrollbar { display: none; }
+  .tree-sidebar { position: sticky; }
+  .scroll-cue-tree-nav {
+    position: absolute;
+    top: 50%;
+    height: 2.2rem;
+    transform: translateY(-50%);
+  }
+  .scroll-cue-tree-nav.left { left: 0.12rem; animation-name: scrollCueTreeLeft; }
+  .scroll-cue-tree-nav.right { right: 0.12rem; animation-name: scrollCueTreeRight; }
   #tree-category-tabs button { flex: 0 0 auto; grid-template-columns: auto auto; min-height: 44px; padding: 0.55rem; white-space: nowrap; }
   #tree-category-tabs button span { font-size: 0.38rem; }
   .tree-category-panel { min-height: 0; padding: 0.6rem; border-right: 0; border-left: 0; }
@@ -4117,6 +4160,13 @@ button.dollar-inventory-card.selected { outline: 0.22rem solid #ff8fcb; animatio
   .gumball-panel { grid-template-columns:1fr; }
   .gumball-ledger { grid-column:1; }
   .dollar-tree-choice { grid-template-columns:1fr; }
+}
+
+@keyframes scrollCueTreeLeft {
+  50% { transform: translate(-0.2rem, -50%); }
+}
+@keyframes scrollCueTreeRight {
+  50% { transform: translate(0.2rem, -50%); }
 }
 
 /* Narrow phones stack collection filters; the Tree keeps its compact thumb

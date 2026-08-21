@@ -20,7 +20,9 @@
       clauses: activeRunTerms().length,
     };
     el.querySelector("#tree-sidebar-title").textContent = t("tree.categories");
-    el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
+    const categoryTabs = el.querySelector("#tree-category-tabs");
+    categoryTabs.innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
+    bindHorizontalScrollCues(categoryTabs, categoryTabs.closest(".tree-sidebar"), "tree-nav", "(max-width: 700px)");
     const panel = el.querySelector("#tree-category-panel");
     if (treeCategory === "bucket") renderCopperBucketTree(panel);
     else if (treeCategory === "supplies") renderSupplyTree(panel);

@@ -9884,6 +9884,38 @@
     paintIcons(topbar);
   }
 
+  function bindHorizontalScrollCues(rail, host, variant = "inline", mediaQuery = "(max-width: 640px)") {
+    if (!rail || !host) return;
+    host.classList.add("scroll-cue-host", `scroll-cue-host-${variant}`);
+    let leftCue = host.querySelector(`:scope > .scroll-cue-${variant}.left`);
+    let rightCue = host.querySelector(`:scope > .scroll-cue-${variant}.right`);
+    if (!leftCue || !rightCue) {
+      leftCue = document.createElement("span");
+      rightCue = document.createElement("span");
+      leftCue.className = `scroll-cue scroll-cue-${variant} left`;
+      rightCue.className = `scroll-cue scroll-cue-${variant} right`;
+      leftCue.textContent = "‹";
+      rightCue.textContent = "›";
+      leftCue.setAttribute("aria-hidden", "true");
+      rightCue.setAttribute("aria-hidden", "true");
+      host.append(leftCue, rightCue);
+    }
+    const update = () => {
+      const enabled = !window.matchMedia || window.matchMedia(mediaQuery).matches;
+      const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+      const scrollable = enabled && maxScroll > 2;
+      leftCue.classList.toggle("show", scrollable && rail.scrollLeft > 2);
+      rightCue.classList.toggle("show", scrollable && rail.scrollLeft < maxScroll - 2);
+    };
+    if (!rail.dataset.scrollCuesBound) {
+      rail.dataset.scrollCuesBound = "true";
+      rail.addEventListener("scroll", update, { passive: true });
+      window.addEventListener("resize", update, { passive: true });
+      if (typeof ResizeObserver !== "undefined") new ResizeObserver(update).observe(rail);
+    }
+    requestAnimationFrame(update);
+  }
+
   function renderTabs() {
     tabrow.innerHTML = "";
     tabrow.setAttribute("role", "tablist");
@@ -9937,6 +9969,7 @@
       });
       tabrow.appendChild(b);
     }
+    bindHorizontalScrollCues(tabrow, tabrow.parentElement, "mobile-nav");
     // The phone layout uses a horizontal tab rail. State changes can be driven
     // by overlays and demo/deep links as well as taps, so focus scrolling alone
     // is not enough to guarantee that the selected destination stays visible.
@@ -10284,7 +10317,9 @@
       clauses: activeRunTerms().length,
     };
     el.querySelector("#tree-sidebar-title").textContent = t("tree.categories");
-    el.querySelector("#tree-category-tabs").innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
+    const categoryTabs = el.querySelector("#tree-category-tabs");
+    categoryTabs.innerHTML = TREE_CATEGORIES.map(([key, labelKey]) => `<button data-tree-category="${key}" class="${treeCategory === key ? "active" : ""}"><span>${escapeHtml(t(labelKey))}</span><b>${counts[key]}</b></button>`).join("");
+    bindHorizontalScrollCues(categoryTabs, categoryTabs.closest(".tree-sidebar"), "tree-nav", "(max-width: 700px)");
     const panel = el.querySelector("#tree-category-panel");
     if (treeCategory === "bucket") renderCopperBucketTree(panel);
     else if (treeCategory === "supplies") renderSupplyTree(panel);
