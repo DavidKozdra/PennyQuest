@@ -6,7 +6,15 @@
     document.body.classList.toggle("reduce-motion", !!G.settings.reduceMotion);
     document.body.classList.toggle("high-contrast", !!G.settings.highContrast);
     document.body.classList.toggle("large-text", !!G.settings.largeText);
-    document.documentElement.style.setProperty("--ui-scale", String(G.settings.uiScale ?? 2));
+    // Most interface type is intentionally specified in rem for consistent
+    // pixel-art sizing, so changing body's inherited font-size has no effect.
+    // Fold the accessibility boost into the root rem scale instead. Keep the
+    // saved UI-scale value untouched so its slider still reports user intent.
+    const uiScale = Math.max(1, Math.min(2.5, Number(G.settings.uiScale) || 2));
+    const textScale = G.settings.largeText ? 1.15 : 1;
+    const accessibleScale = uiScale * textScale;
+    document.documentElement.style.setProperty("--ui-scale", String(accessibleScale));
+    document.documentElement.style.setProperty("--text-scale", String(textScale));
     document.documentElement.lang = G.settings.language;
     document.body.dataset.filter = G.settings.visualFilter || "film";
     // A toggled reduce-motion needs to swap the menu's animated GIF backdrop

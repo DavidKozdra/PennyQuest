@@ -17,7 +17,10 @@
 html {
   font-size: clamp(
     11px,
-    min(calc(16px * var(--ui-scale, 2)), calc(100vw / 66)),
+    min(
+      calc(16px * var(--ui-scale, 2)),
+      calc((100vw / 66) * var(--text-scale, 1))
+    ),
     32px
   );
 }
@@ -3177,7 +3180,13 @@ footer {
 
 @media (max-width: 420px) {
   html {
-    font-size: clamp(12px, calc(100vw / 30), 14px);
+    /* Preserve the phone-fit curve while honoring both UI Scale and Larger
+       Text. At the default scale of 2 these resolve to the old 12–14px range. */
+    font-size: clamp(
+      calc(6px * var(--ui-scale, 2)),
+      calc((100vw / 60) * var(--ui-scale, 2)),
+      calc(7px * var(--ui-scale, 2))
+    );
   }
   .topbar .chip:not(.chip-goal) {
     flex-basis: calc(50% - 0.25rem);
@@ -3258,10 +3267,6 @@ body.high-contrast {
 body.high-contrast [style*="#5a2a0f"] {
   color: #1a0f08 !important;
 }
-body.large-text {
-  font-size: 1.15em;
-}
-
 /* ---- copper bucket / away-time loop ---- */
 .copper-bucket-dashboard {
   display: grid;
