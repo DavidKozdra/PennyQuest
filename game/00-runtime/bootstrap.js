@@ -166,7 +166,7 @@
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
       GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, LAWSUIT_EXPECTED_RETURN_RATIO, LAWSUIT_GOAL_MIN, LAWSUIT_GOAL_MAX, LAWSUIT_CURVE, SMUDGE_COST, SMUDGE_VALUE_SCALE, PEDIA_MILESTONES,
       // economy
-      upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
+      upgradeCost, calculateWeeklyGoal, calculateCurrentWeeklyGoal, activeRaymondDuelGoalMultiplier, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,

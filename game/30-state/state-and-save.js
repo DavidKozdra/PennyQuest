@@ -72,6 +72,7 @@
     marketDayStartHype: 1,
     marketActionDiscountLast: { week: 0, day: 0 },
     raymondDuelLastWeek: 0,
+    raymondDuelPendingWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
     settings: { volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
@@ -204,6 +205,7 @@
           marketDayStartHype: G.marketDayStartHype,
           marketActionDiscountLast: G.marketActionDiscountLast,
           raymondDuelLastWeek: G.raymondDuelLastWeek,
+          raymondDuelPendingWeek: G.raymondDuelPendingWeek,
           raymondDuelGoalMultiplier: G.raymondDuelGoalMultiplier,
           raymondDuelLastResult: G.raymondDuelLastResult,
           marketPulse: G.marketPulse,
@@ -559,8 +561,15 @@
       G.marketDayStartHype = data.marketDayStartHype == null ? G.hype : Math.max(0.75, Number(data.marketDayStartHype) || G.hype);
       G.marketActionDiscountLast = Object.assign({ week: 0, day: 0 }, data.marketActionDiscountLast || {});
       G.raymondDuelLastWeek = Math.max(0, Math.floor(Number(data.raymondDuelLastWeek) || 0));
-      G.raymondDuelGoalMultiplier = Math.max(1, Number(data.raymondDuelGoalMultiplier) || 1);
+      const pendingDuelWeek = Math.max(0, Math.floor(Number(data.raymondDuelPendingWeek) || 0));
+      G.raymondDuelPendingWeek = pendingDuelWeek === G.week
+        && G.day >= DAYS_PER_WEEK
+        && G.week % RAYMOND_DUEL_INTERVAL === 0
+        ? pendingDuelWeek
+        : 0;
+      G.raymondDuelGoalMultiplier = Math.max(1, Math.min(2, Number(data.raymondDuelGoalMultiplier) || 1));
       G.raymondDuelLastResult = data.raymondDuelLastResult && typeof data.raymondDuelLastResult === "object" ? data.raymondDuelLastResult : null;
+      if (G.raymondDuelGoalMultiplier > 1) G.weeklyGoal = Math.max(G.weeklyGoal, calculateCurrentWeeklyGoal());
       G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
       G.pressReleasesThisWeek = Math.max(0, Math.floor(Number(data.pressReleasesThisWeek) || 0));
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));

@@ -89,6 +89,45 @@ describe("weekly goal", () => {
   test("invalid week and cash inputs fall back to a finite opening goal", () => {
     expect(core.calculateWeeklyGoal(NaN)).toBe(core.FIRST_WEEK_GOAL);
   });
+
+  test("a Raymond duel loss stays doubled through the mandatory Copper Draft", () => {
+    core.G.week = 9;
+    core.G.day = core.DAYS_PER_WEEK;
+    core.G.cash = Number.MAX_SAFE_INTEGER;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(core.G.week);
+    core.G.raymondDuelGoalMultiplier = 2;
+    core.G.raymondDuelLastResult = { week: 9, won: false, playerTotal: 1, raymondTotal: 2, pot: 3 };
+
+    core.endWeek();
+
+    expect(core.G.week).toBe(10);
+    expect(core.G.raymondDuelGoalMultiplier).toBe(2);
+    expect(core.G.weeklyGoal).toBe(core.calculateWeeklyGoal(core.G.week) * 2);
+
+    document.querySelector("#week-continue").click();
+    const draft = document.querySelector("[data-draft-pick]");
+    expect(draft).not.toBeNull();
+    draft.click();
+
+    expect(core.G.raymondDuelGoalMultiplier).toBe(2);
+    expect(core.G.weeklyGoal).toBe(core.calculateCurrentWeeklyGoal());
+    expect(core.G.weeklyGoal).toBe(core.calculateWeeklyGoal(core.G.week) * 2);
+  });
+
+  test("the Raymond duel penalty expires after its one affected week", () => {
+    core.G.week = 10;
+    core.G.day = core.DAYS_PER_WEEK;
+    core.G.cash = Number.MAX_SAFE_INTEGER;
+    core.G.raymondDuelGoalMultiplier = 2;
+    core.G.raymondDuelLastResult = { week: 9, won: false, playerTotal: 1, raymondTotal: 2, pot: 3 };
+    core.G.weeklyGoal = core.calculateCurrentWeeklyGoal();
+
+    core.endWeek();
+
+    expect(core.G.week).toBe(11);
+    expect(core.G.raymondDuelGoalMultiplier).toBe(1);
+    expect(core.G.weeklyGoal).toBe(core.calculateWeeklyGoal(core.G.week));
+  });
 });
 
 describe("achievement rewards", () => {

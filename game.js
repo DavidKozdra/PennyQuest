@@ -2006,6 +2006,7 @@
     marketDayStartHype: 1,
     marketActionDiscountLast: { week: 0, day: 0 },
     raymondDuelLastWeek: 0,
+    raymondDuelPendingWeek: 0,
     raymondDuelGoalMultiplier: 1,
     raymondDuelLastResult: null,
     settings: { volume: 0.2, muteSfx: false, musicVolume: 0.2, muteMusic: false, reduceFlash: false, reduceMotion: false, reduceParticles: false, highContrast: false, largeText: false, analyticsOptOut: false, uiScale: 2, visualFilter: "film", language: "en" },
@@ -2138,6 +2139,7 @@
           marketDayStartHype: G.marketDayStartHype,
           marketActionDiscountLast: G.marketActionDiscountLast,
           raymondDuelLastWeek: G.raymondDuelLastWeek,
+          raymondDuelPendingWeek: G.raymondDuelPendingWeek,
           raymondDuelGoalMultiplier: G.raymondDuelGoalMultiplier,
           raymondDuelLastResult: G.raymondDuelLastResult,
           marketPulse: G.marketPulse,
@@ -2493,8 +2495,15 @@
       G.marketDayStartHype = data.marketDayStartHype == null ? G.hype : Math.max(0.75, Number(data.marketDayStartHype) || G.hype);
       G.marketActionDiscountLast = Object.assign({ week: 0, day: 0 }, data.marketActionDiscountLast || {});
       G.raymondDuelLastWeek = Math.max(0, Math.floor(Number(data.raymondDuelLastWeek) || 0));
-      G.raymondDuelGoalMultiplier = Math.max(1, Number(data.raymondDuelGoalMultiplier) || 1);
+      const pendingDuelWeek = Math.max(0, Math.floor(Number(data.raymondDuelPendingWeek) || 0));
+      G.raymondDuelPendingWeek = pendingDuelWeek === G.week
+        && G.day >= DAYS_PER_WEEK
+        && G.week % RAYMOND_DUEL_INTERVAL === 0
+        ? pendingDuelWeek
+        : 0;
+      G.raymondDuelGoalMultiplier = Math.max(1, Math.min(2, Number(data.raymondDuelGoalMultiplier) || 1));
       G.raymondDuelLastResult = data.raymondDuelLastResult && typeof data.raymondDuelLastResult === "object" ? data.raymondDuelLastResult : null;
+      if (G.raymondDuelGoalMultiplier > 1) G.weeklyGoal = Math.max(G.weeklyGoal, calculateCurrentWeeklyGoal());
       G.marketPulse = Math.max(0, Number(data.marketPulse) || 0);
       G.pressReleasesThisWeek = Math.max(0, Math.floor(Number(data.pressReleasesThisWeek) || 0));
       G.trumpsThisWeek = Math.max(0, Math.floor(Number(data.trumpsThisWeek) || 0));
@@ -8092,7 +8101,7 @@
     G.packMasteryPoints -= mpCost;
     G.redPennies -= redCost;
     G.packMasteryUpgrades[key] = level + 1;
-    if (key === "redGoalRisk") G.weeklyGoal = calculateWeeklyGoal(G.week);
+    if (key === "redGoalRisk") G.weeklyGoal = calculateCurrentWeeklyGoal();
     play("buy");
     if (redCost > 0) moneyBurst();
     toast(`${def.name} ${def.max ? "unlocked" : `stack ${level + 1}`}.`);
@@ -9375,6 +9384,14 @@
     // do literally nothing in a neutral late-game run despite their promises.
     const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, adjusted));
     return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(resolved * difficultyDef().goalMult)));
+  }
+  function activeRaymondDuelGoalMultiplier() {
+    return Math.max(1, Math.min(2, Number(G.raymondDuelGoalMultiplier) || 1));
+  }
+  function calculateCurrentWeeklyGoal() {
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(
+      calculateWeeklyGoal(G.week) * activeRaymondDuelGoalMultiplier()
+    )));
   }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
@@ -13811,7 +13828,7 @@ function renderDebt() {
   }
   // ---- MULTIPLAYER RAYMOND DUEL screen ----
   const DUEL_API = "/api/duels";
-  let multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" };
+  let multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], submitting: false, error: "" };
   let multiplayerDuelPoll = null;
   let multiplayerDuelSocket = null;
 
@@ -13837,7 +13854,7 @@ function renderDebt() {
   }
 
   function rememberDuel(result) {
-    multiplayerDuel = { status: "lobby", state: result.state, code: result.state.code, token: result.token, picks: [], error: "" };
+    multiplayerDuel = { status: "lobby", state: result.state, code: result.state.code, token: result.token, picks: [], submitting: false, error: "" };
     sessionStorage.setItem("pq-duel-session", JSON.stringify({ code: result.state.code, token: result.token }));
     connectMultiplayerDuelSocket();
     scheduleMultiplayerDuelPoll();
@@ -13870,6 +13887,7 @@ function renderDebt() {
           status: "lobby",
           state: message.state,
           picks: roundChanged ? [] : multiplayerDuel.picks.filter((index) => !unavailable.has(index)),
+          submitting: false,
           error: "",
         };
         renderMultiplayerDuel();
@@ -13897,7 +13915,15 @@ function renderDebt() {
       const query = new URLSearchParams({ playerId: identity.playerId, token: multiplayerDuel.token });
       const state = await duelRequest(`/${multiplayerDuel.code}?${query}`);
       const roundChanged = multiplayerDuel.state && multiplayerDuel.state.round && state.round && multiplayerDuel.state.round.number !== state.round.number;
-      multiplayerDuel = { ...multiplayerDuel, status: "lobby", state, picks: roundChanged ? [] : multiplayerDuel.picks, error: "" };
+      const unavailable = new Set(state.round ? state.round.opponentPicks || [] : []);
+      multiplayerDuel = {
+        ...multiplayerDuel,
+        status: "lobby",
+        state,
+        picks: roundChanged ? [] : multiplayerDuel.picks.filter((index) => !unavailable.has(index)),
+        submitting: false,
+        error: "",
+      };
       renderMultiplayerDuel();
     } catch (error) {
       multiplayerDuel = { ...multiplayerDuel, error: error.message };
@@ -13937,7 +13963,7 @@ function renderDebt() {
     const selected = new Set(multiplayerDuel.picks);
     const revealedYourPicks = new Set(round && round.complete ? round.yourPicks : []);
     const opponentPicks = new Set(round ? round.opponentPicks || [] : []);
-    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete || opponentPicks.has(pack.index) ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : opponentPicks.has(pack.index) ? "#ead8cf" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
+    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete || multiplayerDuel.submitting || opponentPicks.has(pack.index) ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : opponentPicks.has(pack.index) ? "#ead8cf" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
       ${escapeHtml(pack.name)}${pack.value == null ? "<br><span style=\"font-size:1rem\">?</span>" : `<br><span style="font-family:'VT323';font-size:1.25rem;">${fmt$(pack.value)}</span>`}
       ${selected.has(pack.index) && !round.complete ? '<br><small style="color:inherit;">YOUR PICK</small>' : ""}
       ${revealedYourPicks.has(pack.index) ? '<br><small style="color:#146b48;">YOU PICKED</small>' : ""}
@@ -13963,7 +13989,7 @@ function renderDebt() {
       ${waiting ? `<div style="font-family:'VT323';font-size:1.4rem;text-align:center;">Waiting for another penny hunter…</div>` : ""}
       ${result ? `<div style="font-family:'Press Start 2P';font-size:0.9rem;text-align:center;color:${state.winnerId === state.you.id ? "#146b48" : "#8b1515"};margin:1rem;">${result}</div>` : ""}
       ${roundHistory ? `<div style="display:grid;gap:0.5rem;margin-bottom:0.75rem;">${roundHistory}</div>` : ""}
-      ${round && !complete ? `<div style="font-family:'VT323';font-size:1.25rem;text-align:center;margin-bottom:0.6rem;">Round ${round.number} · ${round.submitted ? (round.opponentSubmitted ? "Scoring…" : "Picks locked. Waiting for opponent…") : `Choose ${state.picksPerRound} packs (${selected.size}/${state.picksPerRound})`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">${packs}</div><button id="duel-submit" type="button" ${selected.size !== state.picksPerRound || round.submitted ? "disabled" : ""} style="width:100%;margin-top:0.75rem;">LOCK PICKS</button>` : ""}
+      ${round && !complete ? `<div style="font-family:'VT323';font-size:1.25rem;text-align:center;margin-bottom:0.6rem;">Round ${round.number} · ${round.submitted ? (round.opponentSubmitted ? "Scoring…" : "Picks locked. Waiting for opponent…") : multiplayerDuel.submitting ? "Locking picks…" : `Choose ${state.picksPerRound} packs (${selected.size}/${state.picksPerRound})`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">${packs}</div><button id="duel-submit" type="button" ${selected.size !== state.picksPerRound || round.submitted || multiplayerDuel.submitting ? "disabled" : ""} style="width:100%;margin-top:0.75rem;">${multiplayerDuel.submitting ? "LOCKING…" : "LOCK PICKS"}</button>` : ""}
       ${multiplayerDuel.error ? `<p style="font-family:'VT323';font-size:1.15rem;color:#8b1515;">${escapeHtml(multiplayerDuel.error)}</p>` : ""}
       <button id="duel-home" type="button" style="margin-top:0.75rem;">LEAVE TABLE</button>
     </div>`;
@@ -14007,7 +14033,7 @@ function renderDebt() {
       }
       clearInterval(multiplayerDuelPoll); sessionStorage.removeItem("pq-duel-session");
       closeMultiplayerDuelSocket();
-      multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" }; renderMultiplayerDuel();
+      multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], submitting: false, error: "" }; renderMultiplayerDuel();
     });
     body.querySelectorAll("[data-mp-pack]").forEach((button) => button.addEventListener("click", () => {
       const index = Number(button.dataset.mpPack);
@@ -14018,12 +14044,24 @@ function renderDebt() {
   }
 
   async function submitMultiplayerDuelPicks() {
+    const roundNumber = multiplayerDuel.state && multiplayerDuel.state.round && multiplayerDuel.state.round.number;
+    if (multiplayerDuel.submitting || !Number.isInteger(roundNumber)) return;
+    const requestCode = multiplayerDuel.code;
+    const requestToken = multiplayerDuel.token;
+    const picks = [...multiplayerDuel.picks];
+    multiplayerDuel = { ...multiplayerDuel, submitting: true, error: "" };
+    renderMultiplayerDuel();
     try {
       const identity = duelIdentity();
-      const state = await duelRequest(`/${multiplayerDuel.code}/pick`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: multiplayerDuel.token, picks: multiplayerDuel.picks }) });
-      multiplayerDuel = { ...multiplayerDuel, state, picks: state.round && state.round.submitted ? multiplayerDuel.picks : [], error: "" };
+      const state = await duelRequest(`/${requestCode}/pick`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: requestToken, roundNumber, picks }) });
+      if (multiplayerDuel.code !== requestCode || multiplayerDuel.token !== requestToken) return;
+      multiplayerDuel = { ...multiplayerDuel, state, picks: state.round && state.round.submitted ? picks : [], submitting: false, error: "" };
       play("cash"); renderMultiplayerDuel();
-    } catch (error) { multiplayerDuel = { ...multiplayerDuel, error: error.message }; renderMultiplayerDuel(); }
+    } catch (error) {
+      if (multiplayerDuel.code !== requestCode || multiplayerDuel.token !== requestToken) return;
+      multiplayerDuel = { ...multiplayerDuel, submitting: false, error: error.message };
+      renderMultiplayerDuel();
+    }
   }
   // ---- LOSS screen ----
   screensCtl.registerScreen("lost", {
@@ -14339,7 +14377,7 @@ function renderDebt() {
     paintIcons(wrap);
     wrap.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => {
       G.difficulty = normalizeDifficulty(button.dataset.difficulty);
-      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      G.weeklyGoal = calculateCurrentWeeklyGoal();
       refillEnergy();
       hasSave = true;
       play(G.difficulty === "redchip" ? "thud" : "win");
@@ -14504,11 +14542,12 @@ function renderDebt() {
   }
 
   function showRaymondDuel(onDone) {
+    if (document.querySelector(".raymond-duel-wrap")) return;
     G.raymondDuelLastResult = null;
 
     const table = makeRaymondDuelTable();
     const wrap = document.createElement("div");
-    wrap.className = "modal-wrap";
+    wrap.className = "modal-wrap raymond-duel-wrap";
     let playerPicks = 0;
     let revealed = false;
 
@@ -14662,7 +14701,7 @@ function renderDebt() {
         G.draftOffers = [];
         const energyGain = currentEnergyMax() - energyBefore;
         if (energyGain > 0) G.energy = normalizeEnergy(G.energy + energyGain);
-        G.weeklyGoal = calculateWeeklyGoal(G.week);
+        G.weeklyGoal = calculateCurrentWeeklyGoal();
         play("win"); moneyBurst();
         wrap.remove();
         toast(`${COPPER_DRAFT_DEFS[key].name} added to the run. Stack ${G.runPerks[key]}.`);
@@ -14713,7 +14752,7 @@ function renderDebt() {
       G.modifierOffers = [];
       G.modifierDraftPending = false;
       refreshContractsForRunTerms();
-      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      G.weeklyGoal = calculateCurrentWeeklyGoal();
       wrap.remove();
       toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, { html: true });
       play("win"); moneyBurst(); scheduleSave(); refreshAll();
@@ -14800,6 +14839,11 @@ function renderDebt() {
 
   function endDay(event) {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    if (G.raymondDuelPendingWeek === G.week) {
+      if (G.raymondDuelLastWeek === G.week) endWeek();
+      else showRaymondDuel(endWeek);
+      return;
+    }
     const trigger = event && event.currentTarget && event.currentTarget.tagName === "BUTTON"
       ? event.currentTarget
       : null;
@@ -14860,7 +14904,11 @@ function renderDebt() {
     if (G.day >= DAYS_PER_WEEK) {
       pendingWeekCarryover = carryover;
       pendingWeekFullEnergy = endedWithFullEnergy;
-      if (shouldRunRaymondDuel()) showRaymondDuel(endWeek);
+      if (shouldRunRaymondDuel()) {
+        G.raymondDuelPendingWeek = G.week;
+        saveNow();
+        showRaymondDuel(endWeek);
+      }
       else endWeek();
       return;
     }
@@ -14970,6 +15018,7 @@ function renderDebt() {
   }
 
   function endWeek() {
+    G.raymondDuelPendingWeek = 0;
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
     const endedWithFullEnergy = pendingWeekFullEnergy == null ? G.energy >= currentEnergyMax() : pendingWeekFullEnergy;
     pendingWeekCarryover = null;
@@ -15027,7 +15076,7 @@ function renderDebt() {
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
-      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      G.weeklyGoal = calculateCurrentWeeklyGoal();
       toast(`${icon("redpenny2")} Debt knocked RED DOLLAR SAFETY CLAUSE off the table. Rebuy it if you want the bonus back.`, { html: true });
     }
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
@@ -15063,6 +15112,11 @@ function renderDebt() {
       nextObjective: finishedWeek < 6 ? `Reach week ${finishedWeek + 1} with a clear debt ledger.` : finishedWeek === 6 ? "Choose overdrive or prestige from your next build." : `Survive overdrive week ${Math.min(10, finishedWeek + 1)}.`,
     };
     track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
+    const nextDuelGoalMultiplier = G.raymondDuelLastResult
+      && G.raymondDuelLastResult.week === finishedWeek
+      && !G.raymondDuelLastResult.won
+      ? 2
+      : 1;
     G.week += 1; G.day = 1;
     G.dailyLead = "";
     G.dailyLeadStamp = "";
@@ -15074,9 +15128,8 @@ function renderDebt() {
     G.draftOffers = [];
     // The target is derived only from the week, so debt and wallet balance
     // cannot be used to manipulate the next week's requirement.
-    const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
-    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week) * duelGoalMultiplier));
-    G.raymondDuelGoalMultiplier = 1;
+    G.raymondDuelGoalMultiplier = nextDuelGoalMultiplier;
+    G.weeklyGoal = calculateCurrentWeeklyGoal();
     // Marketing prices reset every Monday.
     G.pressReleasesThisWeek = 0;
     G.trumpsThisWeek = 0;
@@ -15545,7 +15598,7 @@ function renderDebt() {
     if (G.redPennies < cost) return;
     G.redPennies -= cost;
     G.prestige[key] = lvl + 1;
-    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week);
+    if (key === "raymondCredit") G.weeklyGoal = calculateCurrentWeeklyGoal();
     play("buy"); moneyBurst();
     toast(`${perk.name} level ${G.prestige[key]}.`);
     scheduleSave();
@@ -15669,7 +15722,7 @@ function renderDebt() {
     G.marketDirectionBet = null;
     G.marketDayStartHype = 1;
     G.marketActionDiscountLast = { week: 0, day: 0 };
-    G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
+    G.raymondDuelLastWeek = 0; G.raymondDuelPendingWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
@@ -15753,7 +15806,7 @@ function renderDebt() {
     G.marketDirectionBet = null;
     G.marketDayStartHype = 1;
     G.marketActionDiscountLast = { week: 0, day: 0 };
-    G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
+    G.raymondDuelLastWeek = 0; G.raymondDuelPendingWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
@@ -15996,7 +16049,7 @@ function renderDebt() {
       CHARM_DEFS, DOLLAR_DEFS, DOLLAR_TREE_DEFS, PRINTER_PART_DEFS, COPPER_ROUTE_DEFS, WALLET_SIZE, PRINCESS_DOLLAR_CHOICES,
       GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, LAWSUIT_EXPECTED_RETURN_RATIO, LAWSUIT_GOAL_MIN, LAWSUIT_GOAL_MAX, LAWSUIT_CURVE, SMUDGE_COST, SMUDGE_VALUE_SCALE, PEDIA_MILESTONES,
       // economy
-      upgradeCost, calculateWeeklyGoal, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
+      upgradeCost, calculateWeeklyGoal, calculateCurrentWeeklyGoal, activeRaymondDuelGoalMultiplier, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
       finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,

@@ -42,11 +42,12 @@
   }
 
   function showRaymondDuel(onDone) {
+    if (document.querySelector(".raymond-duel-wrap")) return;
     G.raymondDuelLastResult = null;
 
     const table = makeRaymondDuelTable();
     const wrap = document.createElement("div");
-    wrap.className = "modal-wrap";
+    wrap.className = "modal-wrap raymond-duel-wrap";
     let playerPicks = 0;
     let revealed = false;
 
@@ -200,7 +201,7 @@
         G.draftOffers = [];
         const energyGain = currentEnergyMax() - energyBefore;
         if (energyGain > 0) G.energy = normalizeEnergy(G.energy + energyGain);
-        G.weeklyGoal = calculateWeeklyGoal(G.week);
+        G.weeklyGoal = calculateCurrentWeeklyGoal();
         play("win"); moneyBurst();
         wrap.remove();
         toast(`${COPPER_DRAFT_DEFS[key].name} added to the run. Stack ${G.runPerks[key]}.`);
@@ -251,7 +252,7 @@
       G.modifierOffers = [];
       G.modifierDraftPending = false;
       refreshContractsForRunTerms();
-      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      G.weeklyGoal = calculateCurrentWeeklyGoal();
       wrap.remove();
       toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, { html: true });
       play("win"); moneyBurst(); scheduleSave(); refreshAll();
@@ -338,6 +339,11 @@
 
   function endDay(event) {
     if (G.openRoll && G.openRoll.phase !== "done") { toast("Finish the open roll first, kid."); gsm.setState("open"); return; }
+    if (G.raymondDuelPendingWeek === G.week) {
+      if (G.raymondDuelLastWeek === G.week) endWeek();
+      else showRaymondDuel(endWeek);
+      return;
+    }
     const trigger = event && event.currentTarget && event.currentTarget.tagName === "BUTTON"
       ? event.currentTarget
       : null;
@@ -398,7 +404,11 @@
     if (G.day >= DAYS_PER_WEEK) {
       pendingWeekCarryover = carryover;
       pendingWeekFullEnergy = endedWithFullEnergy;
-      if (shouldRunRaymondDuel()) showRaymondDuel(endWeek);
+      if (shouldRunRaymondDuel()) {
+        G.raymondDuelPendingWeek = G.week;
+        saveNow();
+        showRaymondDuel(endWeek);
+      }
       else endWeek();
       return;
     }
@@ -508,6 +518,7 @@
   }
 
   function endWeek() {
+    G.raymondDuelPendingWeek = 0;
     const carryover = pendingWeekCarryover == null ? energyCharmCarryover() : pendingWeekCarryover;
     const endedWithFullEnergy = pendingWeekFullEnergy == null ? G.energy >= currentEnergyMax() : pendingWeekFullEnergy;
     pendingWeekCarryover = null;
@@ -565,7 +576,7 @@
     G.redPennies += red;
     if (G.debt > 0 && packMasteryUpgradeHas("redGoalRisk") && marketRng.random() < 0.70) {
       G.packMasteryUpgrades.redGoalRisk = 0;
-      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      G.weeklyGoal = calculateCurrentWeeklyGoal();
       toast(`${icon("redpenny2")} Debt knocked RED DOLLAR SAFETY CLAUSE off the table. Rebuy it if you want the bonus back.`, { html: true });
     }
     const completedMarketChange = marketChangeSummary(G.hype, G.marketWeekStartHype, finishedWeek);
@@ -601,6 +612,11 @@
       nextObjective: finishedWeek < 6 ? `Reach week ${finishedWeek + 1} with a clear debt ledger.` : finishedWeek === 6 ? "Choose overdrive or prestige from your next build." : `Survive overdrive week ${Math.min(10, finishedWeek + 1)}.`,
     };
     track("week_end", { week: finishedWeek, hitGoal: shortfall <= 0, cash: G.cash, debt: G.debt });
+    const nextDuelGoalMultiplier = G.raymondDuelLastResult
+      && G.raymondDuelLastResult.week === finishedWeek
+      && !G.raymondDuelLastResult.won
+      ? 2
+      : 1;
     G.week += 1; G.day = 1;
     G.dailyLead = "";
     G.dailyLeadStamp = "";
@@ -612,9 +628,8 @@
     G.draftOffers = [];
     // The target is derived only from the week, so debt and wallet balance
     // cannot be used to manipulate the next week's requirement.
-    const duelGoalMultiplier = Math.max(1, Number(G.raymondDuelGoalMultiplier) || 1);
-    G.weeklyGoal = Math.max(1, Math.round(calculateWeeklyGoal(G.week) * duelGoalMultiplier));
-    G.raymondDuelGoalMultiplier = 1;
+    G.raymondDuelGoalMultiplier = nextDuelGoalMultiplier;
+    G.weeklyGoal = calculateCurrentWeeklyGoal();
     // Marketing prices reset every Monday.
     G.pressReleasesThisWeek = 0;
     G.trumpsThisWeek = 0;

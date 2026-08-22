@@ -194,11 +194,15 @@ export class RaymondDuelLobby extends DurableObject {
     return publicState(state, cleanId(playerId));
   }
 
-  async pick(playerId, token, rawPicks) {
+  async pick(playerId, token, rawRoundNumber, rawPicks) {
     const state = this.readState();
     const player = this.authorize(state, playerId, token);
     if (state.status !== "playing") throw new Error("This duel is not accepting picks");
     const round = state.rounds[state.rounds.length - 1];
+    const roundNumber = Number(rawRoundNumber);
+    if (!Number.isInteger(roundNumber) || !round || round.number !== roundNumber) {
+      throw new Error("This round is no longer accepting picks");
+    }
     if (!round || round.complete || round.picks[player.id]) throw new Error("Picks already submitted");
     const picks = Array.isArray(rawPicks) ? [...new Set(rawPicks.map(Number))] : [];
     if (picks.length !== PICKS_PER_ROUND || picks.some((index) => !Number.isInteger(index) || index < 0 || index >= PACKS_PER_ROUND)) {

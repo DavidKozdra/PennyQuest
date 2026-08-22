@@ -97,6 +97,32 @@ describe("round trip", () => {
     expect(saved.energy).toBe(core.G.energy);
   });
 
+  test("reloading a pending Raymond duel cannot replay week-end income", () => {
+    const core = bootGame();
+    core.G.week = 9;
+    core.G.day = core.DAYS_PER_WEEK;
+    core.G.energy = 0;
+    core.G.cash = 0;
+    core.G.factories = 1;
+    core.G.weeklyGoal = core.calculateWeeklyGoal(core.G.week);
+
+    core.endDay();
+
+    const settledCash = core.G.cash;
+    const saved = window.localStorage.getItem(SAVE_KEY);
+    expect(settledCash).toBeGreaterThan(0);
+    expect(core.G.raymondDuelPendingWeek).toBe(9);
+    expect(document.querySelectorAll(".raymond-duel-wrap")).toHaveLength(1);
+
+    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: saved } });
+    reloaded.endDay();
+
+    expect(reloaded.G.cash).toBe(settledCash);
+    expect(reloaded.G.day).toBe(reloaded.DAYS_PER_WEEK);
+    expect(reloaded.G.raymondDuelPendingWeek).toBe(9);
+    expect(document.querySelectorAll(".raymond-duel-wrap")).toHaveLength(1);
+  });
+
   test("a stale or unknown daily lead cannot survive save loading", () => {
     const core = bootWithSave({ week: 3, day: 2, dailyLead: "not-real", dailyLeadStamp: "3:2" });
     expect(core.G.dailyLead).toBe("");

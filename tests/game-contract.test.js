@@ -150,8 +150,10 @@ describe("game contract", () => {
     expect(worker).toContain("opponentPicks");
     expect(worker).toContain("this.ctx.acceptWebSocket(server)");
     expect(worker).toContain("already locked by your opponent");
+    expect(worker).toContain("round.number !== roundNumber");
     expect(routes).toContain('url.pathname.startsWith("/api/duels")');
     expect(routes).toContain('parts[3] === "leave"');
+    expect(routes).toContain("payload.roundNumber");
     expect(wrangler).toContain('name = "RAYMOND_DUELS"');
     expect(wrangler).toContain('new_sqlite_classes = ["RaymondDuelLobby", "RaymondDuelMatchmaker"]');
     const tabs = source.slice(source.indexOf("const TABS = ["), source.indexOf("const tabIsActive"));
@@ -161,16 +163,20 @@ describe("game contract", () => {
     expect(source).toContain("pastRound.yourTotal");
     expect(source).toContain("connectMultiplayerDuelSocket");
     expect(source).toContain("opponentPicks.has(pack.index)");
+    expect(source).toContain("roundNumber, picks");
+    expect(source).toContain("multiplayerDuel.submitting");
     expect(source).toContain("return `${DUEL_API}${path}`;");
     expect(source).not.toContain(":8787${DUEL_API}");
   });
 
-  test("Raymond duel applies a one-week goal multiplier and then clears it", () => {
+  test("Raymond duel persists its one-week goal multiplier through recalculation", () => {
     const source = readFileSync(gamePath, "utf8");
 
-    expect(source).toMatch(/calculateWeeklyGoal\(G\.week\) \* duelGoalMultiplier/);
-    expect(source).toContain("G.raymondDuelGoalMultiplier = 1;");
+    expect(source).toContain("function calculateCurrentWeeklyGoal()");
+    expect(source).toContain("const nextDuelGoalMultiplier");
+    expect(source).toContain("G.weeklyGoal = calculateCurrentWeeklyGoal();");
     expect(source).toContain("raymondDuelLastWeek: G.raymondDuelLastWeek");
+    expect(source).toContain("raymondDuelPendingWeek: G.raymondDuelPendingWeek");
     expect(source).toContain("raymondDuelLastResult: G.raymondDuelLastResult");
   });
 

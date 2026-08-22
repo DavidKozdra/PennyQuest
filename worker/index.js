@@ -24,7 +24,7 @@ const memoryCooldowns = new Map();
 
 function duelError(error) {
   const message = error instanceof Error ? error.message : "Duel unavailable";
-  const status = /not found/i.test(message) ? 404 : /full|already|not accepting/i.test(message) ? 409 : /credentials/i.test(message) ? 403 : 400;
+  const status = /not found/i.test(message) ? 404 : /full|already|(?:not|no longer) accepting/i.test(message) ? 409 : /credentials/i.test(message) ? 403 : 400;
   return json({ error: message }, { status });
 }
 
@@ -61,7 +61,7 @@ async function handleDuels(request, env, url) {
     if (request.method === "POST" && parts[3] === "join") return json(await lobby.join(await duelPayload(request)));
     if (request.method === "POST" && parts[3] === "pick") {
       const payload = await duelPayload(request);
-      return json(await lobby.pick(payload.playerId, payload.token, payload.picks));
+      return json(await lobby.pick(payload.playerId, payload.token, payload.roundNumber, payload.picks));
     }
     if (request.method === "POST" && parts[3] === "leave") {
       const payload = await duelPayload(request);

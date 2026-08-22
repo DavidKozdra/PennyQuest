@@ -460,6 +460,14 @@
     const resolved = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, adjusted));
     return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(resolved * difficultyDef().goalMult)));
   }
+  function activeRaymondDuelGoalMultiplier() {
+    return Math.max(1, Math.min(2, Number(G.raymondDuelGoalMultiplier) || 1));
+  }
+  function calculateCurrentWeeklyGoal() {
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(
+      calculateWeeklyGoal(G.week) * activeRaymondDuelGoalMultiplier()
+    )));
+  }
   function nextWorkerIdFrom(workers) {
     return (workers || []).reduce((max, worker) => Math.max(max, (Number(worker.id) || 0) + 1), 1);
   }

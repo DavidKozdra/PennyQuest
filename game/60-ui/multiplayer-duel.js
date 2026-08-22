@@ -1,6 +1,6 @@
   // ---- MULTIPLAYER RAYMOND DUEL screen ----
   const DUEL_API = "/api/duels";
-  let multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" };
+  let multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], submitting: false, error: "" };
   let multiplayerDuelPoll = null;
   let multiplayerDuelSocket = null;
 
@@ -26,7 +26,7 @@
   }
 
   function rememberDuel(result) {
-    multiplayerDuel = { status: "lobby", state: result.state, code: result.state.code, token: result.token, picks: [], error: "" };
+    multiplayerDuel = { status: "lobby", state: result.state, code: result.state.code, token: result.token, picks: [], submitting: false, error: "" };
     sessionStorage.setItem("pq-duel-session", JSON.stringify({ code: result.state.code, token: result.token }));
     connectMultiplayerDuelSocket();
     scheduleMultiplayerDuelPoll();
@@ -59,6 +59,7 @@
           status: "lobby",
           state: message.state,
           picks: roundChanged ? [] : multiplayerDuel.picks.filter((index) => !unavailable.has(index)),
+          submitting: false,
           error: "",
         };
         renderMultiplayerDuel();
@@ -86,7 +87,15 @@
       const query = new URLSearchParams({ playerId: identity.playerId, token: multiplayerDuel.token });
       const state = await duelRequest(`/${multiplayerDuel.code}?${query}`);
       const roundChanged = multiplayerDuel.state && multiplayerDuel.state.round && state.round && multiplayerDuel.state.round.number !== state.round.number;
-      multiplayerDuel = { ...multiplayerDuel, status: "lobby", state, picks: roundChanged ? [] : multiplayerDuel.picks, error: "" };
+      const unavailable = new Set(state.round ? state.round.opponentPicks || [] : []);
+      multiplayerDuel = {
+        ...multiplayerDuel,
+        status: "lobby",
+        state,
+        picks: roundChanged ? [] : multiplayerDuel.picks.filter((index) => !unavailable.has(index)),
+        submitting: false,
+        error: "",
+      };
       renderMultiplayerDuel();
     } catch (error) {
       multiplayerDuel = { ...multiplayerDuel, error: error.message };
@@ -126,7 +135,7 @@
     const selected = new Set(multiplayerDuel.picks);
     const revealedYourPicks = new Set(round && round.complete ? round.yourPicks : []);
     const opponentPicks = new Set(round ? round.opponentPicks || [] : []);
-    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete || opponentPicks.has(pack.index) ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : opponentPicks.has(pack.index) ? "#ead8cf" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
+    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete || multiplayerDuel.submitting || opponentPicks.has(pack.index) ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : opponentPicks.has(pack.index) ? "#ead8cf" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
       ${escapeHtml(pack.name)}${pack.value == null ? "<br><span style=\"font-size:1rem\">?</span>" : `<br><span style="font-family:'VT323';font-size:1.25rem;">${fmt$(pack.value)}</span>`}
       ${selected.has(pack.index) && !round.complete ? '<br><small style="color:inherit;">YOUR PICK</small>' : ""}
       ${revealedYourPicks.has(pack.index) ? '<br><small style="color:#146b48;">YOU PICKED</small>' : ""}
@@ -152,7 +161,7 @@
       ${waiting ? `<div style="font-family:'VT323';font-size:1.4rem;text-align:center;">Waiting for another penny hunter…</div>` : ""}
       ${result ? `<div style="font-family:'Press Start 2P';font-size:0.9rem;text-align:center;color:${state.winnerId === state.you.id ? "#146b48" : "#8b1515"};margin:1rem;">${result}</div>` : ""}
       ${roundHistory ? `<div style="display:grid;gap:0.5rem;margin-bottom:0.75rem;">${roundHistory}</div>` : ""}
-      ${round && !complete ? `<div style="font-family:'VT323';font-size:1.25rem;text-align:center;margin-bottom:0.6rem;">Round ${round.number} · ${round.submitted ? (round.opponentSubmitted ? "Scoring…" : "Picks locked. Waiting for opponent…") : `Choose ${state.picksPerRound} packs (${selected.size}/${state.picksPerRound})`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">${packs}</div><button id="duel-submit" type="button" ${selected.size !== state.picksPerRound || round.submitted ? "disabled" : ""} style="width:100%;margin-top:0.75rem;">LOCK PICKS</button>` : ""}
+      ${round && !complete ? `<div style="font-family:'VT323';font-size:1.25rem;text-align:center;margin-bottom:0.6rem;">Round ${round.number} · ${round.submitted ? (round.opponentSubmitted ? "Scoring…" : "Picks locked. Waiting for opponent…") : multiplayerDuel.submitting ? "Locking picks…" : `Choose ${state.picksPerRound} packs (${selected.size}/${state.picksPerRound})`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">${packs}</div><button id="duel-submit" type="button" ${selected.size !== state.picksPerRound || round.submitted || multiplayerDuel.submitting ? "disabled" : ""} style="width:100%;margin-top:0.75rem;">${multiplayerDuel.submitting ? "LOCKING…" : "LOCK PICKS"}</button>` : ""}
       ${multiplayerDuel.error ? `<p style="font-family:'VT323';font-size:1.15rem;color:#8b1515;">${escapeHtml(multiplayerDuel.error)}</p>` : ""}
       <button id="duel-home" type="button" style="margin-top:0.75rem;">LEAVE TABLE</button>
     </div>`;
@@ -196,7 +205,7 @@
       }
       clearInterval(multiplayerDuelPoll); sessionStorage.removeItem("pq-duel-session");
       closeMultiplayerDuelSocket();
-      multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" }; renderMultiplayerDuel();
+      multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], submitting: false, error: "" }; renderMultiplayerDuel();
     });
     body.querySelectorAll("[data-mp-pack]").forEach((button) => button.addEventListener("click", () => {
       const index = Number(button.dataset.mpPack);
@@ -207,10 +216,22 @@
   }
 
   async function submitMultiplayerDuelPicks() {
+    const roundNumber = multiplayerDuel.state && multiplayerDuel.state.round && multiplayerDuel.state.round.number;
+    if (multiplayerDuel.submitting || !Number.isInteger(roundNumber)) return;
+    const requestCode = multiplayerDuel.code;
+    const requestToken = multiplayerDuel.token;
+    const picks = [...multiplayerDuel.picks];
+    multiplayerDuel = { ...multiplayerDuel, submitting: true, error: "" };
+    renderMultiplayerDuel();
     try {
       const identity = duelIdentity();
-      const state = await duelRequest(`/${multiplayerDuel.code}/pick`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: multiplayerDuel.token, picks: multiplayerDuel.picks }) });
-      multiplayerDuel = { ...multiplayerDuel, state, picks: state.round && state.round.submitted ? multiplayerDuel.picks : [], error: "" };
+      const state = await duelRequest(`/${requestCode}/pick`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: requestToken, roundNumber, picks }) });
+      if (multiplayerDuel.code !== requestCode || multiplayerDuel.token !== requestToken) return;
+      multiplayerDuel = { ...multiplayerDuel, state, picks: state.round && state.round.submitted ? picks : [], submitting: false, error: "" };
       play("cash"); renderMultiplayerDuel();
-    } catch (error) { multiplayerDuel = { ...multiplayerDuel, error: error.message }; renderMultiplayerDuel(); }
+    } catch (error) {
+      if (multiplayerDuel.code !== requestCode || multiplayerDuel.token !== requestToken) return;
+      multiplayerDuel = { ...multiplayerDuel, submitting: false, error: error.message };
+      renderMultiplayerDuel();
+    }
   }

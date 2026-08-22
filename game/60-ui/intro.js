@@ -76,7 +76,7 @@
     paintIcons(wrap);
     wrap.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => {
       G.difficulty = normalizeDifficulty(button.dataset.difficulty);
-      G.weeklyGoal = calculateWeeklyGoal(G.week);
+      G.weeklyGoal = calculateCurrentWeeklyGoal();
       refillEnergy();
       hasSave = true;
       play(G.difficulty === "redchip" ? "thud" : "win");

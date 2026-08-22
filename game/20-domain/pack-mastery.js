@@ -207,7 +207,7 @@
     G.packMasteryPoints -= mpCost;
     G.redPennies -= redCost;
     G.packMasteryUpgrades[key] = level + 1;
-    if (key === "redGoalRisk") G.weeklyGoal = calculateWeeklyGoal(G.week);
+    if (key === "redGoalRisk") G.weeklyGoal = calculateCurrentWeeklyGoal();
     play("buy");
     if (redCost > 0) moneyBurst();
     toast(`${def.name} ${def.max ? "unlocked" : `stack ${level + 1}`}.`);

@@ -304,7 +304,7 @@
     if (G.redPennies < cost) return;
     G.redPennies -= cost;
     G.prestige[key] = lvl + 1;
-    if (key === "raymondCredit") G.weeklyGoal = calculateWeeklyGoal(G.week);
+    if (key === "raymondCredit") G.weeklyGoal = calculateCurrentWeeklyGoal();
     play("buy"); moneyBurst();
     toast(`${perk.name} level ${G.prestige[key]}.`);
     scheduleSave();
@@ -428,7 +428,7 @@
     G.marketDirectionBet = null;
     G.marketDayStartHype = 1;
     G.marketActionDiscountLast = { week: 0, day: 0 };
-    G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
+    G.raymondDuelLastWeek = 0; G.raymondDuelPendingWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
@@ -512,7 +512,7 @@
     G.marketDirectionBet = null;
     G.marketDayStartHype = 1;
     G.marketActionDiscountLast = { week: 0, day: 0 };
-    G.raymondDuelLastWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
+    G.raymondDuelLastWeek = 0; G.raymondDuelPendingWeek = 0; G.raymondDuelGoalMultiplier = 1; G.raymondDuelLastResult = null;
     G.marketPulse = 0;
     G.marketSeason = "steady";
     G.hype = 1; G.marketWeekStartHype = 1; G.hypeHistory = Array.from({ length: 24 }, () => 1);
