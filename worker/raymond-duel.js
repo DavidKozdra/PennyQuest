@@ -53,6 +53,14 @@ function publicState(state, playerId) {
   const previousRound = state.rounds.length > 1 ? state.rounds[state.rounds.length - 2] : null;
   const lastCompletedRound = round && round.complete ? round : previousRound && previousRound.complete ? previousRound : null;
   const reveal = Boolean(round && round.complete);
+  const roundHistory = state.rounds.filter((entry) => entry.complete).map((entry) => ({
+    number: entry.number,
+    winnerId: entry.winnerId,
+    yourTotal: entry.totals[playerId],
+    opponentTotal: opponent ? entry.totals[opponent.id] : null,
+    yourPacks: (entry.picks[playerId] || []).map((index) => ({ ...entry.packs[index] })),
+    opponentPacks: opponent ? (entry.picks[opponent.id] || []).map((index) => ({ ...entry.packs[index] })) : [],
+  }));
   return {
     code: state.code,
     visibility: state.visibility,
@@ -63,6 +71,7 @@ function publicState(state, playerId) {
     you: { id: player.id, name: player.name, wins: player.wins },
     opponent: opponent ? { id: opponent.id, name: opponent.name, wins: opponent.wins } : null,
     winnerId: state.winnerId,
+    roundHistory,
     lastRound: lastCompletedRound ? {
       number: lastCompletedRound.number,
       winnerId: lastCompletedRound.winnerId,
@@ -78,6 +87,9 @@ function publicState(state, playerId) {
       yourTotal: reveal ? round.totals[playerId] : null,
       opponentTotal: reveal && opponent ? round.totals[opponent.id] : null,
       yourPicks: round.picks[playerId] || [],
+      // Locked picks become public immediately so the other player cannot
+      // choose the same sealed pack. Values remain hidden until resolution.
+      opponentPicks: opponent ? round.picks[opponent.id] || [] : [],
       packs: round.packs.map((pack) => ({
         index: pack.index,
         name: pack.name,
@@ -112,6 +124,32 @@ export class RaymondDuelLobby extends DurableObject {
     );
   }
 
+  broadcastState(state) {
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment();
+      const playerId = cleanId(attachment && attachment.playerId);
+      try {
+        socket.send(JSON.stringify({ type: "state", state: publicState(state, playerId) }));
+      } catch (_error) {
+        socket.close(1011, "Unable to update duel");
+      }
+    }
+  }
+
+  async fetch(request) {
+    if (request.headers.get("upgrade") !== "websocket") return new Response("WebSocket required", { status: 426 });
+    const url = new URL(request.url);
+    const state = this.readState();
+    const player = this.authorize(state, url.searchParams.get("playerId"), url.searchParams.get("token"));
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ playerId: player.id });
+    server.send(JSON.stringify({ type: "state", state: publicState(state, player.id) }));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
   async create(code, visibility, rawPlayer) {
     if (this.readState()) return null;
     const playerId = cleanId(rawPlayer && rawPlayer.playerId);
@@ -127,6 +165,7 @@ export class RaymondDuelLobby extends DurableObject {
       createdAt: Date.now(),
     };
     this.writeState(state);
+    this.broadcastState(state);
     return { token, state: publicState(state, playerId) };
   }
 
@@ -145,6 +184,7 @@ export class RaymondDuelLobby extends DurableObject {
     state.status = "playing";
     state.rounds.push(makeRound(1));
     this.writeState(state);
+    this.broadcastState(state);
     return { token, state: publicState(state, playerId) };
   }
 
@@ -163,6 +203,11 @@ export class RaymondDuelLobby extends DurableObject {
     const picks = Array.isArray(rawPicks) ? [...new Set(rawPicks.map(Number))] : [];
     if (picks.length !== PICKS_PER_ROUND || picks.some((index) => !Number.isInteger(index) || index < 0 || index >= PACKS_PER_ROUND)) {
       throw new Error(`Choose exactly ${PICKS_PER_ROUND} different packs`);
+    }
+    const opponent = state.players.find((entry) => entry.id !== player.id);
+    const lockedByOpponent = new Set(opponent ? round.picks[opponent.id] || [] : []);
+    if (picks.some((index) => lockedByOpponent.has(index))) {
+      throw new Error("One or more packs were already locked by your opponent");
     }
     round.picks[player.id] = picks;
     if (Object.keys(round.picks).length === 2) {
@@ -184,6 +229,7 @@ export class RaymondDuelLobby extends DurableObject {
       }
     }
     this.writeState(state);
+    this.broadcastState(state);
     return publicState(state, player.id);
   }
 
@@ -200,6 +246,7 @@ export class RaymondDuelLobby extends DurableObject {
       state.status = "abandoned";
     }
     this.writeState(state);
+    this.broadcastState(state);
     return publicState(state, player.id);
   }
 

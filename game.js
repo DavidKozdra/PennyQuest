@@ -13813,6 +13813,7 @@ function renderDebt() {
   const DUEL_API = "/api/duels";
   let multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" };
   let multiplayerDuelPoll = null;
+  let multiplayerDuelSocket = null;
 
   function duelIdentity() {
     const identity = leaderboardIdentity();
@@ -13820,8 +13821,9 @@ function renderDebt() {
   }
 
   function duelApiPath(path) {
-    const localStatic = ["localhost", "127.0.0.1"].includes(location.hostname) && location.port && location.port !== "8787";
-    return localStatic ? `${location.protocol}//${location.hostname}:8787${DUEL_API}${path}` : `${DUEL_API}${path}`;
+    // The Worker serves both the game and its API in development and production.
+    // Keeping requests same-origin also makes custom Wrangler ports work.
+    return `${DUEL_API}${path}`;
   }
 
   async function duelRequest(path, options = {}) {
@@ -13837,8 +13839,42 @@ function renderDebt() {
   function rememberDuel(result) {
     multiplayerDuel = { status: "lobby", state: result.state, code: result.state.code, token: result.token, picks: [], error: "" };
     sessionStorage.setItem("pq-duel-session", JSON.stringify({ code: result.state.code, token: result.token }));
+    connectMultiplayerDuelSocket();
     scheduleMultiplayerDuelPoll();
     renderMultiplayerDuel();
+  }
+
+  function closeMultiplayerDuelSocket() {
+    if (multiplayerDuelSocket) multiplayerDuelSocket.close(1000, "Leaving duel");
+    multiplayerDuelSocket = null;
+  }
+
+  function connectMultiplayerDuelSocket() {
+    closeMultiplayerDuelSocket();
+    if (!multiplayerDuel.code || !multiplayerDuel.token) return;
+    const identity = duelIdentity();
+    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const query = new URLSearchParams({ playerId: identity.playerId, token: multiplayerDuel.token });
+    const socket = new WebSocket(`${protocol}//${location.host}${DUEL_API}/${multiplayerDuel.code}/socket?${query}`);
+    multiplayerDuelSocket = socket;
+    socket.addEventListener("message", (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        if (message.type !== "state" || !message.state) return;
+        const previousRound = multiplayerDuel.state && multiplayerDuel.state.round;
+        const nextRound = message.state.round;
+        const roundChanged = previousRound && nextRound && previousRound.number !== nextRound.number;
+        const unavailable = new Set(nextRound ? nextRound.opponentPicks || [] : []);
+        multiplayerDuel = {
+          ...multiplayerDuel,
+          status: "lobby",
+          state: message.state,
+          picks: roundChanged ? [] : multiplayerDuel.picks.filter((index) => !unavailable.has(index)),
+          error: "",
+        };
+        renderMultiplayerDuel();
+      } catch (_error) { /* Polling remains the fallback for malformed frames. */ }
+    });
   }
 
   async function startMultiplayerDuel(mode, code) {
@@ -13899,11 +13935,22 @@ function renderDebt() {
     const complete = state.status === "complete";
     const round = state.round;
     const selected = new Set(multiplayerDuel.picks);
-    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
+    const revealedYourPicks = new Set(round && round.complete ? round.yourPicks : []);
+    const opponentPicks = new Set(round ? round.opponentPicks || [] : []);
+    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete || opponentPicks.has(pack.index) ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : opponentPicks.has(pack.index) ? "#ead8cf" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
       ${escapeHtml(pack.name)}${pack.value == null ? "<br><span style=\"font-size:1rem\">?</span>" : `<br><span style="font-family:'VT323';font-size:1.25rem;">${fmt$(pack.value)}</span>`}
+      ${selected.has(pack.index) && !round.complete ? '<br><small style="color:inherit;">YOUR PICK</small>' : ""}
+      ${revealedYourPicks.has(pack.index) ? '<br><small style="color:#146b48;">YOU PICKED</small>' : ""}
+      ${opponentPicks.has(pack.index) ? `<br><small style="color:#8b1515;">${escapeHtml(state.opponent.name)} ${round.complete ? "PICKED" : "LOCKED"}</small>` : ""}
     </button>`).join("") : "";
     const result = complete ? (state.winnerId === state.you.id ? "YOU WIN THE MATCH" : "OPPONENT WINS THE MATCH") : "";
-    const lastRound = state.lastRound ? `<div class="pixel-border" style="padding:0.55rem;background:#fff;text-align:center;font-family:'VT323';font-size:1.2rem;margin-bottom:0.75rem;">Round ${state.lastRound.number}: ${state.lastRound.winnerId == null ? "TIE" : state.lastRound.winnerId === state.you.id ? "YOU WON" : "OPPONENT WON"} · ${fmt$(state.lastRound.yourTotal)} to ${fmt$(state.lastRound.opponentTotal)}</div>` : "";
+    const roundHistory = (state.roundHistory || []).map((pastRound) => `<div class="pixel-border" style="padding:0.65rem;background:#fff;">
+      <div style="font-family:'Press Start 2P';font-size:0.55rem;margin-bottom:0.55rem;">ROUND ${pastRound.number} · ${pastRound.winnerId == null ? "TIE" : pastRound.winnerId === state.you.id ? "YOU WON" : `${escapeHtml(state.opponent.name)} WON`}</div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:0.35rem 0.75rem;font-family:'VT323';font-size:1.15rem;">
+        <span>YOU · ${pastRound.yourPacks.map((pack) => escapeHtml(pack.name)).join(" + ")}</span><b>${fmt$(pastRound.yourTotal)}</b>
+        <span>${escapeHtml(state.opponent.name)} · ${pastRound.opponentPacks.map((pack) => escapeHtml(pack.name)).join(" + ")}</span><b>${fmt$(pastRound.opponentTotal)}</b>
+      </div>
+    </div>`).join("");
     return `<div class="paper-bg pixel-border" style="padding:1rem;color:#1a0f08;max-width:58rem;margin:0 auto;">
       <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
         <div><b style="font-family:'Press Start 2P';font-size:0.75rem;">${state.visibility.toUpperCase()} DUEL · ${escapeHtml(state.code)}</b><div style="font-family:'VT323';font-size:1.2rem;">${state.visibility === "private" ? "Share this code with your opponent." : "Public matchmaking table."}</div></div>
@@ -13915,7 +13962,7 @@ function renderDebt() {
       </div>
       ${waiting ? `<div style="font-family:'VT323';font-size:1.4rem;text-align:center;">Waiting for another penny hunter…</div>` : ""}
       ${result ? `<div style="font-family:'Press Start 2P';font-size:0.9rem;text-align:center;color:${state.winnerId === state.you.id ? "#146b48" : "#8b1515"};margin:1rem;">${result}</div>` : ""}
-      ${lastRound}
+      ${roundHistory ? `<div style="display:grid;gap:0.5rem;margin-bottom:0.75rem;">${roundHistory}</div>` : ""}
       ${round && !complete ? `<div style="font-family:'VT323';font-size:1.25rem;text-align:center;margin-bottom:0.6rem;">Round ${round.number} · ${round.submitted ? (round.opponentSubmitted ? "Scoring…" : "Picks locked. Waiting for opponent…") : `Choose ${state.picksPerRound} packs (${selected.size}/${state.picksPerRound})`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">${packs}</div><button id="duel-submit" type="button" ${selected.size !== state.picksPerRound || round.submitted ? "disabled" : ""} style="width:100%;margin-top:0.75rem;">LOCK PICKS</button>` : ""}
       ${multiplayerDuel.error ? `<p style="font-family:'VT323';font-size:1.15rem;color:#8b1515;">${escapeHtml(multiplayerDuel.error)}</p>` : ""}
       <button id="duel-home" type="button" style="margin-top:0.75rem;">LEAVE TABLE</button>
@@ -13935,9 +13982,9 @@ function renderDebt() {
         if (!multiplayerDuel.code && saved && saved.code && saved.token) multiplayerDuel = { ...multiplayerDuel, status: "lobby", code: saved.code, token: saved.token };
       } catch (_error) { sessionStorage.removeItem("pq-duel-session"); }
       renderMultiplayerDuel();
-      if (multiplayerDuel.code) { refreshMultiplayerDuel(); scheduleMultiplayerDuelPoll(); }
+      if (multiplayerDuel.code) { refreshMultiplayerDuel(); connectMultiplayerDuelSocket(); scheduleMultiplayerDuelPoll(); }
     },
-    hide() { clearInterval(multiplayerDuelPoll); multiplayerDuelPoll = null; },
+    hide() { clearInterval(multiplayerDuelPoll); multiplayerDuelPoll = null; closeMultiplayerDuelSocket(); },
   });
 
   function renderMultiplayerDuel() {
@@ -13959,6 +14006,7 @@ function renderDebt() {
         void duelRequest(`/${multiplayerDuel.code}/leave`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: multiplayerDuel.token }) }).catch(() => {});
       }
       clearInterval(multiplayerDuelPoll); sessionStorage.removeItem("pq-duel-session");
+      closeMultiplayerDuelSocket();
       multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" }; renderMultiplayerDuel();
     });
     body.querySelectorAll("[data-mp-pack]").forEach((button) => button.addEventListener("click", () => {

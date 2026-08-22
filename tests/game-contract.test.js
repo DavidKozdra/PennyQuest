@@ -146,6 +146,10 @@ describe("game contract", () => {
     expect(worker).toContain("const ROUNDS_TO_WIN = 2;");
     expect(worker).toContain('visibility === "public" ? "public" : "private"');
     expect(worker).toContain("this.env.RAYMOND_DUELS.getByName");
+    expect(worker).toContain("roundHistory");
+    expect(worker).toContain("opponentPicks");
+    expect(worker).toContain("this.ctx.acceptWebSocket(server)");
+    expect(worker).toContain("already locked by your opponent");
     expect(routes).toContain('url.pathname.startsWith("/api/duels")');
     expect(routes).toContain('parts[3] === "leave"');
     expect(wrangler).toContain('name = "RAYMOND_DUELS"');
@@ -153,6 +157,12 @@ describe("game contract", () => {
     const tabs = source.slice(source.indexOf("const TABS = ["), source.indexOf("const tabIsActive"));
     expect(tabs).not.toContain('state: "duel"');
     expect(source).toContain('id="menu-duel"');
+    expect(source).toContain("YOU PICKED");
+    expect(source).toContain("pastRound.yourTotal");
+    expect(source).toContain("connectMultiplayerDuelSocket");
+    expect(source).toContain("opponentPicks.has(pack.index)");
+    expect(source).toContain("return `${DUEL_API}${path}`;");
+    expect(source).not.toContain(":8787${DUEL_API}");
   });
 
   test("Raymond duel applies a one-week goal multiplier and then clears it", () => {

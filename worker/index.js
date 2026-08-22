@@ -57,6 +57,7 @@ async function handleDuels(request, env, url) {
     const code = String(parts[2] || "").replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 20);
     if (!code) throw new Error("Lobby code is required");
     const lobby = env.RAYMOND_DUELS.getByName(code);
+    if (request.method === "GET" && parts[3] === "socket") return lobby.fetch(request);
     if (request.method === "POST" && parts[3] === "join") return json(await lobby.join(await duelPayload(request)));
     if (request.method === "POST" && parts[3] === "pick") {
       const payload = await duelPayload(request);
