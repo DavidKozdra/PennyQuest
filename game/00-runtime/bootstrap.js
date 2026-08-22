@@ -2,7 +2,7 @@
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "duel", "settings", "lost"];
   const REDCHIP_GAMEPLAY_TRACK = "assets/audio/RedChip_Is_A_BAD_COMPANY.mp3";
   const MENU_MUSIC_TRACKS = [
     "assets/audio/PennyRainMainTheme.mp3",
@@ -117,7 +117,7 @@
   gsm.setState("menu");
   // Intro must remain a legal destination for first launch and every full restart.
   // No normal navigation control targets it, so it is still effectively one-way.
-  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost") });
+  gsm.setTransitionRules({ "*": ["menu", "intro", "open", "duel"].concat(TABS.map((tab) => tab.state), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,

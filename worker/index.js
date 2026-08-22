@@ -1,3 +1,7 @@
+import { newPrivateCode } from "./raymond-duel.js";
+
+export { RaymondDuelLobby, RaymondDuelMatchmaker } from "./raymond-duel.js";
+
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
@@ -17,6 +21,60 @@ const MAX_PAGE_SIZE = 25;
 const SUBMIT_COOLDOWN_SECONDS = 60;
 let memoryScores = [];
 const memoryCooldowns = new Map();
+
+function duelError(error) {
+  const message = error instanceof Error ? error.message : "Duel unavailable";
+  const status = /not found/i.test(message) ? 404 : /full|already|not accepting/i.test(message) ? 409 : /credentials/i.test(message) ? 403 : 400;
+  return json({ error: message }, { status });
+}
+
+async function duelPayload(request) {
+  try {
+    const value = await request.json();
+    return value && typeof value === "object" ? value : {};
+  } catch (_error) {
+    throw new Error("Invalid JSON");
+  }
+}
+
+async function handleDuels(request, env, url) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+  const parts = url.pathname.split("/").filter(Boolean);
+  try {
+    if (request.method === "POST" && parts.length === 3 && parts[2] === "public") {
+      const stub = env.RAYMOND_DUEL_MATCHMAKER.getByName("public-queue");
+      return json(await stub.findMatch(await duelPayload(request)), { status: 201 });
+    }
+    if (request.method === "POST" && parts.length === 3 && parts[2] === "private") {
+      const payload = await duelPayload(request);
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const code = newPrivateCode();
+        const result = await env.RAYMOND_DUELS.getByName(code).create(code, "private", payload);
+        if (result) return json(result, { status: 201 });
+      }
+      throw new Error("Unable to create private lobby");
+    }
+    const code = String(parts[2] || "").replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 20);
+    if (!code) throw new Error("Lobby code is required");
+    const lobby = env.RAYMOND_DUELS.getByName(code);
+    if (request.method === "POST" && parts[3] === "join") return json(await lobby.join(await duelPayload(request)));
+    if (request.method === "POST" && parts[3] === "pick") {
+      const payload = await duelPayload(request);
+      return json(await lobby.pick(payload.playerId, payload.token, payload.picks));
+    }
+    if (request.method === "POST" && parts[3] === "leave") {
+      const payload = await duelPayload(request);
+      return json(await lobby.leave(payload.playerId, payload.token));
+    }
+    if (request.method === "GET" && parts.length === 3) {
+      return json(await lobby.getState(url.searchParams.get("playerId"), url.searchParams.get("token")));
+    }
+    return json({ error: "Method not allowed" }, { status: 405 });
+  } catch (error) {
+    console.error(JSON.stringify({ event: "duel_request_failed", path: url.pathname, error: String(error) }));
+    return duelError(error);
+  }
+}
 
 function json(body, init = {}) {
   return new Response(JSON.stringify(body), {
@@ -174,6 +232,7 @@ async function handleLeaderboard(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/duels")) return handleDuels(request, env, url);
     if (url.pathname === "/api/leaderboard") {
       try {
         return await handleLeaderboard(request, env);

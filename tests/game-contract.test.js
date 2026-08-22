@@ -36,7 +36,7 @@ describe("game contract", () => {
     const source = readFileSync(gamePath, "utf8");
     const fullRestart = source.slice(source.indexOf("function startOverAfterLoss()"), source.indexOf("const QUOTES"));
 
-    expect(source).toContain('["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost")');
+    expect(source).toContain('["menu", "intro", "open", "duel"].concat(TABS.map((tab) => tab.state), "lost")');
     expect(source).toContain('if (G.openRoll && G.openRoll.phase !== "done") { gsm.setState("open"); return; }');
     expect(fullRestart).toContain('G.settings.tutorialSeen = false;');
     expect(fullRestart).toContain('gsm.setState("intro");');
@@ -133,6 +133,26 @@ describe("game contract", () => {
     expect(source).toContain("function shouldRunRaymondDuel()");
     expect(source).toContain("showRaymondDuel(endWeek)");
     expect(source).toContain("G.raymondDuelGoalMultiplier = 2;");
+  });
+
+  test("multiplayer Raymond duels are backed by per-lobby Durable Objects", () => {
+    const source = readFileSync(gamePath, "utf8");
+    const worker = readFileSync(join(root, "worker", "raymond-duel.js"), "utf8");
+    const routes = readFileSync(join(root, "worker", "index.js"), "utf8");
+    const wrangler = readFileSync(join(root, "wrangler.toml"), "utf8");
+
+    expect(worker).toContain("export class RaymondDuelLobby extends DurableObject");
+    expect(worker).toContain("export class RaymondDuelMatchmaker extends DurableObject");
+    expect(worker).toContain("const ROUNDS_TO_WIN = 2;");
+    expect(worker).toContain('visibility === "public" ? "public" : "private"');
+    expect(worker).toContain("this.env.RAYMOND_DUELS.getByName");
+    expect(routes).toContain('url.pathname.startsWith("/api/duels")');
+    expect(routes).toContain('parts[3] === "leave"');
+    expect(wrangler).toContain('name = "RAYMOND_DUELS"');
+    expect(wrangler).toContain('new_sqlite_classes = ["RaymondDuelLobby", "RaymondDuelMatchmaker"]');
+    const tabs = source.slice(source.indexOf("const TABS = ["), source.indexOf("const tabIsActive"));
+    expect(tabs).not.toContain('state: "duel"');
+    expect(source).toContain('id="menu-duel"');
   });
 
   test("Raymond duel applies a one-week goal multiplier and then clears it", () => {

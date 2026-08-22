@@ -2557,6 +2557,7 @@
       "menu.subtitle": "COPPER IS LIFE // BANK ROLLS ARE OPEN // RAYMOND IS WATCHING",
       "menu.continue": "CONTINUE",
       "menu.start": "START",
+      "menu.duel": "RAYMOND DUELS",
       "menu.restart": "RESTART",
       "menu.credits": "CREDITS",
       "menu.translation": "TRANSLATION",
@@ -2579,6 +2580,7 @@
       "tab.crew": "CREW",
       "tab.debt": "DEBT",
       "tab.leaderboard": "LEADERBOARD",
+      "tab.duel": "DUEL",
       "tab.settings": "SETTINGS",
 
       // ---- Settings ----
@@ -3242,6 +3244,7 @@
       "menu.subtitle": "EL COBRE ES VIDA // LOS ROLLOS ESTÁN ABIERTOS // RAYMOND VIGILA",
       "menu.continue": "CONTINUAR",
       "menu.start": "EMPEZAR",
+      "menu.duel": "DUELOS DE RAYMOND",
       "menu.restart": "REINICIAR",
       "menu.credits": "CRÉDITOS",
       "menu.translation": "IDIOMA",
@@ -3263,6 +3266,7 @@
       "tab.crew": "EQUIPO",
       "tab.debt": "DEUDA",
       "tab.leaderboard": "CLASIFICACIÓN",
+      "tab.duel": "DUELO",
       "tab.settings": "AJUSTES",
 
       "settings.options": "OPCIONES",
@@ -3913,6 +3917,7 @@
       "menu.subtitle": "LE CUIVRE C'EST LA VIE // LES ROULEAUX SONT OUVERTS // RAYMOND REGARDE",
       "menu.continue": "CONTINUER",
       "menu.start": "COMMENCER",
+      "menu.duel": "DUELS DE RAYMOND",
       "menu.restart": "RECOMMENCER",
       "menu.credits": "CRÉDITS",
       "menu.translation": "LANGUE",
@@ -3934,6 +3939,7 @@
       "tab.crew": "ÉQUIPE",
       "tab.debt": "DETTE",
       "tab.leaderboard": "CLASSEMENT",
+      "tab.duel": "DUEL",
       "tab.settings": "RÉGLAGES",
 
       "settings.options": "OPTIONS",
@@ -4584,6 +4590,7 @@
       "menu.subtitle": "KUPFER IST LEBEN // BANKROLLEN SIND OFFEN // RAYMOND SCHAUT ZU",
       "menu.continue": "WEITER",
       "menu.start": "STARTEN",
+      "menu.duel": "RAYMOND-DUELLE",
       "menu.restart": "NEUSTART",
       "menu.credits": "CREDITS",
       "menu.translation": "SPRACHE",
@@ -4605,6 +4612,7 @@
       "tab.crew": "TEAM",
       "tab.debt": "SCHULDEN",
       "tab.leaderboard": "BESTENLISTE",
+      "tab.duel": "DUELL",
       "tab.settings": "OPTIONEN",
 
       "settings.options": "OPTIONEN",
@@ -5255,6 +5263,7 @@
       "menu.subtitle": "銅こそ命 // 銀行ロール開封中 // レイモンド監視中",
       "menu.continue": "続ける",
       "menu.start": "はじめる",
+      "menu.duel": "レイモンド対戦",
       "menu.restart": "再スタート",
       "menu.credits": "クレジット",
       "menu.translation": "言語",
@@ -5276,6 +5285,7 @@
       "tab.crew": "クルー",
       "tab.debt": "借金",
       "tab.leaderboard": "ランキング",
+      "tab.duel": "決闘",
       "tab.settings": "設定",
 
       "settings.options": "オプション",
@@ -5927,6 +5937,7 @@
     "menu.subtitle": "COBRE E VIDA // ROLOS DO BANCO ABERTOS // RAYMOND ESTA DE OLHO",
     "menu.continue": "CONTINUAR",
     "menu.start": "INICIAR",
+    "menu.duel": "DUELOS DE RAYMOND",
     "menu.restart": "REINICIAR",
     "menu.credits": "CREDITOS",
     "menu.translation": "IDIOMA",
@@ -5947,6 +5958,7 @@
     "tab.crew": "EQUIPE",
     "tab.debt": "DIVIDA",
     "tab.leaderboard": "PLACAR",
+    "tab.duel": "DUELO",
     "tab.settings": "CONFIGURACOES",
     "settings.options": "OPCOES",
     "settings.tab.game": "JOGO",
@@ -6056,6 +6068,7 @@
     "menu.subtitle": "铜就是生命 // 银行卷已开放 // 雷蒙德在看着",
     "menu.continue": "继续",
     "menu.start": "开始",
+    "menu.duel": "雷蒙德对决",
     "menu.restart": "重新开始",
     "menu.credits": "制作名单",
     "menu.translation": "语言",
@@ -6076,6 +6089,7 @@
     "tab.crew": "队伍",
     "tab.debt": "债务",
     "tab.leaderboard": "排行榜",
+    "tab.duel": "对决",
     "tab.settings": "设置",
     "settings.options": "选项",
     "settings.tab.game": "游戏",
@@ -6185,6 +6199,7 @@
     "menu.subtitle": "구리가 생명이다 // 은행 롤 개봉 중 // 레이먼드가 지켜본다",
     "menu.continue": "계속",
     "menu.start": "시작",
+    "menu.duel": "레이먼드 결투",
     "menu.restart": "다시 시작",
     "menu.credits": "크레딧",
     "menu.translation": "언어",
@@ -6205,6 +6220,7 @@
     "tab.crew": "크루",
     "tab.debt": "빚",
     "tab.leaderboard": "순위표",
+    "tab.duel": "결투",
     "tab.settings": "설정",
     "settings.options": "옵션",
     "settings.tab.game": "게임",
@@ -9999,6 +10015,7 @@
               <h1 class="main-menu-title brand-wave" id="menu-title"></h1>
               <nav class="main-menu-actions" id="main-menu-actions">
                 <button id="menu-continue" type="button"></button>
+                <button id="menu-duel" type="button"></button>
                 <button id="menu-restart" type="button"></button>
                 <button id="menu-credits" type="button"></button>
                 <button id="menu-settings" type="button"></button>
@@ -10011,6 +10028,10 @@
           </div>
         </section>`;
       s.el.querySelector("#menu-continue").addEventListener("click", continueFromMenu);
+      s.el.querySelector("#menu-duel").addEventListener("click", () => {
+        play("pop");
+        transitionWithCurtains(() => gsm.setState("duel"));
+      });
       s.el.querySelector("#menu-restart").addEventListener("click", restartFromMenu);
       s.el.querySelector("#menu-credits").addEventListener("click", showCreditsModal);
       s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
@@ -10096,6 +10117,7 @@
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
     }
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
+    el.querySelector("#menu-duel").textContent = t("menu.duel");
     el.querySelector("#menu-restart").textContent = t("menu.restart");
     el.querySelector("#menu-credits").textContent = t("menu.credits");
     renderTranslationButton(el.querySelector("#menu-translation"));
@@ -13787,6 +13809,174 @@ function renderDebt() {
     }
     renderLeaderboard();
   }
+  // ---- MULTIPLAYER RAYMOND DUEL screen ----
+  const DUEL_API = "/api/duels";
+  let multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" };
+  let multiplayerDuelPoll = null;
+
+  function duelIdentity() {
+    const identity = leaderboardIdentity();
+    return { playerId: identity.playerId, name: identity.name };
+  }
+
+  function duelApiPath(path) {
+    const localStatic = ["localhost", "127.0.0.1"].includes(location.hostname) && location.port && location.port !== "8787";
+    return localStatic ? `${location.protocol}//${location.hostname}:8787${DUEL_API}${path}` : `${DUEL_API}${path}`;
+  }
+
+  async function duelRequest(path, options = {}) {
+    const response = await fetch(duelApiPath(path), {
+      ...options,
+      headers: { accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Raymond's table is unavailable.");
+    return data;
+  }
+
+  function rememberDuel(result) {
+    multiplayerDuel = { status: "lobby", state: result.state, code: result.state.code, token: result.token, picks: [], error: "" };
+    sessionStorage.setItem("pq-duel-session", JSON.stringify({ code: result.state.code, token: result.token }));
+    scheduleMultiplayerDuelPoll();
+    renderMultiplayerDuel();
+  }
+
+  async function startMultiplayerDuel(mode, code) {
+    multiplayerDuel = { ...multiplayerDuel, status: "loading", error: "" };
+    renderMultiplayerDuel();
+    try {
+      const path = mode === "join" ? `/${String(code || "").trim().toUpperCase()}/join` : `/${mode}`;
+      const result = await duelRequest(path, { method: "POST", body: JSON.stringify(duelIdentity()) });
+      rememberDuel(result);
+    } catch (error) {
+      multiplayerDuel = { ...multiplayerDuel, status: "home", error: error.message };
+      renderMultiplayerDuel();
+    }
+  }
+
+  async function refreshMultiplayerDuel() {
+    if (!multiplayerDuel.code || !multiplayerDuel.token) return;
+    try {
+      const identity = duelIdentity();
+      const query = new URLSearchParams({ playerId: identity.playerId, token: multiplayerDuel.token });
+      const state = await duelRequest(`/${multiplayerDuel.code}?${query}`);
+      const roundChanged = multiplayerDuel.state && multiplayerDuel.state.round && state.round && multiplayerDuel.state.round.number !== state.round.number;
+      multiplayerDuel = { ...multiplayerDuel, status: "lobby", state, picks: roundChanged ? [] : multiplayerDuel.picks, error: "" };
+      renderMultiplayerDuel();
+    } catch (error) {
+      multiplayerDuel = { ...multiplayerDuel, error: error.message };
+      renderMultiplayerDuel();
+    }
+  }
+
+  function scheduleMultiplayerDuelPoll() {
+    clearInterval(multiplayerDuelPoll);
+    multiplayerDuelPoll = setInterval(() => {
+      if (gsm.is("duel")) refreshMultiplayerDuel();
+    }, 1800);
+  }
+
+  function multiplayerDuelHome(error) {
+    return `<div class="paper-bg pixel-border" style="padding:1rem;color:#1a0f08;max-width:52rem;margin:0 auto;">
+      <div style="font-family:'Press Start 2P';font-size:0.85rem;line-height:1.5;">${icon("trophy")} MULTIPLAYER RAYMOND DUEL</div>
+      <p style="font-family:'VT323';font-size:1.35rem;">Best of three. Pick three sealed packs each round; the highest table wins the round. First to two wins takes the match.</p>
+      ${error ? `<p style="font-family:'VT323';font-size:1.2rem;color:#8b1515;">${escapeHtml(error)}</p>` : ""}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.75rem;">
+        <button id="duel-public" type="button">FIND PUBLIC MATCH</button>
+        <button id="duel-private" type="button">CREATE PRIVATE LOBBY</button>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;margin-top:0.75rem;">
+        <input id="duel-code" maxlength="20" placeholder="PRIVATE CODE" autocomplete="off" style="min-width:0;font-family:'Press Start 2P';font-size:0.7rem;padding:0.65rem;border:0.1875rem solid #000;text-transform:uppercase;">
+        <button id="duel-join" type="button">JOIN</button>
+      </div>
+      <button id="duel-main-menu" type="button" style="width:100%;margin-top:0.75rem;">MAIN MENU</button>
+    </div>`;
+  }
+
+  function multiplayerDuelLobby(state) {
+    if (!state) return multiplayerDuelHome(multiplayerDuel.error);
+    const waiting = state.status === "waiting";
+    const complete = state.status === "complete";
+    const round = state.round;
+    const selected = new Set(multiplayerDuel.picks);
+    const packs = round ? round.packs.map((pack) => `<button type="button" data-mp-pack="${pack.index}" ${round.submitted || complete ? "disabled" : ""} class="pixel-border${selected.has(pack.index) ? " selected" : ""}" style="min-height:5.5rem;padding:0.45rem;background:${selected.has(pack.index) ? "var(--copper)" : "#fff"};color:${selected.has(pack.index) ? "#fff" : "#1a0f08"};font-family:'Press Start 2P';font-size:0.52rem;line-height:1.45;">
+      ${escapeHtml(pack.name)}${pack.value == null ? "<br><span style=\"font-size:1rem\">?</span>" : `<br><span style="font-family:'VT323';font-size:1.25rem;">${fmt$(pack.value)}</span>`}
+    </button>`).join("") : "";
+    const result = complete ? (state.winnerId === state.you.id ? "YOU WIN THE MATCH" : "OPPONENT WINS THE MATCH") : "";
+    const lastRound = state.lastRound ? `<div class="pixel-border" style="padding:0.55rem;background:#fff;text-align:center;font-family:'VT323';font-size:1.2rem;margin-bottom:0.75rem;">Round ${state.lastRound.number}: ${state.lastRound.winnerId == null ? "TIE" : state.lastRound.winnerId === state.you.id ? "YOU WON" : "OPPONENT WON"} · ${fmt$(state.lastRound.yourTotal)} to ${fmt$(state.lastRound.opponentTotal)}</div>` : "";
+    return `<div class="paper-bg pixel-border" style="padding:1rem;color:#1a0f08;max-width:58rem;margin:0 auto;">
+      <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+        <div><b style="font-family:'Press Start 2P';font-size:0.75rem;">${state.visibility.toUpperCase()} DUEL · ${escapeHtml(state.code)}</b><div style="font-family:'VT323';font-size:1.2rem;">${state.visibility === "private" ? "Share this code with your opponent." : "Public matchmaking table."}</div></div>
+        ${state.visibility === "private" ? '<button id="duel-copy" type="button">COPY CODE</button>' : ""}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:0.6rem;align-items:center;margin:1rem 0;text-align:center;font-family:'Press Start 2P';font-size:0.6rem;">
+        <div class="pixel-border" style="padding:0.7rem;background:#fff;">${escapeHtml(state.you.name)}<br><span style="font-family:'VT323';font-size:1.7rem;">${state.you.wins}</span></div><b>VS</b>
+        <div class="pixel-border" style="padding:0.7rem;background:#fff;">${state.opponent ? escapeHtml(state.opponent.name) : "WAITING..."}<br><span style="font-family:'VT323';font-size:1.7rem;">${state.opponent ? state.opponent.wins : "-"}</span></div>
+      </div>
+      ${waiting ? `<div style="font-family:'VT323';font-size:1.4rem;text-align:center;">Waiting for another penny hunter…</div>` : ""}
+      ${result ? `<div style="font-family:'Press Start 2P';font-size:0.9rem;text-align:center;color:${state.winnerId === state.you.id ? "#146b48" : "#8b1515"};margin:1rem;">${result}</div>` : ""}
+      ${lastRound}
+      ${round && !complete ? `<div style="font-family:'VT323';font-size:1.25rem;text-align:center;margin-bottom:0.6rem;">Round ${round.number} · ${round.submitted ? (round.opponentSubmitted ? "Scoring…" : "Picks locked. Waiting for opponent…") : `Choose ${state.picksPerRound} packs (${selected.size}/${state.picksPerRound})`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">${packs}</div><button id="duel-submit" type="button" ${selected.size !== state.picksPerRound || round.submitted ? "disabled" : ""} style="width:100%;margin-top:0.75rem;">LOCK PICKS</button>` : ""}
+      ${multiplayerDuel.error ? `<p style="font-family:'VT323';font-size:1.15rem;color:#8b1515;">${escapeHtml(multiplayerDuel.error)}</p>` : ""}
+      <button id="duel-home" type="button" style="margin-top:0.75rem;">LEAVE TABLE</button>
+    </div>`;
+  }
+
+  screensCtl.registerScreen("duel", {
+    validStates: ["duel"],
+    create() {
+      const s = makeScreen(screensRoot);
+      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="multiplayer-duel-body"></div></div>`;
+      return s;
+    },
+    show() {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem("pq-duel-session") || "null");
+        if (!multiplayerDuel.code && saved && saved.code && saved.token) multiplayerDuel = { ...multiplayerDuel, status: "lobby", code: saved.code, token: saved.token };
+      } catch (_error) { sessionStorage.removeItem("pq-duel-session"); }
+      renderMultiplayerDuel();
+      if (multiplayerDuel.code) { refreshMultiplayerDuel(); scheduleMultiplayerDuelPoll(); }
+    },
+    hide() { clearInterval(multiplayerDuelPoll); multiplayerDuelPoll = null; },
+  });
+
+  function renderMultiplayerDuel() {
+    const screen = screensCtl.screens.duel;
+    if (!screen || !screen.container) return;
+    const body = screen.container.el.querySelector("#multiplayer-duel-body");
+    body.innerHTML = multiplayerDuel.status === "home" || multiplayerDuel.status === "loading"
+      ? multiplayerDuelHome(multiplayerDuel.status === "loading" ? "Finding a table…" : multiplayerDuel.error)
+      : multiplayerDuelLobby(multiplayerDuel.state);
+    paintIcons(body);
+    body.querySelector("#duel-public")?.addEventListener("click", () => startMultiplayerDuel("public"));
+    body.querySelector("#duel-private")?.addEventListener("click", () => startMultiplayerDuel("private"));
+    body.querySelector("#duel-join")?.addEventListener("click", () => startMultiplayerDuel("join", body.querySelector("#duel-code")?.value));
+    body.querySelector("#duel-main-menu")?.addEventListener("click", () => gsm.setState("menu"));
+    body.querySelector("#duel-copy")?.addEventListener("click", () => navigator.clipboard?.writeText(multiplayerDuel.code));
+    body.querySelector("#duel-home")?.addEventListener("click", () => {
+      const identity = duelIdentity();
+      if (multiplayerDuel.code && multiplayerDuel.token && multiplayerDuel.state && !["complete", "abandoned"].includes(multiplayerDuel.state.status)) {
+        void duelRequest(`/${multiplayerDuel.code}/leave`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: multiplayerDuel.token }) }).catch(() => {});
+      }
+      clearInterval(multiplayerDuelPoll); sessionStorage.removeItem("pq-duel-session");
+      multiplayerDuel = { status: "home", state: null, code: "", token: "", picks: [], error: "" }; renderMultiplayerDuel();
+    });
+    body.querySelectorAll("[data-mp-pack]").forEach((button) => button.addEventListener("click", () => {
+      const index = Number(button.dataset.mpPack);
+      const picks = multiplayerDuel.picks.includes(index) ? multiplayerDuel.picks.filter((pick) => pick !== index) : [...multiplayerDuel.picks, index].slice(-3);
+      multiplayerDuel = { ...multiplayerDuel, picks }; renderMultiplayerDuel();
+    }));
+    body.querySelector("#duel-submit")?.addEventListener("click", submitMultiplayerDuelPicks);
+  }
+
+  async function submitMultiplayerDuelPicks() {
+    try {
+      const identity = duelIdentity();
+      const state = await duelRequest(`/${multiplayerDuel.code}/pick`, { method: "POST", body: JSON.stringify({ playerId: identity.playerId, token: multiplayerDuel.token, picks: multiplayerDuel.picks }) });
+      multiplayerDuel = { ...multiplayerDuel, state, picks: state.round && state.round.submitted ? multiplayerDuel.picks : [], error: "" };
+      play("cash"); renderMultiplayerDuel();
+    } catch (error) { multiplayerDuel = { ...multiplayerDuel, error: error.message }; renderMultiplayerDuel(); }
+  }
   // ---- LOSS screen ----
   screensCtl.registerScreen("lost", {
     validStates: ["lost"],
@@ -15594,7 +15784,7 @@ function renderDebt() {
   // Boot
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "settings", "lost"];
+  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "duel", "settings", "lost"];
   const REDCHIP_GAMEPLAY_TRACK = "assets/audio/RedChip_Is_A_BAD_COMPANY.mp3";
   const MENU_MUSIC_TRACKS = [
     "assets/audio/PennyRainMainTheme.mp3",
@@ -15709,7 +15899,7 @@ function renderDebt() {
   gsm.setState("menu");
   // Intro must remain a legal destination for first launch and every full restart.
   // No normal navigation control targets it, so it is still effectively one-way.
-  gsm.setTransitionRules({ "*": ["menu", "intro", "open"].concat(TABS.map((tab) => tab.state), "lost") });
+  gsm.setTransitionRules({ "*": ["menu", "intro", "open", "duel"].concat(TABS.map((tab) => tab.state), "lost") });
   track("session_start", {
     returning: !!hasSave,
     week: G.week,

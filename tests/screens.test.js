@@ -39,6 +39,19 @@ function showCurrentReveal(pack = "standard") {
 }
 
 describe("the open screen is never left showing an empty roll", () => {
+  test("multiplayer Raymond duel exposes public matchmaking and private lobbies", () => {
+    expect(document.querySelector("#menu-duel").textContent).toContain("RAYMOND DUELS");
+    document.querySelector("#menu-duel").click();
+    document.querySelector(".menu-scene-curtain-left")?.dispatchEvent(new Event("transitionend"));
+
+    expect(core.gsm.is("duel")).toBe(true);
+    expect(document.querySelector("#duel-public").textContent).toContain("PUBLIC MATCH");
+    expect(document.querySelector("#duel-private").textContent).toContain("PRIVATE LOBBY");
+    expect(document.querySelector("#duel-code").placeholder).toBe("PRIVATE CODE");
+    expect(document.querySelector("#multiplayer-duel-body").textContent).toContain("Best of three");
+    expect(document.querySelector("#tab-duel")).toBeNull();
+  });
+
   test("the main menu curtains close, then part to reveal the next scene", () => {
     document.querySelector("#menu-continue").click();
 

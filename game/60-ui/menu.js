@@ -13,6 +13,7 @@
               <h1 class="main-menu-title brand-wave" id="menu-title"></h1>
               <nav class="main-menu-actions" id="main-menu-actions">
                 <button id="menu-continue" type="button"></button>
+                <button id="menu-duel" type="button"></button>
                 <button id="menu-restart" type="button"></button>
                 <button id="menu-credits" type="button"></button>
                 <button id="menu-settings" type="button"></button>
@@ -25,6 +26,10 @@
           </div>
         </section>`;
       s.el.querySelector("#menu-continue").addEventListener("click", continueFromMenu);
+      s.el.querySelector("#menu-duel").addEventListener("click", () => {
+        play("pop");
+        transitionWithCurtains(() => gsm.setState("duel"));
+      });
       s.el.querySelector("#menu-restart").addEventListener("click", restartFromMenu);
       s.el.querySelector("#menu-credits").addEventListener("click", showCreditsModal);
       s.el.querySelector("#menu-translation").addEventListener("click", showTranslationModal);
@@ -110,6 +115,7 @@
       marqueeTrack.innerHTML = `${sequence}${sequence}`;
     }
     el.querySelector("#menu-continue").textContent = hasSave ? t("menu.continue") : t("menu.start");
+    el.querySelector("#menu-duel").textContent = t("menu.duel");
     el.querySelector("#menu-restart").textContent = t("menu.restart");
     el.querySelector("#menu-credits").textContent = t("menu.credits");
     renderTranslationButton(el.querySelector("#menu-translation"));

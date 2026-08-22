@@ -10,6 +10,22 @@
 name = "pennyquest"
 main = "worker/index.js"
 compatibility_date = "2026-07-10"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "RAYMOND_DUELS"
+class_name = "RaymondDuelLobby"
+
+[[durable_objects.bindings]]
+name = "RAYMOND_DUEL_MATCHMAKER"
+class_name = "RaymondDuelMatchmaker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RaymondDuelLobby", "RaymondDuelMatchmaker"]
 
 [assets]
 directory = "./dist"
