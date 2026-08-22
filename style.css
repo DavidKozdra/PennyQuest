@@ -3023,8 +3023,22 @@ footer {
     );
   }
   .scene {
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: hidden;
+  }
+  .app {
+    height: 100%;
+    min-height: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  #screens {
+    min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
+    order: 1;
+    -webkit-overflow-scrolling: touch;
   }
   .topbar {
     padding: 0.5rem;
@@ -3034,10 +3048,9 @@ footer {
     position: relative;
   }
   .tabrow {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    position: relative;
+    order: 3;
+    flex: 0 0 auto;
     z-index: 60;
     min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
     padding: 0.35rem 0.35rem max(0.35rem, env(safe-area-inset-bottom));
@@ -3055,9 +3068,7 @@ footer {
   }
   .tabrow::-webkit-scrollbar { display: none; }
   .tabrow:empty { display: none; }
-  .app { padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); }
-  body[data-state="menu"] .app,
-  body[data-state="lost"] .app { padding-bottom: 0; }
+  footer { display: none; }
   .tabrow button {
     position: relative;
     flex: 0 0 4.65rem;
