@@ -98,8 +98,9 @@ function cleanPlayerId(value) {
 }
 
 function cleanScore(value) {
-  const n = Math.floor(Number(value) || 0);
-  return Number.isFinite(n) ? Math.max(0, Math.min(999999999999, n)) : 0;
+  const raw = Number(value);
+  if (!Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(999999999999, Math.floor(raw)));
 }
 
 function cleanEntry(value) {
@@ -126,7 +127,9 @@ function requestedPageSize(url) {
 function rankForScore(scores, score) {
   const clean = cleanScore(score);
   if (clean <= 0) return null;
-  const index = scores.findIndex((entry) => entry.score <= clean);
+  // A tie ranks behind the entries already on the board, matching the sort
+  // used when the score is actually submitted.
+  const index = scores.findIndex((entry) => entry.score < clean);
   return index >= 0 ? index + 1 : scores.length + 1;
 }
 
@@ -211,7 +214,6 @@ async function handleLeaderboard(request, env) {
   if (await isCoolingDown(env, entry.playerId)) {
     return json({ error: "Too many submissions, please wait a moment." }, { status: 429 });
   }
-  await startCooldown(env, entry.playerId);
 
   const scores = await readScores(env);
   const existingIndex = scores.findIndex((score) => score.playerId === entry.playerId);
@@ -226,6 +228,9 @@ async function handleLeaderboard(request, env) {
   scores.sort((a, b) => b.score - a.score || b.opened - a.opened || a.submittedAt.localeCompare(b.submittedAt));
   const top = scores.slice(0, MAX_SCORES);
   await writeScores(env, top);
+  // Only rate-limit once the score is durably stored. Starting the cooldown
+  // first would lock a player out for a minute after a failed write.
+  await startCooldown(env, entry.playerId);
 
   return json({ ...pagePayload(top, url, env), entry }, { status: 201 });
 }
@@ -238,6 +243,7 @@ export default {
       try {
         return await handleLeaderboard(request, env);
       } catch (error) {
+        console.error(JSON.stringify({ event: "leaderboard_request_failed", path: url.pathname, error: String(error) }));
         return json({ error: "Leaderboard unavailable" }, { status: 500 });
       }
     }

@@ -23,11 +23,19 @@ function randomToken(bytes = 24) {
   return Array.from(data, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+const PACK_VALUE_RANGE = 2451;
+
 function randomPackValue() {
+  // Plain `% RANGE` over a uint32 is biased: 2**32 is not a multiple of 2451,
+  // so the low 1564 values would come up slightly more often. Reject the
+  // ragged tail so every pack value is equally likely.
+  const limit = Math.floor(0x100000000 / PACK_VALUE_RANGE) * PACK_VALUE_RANGE;
   const data = new Uint32Array(1);
-  crypto.getRandomValues(data);
+  do {
+    crypto.getRandomValues(data);
+  } while (data[0] >= limit);
   // A broad, penny-game-like distribution from $0.50 to $25.00.
-  return 50 + (data[0] % 2451);
+  return 50 + (data[0] % PACK_VALUE_RANGE);
 }
 
 function makeRound(number) {
@@ -65,7 +73,10 @@ function publicState(state, playerId) {
     code: state.code,
     visibility: state.visibility,
     status: state.status,
-    bestOf: 3,
+    // Derived, not hardcoded: a tied round awards no win and replays, so the
+    // match can run past this many rounds. `winsNeeded` is the honest figure
+    // for the client to show.
+    bestOf: ROUNDS_TO_WIN * 2 - 1,
     picksPerRound: PICKS_PER_ROUND,
     winsNeeded: ROUNDS_TO_WIN,
     you: { id: player.id, name: player.name, wins: player.wins },
@@ -126,14 +137,36 @@ export class RaymondDuelLobby extends DurableObject {
 
   broadcastState(state) {
     for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment();
-      const playerId = cleanId(attachment && attachment.playerId);
       try {
+        const attachment = socket.deserializeAttachment();
+        const playerId = cleanId(attachment && attachment.playerId);
         socket.send(JSON.stringify({ type: "state", state: publicState(state, playerId) }));
       } catch (_error) {
-        socket.close(1011, "Unable to update duel");
+        try {
+          socket.close(1011, "Unable to update duel");
+        } catch (_closeError) { /* Socket is already gone. */ }
       }
     }
+  }
+
+  // acceptWebSocket() above opts this Durable Object into the WebSocket
+  // hibernation API, which delivers socket events through these handlers
+  // instead of addEventListener. Without them the runtime has nowhere to
+  // deliver a close, so dead sockets pile up in getWebSockets().
+  async webSocketMessage() {
+    // Clients are receive-only; picks and leaves travel over HTTP.
+  }
+
+  async webSocketClose(socket) {
+    try {
+      socket.close();
+    } catch (_error) { /* Socket is already gone. */ }
+  }
+
+  async webSocketError(socket) {
+    try {
+      socket.close();
+    } catch (_error) { /* Socket is already gone. */ }
   }
 
   async fetch(request) {
@@ -203,7 +236,7 @@ export class RaymondDuelLobby extends DurableObject {
     if (!Number.isInteger(roundNumber) || !round || round.number !== roundNumber) {
       throw new Error("This round is no longer accepting picks");
     }
-    if (!round || round.complete || round.picks[player.id]) throw new Error("Picks already submitted");
+    if (round.complete || round.picks[player.id]) throw new Error("Picks already submitted");
     const picks = Array.isArray(rawPicks) ? [...new Set(rawPicks.map(Number))] : [];
     if (picks.length !== PICKS_PER_ROUND || picks.some((index) => !Number.isInteger(index) || index < 0 || index >= PACKS_PER_ROUND)) {
       throw new Error(`Choose exactly ${PICKS_PER_ROUND} different packs`);
@@ -298,7 +331,9 @@ export class RaymondDuelMatchmaker extends DurableObject {
         try {
           return await lobby.join(rawPlayer);
         } catch (error) {
-          console.error(JSON.stringify({ event: "duel_match_join_failed", code: waiting.lobby_code, error: String(error) }));
+          // Expected when the queued lobby was abandoned before anyone joined:
+          // fall through and open a fresh one rather than failing the request.
+          console.log(JSON.stringify({ event: "duel_match_join_skipped", code: waiting.lobby_code, reason: String(error) }));
         }
       }
     }

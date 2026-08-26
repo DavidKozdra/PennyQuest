@@ -48,7 +48,7 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#duel-public").textContent).toContain("PUBLIC MATCH");
     expect(document.querySelector("#duel-private").textContent).toContain("PRIVATE LOBBY");
     expect(document.querySelector("#duel-code").placeholder).toBe("PRIVATE CODE");
-    expect(document.querySelector("#multiplayer-duel-body").textContent).toContain("Best of three");
+    expect(document.querySelector("#multiplayer-duel-body").textContent).toContain("First to two round wins");
     expect(document.querySelector("#tab-duel")).toBeNull();
   });
 

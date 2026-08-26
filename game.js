@@ -13821,8 +13821,10 @@ function renderDebt() {
       localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
       play("cash");
     } catch (error) {
+      // Save locally, but leave pq-leaderboard-last-posted alone: a local save
+      // is not a post. Advancing it here would make the auto-submit guard in
+      // show() skip this score forever once the player is back online.
       applyLeaderboardPayload(saveLocalLeaderboardEntry({ playerId: identity.playerId, name: clean, score: currentLeaderboardScore(), week: G.week, opened: G.totalOpened, submittedAt: new Date().toISOString() }), "ready");
-      localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
     }
     renderLeaderboard();
   }
@@ -13875,6 +13877,9 @@ function renderDebt() {
     const socket = new WebSocket(`${protocol}//${location.host}${DUEL_API}/${multiplayerDuel.code}/socket?${query}`);
     multiplayerDuelSocket = socket;
     socket.addEventListener("message", (event) => {
+      // A socket being replaced can still deliver a queued frame; ignore anything
+      // that is no longer the live connection so stale state cannot overwrite.
+      if (multiplayerDuelSocket !== socket) return;
       try {
         const message = JSON.parse(event.data);
         if (message.type !== "state" || !message.state) return;
@@ -13941,7 +13946,7 @@ function renderDebt() {
   function multiplayerDuelHome(error) {
     return `<div class="paper-bg pixel-border" style="padding:1rem;color:#1a0f08;max-width:52rem;margin:0 auto;">
       <div style="font-family:'Press Start 2P';font-size:0.85rem;line-height:1.5;">${icon("trophy")} MULTIPLAYER RAYMOND DUEL</div>
-      <p style="font-family:'VT323';font-size:1.35rem;">Best of three. Pick three sealed packs each round; the highest table wins the round. First to two wins takes the match.</p>
+      <p style="font-family:'VT323';font-size:1.35rem;">Pick three sealed packs each round; the highest table wins the round. First to two round wins takes the match — a tied round is replayed.</p>
       ${error ? `<p style="font-family:'VT323';font-size:1.2rem;color:#8b1515;">${escapeHtml(error)}</p>` : ""}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.75rem;">
         <button id="duel-public" type="button">FIND PUBLIC MATCH</button>
@@ -13967,14 +13972,14 @@ function renderDebt() {
       ${escapeHtml(pack.name)}${pack.value == null ? "<br><span style=\"font-size:1rem\">?</span>" : `<br><span style="font-family:'VT323';font-size:1.25rem;">${fmt$(pack.value)}</span>`}
       ${selected.has(pack.index) && !round.complete ? '<br><small style="color:inherit;">YOUR PICK</small>' : ""}
       ${revealedYourPicks.has(pack.index) ? '<br><small style="color:#146b48;">YOU PICKED</small>' : ""}
-      ${opponentPicks.has(pack.index) ? `<br><small style="color:#8b1515;">${escapeHtml(state.opponent.name)} ${round.complete ? "PICKED" : "LOCKED"}</small>` : ""}
+      ${opponentPicks.has(pack.index) ? `<br><small style="color:#8b1515;">${escapeHtml(state.opponent ? state.opponent.name : "OPPONENT")} ${round.complete ? "PICKED" : "LOCKED"}</small>` : ""}
     </button>`).join("") : "";
     const result = complete ? (state.winnerId === state.you.id ? "YOU WIN THE MATCH" : "OPPONENT WINS THE MATCH") : "";
     const roundHistory = (state.roundHistory || []).map((pastRound) => `<div class="pixel-border" style="padding:0.65rem;background:#fff;">
-      <div style="font-family:'Press Start 2P';font-size:0.55rem;margin-bottom:0.55rem;">ROUND ${pastRound.number} · ${pastRound.winnerId == null ? "TIE" : pastRound.winnerId === state.you.id ? "YOU WON" : `${escapeHtml(state.opponent.name)} WON`}</div>
+      <div style="font-family:'Press Start 2P';font-size:0.55rem;margin-bottom:0.55rem;">ROUND ${pastRound.number} · ${pastRound.winnerId == null ? "TIE" : pastRound.winnerId === state.you.id ? "YOU WON" : `${escapeHtml(state.opponent ? state.opponent.name : "OPPONENT")} WON`}</div>
       <div style="display:grid;grid-template-columns:1fr auto;gap:0.35rem 0.75rem;font-family:'VT323';font-size:1.15rem;">
         <span>YOU · ${pastRound.yourPacks.map((pack) => escapeHtml(pack.name)).join(" + ")}</span><b>${fmt$(pastRound.yourTotal)}</b>
-        <span>${escapeHtml(state.opponent.name)} · ${pastRound.opponentPacks.map((pack) => escapeHtml(pack.name)).join(" + ")}</span><b>${fmt$(pastRound.opponentTotal)}</b>
+        <span>${escapeHtml(state.opponent ? state.opponent.name : "OPPONENT")} · ${pastRound.opponentPacks.map((pack) => escapeHtml(pack.name)).join(" + ")}</span><b>${fmt$(pastRound.opponentTotal)}</b>
       </div>
     </div>`).join("");
     return `<div class="paper-bg pixel-border" style="padding:1rem;color:#1a0f08;max-width:58rem;margin:0 auto;">
@@ -14037,7 +14042,8 @@ function renderDebt() {
     });
     body.querySelectorAll("[data-mp-pack]").forEach((button) => button.addEventListener("click", () => {
       const index = Number(button.dataset.mpPack);
-      const picks = multiplayerDuel.picks.includes(index) ? multiplayerDuel.picks.filter((pick) => pick !== index) : [...multiplayerDuel.picks, index].slice(-3);
+      const limit = (multiplayerDuel.state && multiplayerDuel.state.picksPerRound) || 3;
+      const picks = multiplayerDuel.picks.includes(index) ? multiplayerDuel.picks.filter((pick) => pick !== index) : [...multiplayerDuel.picks, index].slice(-limit);
       multiplayerDuel = { ...multiplayerDuel, picks }; renderMultiplayerDuel();
     }));
     body.querySelector("#duel-submit")?.addEventListener("click", submitMultiplayerDuelPicks);

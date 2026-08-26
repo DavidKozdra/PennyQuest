@@ -260,8 +260,10 @@
       localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
       play("cash");
     } catch (error) {
+      // Save locally, but leave pq-leaderboard-last-posted alone: a local save
+      // is not a post. Advancing it here would make the auto-submit guard in
+      // show() skip this score forever once the player is back online.
       applyLeaderboardPayload(saveLocalLeaderboardEntry({ playerId: identity.playerId, name: clean, score: currentLeaderboardScore(), week: G.week, opened: G.totalOpened, submittedAt: new Date().toISOString() }), "ready");
-      localStorage.setItem("pq-leaderboard-last-posted", String(currentLeaderboardScore()));
     }
     renderLeaderboard();
   }
