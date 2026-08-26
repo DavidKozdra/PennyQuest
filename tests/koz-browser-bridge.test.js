@@ -15,7 +15,9 @@ describe("Koz browser bundle", () => {
 
     window.XMLHttpRequest = class ForbiddenXMLHttpRequest {
       constructor() {
-        throw new Error("the engine bundle must not use a runtime network loader");
+        throw new Error(
+          "the engine bundle must not use a runtime network loader",
+        );
       }
     };
 
@@ -23,9 +25,15 @@ describe("Koz browser bundle", () => {
       window.eval(bundleSource);
 
       expect(window.KozEngine.packageVersion).toBe("0.1.0");
-      expect(typeof window.KozEngine.Core.gameStateManager.GameStateManager).toBe("function");
-      expect(typeof window.KozEngine.World.seededRng.SeededStream).toBe("function");
-      expect(typeof window.KozEngine.Card.collectionModel.applyDelta).toBe("function");
+      expect(
+        typeof window.KozEngine.Core.gameStateManager.GameStateManager,
+      ).toBe("function");
+      expect(typeof window.KozEngine.World.seededRng.SeededStream).toBe(
+        "function",
+      );
+      expect(typeof window.KozEngine.Card.collectionModel.applyDelta).toBe(
+        "function",
+      );
     } finally {
       window.XMLHttpRequest = OriginalXHR;
       delete window.KozEngine;

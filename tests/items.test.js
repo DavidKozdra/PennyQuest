@@ -15,19 +15,30 @@ beforeEach(() => {
 
 describe("Gumball Machine", () => {
   test("uses Common, Rare, and GOD LEVEL Dollar pools on Dollar outcomes", () => {
-    expect(core.DOLLAR_GUMBALL_RARITY_ODDS).toEqual({ COMMON: 0.65, RARE: 0.30, "GOD LEVEL": 0.05 });
+    expect(core.DOLLAR_GUMBALL_RARITY_ODDS).toEqual({
+      COMMON: 0.65,
+      RARE: 0.3,
+      "GOD LEVEL": 0.05,
+    });
     expect(core.dollarGumballRarityForRoll(0.649)).toBe("COMMON");
     expect(core.dollarGumballRarityForRoll(0.65)).toBe("RARE");
     expect(core.dollarGumballRarityForRoll(0.95)).toBe("GOD LEVEL");
-    expect(core.dollarRarity(core.nextDollarType(() => 0.99))).toBe("GOD LEVEL");
+    expect(core.dollarRarity(core.nextDollarType(() => 0.99))).toBe(
+      "GOD LEVEL",
+    );
   });
 
   test("uses the requested 48/20/22/10 base table and charges 5 MP", () => {
-    expect(core.gumballOdds()).toEqual({ item: 0.48, bundle: 0.2, dollar: 0.22, nothing: 0.1 });
+    expect(core.gumballOdds()).toEqual({
+      item: 0.48,
+      bundle: 0.2,
+      dollar: 0.22,
+      nothing: 0.1,
+    });
     expect(core.gumballOutcomeForRoll(0.47)).toBe("item");
-    expect(core.gumballOutcomeForRoll(0.50)).toBe("bundle");
-    expect(core.gumballOutcomeForRoll(0.70)).toBe("dollar");
-    expect(core.gumballOutcomeForRoll(0.90)).toBe("nothing");
+    expect(core.gumballOutcomeForRoll(0.5)).toBe("bundle");
+    expect(core.gumballOutcomeForRoll(0.7)).toBe("dollar");
+    expect(core.gumballOutcomeForRoll(0.9)).toBe("nothing");
 
     core.G.packMasteryPoints = 5;
     expect(core.rollGumball(0.75).outcome).toBe("dollar");
@@ -75,11 +86,19 @@ describe("Gumball Machine", () => {
     core.G.packMasteryPoints = 10;
 
     core.rollGumball(0.75);
-    expect(document.querySelector(".gumball-result.dollar .gumball-dollar-visual")).not.toBeNull();
+    expect(
+      document.querySelector(".gumball-result.dollar .gumball-dollar-visual"),
+    ).not.toBeNull();
 
     core.rollGumball(0.55);
-    expect(document.querySelector(".gumball-result.bundle .spr-pack")).not.toBeNull();
-    expect(document.querySelector(".gumball-ledger-row.dollar .gumball-dollar-visual")).not.toBeNull();
+    expect(
+      document.querySelector(".gumball-result.bundle .spr-pack"),
+    ).not.toBeNull();
+    expect(
+      document.querySelector(
+        ".gumball-ledger-row.dollar .gumball-dollar-visual",
+      ),
+    ).not.toBeNull();
   });
 
   test("explains the actual Charm effect in the latest gumball result", () => {
@@ -89,17 +108,34 @@ describe("Gumball Machine", () => {
     const result = core.rollGumball(0);
     expect(result.itemKind).toBe("charm");
     expect(core.CHARM_DEFS[result.itemType]).toBeDefined();
-    expect(document.querySelector(".gumball-result small").textContent).toContain(core.CHARM_DEFS[result.itemType].desc);
-    expect(document.querySelector(".gumball-result-visual .spr")).not.toBeNull();
+    expect(
+      document.querySelector(".gumball-result small").textContent,
+    ).toContain(core.CHARM_DEFS[result.itemType].desc);
+    expect(
+      document.querySelector(".gumball-result-visual .spr"),
+    ).not.toBeNull();
   });
 });
 
 describe("wallet and Charms", () => {
   test("the charm catalog includes the new passive charms", () => {
-    expect(Object.keys(core.CHARM_DEFS)).toEqual(expect.arrayContaining([
-      "energyCharm", "smudgeCharm", "errorCharm", "bananaCharm", "snowCharm", "foleyCharm", "packPrincessCharm", "autoCharm", "blazeCharm", "redChippedCharm", "masteryCharm",
-    ]));
-    for (const key of ["errorCharm", "bananaCharm", "snowCharm", "foleyCharm"]) core.grantCharm(key);
+    expect(Object.keys(core.CHARM_DEFS)).toEqual(
+      expect.arrayContaining([
+        "energyCharm",
+        "smudgeCharm",
+        "errorCharm",
+        "bananaCharm",
+        "snowCharm",
+        "foleyCharm",
+        "packPrincessCharm",
+        "autoCharm",
+        "blazeCharm",
+        "redChippedCharm",
+        "masteryCharm",
+      ]),
+    );
+    for (const key of ["errorCharm", "bananaCharm", "snowCharm", "foleyCharm"])
+      core.grantCharm(key);
     core.gsm.setState("items");
     document.querySelector('[data-items-tab="charms"]').click();
     const text = document.querySelector(".charms-panel").textContent;
@@ -123,7 +159,9 @@ describe("wallet and Charms", () => {
     expect(core.pendingCharmEffect()).toBe("rubberStampCharm");
     core.crackRoll("standard");
     expect(core.pendingCharmEffect()).toBe("");
-    expect(core.G.openRoll.pennies.every((penny) => core.pennyMarkCount(penny) > 0)).toBe(true);
+    expect(
+      core.G.openRoll.pennies.every((penny) => core.pennyMarkCount(penny) > 0),
+    ).toBe(true);
 
     core.grantCharm("panicButtonCharm");
     core.G.debt = 1000;
@@ -141,7 +179,7 @@ describe("wallet and Charms", () => {
 
     core.grantCharm("masteryCharm");
     expect(core.masteryItemBonus(() => 0.09)).toBe(1);
-    expect(core.masteryItemBonus(() => 0.10)).toBe(0);
+    expect(core.masteryItemBonus(() => 0.1)).toBe(0);
 
     core.grantDollar("masteryDollar", []);
     expect(core.masteryItemBonus(() => 0.18)).toBe(1);
@@ -153,7 +191,9 @@ describe("wallet and Charms", () => {
   });
 
   test("auto-places only six Dollars and supports remove/place editing", () => {
-    const dollars = Array.from({ length: 7 }, () => core.grantDollar("plainSimple", []));
+    const dollars = Array.from({ length: 7 }, () =>
+      core.grantDollar("plainSimple", []),
+    );
     expect(core.walletDollarCount()).toBe(6);
     expect(core.G.wallet).toHaveLength(6);
     expect(core.G.wallet).not.toContain(dollars[6].id);
@@ -188,35 +228,50 @@ describe("wallet and Charms", () => {
     core.G.week = 1;
     let smudges = 0;
     for (let seed = 1; seed <= 30; seed += 1) {
-      smudges += core.generateRoll(seed, core.G.upgrades, "standard")
+      smudges += core
+        .generateRoll(seed, core.G.upgrades, "standard")
         .filter((penny) => core.pennyHasMark(penny, "Smudge Mark")).length;
     }
     expect(smudges).toBeGreaterThan(0);
 
     core.gsm.setState("items");
     document.querySelector('[data-items-tab="charms"]').click();
-    expect(document.querySelector(".charms-panel").textContent).toContain("5% Smudge Mark chance is live on every penny");
+    expect(document.querySelector(".charms-panel").textContent).toContain(
+      "5% Smudge Mark chance is live on every penny",
+    );
   });
 
   test("Items is a routed screen with Wallet and Charms side tabs", () => {
     core.gsm.setState("items");
     expect(core.gsm.is("items")).toBe(true);
-    expect(document.querySelector("#items-tabs").textContent).toContain("WALLET");
-    expect(document.querySelector("#items-tabs").textContent).toContain("CHARMS");
+    expect(document.querySelector("#items-tabs").textContent).toContain(
+      "WALLET",
+    );
+    expect(document.querySelector("#items-tabs").textContent).toContain(
+      "CHARMS",
+    );
     expect(document.querySelectorAll("[data-wallet-slot]")).toHaveLength(6);
   });
 
   test("Charms, marked Dollars, wallet placement and Dollar Tree survive reload", () => {
     core.grantCharm("smudgeCharm");
-    const dollar = core.grantDollar("princess", ["Smudge Mark", "Raymond Mark"]);
+    const dollar = core.grantDollar("princess", [
+      "Smudge Mark",
+      "Raymond Mark",
+    ]);
     core.G.dollarTree.raymondSmudge = 1;
     core.saveNow();
     const payload = window.localStorage.getItem("raymond-quest-koz-v1");
-    const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": payload } });
+    const reloaded = bootGame({
+      localStorage: { "raymond-quest-koz-v1": payload },
+    });
 
     expect(reloaded.G.charms.smudgeCharm).toBe(1);
     expect(reloaded.G.dollars).toHaveLength(1);
-    expect(reloaded.G.dollars[0].marks.map((mark) => mark.name)).toEqual(["Smudge Mark", "Raymond Mark"]);
+    expect(reloaded.G.dollars[0].marks.map((mark) => mark.name)).toEqual([
+      "Smudge Mark",
+      "Raymond Mark",
+    ]);
     expect(reloaded.G.wallet).toContain(dollar.id);
     expect(reloaded.G.dollarTree.raymondSmudge).toBe(1);
   });
@@ -255,8 +310,12 @@ describe("Printer Parts", () => {
 
   test("Heat can shut down the rig, and scrapping removes an installed part", () => {
     core.G.printers = 1;
-    const motors = Array.from({ length: 4 }, () => core.grantPrinterPart("motor"));
-    [1, 3, 5, 7].forEach((slot, index) => core.placePrinterPart(motors[index].id, slot));
+    const motors = Array.from({ length: 4 }, () =>
+      core.grantPrinterPart("motor"),
+    );
+    [1, 3, 5, 7].forEach((slot, index) =>
+      core.placePrinterPart(motors[index].id, slot),
+    );
     expect(core.printerRigStats().offline).toBe(true);
     expect(core.resolvePrinterRigPennies(10, () => 1).pennies).toBe(0);
     expect(core.scrapPrinterPart(motors[0].id).type).toBe("motor");
@@ -274,12 +333,18 @@ describe("Printer Parts", () => {
 
   test("parts only drop from eligible manual paid packs and Blueprint Charm raises the chance", () => {
     core.G.printers = 1;
-    expect(core.tryFindPrinterPart({ manual: false, paid: true, random: () => 0 })).toBeNull();
-    expect(core.tryFindPrinterPart({ manual: true, paid: false, random: () => 0 })).toBeNull();
+    expect(
+      core.tryFindPrinterPart({ manual: false, paid: true, random: () => 0 }),
+    ).toBeNull();
+    expect(
+      core.tryFindPrinterPart({ manual: true, paid: false, random: () => 0 }),
+    ).toBeNull();
     expect(core.printerPartFindChance()).toBeCloseTo(0.05, 8);
     core.grantCharm("blueprintCharm");
     expect(core.printerPartFindChance()).toBeCloseTo(0.08, 8);
-    expect(core.tryFindPrinterPart({ manual: true, paid: true, random: () => 0 })).not.toBeNull();
+    expect(
+      core.tryFindPrinterPart({ manual: true, paid: true, random: () => 0 }),
+    ).not.toBeNull();
   });
 });
 
@@ -290,7 +355,9 @@ describe("Dollar effects", () => {
     expect(core.pressReleaseCost()).toBe(Math.round(marketCost * 0.7));
 
     core.grantDollar("redDollar", []);
-    expect(core.finalPennyValue({ fixedValue: true, isRed: true, value: 100 })).toBe(120);
+    expect(
+      core.finalPennyValue({ fixedValue: true, isRed: true, value: 100 }),
+    ).toBe(120);
 
     core.grantDollar("treeDollar", []);
     expect(core.dollarTreeCost("makeItRain")).toBe(0);
@@ -305,7 +372,14 @@ describe("Dollar effects", () => {
     core.grantDollar("allWork", []);
     core.setNextDayDollarBonus(true);
     expect(core.G.dollarValueBonus).toBe(1.5);
-    expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "standard" })).toBe(150);
+    expect(
+      core.finalPennyValue({
+        fixedValue: true,
+        value: 100,
+        isCopper: true,
+        sourcePack: "standard",
+      }),
+    ).toBe(150);
     core.setNextDayDollarBonus(false);
     expect(core.G.dollarValueBonus).toBe(1);
   });
@@ -313,7 +387,14 @@ describe("Dollar effects", () => {
   test("Dollar of Smudge adds one percent of copper price per weekly find", () => {
     core.grantDollar("smudgeDollar", []);
     core.G.weekStats.smudges = 7;
-    expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "standard" })).toBe(107);
+    expect(
+      core.finalPennyValue({
+        fixedValue: true,
+        value: 100,
+        isCopper: true,
+        sourcePack: "standard",
+      }),
+    ).toBe(107);
   });
 
   test("Princess offers three random marks and adds one chosen option only once in a manual pack", () => {
@@ -335,7 +416,9 @@ describe("Dollar effects", () => {
   test("OOPS makes Smudge the first mark on every penny", () => {
     core.G.dollarTree.oopsAllSmudge = 1;
     const roll = core.generateRoll(4242, core.G.upgrades, "standard");
-    expect(roll.every((penny) => penny.error.name === "Smudge Mark")).toBe(true);
+    expect(roll.every((penny) => penny.error.name === "Smudge Mark")).toBe(
+      true,
+    );
   });
 
   test("George Washington adds one mark per wallet Dollar to every penny", () => {
@@ -347,7 +430,13 @@ describe("Dollar effects", () => {
   });
 
   test("Raymond & Smudge adds 20% and a free mark at four carried marks", () => {
-    const penny = core.generatePenny(101, 0, core.G.upgrades, false, "standard");
+    const penny = core.generatePenny(
+      101,
+      0,
+      core.G.upgrades,
+      false,
+      "standard",
+    );
     penny.marks = [];
     penny.error = core.ERRORS[core.ERRORS.length - 1];
     core.addPennyMark(penny, "Raymond Mark");
@@ -387,8 +476,17 @@ describe("Dollar Tree", () => {
     expect(core.G.packs.bankbox).toBe(5);
     expect(core.processDollarTreeDaily()).toBe(false);
     expect(core.G.weeklyGoal).toBe(19_000);
-    expect(core.calculateWeeklyGoal(4, 10_000)).toBe(Math.round(ordinaryGoal * 0.95));
-    expect(core.finalPennyValue({ fixedValue: true, value: 100, isCopper: true, sourcePack: "bankbox" })).toBe(300);
+    expect(core.calculateWeeklyGoal(4, 10_000)).toBe(
+      Math.round(ordinaryGoal * 0.95),
+    );
+    expect(
+      core.finalPennyValue({
+        fixedValue: true,
+        value: 100,
+        isCopper: true,
+        sourcePack: "bankbox",
+      }),
+    ).toBe(300);
 
     core.G.stats.packSamplesClaimedThisRun.standard = true;
     core.G.cash = 1_000_000;
@@ -400,7 +498,11 @@ describe("Dollar Tree", () => {
   test("renders all six nodes in its own Tree category", () => {
     core.gsm.setState("run");
     document.querySelector('[data-tree-category="dollars"]').click();
-    expect(document.querySelectorAll("[data-dollar-tree-node]")).toHaveLength(6);
-    expect(document.querySelector("#tree-category-panel").textContent).toContain("OOPS! ALL SMUDGE PENNIES");
+    expect(document.querySelectorAll("[data-dollar-tree-node]")).toHaveLength(
+      6,
+    );
+    expect(
+      document.querySelector("#tree-category-panel").textContent,
+    ).toContain("OOPS! ALL SMUDGE PENNIES");
   });
 });

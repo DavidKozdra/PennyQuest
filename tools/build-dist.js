@@ -23,10 +23,7 @@ const DEV_ONLY_EXTENSIONS = new Set([".ase"]);
 
 // Large first-party scripts, minified in place after staging. Everything
 // else in INCLUDE ships as-is.
-const MINIFY = [
-  "game.js",
-  "koz-engine.js",
-];
+const MINIFY = ["game.js", "koz-engine.js"];
 
 // Exactly what the running game loads (see index.html + game.js). Files are
 // copied as-is; directories are copied recursively.
@@ -92,10 +89,12 @@ function finalizeOfflineBuild() {
   const swPath = path.join(DIST, "sw.js");
   let swSource = fs.readFileSync(swPath, "utf8");
   const manifestMatch = swSource.match(
-    /const PRECACHE_ASSETS = (\[[\s\S]*?\]); \/\/ @build-precache-assets/
+    /const PRECACHE_ASSETS = (\[[\s\S]*?\]); \/\/ @build-precache-assets/,
   );
   if (!manifestMatch) {
-    throw new Error("build-dist: sw.js is missing its precache manifest marker");
+    throw new Error(
+      "build-dist: sw.js is missing its precache manifest marker",
+    );
   }
 
   // The production manifest is generated from the bundle itself. Any new file
@@ -108,7 +107,7 @@ function finalizeOfflineBuild() {
   const precacheAssets = ["./", ...localAssets.map((asset) => `./${asset}`)];
   swSource = swSource.replace(
     manifestMatch[1],
-    JSON.stringify(precacheAssets, null, 2)
+    JSON.stringify(precacheAssets, null, 2),
   );
 
   // Any changed offline asset produces a changed sw.js, so browsers install a
@@ -128,7 +127,7 @@ function finalizeOfflineBuild() {
   }
   swSource = swSource.replace(
     versionPattern,
-    `const CACHE_VERSION = "${cacheVersion}"; // @build-cache-version`
+    `const CACHE_VERSION = "${cacheVersion}"; // @build-cache-version`,
   );
   fs.writeFileSync(swPath, swSource);
   return { cacheVersion, precacheCount: precacheAssets.length };
@@ -140,7 +139,10 @@ fs.mkdirSync(DIST, { recursive: true });
 let missing = [];
 for (const item of INCLUDE) {
   const src = path.join(ROOT, item);
-  if (!fs.existsSync(src)) { missing.push(item); continue; }
+  if (!fs.existsSync(src)) {
+    missing.push(item);
+    continue;
+  }
   copyRecursive(src, path.join(DIST, item));
 }
 
@@ -166,7 +168,9 @@ for (const item of MINIFY) {
 const offlineBuild = finalizeOfflineBuild();
 
 console.log(`build-dist: staged ${countFiles(DIST)} files into dist/`);
-console.log(`build-dist: minified ${MINIFY.length} scripts, saved ${(savedBytes / 1024).toFixed(1)} KiB`);
 console.log(
-  `build-dist: ${offlineBuild.cacheVersion} precaches ${offlineBuild.precacheCount} offline assets`
+  `build-dist: minified ${MINIFY.length} scripts, saved ${(savedBytes / 1024).toFixed(1)} KiB`,
+);
+console.log(
+  `build-dist: ${offlineBuild.cacheVersion} precaches ${offlineBuild.precacheCount} offline assets`,
 );

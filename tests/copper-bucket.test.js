@@ -8,7 +8,9 @@
 const { bootGame } = require("./helpers/boot-game");
 
 let core;
-beforeEach(() => { core = bootGame(); });
+beforeEach(() => {
+  core = bootGame();
+});
 
 describe("away earnings", () => {
   test("collects one penny per full minute at the base rate", () => {
@@ -24,7 +26,11 @@ describe("away earnings", () => {
     expect(core.G.cash).toBe(before + result.collectedCents);
     expect(core.G.copperBucket.lifetimeCollected).toBe(result.collectedCents);
     expect(core.G.collection.slice(0, 3)).toHaveLength(3);
-    expect(core.G.collection.slice(0, 3).every((penny) => penny.sourcePack === "bucket")).toBe(true);
+    expect(
+      core.G.collection
+        .slice(0, 3)
+        .every((penny) => penny.sourcePack === "bucket"),
+    ).toBe(true);
   });
 
   test("caps the base bucket at four hours", () => {
@@ -48,7 +54,9 @@ describe("away earnings", () => {
     core.saveNow();
     const raw = window.localStorage.getItem("raymond-quest-koz-v1");
 
-    const reloaded = bootGame({ localStorage: { "raymond-quest-koz-v1": raw } });
+    const reloaded = bootGame({
+      localStorage: { "raymond-quest-koz-v1": raw },
+    });
     expect(reloaded.G.copperBucket.upgrades.biggerBucket).toBe(3);
     expect(reloaded.G.copperBucket.lifetimeCollected).toBe(456);
     expect(reloaded.G.copperBucket.lastActiveAt).toBe(1337);
@@ -80,7 +88,10 @@ describe("upgrade tree", () => {
     // bucket returns about $1,080: meaningful, but well below
     // the weekly target and increasingly smaller as quotas continue doubling.
     expect(stats.quotaScale).toBeCloseTo(Math.sqrt(500000 / 5000), 8);
-    expect(stats.penniesPerMinute).toBeCloseTo(3.75 * Math.sqrt(500000 / 5000), 8);
+    expect(stats.penniesPerMinute).toBeCloseTo(
+      3.75 * Math.sqrt(500000 / 5000),
+      8,
+    );
     expect(stats.capacityMinutes).toBe(48 * 60);
     expect(stats.capacityPennies).toBe(108000);
   });
@@ -106,6 +117,8 @@ describe("upgrade tree", () => {
     const button = document.querySelector('[data-tree-category="bucket"]');
     expect(button).not.toBeNull();
     button.click();
-    expect(document.querySelector("#tree-category-panel").textContent).toContain("COPPER BUCKET");
+    expect(
+      document.querySelector("#tree-category-panel").textContent,
+    ).toContain("COPPER BUCKET");
   });
 });

@@ -1,23 +1,23 @@
- {
-	"folders": [
-		{
-			"path": "."
-		},
-		{
-			"path": "../Raymond'sPennyQuest/data"
-		},
-		{
-			"path": "../Raymond'sPennyQuest/editor"
-		},
-		{
-			"path": "node_modules/koz-engine-lib"
-		},
-		{
-			"path": "../Raymond'sPennyQuest/rendering"
-		},
-		{
-			"path": "../Raymond'sPennyQuest/tools"
-		}
-	],
-	"settings": {}
+{
+  "folders": [
+    {
+      "path": ".",
+    },
+    {
+      "path": "../Raymond'sPennyQuest/data",
+    },
+    {
+      "path": "../Raymond'sPennyQuest/editor",
+    },
+    {
+      "path": "node_modules/koz-engine-lib",
+    },
+    {
+      "path": "../Raymond'sPennyQuest/rendering",
+    },
+    {
+      "path": "../Raymond'sPennyQuest/tools",
+    },
+  ],
+  "settings": {},
 }

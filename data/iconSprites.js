@@ -18,17 +18,50 @@ const ICON_SPRITES = {
   meta: { frameWidth: 16, frameHeight: 16 },
 
   order: [
-    "cash", "pack", "trophy", "calendar", "goal", "energy", "pipe", "moon",
-    "hammer", "sleep", "bear", "penny", "redpenny2", "card", "printer",
-    "factory", "pick", "house", "bed", "briefcase", "drink", "megaphone", "book",
-    "tab-open", "tab-tree", "tab-collection", "tab-items", "tab-shop", "tab-crew",
-    "tab-debt", "tab-leaderboard", "tab-settings",
+    "cash",
+    "pack",
+    "trophy",
+    "calendar",
+    "goal",
+    "energy",
+    "pipe",
+    "moon",
+    "hammer",
+    "sleep",
+    "bear",
+    "penny",
+    "redpenny2",
+    "card",
+    "printer",
+    "factory",
+    "pick",
+    "house",
+    "bed",
+    "briefcase",
+    "drink",
+    "megaphone",
+    "book",
+    "tab-open",
+    "tab-tree",
+    "tab-collection",
+    "tab-items",
+    "tab-shop",
+    "tab-crew",
+    "tab-debt",
+    "tab-leaderboard",
+    "tab-settings",
   ],
 
   frames: {
     // 💰 money bag — cash chip. Cinched sack with a copper coin on the front.
     cash: {
-      pal: { O: "#1a0f08", P: "#f4e4bc", G: "#e8a75d", D: "#8d4a1f", H: "#ffd9a0" },
+      pal: {
+        O: "#1a0f08",
+        P: "#f4e4bc",
+        G: "#e8a75d",
+        D: "#8d4a1f",
+        H: "#ffd9a0",
+      },
       rows: [
         "................",
         ".....OOOO.......",
@@ -51,7 +84,13 @@ const ICON_SPRITES = {
 
     // 📦 package — packs chip
     pack: {
-      pal: { O: "#1a0f08", C: "#b87333", D: "#8d5a2b", P: "#f4e4bc", H: "#d69a5a" },
+      pal: {
+        O: "#1a0f08",
+        C: "#b87333",
+        D: "#8d5a2b",
+        P: "#f4e4bc",
+        H: "#d69a5a",
+      },
       rows: [
         "................",
         "..OOOOOOOOOO....",
@@ -167,7 +206,13 @@ const ICON_SPRITES = {
     // 🔧 copper pipe — the crew's pipe resource. A length of pipe with end
     // flanges, drawn head-on: far more legible at 16px than a wrench.
     pipe: {
-      pal: { O: "#1a0f08", C: "#b87333", H: "#d69a5a", D: "#8d5a2b", P: "#5a3a1a" },
+      pal: {
+        O: "#1a0f08",
+        C: "#b87333",
+        H: "#d69a5a",
+        D: "#8d5a2b",
+        P: "#5a3a1a",
+      },
       rows: [
         "................",
         "................",
@@ -213,7 +258,13 @@ const ICON_SPRITES = {
 
     // 🔨 hammer — CRACK button
     hammer: {
-      pal: { O: "#1a0f08", C: "#b87333", H: "#d69a5a", W: "#8d5a2b", D: "#5a3a1a" },
+      pal: {
+        O: "#1a0f08",
+        C: "#b87333",
+        H: "#d69a5a",
+        W: "#8d5a2b",
+        D: "#5a3a1a",
+      },
       rows: [
         "................",
         "....OOOOOOO.....",
@@ -259,7 +310,13 @@ const ICON_SPRITES = {
 
     // 🐻 bear — Raymond brand mark (small; the big raymond stays in ICONS)
     bear: {
-      pal: { O: "#1a0f08", F: "#8d5a2b", D: "#5a3a1a", M: "#c9a86a", W: "#f4e4bc" },
+      pal: {
+        O: "#1a0f08",
+        F: "#8d5a2b",
+        D: "#5a3a1a",
+        M: "#c9a86a",
+        W: "#f4e4bc",
+      },
       rows: [
         "................",
         "..OO......OO....",
@@ -305,7 +362,13 @@ const ICON_SPRITES = {
 
     // 🔴 red penny — the premium currency. Echoes the existing `redpenny` in ICONS.
     redpenny2: {
-      pal: { O: "#4a0808", R: "#cc3322", H: "#ff6b6b", W: "#ffc0c0", D: "#8a1616" },
+      pal: {
+        O: "#4a0808",
+        R: "#cc3322",
+        H: "#ff6b6b",
+        W: "#ffc0c0",
+        D: "#8a1616",
+      },
       rows: [
         "................",
         "....OOOOOO......",
@@ -328,7 +391,13 @@ const ICON_SPRITES = {
 
     // 💳 credit card — the week-3 debt notice
     card: {
-      pal: { O: "#1a0f08", B: "#1f4c5c", H: "#8bd3e6", P: "#f4e4bc", G: "#e8a75d" },
+      pal: {
+        O: "#1a0f08",
+        B: "#1f4c5c",
+        H: "#8bd3e6",
+        P: "#f4e4bc",
+        G: "#e8a75d",
+      },
       rows: [
         "................",
         "................",
@@ -351,7 +420,13 @@ const ICON_SPRITES = {
 
     // 🖨️ printer — the penny printer upgrade
     printer: {
-      pal: { O: "#1a0f08", G: "#5a5a5a", H: "#8a8a8a", P: "#f4e4bc", M: "#00ff9d" },
+      pal: {
+        O: "#1a0f08",
+        G: "#5a5a5a",
+        H: "#8a8a8a",
+        P: "#f4e4bc",
+        M: "#00ff9d",
+      },
       rows: [
         "................",
         "...OOOOOOOOO....",
@@ -374,7 +449,13 @@ const ICON_SPRITES = {
 
     // 🏭 factory — crew factory income
     factory: {
-      pal: { O: "#1a0f08", C: "#b87333", D: "#8d5a2b", H: "#d69a5a", S: "#5a5a5a" },
+      pal: {
+        O: "#1a0f08",
+        C: "#b87333",
+        D: "#8d5a2b",
+        H: "#d69a5a",
+        S: "#5a5a5a",
+      },
       rows: [
         "................",
         "..OO............",
@@ -397,7 +478,13 @@ const ICON_SPRITES = {
 
     // ⛏️ pickaxe — crew mine income
     pick: {
-      pal: { O: "#1a0f08", S: "#8a8a8a", H: "#c0c0c0", W: "#8d5a2b", D: "#5a3a1a" },
+      pal: {
+        O: "#1a0f08",
+        S: "#8a8a8a",
+        H: "#c0c0c0",
+        W: "#8d5a2b",
+        D: "#5a3a1a",
+      },
       rows: [
         "................",
         ".OO..........OO.",
@@ -420,7 +507,13 @@ const ICON_SPRITES = {
 
     // 🏠 house — housing upgrade (level 2+)
     house: {
-      pal: { O: "#1a0f08", R: "#cc3322", C: "#b87333", P: "#f4e4bc", D: "#8d5a2b" },
+      pal: {
+        O: "#1a0f08",
+        R: "#cc3322",
+        C: "#b87333",
+        P: "#f4e4bc",
+        D: "#8d5a2b",
+      },
       rows: [
         "................",
         ".......OO.......",
@@ -443,7 +536,13 @@ const ICON_SPRITES = {
 
     // 🛏️ bed — housing upgrade (level 1)
     bed: {
-      pal: { O: "#1a0f08", P: "#f4e4bc", C: "#b87333", D: "#8d5a2b", B: "#a8d8ff" },
+      pal: {
+        O: "#1a0f08",
+        P: "#f4e4bc",
+        C: "#b87333",
+        D: "#8d5a2b",
+        B: "#a8d8ff",
+      },
       rows: [
         "................",
         "................",
@@ -466,7 +565,13 @@ const ICON_SPRITES = {
 
     // 💼 briefcase — the IR firm upgrade
     briefcase: {
-      pal: { O: "#1a0f08", C: "#8d5a2b", H: "#b87333", D: "#5a3a1a", G: "#e8a75d" },
+      pal: {
+        O: "#1a0f08",
+        C: "#8d5a2b",
+        H: "#b87333",
+        D: "#5a3a1a",
+        G: "#e8a75d",
+      },
       rows: [
         "................",
         "................",
@@ -489,7 +594,13 @@ const ICON_SPRITES = {
 
     // 🥤 cup with straw — energy drink
     drink: {
-      pal: { O: "#1a0f08", R: "#cc3322", P: "#f4e4bc", W: "#ffffff", A: "#ff6b35" },
+      pal: {
+        O: "#1a0f08",
+        R: "#cc3322",
+        P: "#f4e4bc",
+        W: "#ffffff",
+        A: "#ff6b35",
+      },
       rows: [
         "................",
         "..........OO....",
@@ -513,7 +624,13 @@ const ICON_SPRITES = {
     // 📣 megaphone — press release / hype. A horn flaring right, waves beyond it.
     // Kept to a blunt silhouette: at 16px a detailed bullhorn turns to mush.
     megaphone: {
-      pal: { O: "#1a0f08", A: "#ff6b35", H: "#ffa070", P: "#f4e4bc", M: "#00ff9d" },
+      pal: {
+        O: "#1a0f08",
+        A: "#ff6b35",
+        H: "#ffa070",
+        P: "#f4e4bc",
+        M: "#00ff9d",
+      },
       rows: [
         "................",
         "..........OO....",
@@ -559,7 +676,14 @@ const ICON_SPRITES = {
 
     // Main tab: open packs. Torn roll with copper pennies spilling out.
     "tab-open": {
-      pal: { O: "#1a0f08", P: "#f4e4bc", C: "#b87333", G: "#e8a75d", H: "#ffd9a0", D: "#8d4a1f" },
+      pal: {
+        O: "#1a0f08",
+        P: "#f4e4bc",
+        C: "#b87333",
+        G: "#e8a75d",
+        H: "#ffd9a0",
+        D: "#8d4a1f",
+      },
       rows: [
         "................",
         "................",
@@ -582,7 +706,13 @@ const ICON_SPRITES = {
 
     // Main tab: tree. Branching unlock path with copper nodes.
     "tab-tree": {
-      pal: { O: "#1a0f08", M: "#00ff9d", C: "#b87333", H: "#ffd9a0", D: "#8d5a2b" },
+      pal: {
+        O: "#1a0f08",
+        M: "#00ff9d",
+        C: "#b87333",
+        H: "#ffd9a0",
+        D: "#8d5a2b",
+      },
       rows: [
         "................",
         "......OO........",
@@ -605,7 +735,14 @@ const ICON_SPRITES = {
 
     // Main tab: collection. Album page with coin slots.
     "tab-collection": {
-      pal: { O: "#1a0f08", P: "#f4e4bc", C: "#b87333", G: "#e8a75d", H: "#ffd9a0", D: "#8d4a1f" },
+      pal: {
+        O: "#1a0f08",
+        P: "#f4e4bc",
+        C: "#b87333",
+        G: "#e8a75d",
+        H: "#ffd9a0",
+        D: "#8d4a1f",
+      },
       rows: [
         "................",
         "...OOOOOOOOO....",
@@ -628,7 +765,14 @@ const ICON_SPRITES = {
 
     // Main tab: items. Wallet with a dollar bill.
     "tab-items": {
-      pal: { O: "#1a0f08", P: "#f4e4bc", C: "#b87333", D: "#8d5a2b", M: "#00ff9d", G: "#e8a75d" },
+      pal: {
+        O: "#1a0f08",
+        P: "#f4e4bc",
+        C: "#b87333",
+        D: "#8d5a2b",
+        M: "#00ff9d",
+        G: "#e8a75d",
+      },
       rows: [
         "................",
         "................",
@@ -651,7 +795,14 @@ const ICON_SPRITES = {
 
     // Main tab: shop. Storefront awning and counter.
     "tab-shop": {
-      pal: { O: "#1a0f08", P: "#f4e4bc", R: "#cc3322", C: "#b87333", D: "#8d5a2b", M: "#00ff9d" },
+      pal: {
+        O: "#1a0f08",
+        P: "#f4e4bc",
+        R: "#cc3322",
+        C: "#b87333",
+        D: "#8d5a2b",
+        M: "#00ff9d",
+      },
       rows: [
         "................",
         "...OOOOOOOOO....",
@@ -674,7 +825,13 @@ const ICON_SPRITES = {
 
     // Main tab: crew. Copper pipe resource.
     "tab-crew": {
-      pal: { O: "#1a0f08", C: "#b87333", H: "#d69a5a", D: "#8d5a2b", P: "#5a3a1a" },
+      pal: {
+        O: "#1a0f08",
+        C: "#b87333",
+        H: "#d69a5a",
+        D: "#8d5a2b",
+        P: "#5a3a1a",
+      },
       rows: [
         "................",
         "................",
@@ -697,7 +854,13 @@ const ICON_SPRITES = {
 
     // Main tab: debt. Red ledger with overdue mark.
     "tab-debt": {
-      pal: { O: "#1a0f08", R: "#cc3322", L: "#ff6b6b", P: "#f4e4bc", D: "#8a1616" },
+      pal: {
+        O: "#1a0f08",
+        R: "#cc3322",
+        L: "#ff6b6b",
+        P: "#f4e4bc",
+        D: "#8a1616",
+      },
       rows: [
         "................",
         "...OOOOOOOOO....",
@@ -720,7 +883,13 @@ const ICON_SPRITES = {
 
     // Main tab: leaderboard. Podium and cup.
     "tab-leaderboard": {
-      pal: { O: "#1a0f08", G: "#e8a75d", H: "#ffd9a0", D: "#8d4a1f", P: "#f4e4bc" },
+      pal: {
+        O: "#1a0f08",
+        G: "#e8a75d",
+        H: "#ffd9a0",
+        D: "#8d4a1f",
+        P: "#f4e4bc",
+      },
       rows: [
         "................",
         ".....OOOOOO.....",
@@ -743,7 +912,13 @@ const ICON_SPRITES = {
 
     // Main tab: settings. Gear with mint center.
     "tab-settings": {
-      pal: { O: "#1a0f08", S: "#8a8a8a", H: "#c0c0c0", M: "#00ff9d", D: "#5a5a5a" },
+      pal: {
+        O: "#1a0f08",
+        S: "#8a8a8a",
+        H: "#c0c0c0",
+        M: "#00ff9d",
+        D: "#5a5a5a",
+      },
       rows: [
         "................",
         "......OO........",

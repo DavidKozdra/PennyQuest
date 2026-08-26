@@ -35,10 +35,14 @@ function fail(message) {
 }
 
 function resolveAsset(requestUrl) {
-  const pathname = decodeURIComponent(new URL(requestUrl, `http://${HOST}`).pathname);
-  const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const pathname = decodeURIComponent(
+    new URL(requestUrl, `http://${HOST}`).pathname,
+  );
+  const relativePath =
+    pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const assetPath = path.resolve(DIST, relativePath);
-  if (assetPath !== DIST && !assetPath.startsWith(`${DIST}${path.sep}`)) return null;
+  if (assetPath !== DIST && !assetPath.startsWith(`${DIST}${path.sep}`))
+    return null;
   return assetPath;
 }
 
@@ -49,15 +53,23 @@ function startServer() {
 
   const server = http.createServer((request, response) => {
     const assetPath = resolveAsset(request.url || "/");
-    if (!assetPath || !fs.existsSync(assetPath) || !fs.statSync(assetPath).isFile()) {
+    if (
+      !assetPath ||
+      !fs.existsSync(assetPath) ||
+      !fs.statSync(assetPath).isFile()
+    ) {
       response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("Not found");
       return;
     }
 
     const headers = {
-      "Cache-Control": assetPath.endsWith(`${path.sep}sw.js`) ? "no-cache" : "public, max-age=0",
-      "Content-Type": MIME_TYPES[path.extname(assetPath).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": assetPath.endsWith(`${path.sep}sw.js`)
+        ? "no-cache"
+        : "public, max-age=0",
+      "Content-Type":
+        MIME_TYPES[path.extname(assetPath).toLowerCase()] ||
+        "application/octet-stream",
     };
     response.writeHead(200, headers);
     if (request.method === "HEAD") response.end();
@@ -73,7 +85,7 @@ function startServer() {
 async function closeServer(server) {
   if (!server) return;
   await new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
+    server.close((error) => (error ? reject(error) : resolve()));
   });
 }
 
@@ -83,7 +95,8 @@ async function run() {
   try {
     server = await startServer();
     const address = server.address();
-    if (!address || typeof address === "string") fail("local server did not expose a TCP port");
+    if (!address || typeof address === "string")
+      fail("local server did not expose a TCP port");
     const baseUrl = `http://${HOST}:${address.port}`;
 
     browser = await chromium.launch({ headless: true });
@@ -94,27 +107,40 @@ async function run() {
     page.on("pageerror", (error) => pageErrors.push(String(error)));
     page.on("requestfailed", (request) => failedRequests.push(request.url()));
 
-    await page.goto(`${baseUrl}/?source=pwa-check`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${baseUrl}/?source=pwa-check`, {
+      waitUntil: "load",
+      timeout: 60_000,
+    });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 60_000 });
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+      null,
+      { timeout: 60_000 },
+    );
 
     const installed = await page.evaluate(async () => {
       const keys = await caches.keys();
       const appCacheName = keys.find((key) => key.endsWith("-app"));
-      if (!appCacheName) return { keys, appCacheName: null, entries: 0, hasEngineBundle: false };
+      if (!appCacheName)
+        return { keys, appCacheName: null, entries: 0, hasEngineBundle: false };
       const cache = await caches.open(appCacheName);
       const requests = await cache.keys();
       return {
         keys,
         appCacheName,
         entries: requests.length,
-        hasEngineBundle: requests.some((request) => new URL(request.url).pathname === "/koz-engine.js"),
+        hasEngineBundle: requests.some(
+          (request) => new URL(request.url).pathname === "/koz-engine.js",
+        ),
       };
     });
     if (!installed.appCacheName || installed.entries < 1) {
-      fail(`service worker did not populate its app cache (${JSON.stringify(installed)})`);
+      fail(
+        `service worker did not populate its app cache (${JSON.stringify(installed)})`,
+      );
     }
-    if (!installed.hasEngineBundle) fail("service worker did not cache koz-engine.js");
+    if (!installed.hasEngineBundle)
+      fail("service worker did not cache koz-engine.js");
 
     pageErrors.length = 0;
     failedRequests.length = 0;
@@ -122,39 +148,46 @@ async function run() {
     await context.setOffline(true);
     await page.reload({ waitUntil: "load", timeout: 30_000 });
 
-    if (await page.evaluate(() => document.body.dataset.state) !== "menu") {
+    if ((await page.evaluate(() => document.body.dataset.state)) !== "menu") {
       fail("offline reload did not reach the main menu");
     }
 
     await page.locator("#menu-continue").click();
     await page.waitForTimeout(900);
-    if (await page.evaluate(() => document.body.dataset.state) === "intro") {
+    if ((await page.evaluate(() => document.body.dataset.state)) === "intro") {
       await page.locator("#intro-skip").click();
       await page.waitForTimeout(200);
       const difficulty = page.locator('[data-difficulty="meh"]');
       if (await difficulty.count()) await difficulty.click();
     }
     await page.waitForFunction(
-      () => document.body.dataset.state === "counter" && Boolean(document.querySelector("#btn-crack")),
+      () =>
+        document.body.dataset.state === "counter" &&
+        Boolean(document.querySelector("#btn-crack")),
       null,
-      { timeout: 10_000 }
+      { timeout: 10_000 },
     );
 
     const failedCriticalRequests = failedRequests.filter((requestUrl) => {
       const pathname = new URL(requestUrl).pathname;
-      return pathname === "/game.js"
-        || pathname === "/koz-engine.js"
-        || pathname === "/style.css"
-        || pathname === "/index.html";
+      return (
+        pathname === "/game.js" ||
+        pathname === "/koz-engine.js" ||
+        pathname === "/style.css" ||
+        pathname === "/index.html"
+      );
     });
-    if (pageErrors.length) fail(`offline page errors: ${pageErrors.join(" | ")}`);
+    if (pageErrors.length)
+      fail(`offline page errors: ${pageErrors.join(" | ")}`);
     if (failedCriticalRequests.length) {
-      fail(`offline critical requests failed: ${failedCriticalRequests.join(", ")}`);
+      fail(
+        `offline critical requests failed: ${failedCriticalRequests.join(", ")}`,
+      );
     }
 
     console.log(
-      `check-pwa-offline: passed (${installed.entries} cached assets; `
-      + `koz-engine.js cached; offline gameplay reached counter)`
+      `check-pwa-offline: passed (${installed.entries} cached assets; ` +
+        `koz-engine.js cached; offline gameplay reached counter)`,
     );
   } finally {
     if (browser) await browser.close();

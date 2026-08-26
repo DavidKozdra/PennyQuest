@@ -38,7 +38,9 @@ function main() {
 
   for (const code of Object.keys(LOCALES)) {
     if (!STRINGS[code]) {
-      problems.push(`locale "${code}" is listed in LOCALES but has no STRINGS block`);
+      problems.push(
+        `locale "${code}" is listed in LOCALES but has no STRINGS block`,
+      );
       continue;
     }
     const keys = new Set(Object.keys(STRINGS[code]));
@@ -47,20 +49,30 @@ function main() {
 
     // A missing key silently falls back to English, so a half-translated locale
     // ships looking finished. An extra key is dead weight left by a rename.
-    if (missing.length) problems.push(`locale "${code}" is missing ${missing.length} key(s):\n    ${missing.join("\n    ")}`);
-    if (extra.length) problems.push(`locale "${code}" has ${extra.length} key(s) not in en:\n    ${extra.join("\n    ")}`);
+    if (missing.length)
+      problems.push(
+        `locale "${code}" is missing ${missing.length} key(s):\n    ${missing.join("\n    ")}`,
+      );
+    if (extra.length)
+      problems.push(
+        `locale "${code}" has ${extra.length} key(s) not in en:\n    ${extra.join("\n    ")}`,
+      );
   }
 
   if (problems.length) {
     console.error("check-i18n: translation tables are out of sync.\n");
     for (const problem of problems) console.error(`  ${problem}\n`);
-    console.error("Add the missing keys to game/10-config/i18n.js, then re-run.");
+    console.error(
+      "Add the missing keys to game/10-config/i18n.js, then re-run.",
+    );
     process.exitCode = 1;
     return;
   }
 
   const locales = Object.keys(LOCALES).length;
-  console.log(`check-i18n: ${english.size} keys × ${locales} locales all present.`);
+  console.log(
+    `check-i18n: ${english.size} keys × ${locales} locales all present.`,
+  );
 }
 
 try {

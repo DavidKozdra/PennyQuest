@@ -1,1113 +1,1356 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#11100f">
-  <meta name="color-scheme" content="dark">
-  <title>Pattern Shift | Penny Quest</title>
-  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <style>
-    :root {
-      --ink: #11100f;
-      --ink-raised: #1a1917;
-      --paper: #fff4cf;
-      --muted: #a89e87;
-      --line: #514b40;
-      --line-bright: #817662;
-      --gold: #ffd21c;
-      --copper: #e89552;
-      --red: #ff4f4f;
-      --teal: #64dfc6;
-      --cell-gap: clamp(3px, 0.7vw, 7px);
-      --shadow: #050505;
-    }
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#11100f" />
+    <meta name="color-scheme" content="dark" />
+    <title>Pattern Shift | Penny Quest</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --ink: #11100f;
+        --ink-raised: #1a1917;
+        --paper: #fff4cf;
+        --muted: #a89e87;
+        --line: #514b40;
+        --line-bright: #817662;
+        --gold: #ffd21c;
+        --copper: #e89552;
+        --red: #ff4f4f;
+        --teal: #64dfc6;
+        --cell-gap: clamp(3px, 0.7vw, 7px);
+        --shadow: #050505;
+      }
 
-    * { box-sizing: border-box; }
+      * {
+        box-sizing: border-box;
+      }
 
-    html {
-      min-height: 100%;
-      background: var(--ink);
-    }
+      html {
+        min-height: 100%;
+        background: var(--ink);
+      }
 
-    body {
-      min-height: 100vh;
-      min-height: 100dvh;
-      margin: 0;
-      overflow-x: hidden;
-      color: var(--paper);
-      background:
-        linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px),
-        var(--ink);
-      background-size: 24px 24px;
-      font-family: "Courier New", ui-monospace, monospace;
-      letter-spacing: 0;
-    }
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        overflow-x: hidden;
+        color: var(--paper);
+        background:
+          linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+          linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.018) 1px,
+            transparent 1px
+          ),
+          var(--ink);
+        background-size: 24px 24px;
+        font-family: "Courier New", ui-monospace, monospace;
+        letter-spacing: 0;
+      }
 
-    button { font: inherit; }
+      button {
+        font: inherit;
+      }
 
-    button:focus-visible {
-      outline: 3px solid var(--teal);
-      outline-offset: 3px;
-    }
+      button:focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 3px;
+      }
 
-    .skip-link {
-      position: fixed;
-      z-index: 20;
-      top: 8px;
-      left: 8px;
-      padding: 10px 12px;
-      color: var(--ink);
-      background: var(--paper);
-      transform: translateY(-150%);
-    }
+      .skip-link {
+        position: fixed;
+        z-index: 20;
+        top: 8px;
+        left: 8px;
+        padding: 10px 12px;
+        color: var(--ink);
+        background: var(--paper);
+        transform: translateY(-150%);
+      }
 
-    .skip-link:focus { transform: translateY(0); }
+      .skip-link:focus {
+        transform: translateY(0);
+      }
 
-    .shell {
-      width: min(1120px, 100%);
-      min-height: 100vh;
-      min-height: 100dvh;
-      margin: 0 auto;
-      padding: max(18px, env(safe-area-inset-top)) clamp(16px, 4vw, 48px) max(22px, env(safe-area-inset-bottom));
-      display: flex;
-      flex-direction: column;
-    }
+      .shell {
+        width: min(1120px, 100%);
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0 auto;
+        padding: max(18px, env(safe-area-inset-top)) clamp(16px, 4vw, 48px)
+          max(22px, env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+      }
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      padding-bottom: 16px;
-      border-bottom: 2px solid var(--line);
-    }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding-bottom: 16px;
+        border-bottom: 2px solid var(--line);
+      }
 
-    .brand {
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+      .brand {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
 
-    .brand-mark {
-      width: 38px;
-      height: 38px;
-      flex: 0 0 auto;
-      overflow: hidden;
-      image-rendering: pixelated;
-    }
+      .brand-mark {
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        overflow: hidden;
+        image-rendering: pixelated;
+      }
 
-    .brand-mark img,
-    .sprite img {
-      position: absolute;
-      top: 0;
-      left: calc(var(--sprite-column, 0) * -100%);
-      width: 893.75%;
-      max-width: none;
-      height: 906.25%;
-      image-rendering: pixelated;
-      pointer-events: none;
-      user-select: none;
-    }
+      .brand-mark img,
+      .sprite img {
+        position: absolute;
+        top: 0;
+        left: calc(var(--sprite-column, 0) * -100%);
+        width: 893.75%;
+        max-width: none;
+        height: 906.25%;
+        image-rendering: pixelated;
+        pointer-events: none;
+        user-select: none;
+      }
 
-    .brand-mark { position: relative; }
+      .brand-mark {
+        position: relative;
+      }
 
-    .eyebrow {
-      margin: 0 0 3px;
-      color: var(--teal);
-      font-size: 10px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
+      .eyebrow {
+        margin: 0 0 3px;
+        color: var(--teal);
+        font-size: 10px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
 
-    h1 {
-      margin: 0;
-      font-size: clamp(20px, 3vw, 30px);
-      line-height: 1;
-      text-transform: uppercase;
-    }
+      h1 {
+        margin: 0;
+        font-size: clamp(20px, 3vw, 30px);
+        line-height: 1;
+        text-transform: uppercase;
+      }
 
-    .wallet {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      flex: 0 0 auto;
-      color: var(--gold);
-      font-size: clamp(15px, 2.5vw, 20px);
-      font-weight: 900;
-    }
+      .wallet {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex: 0 0 auto;
+        color: var(--gold);
+        font-size: clamp(15px, 2.5vw, 20px);
+        font-weight: 900;
+      }
 
-    .wallet-coin {
-      width: 24px;
-      height: 24px;
-      position: relative;
-      overflow: hidden;
-      image-rendering: pixelated;
-    }
+      .wallet-coin {
+        width: 24px;
+        height: 24px;
+        position: relative;
+        overflow: hidden;
+        image-rendering: pixelated;
+      }
 
-    .wallet-coin img {
-      position: absolute;
-      inset: 0 auto auto 0;
-      width: 893.75%;
-      max-width: none;
-      height: 906.25%;
-      image-rendering: pixelated;
-    }
-
-    .game-layout {
-      flex: 1;
-      display: grid;
-      grid-template-columns: minmax(300px, 620px) minmax(240px, 1fr);
-      align-items: center;
-      gap: clamp(28px, 5vw, 64px);
-      padding: clamp(22px, 5vh, 54px) 0 20px;
-    }
-
-    .board-region { min-width: 0; }
-
-    .board-heading {
-      min-height: 46px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .round-label {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-    }
-
-    .conflict-readout {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--red);
-      font-size: 12px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-
-    .conflict-dot {
-      width: 9px;
-      height: 9px;
-      background: currentColor;
-      box-shadow: 0 0 0 3px rgba(255,79,79,0.18);
-    }
-
-    .conflict-readout.clear { color: var(--teal); }
-
-    .board-frame {
-      width: 100%;
-      padding: clamp(8px, 1.4vw, 13px);
-      border: 2px solid var(--line-bright);
-      border-radius: 6px;
-      background: #080807;
-      box-shadow: 8px 8px 0 var(--shadow);
-    }
-
-    .board {
-      width: 100%;
-      aspect-ratio: 1;
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      grid-template-rows: repeat(7, minmax(0, 1fr));
-      gap: var(--cell-gap);
-      touch-action: manipulation;
-    }
-
-    .tile {
-      position: relative;
-      min-width: 0;
-      min-height: 0;
-      padding: 0;
-      overflow: visible;
-      border: 1px solid #25231f;
-      border-radius: 4px;
-      color: inherit;
-      background: #151411;
-      cursor: pointer;
-      transition: border-color 100ms ease, background-color 100ms ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .tile:hover { border-color: #5e5749; }
-
-    .tile.selected {
-      z-index: 3;
-      border-color: var(--gold);
-      background: #28220b;
-      box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 2px #080807, 0 0 0 4px var(--gold);
-    }
-
-    .sprite {
-      position: absolute;
-      inset: 8%;
-      overflow: hidden;
-      image-rendering: pixelated;
-      transform-origin: center;
-      pointer-events: none;
-    }
-
-    .tile.problem {
-      border-color: var(--red);
-      background: #281313;
-      box-shadow: inset 0 0 0 1px rgba(255,79,79,0.65);
-    }
-
-    .tile.problem::after {
-      content: "!";
-      position: absolute;
-      z-index: 2;
-      top: -4px;
-      right: -4px;
-      width: clamp(15px, 2.7vw, 21px);
-      height: clamp(15px, 2.7vw, 21px);
-      display: grid;
-      place-items: center;
-      border: 2px solid #080807;
-      border-radius: 2px;
-      color: #fff;
-      background: var(--red);
-      font-size: clamp(10px, 1.6vw, 13px);
-      line-height: 1;
-      font-weight: 900;
-    }
-
-    .tile.swapping {
-      z-index: 5;
-      pointer-events: none;
-      animation: switch-tile 190ms cubic-bezier(.2,.8,.25,1) both;
-    }
-
-    @keyframes switch-tile {
-      0% { transform: translate(0, 0) scale(1); }
-      55% { transform: translate(var(--swap-x), var(--swap-y)) scale(1.1); }
-      100% { transform: translate(var(--swap-x), var(--swap-y)) scale(1); }
-    }
-
-    .side-panel {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-
-    .status-block {
-      padding-bottom: 20px;
-      border-bottom: 2px solid var(--line);
-    }
-
-    .status-label {
-      margin: 0 0 5px;
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-
-    .moves-line {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-    }
-
-    .moves-number {
-      color: var(--gold);
-      font-size: clamp(46px, 7vw, 76px);
-      line-height: 0.95;
-      font-weight: 900;
-    }
-
-    .moves-word {
-      color: var(--paper);
-      font-size: 14px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-
-    .status-message {
-      min-height: 44px;
-      margin: 13px 0 0;
-      color: var(--paper);
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .status-message strong { color: var(--teal); }
-    .status-message.fail strong { color: var(--red); }
-
-    .actions {
-      display: grid;
-      gap: 10px;
-    }
-
-    .action-button {
-      min-height: 50px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 11px 14px;
-      border: 2px solid var(--line-bright);
-      border-radius: 4px;
-      color: var(--paper);
-      background: var(--ink-raised);
-      box-shadow: 4px 4px 0 var(--shadow);
-      font-size: 13px;
-      font-weight: 900;
-      text-transform: uppercase;
-      cursor: pointer;
-    }
-
-    .action-button:hover:not(:disabled) {
-      border-color: var(--paper);
-      transform: translate(-1px, -1px);
-      box-shadow: 5px 5px 0 var(--shadow);
-    }
-
-    .action-button:active:not(:disabled) {
-      transform: translate(2px, 2px);
-      box-shadow: 2px 2px 0 var(--shadow);
-    }
-
-    .action-button.primary {
-      border-color: var(--gold);
-      color: var(--ink);
-      background: var(--gold);
-    }
-
-    .action-button:disabled {
-      opacity: 0.38;
-      cursor: not-allowed;
-    }
-
-    .button-icon {
-      width: 24px;
-      flex: 0 0 auto;
-      font-size: 23px;
-      line-height: 1;
-      text-align: center;
-    }
-
-    .button-cost { color: var(--gold); }
-    .primary .button-cost { color: #4d3900; }
-
-    .mini-stats {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-    }
-
-    .mini-stat {
-      padding: 12px 0;
-    }
-
-    .mini-stat + .mini-stat {
-      padding-left: 16px;
-      border-left: 1px solid var(--line);
-    }
-
-    .mini-stat span {
-      display: block;
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-
-    .mini-stat strong {
-      display: block;
-      margin-top: 4px;
-      color: var(--paper);
-      font-size: 19px;
-    }
-
-    .footer-rule {
-      margin-top: auto;
-      padding-top: 12px;
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      color: #766f61;
-      font-size: 9px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-
-    .win-flash .board-frame { animation: board-win 420ms ease-out; }
-
-    @keyframes board-win {
-      0% { border-color: var(--teal); box-shadow: 0 0 0 0 rgba(100,223,198,.55), 8px 8px 0 var(--shadow); }
-      100% { border-color: var(--line-bright); box-shadow: 0 0 0 18px rgba(100,223,198,0), 8px 8px 0 var(--shadow); }
-    }
-
-    @media (max-width: 760px) {
-      .shell { width: min(580px, 100%); }
+      .wallet-coin img {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 893.75%;
+        max-width: none;
+        height: 906.25%;
+        image-rendering: pixelated;
+      }
 
       .game-layout {
-        grid-template-columns: 1fr;
-        align-content: start;
-        gap: 24px;
-        padding-top: 20px;
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(300px, 620px) minmax(240px, 1fr);
+        align-items: center;
+        gap: clamp(28px, 5vw, 64px);
+        padding: clamp(22px, 5vh, 54px) 0 20px;
+      }
+
+      .board-region {
+        min-width: 0;
+      }
+
+      .board-heading {
+        min-height: 46px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .round-label {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .conflict-readout {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--red);
+        font-size: 12px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+
+      .conflict-dot {
+        width: 9px;
+        height: 9px;
+        background: currentColor;
+        box-shadow: 0 0 0 3px rgba(255, 79, 79, 0.18);
+      }
+
+      .conflict-readout.clear {
+        color: var(--teal);
+      }
+
+      .board-frame {
+        width: 100%;
+        padding: clamp(8px, 1.4vw, 13px);
+        border: 2px solid var(--line-bright);
+        border-radius: 6px;
+        background: #080807;
+        box-shadow: 8px 8px 0 var(--shadow);
+      }
+
+      .board {
+        width: 100%;
+        aspect-ratio: 1;
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-rows: repeat(7, minmax(0, 1fr));
+        gap: var(--cell-gap);
+        touch-action: manipulation;
+      }
+
+      .tile {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        padding: 0;
+        overflow: visible;
+        border: 1px solid #25231f;
+        border-radius: 4px;
+        color: inherit;
+        background: #151411;
+        cursor: pointer;
+        transition:
+          border-color 100ms ease,
+          background-color 100ms ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .tile:hover {
+        border-color: #5e5749;
+      }
+
+      .tile.selected {
+        z-index: 3;
+        border-color: var(--gold);
+        background: #28220b;
+        box-shadow:
+          inset 0 0 0 2px var(--gold),
+          0 0 0 2px #080807,
+          0 0 0 4px var(--gold);
+      }
+
+      .sprite {
+        position: absolute;
+        inset: 8%;
+        overflow: hidden;
+        image-rendering: pixelated;
+        transform-origin: center;
+        pointer-events: none;
+      }
+
+      .tile.problem {
+        border-color: var(--red);
+        background: #281313;
+        box-shadow: inset 0 0 0 1px rgba(255, 79, 79, 0.65);
+      }
+
+      .tile.problem::after {
+        content: "!";
+        position: absolute;
+        z-index: 2;
+        top: -4px;
+        right: -4px;
+        width: clamp(15px, 2.7vw, 21px);
+        height: clamp(15px, 2.7vw, 21px);
+        display: grid;
+        place-items: center;
+        border: 2px solid #080807;
+        border-radius: 2px;
+        color: #fff;
+        background: var(--red);
+        font-size: clamp(10px, 1.6vw, 13px);
+        line-height: 1;
+        font-weight: 900;
+      }
+
+      .tile.swapping {
+        z-index: 5;
+        pointer-events: none;
+        animation: switch-tile 190ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+      }
+
+      @keyframes switch-tile {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        55% {
+          transform: translate(var(--swap-x), var(--swap-y)) scale(1.1);
+        }
+        100% {
+          transform: translate(var(--swap-x), var(--swap-y)) scale(1);
+        }
       }
 
       .side-panel {
-        display: grid;
-        grid-template-columns: minmax(120px, 0.72fr) minmax(180px, 1.28fr);
-        align-items: start;
-        gap: 16px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
       }
 
       .status-block {
-        padding: 0 12px 0 0;
-        border-right: 2px solid var(--line);
-        border-bottom: 0;
+        padding-bottom: 20px;
+        border-bottom: 2px solid var(--line);
       }
 
-      .moves-number { font-size: 48px; }
-      .status-message { font-size: 12px; }
-      .mini-stats { grid-column: 1 / -1; }
-    }
+      .status-label {
+        margin: 0 0 5px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
 
-    @media (max-width: 430px) {
-      .shell { padding-left: 12px; padding-right: 12px; }
-      .topbar { gap: 8px; }
-      .brand { gap: 8px; }
-      .brand-mark { width: 31px; height: 31px; }
-      .eyebrow { display: none; }
-      h1 { font-size: 19px; }
-      .wallet { font-size: 15px; }
-      .wallet-coin { width: 20px; height: 20px; }
-      .board-heading { min-height: 32px; }
-      .board-frame { box-shadow: 5px 5px 0 var(--shadow); }
-      .side-panel { grid-template-columns: 116px minmax(0, 1fr); }
-      .action-button { min-height: 46px; padding: 9px 10px; font-size: 11px; }
-      .button-icon { width: 18px; font-size: 19px; }
-      .footer-rule { display: none; }
-    }
+      .moves-line {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
 
-    body.embedded { background-color: #11100f; }
-    body.embedded .skip-link,
-    body.embedded .topbar,
-    body.embedded .mini-stats,
-    body.embedded .footer-rule { display: none; }
-    body.embedded .shell {
-      width: 100%;
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: clamp(10px, 2vw, 18px);
-    }
-    body.embedded .game-layout {
-      min-height: calc(100vh - 20px);
-      min-height: calc(100dvh - 20px);
-      padding: 0;
-      gap: clamp(18px, 3vw, 34px);
-    }
-    body.embedded .board-frame { box-shadow: 5px 5px 0 var(--shadow); }
-    body.embedded .side-panel { gap: 16px; }
+      .moves-number {
+        color: var(--gold);
+        font-size: clamp(46px, 7vw, 76px);
+        line-height: 0.95;
+        font-weight: 900;
+      }
 
-    body.reduced-motion *,
-    body.reduced-motion *::before,
-    body.reduced-motion *::after {
-      animation-duration: 1ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 1ms !important;
-    }
+      .moves-word {
+        color: var(--paper);
+        font-size: 14px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
 
-    @media (max-width: 760px) {
+      .status-message {
+        min-height: 44px;
+        margin: 13px 0 0;
+        color: var(--paper);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .status-message strong {
+        color: var(--teal);
+      }
+      .status-message.fail strong {
+        color: var(--red);
+      }
+
+      .actions {
+        display: grid;
+        gap: 10px;
+      }
+
+      .action-button {
+        min-height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 11px 14px;
+        border: 2px solid var(--line-bright);
+        border-radius: 4px;
+        color: var(--paper);
+        background: var(--ink-raised);
+        box-shadow: 4px 4px 0 var(--shadow);
+        font-size: 13px;
+        font-weight: 900;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+
+      .action-button:hover:not(:disabled) {
+        border-color: var(--paper);
+        transform: translate(-1px, -1px);
+        box-shadow: 5px 5px 0 var(--shadow);
+      }
+
+      .action-button:active:not(:disabled) {
+        transform: translate(2px, 2px);
+        box-shadow: 2px 2px 0 var(--shadow);
+      }
+
+      .action-button.primary {
+        border-color: var(--gold);
+        color: var(--ink);
+        background: var(--gold);
+      }
+
+      .action-button:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      .button-icon {
+        width: 24px;
+        flex: 0 0 auto;
+        font-size: 23px;
+        line-height: 1;
+        text-align: center;
+      }
+
+      .button-cost {
+        color: var(--gold);
+      }
+      .primary .button-cost {
+        color: #4d3900;
+      }
+
+      .mini-stats {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .mini-stat {
+        padding: 12px 0;
+      }
+
+      .mini-stat + .mini-stat {
+        padding-left: 16px;
+        border-left: 1px solid var(--line);
+      }
+
+      .mini-stat span {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+
+      .mini-stat strong {
+        display: block;
+        margin-top: 4px;
+        color: var(--paper);
+        font-size: 19px;
+      }
+
+      .footer-rule {
+        margin-top: auto;
+        padding-top: 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: #766f61;
+        font-size: 9px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+
+      .win-flash .board-frame {
+        animation: board-win 420ms ease-out;
+      }
+
+      @keyframes board-win {
+        0% {
+          border-color: var(--teal);
+          box-shadow:
+            0 0 0 0 rgba(100, 223, 198, 0.55),
+            8px 8px 0 var(--shadow);
+        }
+        100% {
+          border-color: var(--line-bright);
+          box-shadow:
+            0 0 0 18px rgba(100, 223, 198, 0),
+            8px 8px 0 var(--shadow);
+        }
+      }
+
+      @media (max-width: 760px) {
+        .shell {
+          width: min(580px, 100%);
+        }
+
+        .game-layout {
+          grid-template-columns: 1fr;
+          align-content: start;
+          gap: 24px;
+          padding-top: 20px;
+        }
+
+        .side-panel {
+          display: grid;
+          grid-template-columns: minmax(120px, 0.72fr) minmax(180px, 1.28fr);
+          align-items: start;
+          gap: 16px;
+        }
+
+        .status-block {
+          padding: 0 12px 0 0;
+          border-right: 2px solid var(--line);
+          border-bottom: 0;
+        }
+
+        .moves-number {
+          font-size: 48px;
+        }
+        .status-message {
+          font-size: 12px;
+        }
+        .mini-stats {
+          grid-column: 1 / -1;
+        }
+      }
+
+      @media (max-width: 430px) {
+        .shell {
+          padding-left: 12px;
+          padding-right: 12px;
+        }
+        .topbar {
+          gap: 8px;
+        }
+        .brand {
+          gap: 8px;
+        }
+        .brand-mark {
+          width: 31px;
+          height: 31px;
+        }
+        .eyebrow {
+          display: none;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        .wallet {
+          font-size: 15px;
+        }
+        .wallet-coin {
+          width: 20px;
+          height: 20px;
+        }
+        .board-heading {
+          min-height: 32px;
+        }
+        .board-frame {
+          box-shadow: 5px 5px 0 var(--shadow);
+        }
+        .side-panel {
+          grid-template-columns: 116px minmax(0, 1fr);
+        }
+        .action-button {
+          min-height: 46px;
+          padding: 9px 10px;
+          font-size: 11px;
+        }
+        .button-icon {
+          width: 18px;
+          font-size: 19px;
+        }
+        .footer-rule {
+          display: none;
+        }
+      }
+
+      body.embedded {
+        background-color: #11100f;
+      }
+      body.embedded .skip-link,
+      body.embedded .topbar,
+      body.embedded .mini-stats,
+      body.embedded .footer-rule {
+        display: none;
+      }
+      body.embedded .shell {
+        width: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: clamp(10px, 2vw, 18px);
+      }
       body.embedded .game-layout {
-        min-height: 0;
-        align-content: start;
-        gap: 18px;
+        min-height: calc(100vh - 20px);
+        min-height: calc(100dvh - 20px);
+        padding: 0;
+        gap: clamp(18px, 3vw, 34px);
       }
-    }
+      body.embedded .board-frame {
+        box-shadow: 5px 5px 0 var(--shadow);
+      }
+      body.embedded .side-panel {
+        gap: 16px;
+      }
 
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        scroll-behavior: auto !important;
+      body.reduced-motion *,
+      body.reduced-motion *::before,
+      body.reduced-motion *::after {
         animation-duration: 1ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 1ms !important;
       }
-    }
-  </style>
-</head>
-<body>
-  <a class="skip-link" href="#pattern-board">Skip to puzzle</a>
 
-  <main class="shell" id="game-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" style="--sprite-column: 4" aria-hidden="true">
-          <img src="../pattern.png" alt="">
-        </div>
-        <div>
-          <p class="eyebrow">Penny Quest puzzle room</p>
-          <h1>Pattern Shift</h1>
-        </div>
-      </div>
+      @media (max-width: 760px) {
+        body.embedded .game-layout {
+          min-height: 0;
+          align-content: start;
+          gap: 18px;
+        }
+      }
 
-      <div class="wallet" aria-label="Penny balance">
-        <div class="wallet-coin" aria-hidden="true"><img src="../pattern.png" alt=""></div>
-        <span id="penny-balance">30</span>
-      </div>
-    </header>
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 1ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 1ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#pattern-board">Skip to puzzle</a>
 
-    <section class="game-layout" aria-label="Pattern Shift game">
-      <div class="board-region">
-        <div class="board-heading">
-          <span class="round-label" id="round-label">Pattern 001</span>
-          <span class="conflict-readout" id="conflict-readout">
-            <span class="conflict-dot" aria-hidden="true"></span>
-            <span id="conflict-count">0 problem pairs</span>
-          </span>
-        </div>
-
-        <div class="board-frame">
-          <div class="board" id="pattern-board" role="grid" aria-label="Pattern puzzle board"></div>
-        </div>
-      </div>
-
-      <aside class="side-panel" aria-label="Puzzle controls and progress">
-        <div class="status-block">
-          <p class="status-label">Moves left</p>
-          <div class="moves-line">
-            <span class="moves-number" id="moves-left">5</span>
-            <span class="moves-word">moves</span>
+    <main class="shell" id="game-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" style="--sprite-column: 4" aria-hidden="true">
+            <img src="../pattern.png" alt="" />
           </div>
-          <p class="status-message" id="status-message" aria-live="polite">
-            Pattern unstable.
-          </p>
-        </div>
-
-        <div class="actions">
-          <button class="action-button primary" id="buy-moves" type="button">
-            <span><span class="button-icon" aria-hidden="true">+</span> Buy 3 moves</span>
-            <span class="button-cost">10¢</span>
-          </button>
-          <button class="action-button" id="new-puzzle" type="button">
-            <span><span class="button-icon" aria-hidden="true">↻</span> New pattern</span>
-            <span>Free</span>
-          </button>
-        </div>
-
-        <div class="mini-stats" aria-label="Puzzle statistics">
-          <div class="mini-stat">
-            <span>Solved</span>
-            <strong id="solved-count">0</strong>
-          </div>
-          <div class="mini-stat">
-            <span>Best streak</span>
-            <strong id="best-streak">0</strong>
+          <div>
+            <p class="eyebrow">Penny Quest puzzle room</p>
+            <h1>Pattern Shift</h1>
           </div>
         </div>
-      </aside>
-    </section>
 
-    <footer class="footer-rule">
-      <span>Penny Quest // Puzzle Room</span>
-      <span>Pattern Shift v1</span>
-    </footer>
-  </main>
+        <div class="wallet" aria-label="Penny balance">
+          <div class="wallet-coin" aria-hidden="true">
+            <img src="../pattern.png" alt="" />
+          </div>
+          <span id="penny-balance">30</span>
+        </div>
+      </header>
 
-  <script>
-    (() => {
-      "use strict";
+      <section class="game-layout" aria-label="Pattern Shift game">
+        <div class="board-region">
+          <div class="board-heading">
+            <span class="round-label" id="round-label">Pattern 001</span>
+            <span class="conflict-readout" id="conflict-readout">
+              <span class="conflict-dot" aria-hidden="true"></span>
+              <span id="conflict-count">0 problem pairs</span>
+            </span>
+          </div>
 
-      const SIZE = 7;
-      const STARTING_MOVES = 5;
-      const MOVE_PACK_SIZE = 3;
-      const MOVE_PACK_COST = 10;
-      const WIN_REWARD = 12;
-      const SAVE_KEY = "pennyquest-pattern-shift-v1";
-      const EMBEDDED = new URLSearchParams(location.search).get("embed") === "collection";
-      const MESSAGE_VERSION = 1;
-      const PIECES = [
-        { name: "copper ring", spriteColumn: 0 },
-        { name: "red penny", spriteColumn: 1 },
-        { name: "Raymond", spriteColumn: 4 },
-        { name: "lightning bolt", spriteColumn: 5 }
-      ];
+          <div class="board-frame">
+            <div
+              class="board"
+              id="pattern-board"
+              role="grid"
+              aria-label="Pattern puzzle board"
+            ></div>
+          </div>
+        </div>
 
-      document.body.classList.toggle("embedded", EMBEDDED);
+        <aside class="side-panel" aria-label="Puzzle controls and progress">
+          <div class="status-block">
+            <p class="status-label">Moves left</p>
+            <div class="moves-line">
+              <span class="moves-number" id="moves-left">5</span>
+              <span class="moves-word">moves</span>
+            </div>
+            <p class="status-message" id="status-message" aria-live="polite">
+              Pattern unstable.
+            </p>
+          </div>
 
-      const boardElement = document.querySelector("#pattern-board");
-      const shellElement = document.querySelector("#game-shell");
-      const movesElement = document.querySelector("#moves-left");
-      const balanceElement = document.querySelector("#penny-balance");
-      const conflictElement = document.querySelector("#conflict-readout");
-      const conflictCountElement = document.querySelector("#conflict-count");
-      const roundElement = document.querySelector("#round-label");
-      const statusElement = document.querySelector("#status-message");
-      const solvedElement = document.querySelector("#solved-count");
-      const streakElement = document.querySelector("#best-streak");
-      const buyButton = document.querySelector("#buy-moves");
-      const newButton = document.querySelector("#new-puzzle");
+          <div class="actions">
+            <button class="action-button primary" id="buy-moves" type="button">
+              <span
+                ><span class="button-icon" aria-hidden="true">+</span> Buy 3
+                moves</span
+              >
+              <span class="button-cost">10¢</span>
+            </button>
+            <button class="action-button" id="new-puzzle" type="button">
+              <span
+                ><span class="button-icon" aria-hidden="true">↻</span> New
+                pattern</span
+              >
+              <span>Free</span>
+            </button>
+          </div>
 
-      let state = loadState();
-      let board = [];
-      let selectedIndex = null;
-      let movesLeft = STARTING_MOVES;
-      let isAnimating = false;
-      let roundComplete = false;
-      let notice = "";
-      let sessionId = "";
-      let initializedFromParent = false;
-      let purchasePending = false;
-      let dailyRewardClaimed = false;
-      let embeddedReward = null;
-      let embeddedSeed = 0;
+          <div class="mini-stats" aria-label="Puzzle statistics">
+            <div class="mini-stat">
+              <span>Solved</span>
+              <strong id="solved-count">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span>Best streak</span>
+              <strong id="best-streak">0</strong>
+            </div>
+          </div>
+        </aside>
+      </section>
 
-      function loadState() {
-        const defaults = { pennies: 30, solved: 0, streak: 0, bestStreak: 0, round: 1 };
-        try {
-          const stored = JSON.parse(localStorage.getItem(SAVE_KEY));
-          if (!stored || typeof stored !== "object") return defaults;
-          return {
-            pennies: Math.max(0, Number(stored.pennies) || 0),
-            solved: Math.max(0, Number(stored.solved) || 0),
-            streak: Math.max(0, Number(stored.streak) || 0),
-            bestStreak: Math.max(0, Number(stored.bestStreak) || 0),
-            round: Math.max(1, Number(stored.round) || 1)
+      <footer class="footer-rule">
+        <span>Penny Quest // Puzzle Room</span>
+        <span>Pattern Shift v1</span>
+      </footer>
+    </main>
+
+    <script>
+      // Self-contained Pattern Shift puzzle. When embedded, postMessage keeps
+      // its penny balance synchronized with the parent collection screen.
+      (() => {
+        "use strict";
+
+        const SIZE = 7;
+        const STARTING_MOVES = 5;
+        const MOVE_PACK_SIZE = 3;
+        const MOVE_PACK_COST = 10;
+        const WIN_REWARD = 12;
+        const SAVE_KEY = "pennyquest-pattern-shift-v1";
+        const EMBEDDED =
+          new URLSearchParams(location.search).get("embed") === "collection";
+        const MESSAGE_VERSION = 1;
+        const PIECES = [
+          { name: "copper ring", spriteColumn: 0 },
+          { name: "red penny", spriteColumn: 1 },
+          { name: "Raymond", spriteColumn: 4 },
+          { name: "lightning bolt", spriteColumn: 5 },
+        ];
+
+        document.body.classList.toggle("embedded", EMBEDDED);
+
+        const boardElement = document.querySelector("#pattern-board");
+        const shellElement = document.querySelector("#game-shell");
+        const movesElement = document.querySelector("#moves-left");
+        const balanceElement = document.querySelector("#penny-balance");
+        const conflictElement = document.querySelector("#conflict-readout");
+        const conflictCountElement = document.querySelector("#conflict-count");
+        const roundElement = document.querySelector("#round-label");
+        const statusElement = document.querySelector("#status-message");
+        const solvedElement = document.querySelector("#solved-count");
+        const streakElement = document.querySelector("#best-streak");
+        const buyButton = document.querySelector("#buy-moves");
+        const newButton = document.querySelector("#new-puzzle");
+
+        let state = loadState();
+        let board = [];
+        let selectedIndex = null;
+        let movesLeft = STARTING_MOVES;
+        let isAnimating = false;
+        let roundComplete = false;
+        let notice = "";
+        let sessionId = "";
+        let initializedFromParent = false;
+        let purchasePending = false;
+        let dailyRewardClaimed = false;
+        let embeddedReward = null;
+        let embeddedSeed = 0;
+
+        function loadState() {
+          const defaults = {
+            pennies: 30,
+            solved: 0,
+            streak: 0,
+            bestStreak: 0,
+            round: 1,
           };
-        } catch (_error) {
-          return defaults;
-        }
-      }
-
-      function saveState() {
-        if (EMBEDDED) return;
-        try {
-          localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-        } catch (_error) {
-          // The puzzle remains fully playable when storage is unavailable.
-        }
-      }
-
-      function createRng(seed) {
-        let value = seed >>> 0;
-        return () => {
-          value += 0x6d2b79f5;
-          let mixed = value;
-          mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-          mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-          return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-
-      function shuffle(values, rng) {
-        for (let index = values.length - 1; index > 0; index -= 1) {
-          const swapIndex = Math.floor(rng() * (index + 1));
-          [values[index], values[swapIndex]] = [values[swapIndex], values[index]];
-        }
-        return values;
-      }
-
-      function buildPuzzle(round, seed = Date.now()) {
-        const rng = createRng((round * 2654435761) ^ seed);
-        const pieceOrder = shuffle([0, 1, 2, 3], rng);
-        const rowDirection = rng() > 0.5 ? 1 : 3;
-        const columnDirection = rowDirection === 1 ? 3 : 1;
-        const offset = Math.floor(rng() * PIECES.length);
-        const target = [];
-
-        for (let row = 0; row < SIZE; row += 1) {
-          for (let column = 0; column < SIZE; column += 1) {
-            const patternIndex = (offset + row * rowDirection + column * columnDirection) % PIECES.length;
-            target.push(pieceOrder[patternIndex]);
+          try {
+            const stored = JSON.parse(localStorage.getItem(SAVE_KEY));
+            if (!stored || typeof stored !== "object") return defaults;
+            return {
+              pennies: Math.max(0, Number(stored.pennies) || 0),
+              solved: Math.max(0, Number(stored.solved) || 0),
+              streak: Math.max(0, Number(stored.streak) || 0),
+              bestStreak: Math.max(0, Number(stored.bestStreak) || 0),
+              round: Math.max(1, Number(stored.round) || 1),
+            };
+          } catch (_error) {
+            return defaults;
           }
         }
 
-        let scrambled = target.slice();
-        let attempts = 0;
-        do {
-          scrambled = target.slice();
-          const usedEdges = new Set();
-          for (let move = 0; move < STARTING_MOVES; move += 1) {
-            let first;
-            let second;
-            let edgeKey;
-            let guard = 0;
-            do {
-              const horizontal = rng() > 0.5;
-              const row = Math.floor(rng() * (horizontal ? SIZE : SIZE - 1));
-              const column = Math.floor(rng() * (horizontal ? SIZE - 1 : SIZE));
-              first = row * SIZE + column;
-              second = horizontal ? first + 1 : first + SIZE;
-              edgeKey = `${Math.min(first, second)}-${Math.max(first, second)}`;
-              guard += 1;
-            } while ((usedEdges.has(edgeKey) || scrambled[first] === scrambled[second]) && guard < 30);
-
-            usedEdges.add(edgeKey);
-            [scrambled[first], scrambled[second]] = [scrambled[second], scrambled[first]];
+        function saveState() {
+          if (EMBEDDED) return;
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+          } catch (_error) {
+            // The puzzle remains fully playable when storage is unavailable.
           }
-          attempts += 1;
-        } while (getConflicts(scrambled).pairs.length < 2 && attempts < 20);
+        }
 
-        return scrambled;
-      }
+        function createRng(seed) {
+          let value = seed >>> 0;
+          return () => {
+            value += 0x6d2b79f5;
+            let mixed = value;
+            mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+            mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+            return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+          };
+        }
 
-      function getConflicts(values) {
-        const indices = new Set();
-        const pairs = [];
+        function shuffle(values, rng) {
+          for (let index = values.length - 1; index > 0; index -= 1) {
+            const swapIndex = Math.floor(rng() * (index + 1));
+            [values[index], values[swapIndex]] = [
+              values[swapIndex],
+              values[index],
+            ];
+          }
+          return values;
+        }
 
-        for (let row = 0; row < SIZE; row += 1) {
-          for (let column = 0; column < SIZE; column += 1) {
-            const index = row * SIZE + column;
-            if (column < SIZE - 1 && values[index] === values[index + 1]) {
-              indices.add(index);
-              indices.add(index + 1);
-              pairs.push([index, index + 1]);
-            }
-            if (row < SIZE - 1 && values[index] === values[index + SIZE]) {
-              indices.add(index);
-              indices.add(index + SIZE);
-              pairs.push([index, index + SIZE]);
+        function buildPuzzle(round, seed = Date.now()) {
+          const rng = createRng((round * 2654435761) ^ seed);
+          const pieceOrder = shuffle([0, 1, 2, 3], rng);
+          const rowDirection = rng() > 0.5 ? 1 : 3;
+          const columnDirection = rowDirection === 1 ? 3 : 1;
+          const offset = Math.floor(rng() * PIECES.length);
+          const target = [];
+
+          for (let row = 0; row < SIZE; row += 1) {
+            for (let column = 0; column < SIZE; column += 1) {
+              const patternIndex =
+                (offset + row * rowDirection + column * columnDirection) %
+                PIECES.length;
+              target.push(pieceOrder[patternIndex]);
             }
           }
+
+          let scrambled = target.slice();
+          let attempts = 0;
+          do {
+            scrambled = target.slice();
+            const usedEdges = new Set();
+            for (let move = 0; move < STARTING_MOVES; move += 1) {
+              let first;
+              let second;
+              let edgeKey;
+              let guard = 0;
+              do {
+                const horizontal = rng() > 0.5;
+                const row = Math.floor(rng() * (horizontal ? SIZE : SIZE - 1));
+                const column = Math.floor(
+                  rng() * (horizontal ? SIZE - 1 : SIZE),
+                );
+                first = row * SIZE + column;
+                second = horizontal ? first + 1 : first + SIZE;
+                edgeKey = `${Math.min(first, second)}-${Math.max(first, second)}`;
+                guard += 1;
+              } while (
+                (usedEdges.has(edgeKey) ||
+                  scrambled[first] === scrambled[second]) &&
+                guard < 30
+              );
+
+              usedEdges.add(edgeKey);
+              [scrambled[first], scrambled[second]] = [
+                scrambled[second],
+                scrambled[first],
+              ];
+            }
+            attempts += 1;
+          } while (getConflicts(scrambled).pairs.length < 2 && attempts < 20);
+
+          return scrambled;
         }
 
-        return { indices, pairs };
-      }
+        function getConflicts(values) {
+          const indices = new Set();
+          const pairs = [];
 
-      function areNeighbors(first, second) {
-        const firstRow = Math.floor(first / SIZE);
-        const firstColumn = first % SIZE;
-        const secondRow = Math.floor(second / SIZE);
-        const secondColumn = second % SIZE;
-        return Math.abs(firstRow - secondRow) + Math.abs(firstColumn - secondColumn) === 1;
-      }
-
-      function tileLabel(index, conflicts) {
-        const row = Math.floor(index / SIZE) + 1;
-        const column = (index % SIZE) + 1;
-        const warning = conflicts.indices.has(index) ? ", conflict" : "";
-        const selection = selectedIndex === index ? ", selected" : "";
-        return `${PIECES[board[index]].name}, row ${row}, column ${column}${warning}${selection}`;
-      }
-
-      function renderBoard(focusIndex = null) {
-        const conflicts = getConflicts(board);
-        const fragment = document.createDocumentFragment();
-
-        board.forEach((pieceIndex, index) => {
-          const tile = document.createElement("button");
-          const sprite = document.createElement("span");
-          const image = document.createElement("img");
-          tile.type = "button";
-          tile.className = "tile";
-          tile.dataset.index = String(index);
-          tile.setAttribute("role", "gridcell");
-          tile.setAttribute("aria-label", tileLabel(index, conflicts));
-          tile.setAttribute("aria-selected", String(selectedIndex === index));
-          if (selectedIndex === index) tile.classList.add("selected");
-          if (conflicts.indices.has(index)) tile.classList.add("problem");
-
-          sprite.className = "sprite";
-          sprite.style.setProperty("--sprite-column", PIECES[pieceIndex].spriteColumn);
-          sprite.setAttribute("aria-hidden", "true");
-          image.src = "../pattern.png";
-          image.alt = "";
-          image.draggable = false;
-          sprite.append(image);
-          tile.append(sprite);
-          fragment.append(tile);
-        });
-
-        boardElement.replaceChildren(fragment);
-        updateHud(conflicts);
-        if (focusIndex !== null) {
-          boardElement.querySelector(`[data-index="${focusIndex}"]`)?.focus({ preventScroll: true });
-        }
-      }
-
-      function updateHud(conflicts = getConflicts(board)) {
-        const problemCount = conflicts.pairs.length;
-        movesElement.textContent = String(movesLeft);
-        balanceElement.textContent = String(state.pennies);
-        solvedElement.textContent = String(state.solved);
-        streakElement.textContent = String(state.bestStreak);
-        roundElement.textContent = `Pattern ${String(state.round).padStart(3, "0")}`;
-        conflictCountElement.textContent = problemCount === 1 ? "1 problem pair" : `${problemCount} problem pairs`;
-        conflictElement.classList.toggle("clear", problemCount === 0);
-        buyButton.disabled = state.pennies < MOVE_PACK_COST || roundComplete || purchasePending;
-        newButton.disabled = EMBEDDED && !dailyRewardClaimed;
-
-        if (notice) {
-          statusElement.innerHTML = notice;
-          return;
-        }
-
-        statusElement.classList.remove("fail");
-        if (roundComplete) {
-          if (EMBEDDED && embeddedReward === null) {
-            statusElement.innerHTML = "<strong>Pattern clear.</strong> Filing catalog bonus...";
-          } else if (EMBEDDED && embeddedReward > 0) {
-            statusElement.innerHTML = `<strong>Catalog bonus.</strong> +${embeddedReward} MP.`;
-          } else if (EMBEDDED) {
-            statusElement.innerHTML = "<strong>Practice clear.</strong> Daily bonus already filed.";
-          } else {
-            statusElement.innerHTML = `<strong>Pattern clear.</strong> +${WIN_REWARD} pennies.`;
+          for (let row = 0; row < SIZE; row += 1) {
+            for (let column = 0; column < SIZE; column += 1) {
+              const index = row * SIZE + column;
+              if (column < SIZE - 1 && values[index] === values[index + 1]) {
+                indices.add(index);
+                indices.add(index + 1);
+                pairs.push([index, index + 1]);
+              }
+              if (row < SIZE - 1 && values[index] === values[index + SIZE]) {
+                indices.add(index);
+                indices.add(index + SIZE);
+                pairs.push([index, index + SIZE]);
+              }
+            }
           }
-        } else if (movesLeft === 0) {
-          statusElement.classList.add("fail");
-          statusElement.innerHTML = "<strong>Out of moves.</strong> Buy more or start a new pattern.";
-        } else if (selectedIndex !== null) {
-          statusElement.textContent = "Now choose a piece directly beside it.";
-        } else {
-          statusElement.textContent = "Pattern unstable.";
-        }
-      }
 
-      function showNotice(message, isFailure = false) {
-        notice = message;
-        statusElement.classList.toggle("fail", isFailure);
-        updateHud();
-        window.setTimeout(() => {
-          if (notice === message) {
-            notice = "";
-            updateHud();
-          }
-        }, 1600);
-      }
-
-      function postToParent(type, payload = {}) {
-        if (!EMBEDDED || window.parent === window) return;
-        const targetOrigin = location.origin === "null" ? "*" : location.origin;
-        window.parent.postMessage(Object.assign({
-          source: "pattern-shift",
-          version: MESSAGE_VERSION,
-          type
-        }, payload), targetOrigin);
-      }
-
-      function syncEmbeddedState() {
-        if (!EMBEDDED || !initializedFromParent || !sessionId || board.length !== SIZE * SIZE) return;
-        postToParent("pattern-shift:state", {
-          sessionId,
-          board: board.slice(),
-          movesLeft,
-          round: state.round,
-          roundComplete
-        });
-      }
-
-      function chooseTile(index) {
-        if (isAnimating || roundComplete) return;
-        if (movesLeft <= 0) {
-          showNotice("<strong>No moves left.</strong> Add three moves to keep switching.", true);
-          return;
+          return { indices, pairs };
         }
 
-        if (selectedIndex === null) {
-          selectedIndex = index;
-          renderBoard(index);
-          return;
+        function areNeighbors(first, second) {
+          const firstRow = Math.floor(first / SIZE);
+          const firstColumn = first % SIZE;
+          const secondRow = Math.floor(second / SIZE);
+          const secondColumn = second % SIZE;
+          return (
+            Math.abs(firstRow - secondRow) +
+              Math.abs(firstColumn - secondColumn) ===
+            1
+          );
         }
 
-        if (selectedIndex === index) {
-          selectedIndex = null;
-          renderBoard(index);
-          return;
+        function tileLabel(index, conflicts) {
+          const row = Math.floor(index / SIZE) + 1;
+          const column = (index % SIZE) + 1;
+          const warning = conflicts.indices.has(index) ? ", conflict" : "";
+          const selection = selectedIndex === index ? ", selected" : "";
+          return `${PIECES[board[index]].name}, row ${row}, column ${column}${warning}${selection}`;
         }
 
-        if (!areNeighbors(selectedIndex, index)) {
-          selectedIndex = index;
-          showNotice("Choose a neighbor that shares an edge.", true);
-          renderBoard(index);
-          return;
-        }
-
-        switchTiles(selectedIndex, index);
-      }
-
-      function switchTiles(firstIndex, secondIndex) {
-        const firstTile = boardElement.querySelector(`[data-index="${firstIndex}"]`);
-        const secondTile = boardElement.querySelector(`[data-index="${secondIndex}"]`);
-        if (!firstTile || !secondTile) return;
-
-        const firstRect = firstTile.getBoundingClientRect();
-        const secondRect = secondTile.getBoundingClientRect();
-        isAnimating = true;
-        boardElement.setAttribute("aria-busy", "true");
-        firstTile.style.setProperty("--swap-x", `${secondRect.left - firstRect.left}px`);
-        firstTile.style.setProperty("--swap-y", `${secondRect.top - firstRect.top}px`);
-        secondTile.style.setProperty("--swap-x", `${firstRect.left - secondRect.left}px`);
-        secondTile.style.setProperty("--swap-y", `${firstRect.top - secondRect.top}px`);
-        firstTile.classList.add("swapping");
-        secondTile.classList.add("swapping");
-
-        window.setTimeout(() => {
-          [board[firstIndex], board[secondIndex]] = [board[secondIndex], board[firstIndex]];
-          movesLeft -= 1;
-          selectedIndex = null;
-          isAnimating = false;
-          boardElement.removeAttribute("aria-busy");
+        function renderBoard(focusIndex = null) {
           const conflicts = getConflicts(board);
-          if (conflicts.pairs.length === 0) finishRound();
-          renderBoard(secondIndex);
-          syncEmbeddedState();
-        }, 190);
-      }
+          const fragment = document.createDocumentFragment();
 
-      function finishRound() {
-        if (roundComplete) return;
-        roundComplete = true;
-        if (EMBEDDED) {
-          embeddedReward = null;
-          syncEmbeddedState();
-          postToParent("pattern-shift:complete", {
+          board.forEach((pieceIndex, index) => {
+            const tile = document.createElement("button");
+            const sprite = document.createElement("span");
+            const image = document.createElement("img");
+            tile.type = "button";
+            tile.className = "tile";
+            tile.dataset.index = String(index);
+            tile.setAttribute("role", "gridcell");
+            tile.setAttribute("aria-label", tileLabel(index, conflicts));
+            tile.setAttribute("aria-selected", String(selectedIndex === index));
+            if (selectedIndex === index) tile.classList.add("selected");
+            if (conflicts.indices.has(index)) tile.classList.add("problem");
+
+            sprite.className = "sprite";
+            sprite.style.setProperty(
+              "--sprite-column",
+              PIECES[pieceIndex].spriteColumn,
+            );
+            sprite.setAttribute("aria-hidden", "true");
+            image.src = "../pattern.png";
+            image.alt = "";
+            image.draggable = false;
+            sprite.append(image);
+            tile.append(sprite);
+            fragment.append(tile);
+          });
+
+          boardElement.replaceChildren(fragment);
+          updateHud(conflicts);
+          if (focusIndex !== null) {
+            boardElement
+              .querySelector(`[data-index="${focusIndex}"]`)
+              ?.focus({ preventScroll: true });
+          }
+        }
+
+        function updateHud(conflicts = getConflicts(board)) {
+          const problemCount = conflicts.pairs.length;
+          movesElement.textContent = String(movesLeft);
+          balanceElement.textContent = String(state.pennies);
+          solvedElement.textContent = String(state.solved);
+          streakElement.textContent = String(state.bestStreak);
+          roundElement.textContent = `Pattern ${String(state.round).padStart(3, "0")}`;
+          conflictCountElement.textContent =
+            problemCount === 1
+              ? "1 problem pair"
+              : `${problemCount} problem pairs`;
+          conflictElement.classList.toggle("clear", problemCount === 0);
+          buyButton.disabled =
+            state.pennies < MOVE_PACK_COST || roundComplete || purchasePending;
+          newButton.disabled = EMBEDDED && !dailyRewardClaimed;
+
+          if (notice) {
+            statusElement.innerHTML = notice;
+            return;
+          }
+
+          statusElement.classList.remove("fail");
+          if (roundComplete) {
+            if (EMBEDDED && embeddedReward === null) {
+              statusElement.innerHTML =
+                "<strong>Pattern clear.</strong> Filing catalog bonus...";
+            } else if (EMBEDDED && embeddedReward > 0) {
+              statusElement.innerHTML = `<strong>Catalog bonus.</strong> +${embeddedReward} MP.`;
+            } else if (EMBEDDED) {
+              statusElement.innerHTML =
+                "<strong>Practice clear.</strong> Daily bonus already filed.";
+            } else {
+              statusElement.innerHTML = `<strong>Pattern clear.</strong> +${WIN_REWARD} pennies.`;
+            }
+          } else if (movesLeft === 0) {
+            statusElement.classList.add("fail");
+            statusElement.innerHTML =
+              "<strong>Out of moves.</strong> Buy more or start a new pattern.";
+          } else if (selectedIndex !== null) {
+            statusElement.textContent =
+              "Now choose a piece directly beside it.";
+          } else {
+            statusElement.textContent = "Pattern unstable.";
+          }
+        }
+
+        function showNotice(message, isFailure = false) {
+          notice = message;
+          statusElement.classList.toggle("fail", isFailure);
+          updateHud();
+          window.setTimeout(() => {
+            if (notice === message) {
+              notice = "";
+              updateHud();
+            }
+          }, 1600);
+        }
+
+        function postToParent(type, payload = {}) {
+          if (!EMBEDDED || window.parent === window) return;
+          const targetOrigin =
+            location.origin === "null" ? "*" : location.origin;
+          window.parent.postMessage(
+            Object.assign(
+              {
+                source: "pattern-shift",
+                version: MESSAGE_VERSION,
+                type,
+              },
+              payload,
+            ),
+            targetOrigin,
+          );
+        }
+
+        function syncEmbeddedState() {
+          if (
+            !EMBEDDED ||
+            !initializedFromParent ||
+            !sessionId ||
+            board.length !== SIZE * SIZE
+          )
+            return;
+          postToParent("pattern-shift:state", {
             sessionId,
             board: board.slice(),
             movesLeft,
-            round: state.round
+            round: state.round,
+            roundComplete,
           });
+        }
+
+        function chooseTile(index) {
+          if (isAnimating || roundComplete) return;
+          if (movesLeft <= 0) {
+            showNotice(
+              "<strong>No moves left.</strong> Add three moves to keep switching.",
+              true,
+            );
+            return;
+          }
+
+          if (selectedIndex === null) {
+            selectedIndex = index;
+            renderBoard(index);
+            return;
+          }
+
+          if (selectedIndex === index) {
+            selectedIndex = null;
+            renderBoard(index);
+            return;
+          }
+
+          if (!areNeighbors(selectedIndex, index)) {
+            selectedIndex = index;
+            showNotice("Choose a neighbor that shares an edge.", true);
+            renderBoard(index);
+            return;
+          }
+
+          switchTiles(selectedIndex, index);
+        }
+
+        function switchTiles(firstIndex, secondIndex) {
+          const firstTile = boardElement.querySelector(
+            `[data-index="${firstIndex}"]`,
+          );
+          const secondTile = boardElement.querySelector(
+            `[data-index="${secondIndex}"]`,
+          );
+          if (!firstTile || !secondTile) return;
+
+          const firstRect = firstTile.getBoundingClientRect();
+          const secondRect = secondTile.getBoundingClientRect();
+          isAnimating = true;
+          boardElement.setAttribute("aria-busy", "true");
+          firstTile.style.setProperty(
+            "--swap-x",
+            `${secondRect.left - firstRect.left}px`,
+          );
+          firstTile.style.setProperty(
+            "--swap-y",
+            `${secondRect.top - firstRect.top}px`,
+          );
+          secondTile.style.setProperty(
+            "--swap-x",
+            `${firstRect.left - secondRect.left}px`,
+          );
+          secondTile.style.setProperty(
+            "--swap-y",
+            `${firstRect.top - secondRect.top}px`,
+          );
+          firstTile.classList.add("swapping");
+          secondTile.classList.add("swapping");
+
+          window.setTimeout(() => {
+            [board[firstIndex], board[secondIndex]] = [
+              board[secondIndex],
+              board[firstIndex],
+            ];
+            movesLeft -= 1;
+            selectedIndex = null;
+            isAnimating = false;
+            boardElement.removeAttribute("aria-busy");
+            const conflicts = getConflicts(board);
+            if (conflicts.pairs.length === 0) finishRound();
+            renderBoard(secondIndex);
+            syncEmbeddedState();
+          }, 190);
+        }
+
+        function finishRound() {
+          if (roundComplete) return;
+          roundComplete = true;
+          if (EMBEDDED) {
+            embeddedReward = null;
+            syncEmbeddedState();
+            postToParent("pattern-shift:complete", {
+              sessionId,
+              board: board.slice(),
+              movesLeft,
+              round: state.round,
+            });
+            shellElement.classList.remove("win-flash");
+            void shellElement.offsetWidth;
+            shellElement.classList.add("win-flash");
+            return;
+          }
+          state.pennies += WIN_REWARD;
+          state.solved += 1;
+          state.streak += 1;
+          state.bestStreak = Math.max(state.bestStreak, state.streak);
+          saveState();
           shellElement.classList.remove("win-flash");
           void shellElement.offsetWidth;
           shellElement.classList.add("win-flash");
-          return;
         }
-        state.pennies += WIN_REWARD;
-        state.solved += 1;
-        state.streak += 1;
-        state.bestStreak = Math.max(state.bestStreak, state.streak);
-        saveState();
-        shellElement.classList.remove("win-flash");
-        void shellElement.offsetWidth;
-        shellElement.classList.add("win-flash");
-      }
 
-      function startPuzzle() {
-        if (!roundComplete && board.length) state.streak = 0;
-        if (board.length) state.round += 1;
-        board = buildPuzzle(state.round, EMBEDDED ? (embeddedSeed ^ Date.now()) : Date.now());
-        movesLeft = STARTING_MOVES;
-        selectedIndex = null;
-        roundComplete = false;
-        isAnimating = false;
-        notice = "";
-        shellElement.classList.remove("win-flash");
-        saveState();
-        renderBoard();
-        syncEmbeddedState();
-      }
-
-      boardElement.addEventListener("click", (event) => {
-        const tile = event.target.closest(".tile");
-        if (!tile) return;
-        chooseTile(Number(tile.dataset.index));
-      });
-
-      boardElement.addEventListener("keydown", (event) => {
-        const tile = event.target.closest(".tile");
-        if (!tile) return;
-        const index = Number(tile.dataset.index);
-        const row = Math.floor(index / SIZE);
-        const column = index % SIZE;
-        let target = null;
-
-        if (event.key === "ArrowUp" && row > 0) target = index - SIZE;
-        if (event.key === "ArrowDown" && row < SIZE - 1) target = index + SIZE;
-        if (event.key === "ArrowLeft" && column > 0) target = index - 1;
-        if (event.key === "ArrowRight" && column < SIZE - 1) target = index + 1;
-        if (target !== null) {
-          event.preventDefault();
-          boardElement.querySelector(`[data-index="${target}"]`)?.focus();
-        }
-      });
-
-      buyButton.addEventListener("click", () => {
-        if (roundComplete || state.pennies < MOVE_PACK_COST) return;
-        if (EMBEDDED) {
-          purchasePending = true;
-          updateHud();
-          postToParent("pattern-shift:buy-moves", { sessionId });
-          return;
-        }
-        state.pennies -= MOVE_PACK_COST;
-        movesLeft += MOVE_PACK_SIZE;
-        saveState();
-        showNotice(`<strong>+${MOVE_PACK_SIZE} moves.</strong> Keep shifting.`);
-        renderBoard();
-      });
-
-      newButton.addEventListener("click", startPuzzle);
-
-      window.addEventListener("message", (event) => {
-        if (!EMBEDDED || event.source !== window.parent) return;
-        if (location.origin !== "null" && event.origin !== location.origin) return;
-        const message = event.data;
-        if (!message || typeof message !== "object" || message.source !== "penny-quest" || message.version !== MESSAGE_VERSION) return;
-
-        if (message.type === "pattern-shift:init") {
-          const saved = message.saved && typeof message.saved === "object" ? message.saved : {};
-          sessionId = String(message.sessionId || "");
-          embeddedSeed = Math.max(0, Math.floor(Number(message.seed) || 0)) >>> 0;
-          state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
-          state.round = Math.max(1, Math.floor(Number(saved.round) || 1));
-          dailyRewardClaimed = message.rewardClaimed === true;
-          document.body.classList.toggle("reduced-motion", message.reducedMotion === true);
-          board = Array.isArray(saved.board) && saved.board.length === SIZE * SIZE
-            && saved.board.every((piece) => Number.isInteger(piece) && piece >= 0 && piece < PIECES.length)
-            ? saved.board.slice()
-            : buildPuzzle(state.round, embeddedSeed);
-          const savedMoves = Number(saved.movesLeft);
-          movesLeft = Number.isFinite(savedMoves)
-            ? Math.max(0, Math.min(99, Math.floor(savedMoves)))
-            : STARTING_MOVES;
-          roundComplete = saved.roundComplete === true && getConflicts(board).pairs.length === 0;
-          embeddedReward = roundComplete && dailyRewardClaimed ? 0 : null;
-          purchasePending = false;
-          initializedFromParent = true;
+        function startPuzzle() {
+          if (!roundComplete && board.length) state.streak = 0;
+          if (board.length) state.round += 1;
+          board = buildPuzzle(
+            state.round,
+            EMBEDDED ? embeddedSeed ^ Date.now() : Date.now(),
+          );
+          movesLeft = STARTING_MOVES;
           selectedIndex = null;
+          roundComplete = false;
+          isAnimating = false;
+          notice = "";
+          shellElement.classList.remove("win-flash");
+          saveState();
           renderBoard();
           syncEmbeddedState();
-          if (roundComplete && !dailyRewardClaimed) {
-            postToParent("pattern-shift:complete", { sessionId, board: board.slice(), movesLeft, round: state.round });
+        }
+
+        boardElement.addEventListener("click", (event) => {
+          const tile = event.target.closest(".tile");
+          if (!tile) return;
+          chooseTile(Number(tile.dataset.index));
+        });
+
+        boardElement.addEventListener("keydown", (event) => {
+          const tile = event.target.closest(".tile");
+          if (!tile) return;
+          const index = Number(tile.dataset.index);
+          const row = Math.floor(index / SIZE);
+          const column = index % SIZE;
+          let target = null;
+
+          if (event.key === "ArrowUp" && row > 0) target = index - SIZE;
+          if (event.key === "ArrowDown" && row < SIZE - 1)
+            target = index + SIZE;
+          if (event.key === "ArrowLeft" && column > 0) target = index - 1;
+          if (event.key === "ArrowRight" && column < SIZE - 1)
+            target = index + 1;
+          if (target !== null) {
+            event.preventDefault();
+            boardElement.querySelector(`[data-index="${target}"]`)?.focus();
           }
-          return;
-        }
+        });
 
-        if (message.sessionId !== sessionId) return;
-        if (message.type === "pattern-shift:moves-granted") {
-          purchasePending = false;
-          state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
-          movesLeft = Math.min(99, movesLeft + Math.max(0, Math.floor(Number(message.movesAdded) || MOVE_PACK_SIZE)));
-          showNotice(`<strong>+${MOVE_PACK_SIZE} moves.</strong> Keep shifting.`);
+        buyButton.addEventListener("click", () => {
+          if (roundComplete || state.pennies < MOVE_PACK_COST) return;
+          if (EMBEDDED) {
+            purchasePending = true;
+            updateHud();
+            postToParent("pattern-shift:buy-moves", { sessionId });
+            return;
+          }
+          state.pennies -= MOVE_PACK_COST;
+          movesLeft += MOVE_PACK_SIZE;
+          saveState();
+          showNotice(
+            `<strong>+${MOVE_PACK_SIZE} moves.</strong> Keep shifting.`,
+          );
           renderBoard();
-          syncEmbeddedState();
-          return;
-        }
-        if (message.type === "pattern-shift:moves-denied") {
-          purchasePending = false;
-          state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
-          showNotice("<strong>Not enough cash.</strong>", true);
-          renderBoard();
-          return;
-        }
-        if (message.type === "pattern-shift:reward") {
-          dailyRewardClaimed = message.rewardClaimed === true;
-          embeddedReward = Math.max(0, Math.floor(Number(message.amount) || 0));
-          renderBoard();
-        }
-      });
+        });
 
-      board = buildPuzzle(state.round);
-      renderBoard();
+        newButton.addEventListener("click", startPuzzle);
 
-      if (EMBEDDED) postToParent("pattern-shift:ready");
+        window.addEventListener("message", (event) => {
+          if (!EMBEDDED || event.source !== window.parent) return;
+          if (location.origin !== "null" && event.origin !== location.origin)
+            return;
+          const message = event.data;
+          if (
+            !message ||
+            typeof message !== "object" ||
+            message.source !== "penny-quest" ||
+            message.version !== MESSAGE_VERSION
+          )
+            return;
 
-      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-        navigator.serviceWorker.register("../sw.js").catch(() => {});
-      }
-    })();
-  </script>
-</body>
+          if (message.type === "pattern-shift:init") {
+            const saved =
+              message.saved && typeof message.saved === "object"
+                ? message.saved
+                : {};
+            sessionId = String(message.sessionId || "");
+            embeddedSeed =
+              Math.max(0, Math.floor(Number(message.seed) || 0)) >>> 0;
+            state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
+            state.round = Math.max(1, Math.floor(Number(saved.round) || 1));
+            dailyRewardClaimed = message.rewardClaimed === true;
+            document.body.classList.toggle(
+              "reduced-motion",
+              message.reducedMotion === true,
+            );
+            board =
+              Array.isArray(saved.board) &&
+              saved.board.length === SIZE * SIZE &&
+              saved.board.every(
+                (piece) =>
+                  Number.isInteger(piece) &&
+                  piece >= 0 &&
+                  piece < PIECES.length,
+              )
+                ? saved.board.slice()
+                : buildPuzzle(state.round, embeddedSeed);
+            const savedMoves = Number(saved.movesLeft);
+            movesLeft = Number.isFinite(savedMoves)
+              ? Math.max(0, Math.min(99, Math.floor(savedMoves)))
+              : STARTING_MOVES;
+            roundComplete =
+              saved.roundComplete === true &&
+              getConflicts(board).pairs.length === 0;
+            embeddedReward = roundComplete && dailyRewardClaimed ? 0 : null;
+            purchasePending = false;
+            initializedFromParent = true;
+            selectedIndex = null;
+            renderBoard();
+            syncEmbeddedState();
+            if (roundComplete && !dailyRewardClaimed) {
+              postToParent("pattern-shift:complete", {
+                sessionId,
+                board: board.slice(),
+                movesLeft,
+                round: state.round,
+              });
+            }
+            return;
+          }
+
+          if (message.sessionId !== sessionId) return;
+          if (message.type === "pattern-shift:moves-granted") {
+            purchasePending = false;
+            state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
+            movesLeft = Math.min(
+              99,
+              movesLeft +
+                Math.max(
+                  0,
+                  Math.floor(Number(message.movesAdded) || MOVE_PACK_SIZE),
+                ),
+            );
+            showNotice(
+              `<strong>+${MOVE_PACK_SIZE} moves.</strong> Keep shifting.`,
+            );
+            renderBoard();
+            syncEmbeddedState();
+            return;
+          }
+          if (message.type === "pattern-shift:moves-denied") {
+            purchasePending = false;
+            state.pennies = Math.max(0, Math.floor(Number(message.cash) || 0));
+            showNotice("<strong>Not enough cash.</strong>", true);
+            renderBoard();
+            return;
+          }
+          if (message.type === "pattern-shift:reward") {
+            dailyRewardClaimed = message.rewardClaimed === true;
+            embeddedReward = Math.max(
+              0,
+              Math.floor(Number(message.amount) || 0),
+            );
+            renderBoard();
+          }
+        });
+
+        board = buildPuzzle(state.round);
+        renderBoard();
+
+        if (EMBEDDED) postToParent("pattern-shift:ready");
+
+        if (
+          "serviceWorker" in navigator &&
+          location.protocol.startsWith("http")
+        ) {
+          navigator.serviceWorker.register("../sw.js").catch(() => {});
+        }
+      })();
+    </script>
+  </body>
 </html>

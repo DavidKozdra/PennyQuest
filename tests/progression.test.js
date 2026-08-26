@@ -24,7 +24,10 @@ function seedProgress(G) {
   G.redPennies = 40;
   G.lifetimeEarned = 25000 * 49; // sqrt(49) => 7 red on reset
   // Pennypedia is { entries, catalog } — discoveries live under .entries.
-  G.pennypedia = { entries: { "1909-S VDB": { firstFoundAt: 1 } }, catalog: {} };
+  G.pennypedia = {
+    entries: { "1909-S VDB": { firstFoundAt: 1 } },
+    catalog: {},
+  };
   G.packMastery = { standard: 120 };
   G.packMasteryPoints = 5;
   // run-local
@@ -76,12 +79,18 @@ describe("prestige reset (resetRun)", () => {
 
     core.resetRun();
 
-    expect(Object.values(core.G.charms).every((count) => count === 0)).toBe(true);
+    expect(Object.values(core.G.charms).every((count) => count === 0)).toBe(
+      true,
+    );
     expect(core.G.dollars).toEqual([]);
     expect(core.G.wallet).toEqual(Array(core.WALLET_SIZE).fill(null));
     expect(core.G.wallet).not.toContain(dollar.id);
-    expect(Object.values(core.G.dollarTree).every((level) => level === 0)).toBe(true);
-    expect(Object.values(core.G.copperBucket.upgrades).every((level) => level === 0)).toBe(true);
+    expect(Object.values(core.G.dollarTree).every((level) => level === 0)).toBe(
+      true,
+    );
+    expect(
+      Object.values(core.G.copperBucket.upgrades).every((level) => level === 0),
+    ).toBe(true);
     expect(core.G.gumballRolls).toBe(0);
     expect(core.G.gumballHistory).toEqual([]);
     expect(core.G.gumballLastResult).toBeNull();

@@ -1,42 +1,63 @@
-  // ---- CREW screen ----
-  screensCtl.registerScreen("crew", {
-    validStates: ["crew"],
-    create() {
-      const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="crew-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
-      return s;
-    },
-    show() { renderCrew(); },
-  });
+// ---- CREW screen ----
+screensCtl.registerScreen("crew", {
+  validStates: ["crew"],
+  create() {
+    const s = makeScreen(screensRoot);
+    s.el.innerHTML = `<div class="table-bg" style="padding:1rem;min-height:70vh;"><div id="crew-body" style="max-width:61.25rem;margin:0 auto;"></div></div>`;
+    return s;
+  },
+  show() {
+    renderCrew();
+  },
+});
 
-  let crewTab = "workers";
-  let openWorkerPackMenu = 0;
+let crewTab = "workers";
+let openWorkerPackMenu = 0;
 
-  function renderCrew() {
-    const scr = screensCtl.screens.crew; if (!scr || !scr.container) return;
-    const body = scr.container.el.querySelector("#crew-body");
-    const packOptions = crewPackKeys();
-    const readyCount = G.pennyWorkers.filter((worker) => {
-      const pk = PACKS[worker.packKey] || PACKS.standard;
-      return worker.enabled && worker.budget >= workerPackCost(worker.packKey) && worker.energy >= packEnergyCost(worker.packKey);
-    }).length;
-    const totalBudget = G.pennyWorkers.reduce((sum, worker) => sum + worker.budget, 0);
-    const rows = G.pennyWorkers.map((worker) => {
-      if (!packOptions.includes(worker.packKey)) worker.packKey = packOptions[0] || "standard";
+function renderCrew() {
+  const scr = screensCtl.screens.crew;
+  if (!scr || !scr.container) return;
+  const body = scr.container.el.querySelector("#crew-body");
+  const packOptions = crewPackKeys();
+  const readyCount = G.pennyWorkers.filter((worker) => {
+    const pk = PACKS[worker.packKey] || PACKS.standard;
+    return (
+      worker.enabled &&
+      worker.budget >= workerPackCost(worker.packKey) &&
+      worker.energy >= packEnergyCost(worker.packKey)
+    );
+  }).length;
+  const totalBudget = G.pennyWorkers.reduce(
+    (sum, worker) => sum + worker.budget,
+    0,
+  );
+  const rows = G.pennyWorkers
+    .map((worker) => {
+      if (!packOptions.includes(worker.packKey))
+        worker.packKey = packOptions[0] || "standard";
       const pk = PACKS[worker.packKey] || PACKS.standard;
       const cost = workerPackCost(worker.packKey);
       const onePackShortfall = Math.max(0, cost - worker.budget);
       const energy = packEnergyCost(worker.packKey);
       const projection = projectedWorkerEconomy(worker);
-      const canWork = worker.enabled && worker.budget >= cost && worker.energy >= energy;
-      const energyPct = Math.min(100, (worker.energy / workerMaxEnergy()) * 100);
-      const nextBellRecovery = Math.max(0, Math.min(workerMaxEnergy(), worker.energy + WORKER_DAILY_RECOVERY) - worker.energy);
+      const canWork =
+        worker.enabled && worker.budget >= cost && worker.energy >= energy;
+      const energyPct = Math.min(
+        100,
+        (worker.energy / workerMaxEnergy()) * 100,
+      );
+      const nextBellRecovery = Math.max(
+        0,
+        Math.min(workerMaxEnergy(), worker.energy + WORKER_DAILY_RECOVERY) -
+          worker.energy,
+      );
       const xpPct = Math.min(100, ((worker.xp || 0) / 50) * 100);
       const selectedPack = PACKS[worker.packKey] || PACKS.standard;
-      const packTiles = packOptions.map((key) => {
-        const pack = PACKS[key];
-        const selected = worker.packKey === key;
-        return `
+      const packTiles = packOptions
+        .map((key) => {
+          const pack = PACKS[key];
+          const selected = worker.packKey === key;
+          return `
           <button class="crew-pack-tile ${selected ? "selected" : ""}" data-worker-pack-pick="${worker.id}" data-pack="${key}" title="${escapeHtml(packDesc(key))}">
             ${packMiniIcon(key)}
             <span class="crew-pack-copy">
@@ -44,10 +65,30 @@
               <small>${fmt$(workerPackCost(key))} · ${packEnergyCost(key)}${icon("energy")}</small>
             </span>
           </button>`;
-      }).join("");
-      const specOptions = [`<option value="">${escapeHtml(t("crew.pickAt50"))}</option>`].concat(Object.entries(WORKER_SPECS).map(([key]) => `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${escapeHtml(t(`spec.${key}.name`))} · ${escapeHtml(t(`spec.${key}.desc`))}</option>`)).join("");
-      const status = !worker.enabled ? t("crew.paused") : canWork ? t("crew.ready") : worker.budget < cost ? t("crew.needsBudget") : t("crew.needsEnergy");
-      const statusBg = !worker.enabled ? "#5a2a0f" : canWork ? "var(--mint)" : "#ffb000";
+        })
+        .join("");
+      const specOptions = [
+        `<option value="">${escapeHtml(t("crew.pickAt50"))}</option>`,
+      ]
+        .concat(
+          Object.entries(WORKER_SPECS).map(
+            ([key]) =>
+              `<option value="${key}" ${worker.specialization === key ? "selected" : ""}>${escapeHtml(t(`spec.${key}.name`))} · ${escapeHtml(t(`spec.${key}.desc`))}</option>`,
+          ),
+        )
+        .join("");
+      const status = !worker.enabled
+        ? t("crew.paused")
+        : canWork
+          ? t("crew.ready")
+          : worker.budget < cost
+            ? t("crew.needsBudget")
+            : t("crew.needsEnergy");
+      const statusBg = !worker.enabled
+        ? "#5a2a0f"
+        : canWork
+          ? "var(--mint)"
+          : "#ffb000";
       const spriteFrame = (worker.id + G.day) % 3;
       return `
         <div class="crew-worker-card pixel-border">
@@ -72,7 +113,12 @@
             <div class="crew-panel-block assignment">
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.assignment"))}</div>
               <select data-worker-preset="${worker.id}" style="width:100%;margin:.375rem 0;font-family:'VT323';font-size:1.125rem;">
-                ${Object.entries(WORKER_PRESETS).map(([key, preset]) => `<option value="${key}" ${worker.preset === key ? "selected" : ""}>${escapeHtml(preset.name)} · ${escapeHtml(preset.tag)}</option>`).join("")}
+                ${Object.entries(WORKER_PRESETS)
+                  .map(
+                    ([key, preset]) =>
+                      `<option value="${key}" ${worker.preset === key ? "selected" : ""}>${escapeHtml(preset.name)} · ${escapeHtml(preset.tag)}</option>`,
+                  )
+                  .join("")}
               </select>
               <div class="crew-pack-dropdown">
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
@@ -119,13 +165,22 @@
             <button class="crew-action-btn" data-worker-drink="${worker.id}" ${worker.budget < WORKER_DRINK_COST || worker.energy >= workerMaxEnergy() ? "disabled" : ""}>${escapeHtml(t("crew.drink"))} ${fmt$(WORKER_DRINK_COST)}</button>
           </div>
         </div>`;
-    }).join("");
-    const crewNav = [
-      ["workers", t("crew.workers")],
-      ["factories", factoryUnlocked() ? t("crew.factories") : t("crew.factoriesLocked")],
-      ["mines", mineUnlocked() ? t("crew.mines") : t("crew.minesLocked")],
-    ].map(([key, label]) => `<button class="crew-side-btn ${crewTab === key ? "active" : ""}" data-crew-tab="${key}">${escapeHtml(label)}</button>`).join("");
-    const factoriesPanel = `
+    })
+    .join("");
+  const crewNav = [
+    ["workers", t("crew.workers")],
+    [
+      "factories",
+      factoryUnlocked() ? t("crew.factories") : t("crew.factoriesLocked"),
+    ],
+    ["mines", mineUnlocked() ? t("crew.mines") : t("crew.minesLocked")],
+  ]
+    .map(
+      ([key, label]) =>
+        `<button class="crew-side-btn ${crewTab === key ? "active" : ""}" data-crew-tab="${key}">${escapeHtml(label)}</button>`,
+    )
+    .join("");
+  const factoriesPanel = `
       <div class="paper-bg pixel-border crew-scale-panel">
         <div class="crew-scale-title">${escapeHtml(t("crew.copperFactories"))}</div>
         <div class="crew-scale-copy">${escapeHtml(factoryUnlocked() ? t("crew.factoryBlurb") : t("crew.factoryLocked", { amount: fmt$(FACTORY_UNLOCK_EARNED) }))}</div>
@@ -139,7 +194,7 @@
           <button class="crew-action-btn big" data-upgrade-factory ${G.factories <= 0 || G.cash < factoryUpgradeCost() ? "disabled" : ""}>${escapeHtml(t("crew.upgrade"))} ${fmt$(factoryUpgradeCost())}</button>
         </div>
       </div>`;
-    const minesPanel = `
+  const minesPanel = `
       <div class="paper-bg pixel-border crew-scale-panel">
         <div class="crew-scale-title">${escapeHtml(t("crew.copperMines"))}</div>
         <div class="crew-scale-copy">${escapeHtml(mineUnlocked() ? t("crew.mineBlurb") : t("crew.mineLocked"))}</div>
@@ -153,12 +208,17 @@
           <button class="crew-action-btn big" data-upgrade-mine ${G.mines <= 0 || G.pipes < mineUpgradeCost() ? "disabled" : ""}>${escapeHtml(t("crew.upgrade"))} ${icon("pipe")} ${mineUpgradeCost()}</button>
         </div>
       </div>`;
-    const activePanel = crewTab === "factories" ? factoriesPanel : crewTab === "mines" ? minesPanel : `
+  const activePanel =
+    crewTab === "factories"
+      ? factoriesPanel
+      : crewTab === "mines"
+        ? minesPanel
+        : `
       <div style="display:grid;gap:0.75rem;">
         ${rows || `<div class="pixel-border" style="background:#1a0f08;color:#f4e4bc;padding:1rem;text-align:center;font-family:'VT323';font-size:1.25rem;">${escapeHtml(t("crew.noCrew"))}</div>`}
       </div>`;
 
-    body.innerHTML = `
+  body.innerHTML = `
       <div class="paper-bg pixel-border" style="padding:0.875rem;color:#1a0f08;margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center;flex-wrap:wrap;">
           <div>
@@ -178,134 +238,228 @@
         <aside class="crew-side-nav">${crewNav}</aside>
         <section class="crew-panel">${activePanel}</section>
       </div>`;
-    body.querySelectorAll("[data-crew-tab]").forEach((b) => b.addEventListener("click", () => { crewTab = b.dataset.crewTab; play("pop"); renderCrew(); }));
-    const hire = body.querySelector("#crew-hire"); if (hire) hire.addEventListener("click", hirePennyWorker);
-    const explain = body.querySelector("#crew-explain"); if (explain) explain.addEventListener("click", () => showCrewUnlockCutscene(() => refreshAll()));
-    body.querySelectorAll("[data-worker-pack-menu]").forEach((b) => b.addEventListener("click", () => {
+  body.querySelectorAll("[data-crew-tab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      crewTab = b.dataset.crewTab;
+      play("pop");
+      renderCrew();
+    }),
+  );
+  const hire = body.querySelector("#crew-hire");
+  if (hire) hire.addEventListener("click", hirePennyWorker);
+  const explain = body.querySelector("#crew-explain");
+  if (explain)
+    explain.addEventListener("click", () =>
+      showCrewUnlockCutscene(() => refreshAll()),
+    );
+  body.querySelectorAll("[data-worker-pack-menu]").forEach((b) =>
+    b.addEventListener("click", () => {
       const id = Number(b.dataset.workerPackMenu);
       openWorkerPackMenu = openWorkerPackMenu === id ? 0 : id;
       play("pop");
       renderCrew();
-    }));
-    body.querySelectorAll("[data-worker-toggle]").forEach((b) => b.addEventListener("click", () => togglePennyWorker(Number(b.dataset.workerToggle))));
-    body.querySelectorAll("[data-worker-rename]").forEach((b) => b.addEventListener("click", () => renamePennyWorker(Number(b.dataset.workerRename))));
-    body.querySelectorAll("[data-worker-pack-pick]").forEach((b) => b.addEventListener("click", () => {
+    }),
+  );
+  body
+    .querySelectorAll("[data-worker-toggle]")
+    .forEach((b) =>
+      b.addEventListener("click", () =>
+        togglePennyWorker(Number(b.dataset.workerToggle)),
+      ),
+    );
+  body
+    .querySelectorAll("[data-worker-rename]")
+    .forEach((b) =>
+      b.addEventListener("click", () =>
+        renamePennyWorker(Number(b.dataset.workerRename)),
+      ),
+    );
+  body.querySelectorAll("[data-worker-pack-pick]").forEach((b) =>
+    b.addEventListener("click", () => {
       openWorkerPackMenu = 0;
       setWorkerPack(Number(b.dataset.workerPackPick), b.dataset.pack);
-    }));
-    body.querySelectorAll("[data-worker-spec]").forEach((sel) => sel.addEventListener("change", () => setWorkerSpec(Number(sel.dataset.workerSpec), sel.value)));
-    body.querySelectorAll("[data-worker-preset]").forEach((sel) => sel.addEventListener("change", () => setWorkerPreset(Number(sel.dataset.workerPreset), sel.value)));
-    body.querySelectorAll("[data-worker-fund]").forEach((b) => b.addEventListener("click", () => fundPennyWorker(Number(b.dataset.workerFund), Number(b.dataset.amount))));
-    body.querySelectorAll("[data-worker-reclaim]").forEach((b) => b.addEventListener("click", () => reclaimWorkerBudget(Number(b.dataset.workerReclaim))));
-    body.querySelectorAll("[data-worker-drink]").forEach((b) => b.addEventListener("click", () => buyWorkerDrink(Number(b.dataset.workerDrink))));
-    const bf = body.querySelector("[data-buy-factory]"); if (bf) bf.addEventListener("click", buyFactory);
-    const uf = body.querySelector("[data-upgrade-factory]"); if (uf) uf.addEventListener("click", upgradeFactory);
-    const bm = body.querySelector("[data-buy-mine]"); if (bm) bm.addEventListener("click", buyMine);
-    const um = body.querySelector("[data-upgrade-mine]"); if (um) um.addEventListener("click", upgradeMine);
-    paintIcons(body);
-    paintPackIcons(body);
-  }
+    }),
+  );
+  body
+    .querySelectorAll("[data-worker-spec]")
+    .forEach((sel) =>
+      sel.addEventListener("change", () =>
+        setWorkerSpec(Number(sel.dataset.workerSpec), sel.value),
+      ),
+    );
+  body
+    .querySelectorAll("[data-worker-preset]")
+    .forEach((sel) =>
+      sel.addEventListener("change", () =>
+        setWorkerPreset(Number(sel.dataset.workerPreset), sel.value),
+      ),
+    );
+  body
+    .querySelectorAll("[data-worker-fund]")
+    .forEach((b) =>
+      b.addEventListener("click", () =>
+        fundPennyWorker(Number(b.dataset.workerFund), Number(b.dataset.amount)),
+      ),
+    );
+  body
+    .querySelectorAll("[data-worker-reclaim]")
+    .forEach((b) =>
+      b.addEventListener("click", () =>
+        reclaimWorkerBudget(Number(b.dataset.workerReclaim)),
+      ),
+    );
+  body
+    .querySelectorAll("[data-worker-drink]")
+    .forEach((b) =>
+      b.addEventListener("click", () =>
+        buyWorkerDrink(Number(b.dataset.workerDrink)),
+      ),
+    );
+  const bf = body.querySelector("[data-buy-factory]");
+  if (bf) bf.addEventListener("click", buyFactory);
+  const uf = body.querySelector("[data-upgrade-factory]");
+  if (uf) uf.addEventListener("click", upgradeFactory);
+  const bm = body.querySelector("[data-buy-mine]");
+  if (bm) bm.addEventListener("click", buyMine);
+  const um = body.querySelector("[data-upgrade-mine]");
+  if (um) um.addEventListener("click", upgradeMine);
+  paintIcons(body);
+  paintPackIcons(body);
+}
 
-  function findPennyWorker(id) {
-    return G.pennyWorkers.find((worker) => worker.id === id) || null;
-  }
+function findPennyWorker(id) {
+  return G.pennyWorkers.find((worker) => worker.id === id) || null;
+}
 
-  function hirePennyWorker() {
-    if (!G.crewUnlocked || G.pipes < WORKER_HIRE_PIPE_COST) return;
-    const id = G.nextWorkerId++;
-    G.pipes -= WORKER_HIRE_PIPE_COST;
-    G.pennyWorkers.push({
-      id,
-      name: `Penny Monkey ${id}`,
-      enabled: true,
-      packKey: "standard",
-      budget: 0,
-      energy: workerMaxEnergy(),
-      earned: 0,
-      opened: 0,
-      packsOpened: 0,
-      xp: 0,
-      specialization: "",
-      preset: "safe",
-    });
-    play("buy"); moneyBurst();
-    toast("Crew hired. Give them a budget before day end.");
-    grantBeerBoyDrink();
-    scheduleSave(); refreshAll();
-  }
+function hirePennyWorker() {
+  if (!G.crewUnlocked || G.pipes < WORKER_HIRE_PIPE_COST) return;
+  const id = G.nextWorkerId++;
+  G.pipes -= WORKER_HIRE_PIPE_COST;
+  G.pennyWorkers.push({
+    id,
+    name: `Penny Monkey ${id}`,
+    enabled: true,
+    packKey: "standard",
+    budget: 0,
+    energy: workerMaxEnergy(),
+    earned: 0,
+    opened: 0,
+    packsOpened: 0,
+    xp: 0,
+    specialization: "",
+    preset: "safe",
+  });
+  play("buy");
+  moneyBurst();
+  toast("Crew hired. Give them a budget before day end.");
+  grantBeerBoyDrink();
+  scheduleSave();
+  refreshAll();
+}
 
-  function renamePennyWorker(id) {
-    const worker = findPennyWorker(id); if (!worker) return;
-    const next = prompt("Name this penny monkey:", worker.name);
-    if (next == null) return;
-    const clean = next.trim().slice(0, 24);
-    if (!clean) return;
-    worker.name = clean;
-    play("pop");
-    scheduleSave(); renderCrew();
-  }
+function renamePennyWorker(id) {
+  const worker = findPennyWorker(id);
+  if (!worker) return;
+  const next = prompt("Name this penny monkey:", worker.name);
+  if (next == null) return;
+  const clean = next.trim().slice(0, 24);
+  if (!clean) return;
+  worker.name = clean;
+  play("pop");
+  scheduleSave();
+  renderCrew();
+}
 
-  function togglePennyWorker(id) {
-    const worker = findPennyWorker(id); if (!worker) return;
-    worker.enabled = !worker.enabled;
-    play("pop");
-    scheduleSave(); refreshAll();
-  }
+function togglePennyWorker(id) {
+  const worker = findPennyWorker(id);
+  if (!worker) return;
+  worker.enabled = !worker.enabled;
+  play("pop");
+  scheduleSave();
+  refreshAll();
+}
 
-  function setWorkerPack(id, packKey) {
-    const worker = findPennyWorker(id); if (!worker) return;
-    if (!PACKS[packKey] || packCurrency(packKey) !== "cash" || !packUnlocked(packKey)) return;
-    worker.packKey = packKey;
-    play("pop");
-    scheduleSave(); renderCrew();
-  }
+function setWorkerPack(id, packKey) {
+  const worker = findPennyWorker(id);
+  if (!worker) return;
+  if (
+    !PACKS[packKey] ||
+    packCurrency(packKey) !== "cash" ||
+    !packUnlocked(packKey)
+  )
+    return;
+  worker.packKey = packKey;
+  play("pop");
+  scheduleSave();
+  renderCrew();
+}
 
-  function setWorkerPreset(id, presetKey) {
-    const worker = findPennyWorker(id);
-    const preset = WORKER_PRESETS[presetKey];
-    if (!worker || !preset) return;
-    worker.preset = presetKey;
-    const preferred = preset.packKey;
-    if (PACKS[preferred] && packCurrency(preferred) === "cash" && packUnlocked(preferred)) worker.packKey = preferred;
-    play("pop");
-    toast(`${worker.name}: ${preset.name} preset. ${projectedWorkerEconomy(worker).expectedPayout}¢ projected per pack.`);
-    scheduleSave(); refreshAll();
-  }
+function setWorkerPreset(id, presetKey) {
+  const worker = findPennyWorker(id);
+  const preset = WORKER_PRESETS[presetKey];
+  if (!worker || !preset) return;
+  worker.preset = presetKey;
+  const preferred = preset.packKey;
+  if (
+    PACKS[preferred] &&
+    packCurrency(preferred) === "cash" &&
+    packUnlocked(preferred)
+  )
+    worker.packKey = preferred;
+  play("pop");
+  toast(
+    `${worker.name}: ${preset.name} preset. ${projectedWorkerEconomy(worker).expectedPayout}¢ projected per pack.`,
+  );
+  scheduleSave();
+  refreshAll();
+}
 
-  function setWorkerSpec(id, specKey) {
-    const worker = findPennyWorker(id); if (!worker) return;
-    if (specKey && !WORKER_SPECS[specKey]) return;
-    if (!worker.specialization && (worker.xp || 0) < 50) return;
-    worker.specialization = specKey;
-    play("pop");
-    toast(worker.specialization ? `${worker.name} is now a ${WORKER_SPECS[worker.specialization].name}.` : `${worker.name} forgot their specialty.`);
-    scheduleSave(); renderCrew();
-  }
+function setWorkerSpec(id, specKey) {
+  const worker = findPennyWorker(id);
+  if (!worker) return;
+  if (specKey && !WORKER_SPECS[specKey]) return;
+  if (!worker.specialization && (worker.xp || 0) < 50) return;
+  worker.specialization = specKey;
+  play("pop");
+  toast(
+    worker.specialization
+      ? `${worker.name} is now a ${WORKER_SPECS[worker.specialization].name}.`
+      : `${worker.name} forgot their specialty.`,
+  );
+  scheduleSave();
+  renderCrew();
+}
 
-  function fundPennyWorker(id, amount) {
-    const worker = findPennyWorker(id); if (!worker) return;
-    const cents = Math.max(0, Math.floor(Number(amount) || 0));
-    if (cents <= 0 || G.cash < cents) return;
-    G.cash -= cents;
-    worker.budget += cents;
-    play("cash");
-    scheduleSave(); refreshAll();
-  }
+function fundPennyWorker(id, amount) {
+  const worker = findPennyWorker(id);
+  if (!worker) return;
+  const cents = Math.max(0, Math.floor(Number(amount) || 0));
+  if (cents <= 0 || G.cash < cents) return;
+  G.cash -= cents;
+  worker.budget += cents;
+  play("cash");
+  scheduleSave();
+  refreshAll();
+}
 
-  function reclaimWorkerBudget(id) {
-    const worker = findPennyWorker(id); if (!worker || worker.budget <= 0) return;
-    G.cash += worker.budget;
-    worker.budget = 0;
-    play("cash");
-    scheduleSave(); refreshAll();
-  }
+function reclaimWorkerBudget(id) {
+  const worker = findPennyWorker(id);
+  if (!worker || worker.budget <= 0) return;
+  G.cash += worker.budget;
+  worker.budget = 0;
+  play("cash");
+  scheduleSave();
+  refreshAll();
+}
 
-  function buyWorkerDrink(id) {
-    const worker = findPennyWorker(id); if (!worker) return;
-    const maxEnergy = workerMaxEnergy();
-    if (worker.budget < WORKER_DRINK_COST || worker.energy >= maxEnergy) return;
-    worker.budget -= WORKER_DRINK_COST;
-    worker.energy = Math.min(maxEnergy, worker.energy + WORKER_DRINK_ENERGY);
-    play("buy");
-    scheduleSave(); renderCrew();
-  }
+function buyWorkerDrink(id) {
+  const worker = findPennyWorker(id);
+  if (!worker) return;
+  const maxEnergy = workerMaxEnergy();
+  if (worker.budget < WORKER_DRINK_COST || worker.energy >= maxEnergy) return;
+  worker.budget -= WORKER_DRINK_COST;
+  worker.energy = Math.min(maxEnergy, worker.energy + WORKER_DRINK_ENERGY);
+  play("buy");
+  scheduleSave();
+  renderCrew();
+}

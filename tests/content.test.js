@@ -1,3 +1,4 @@
+/** Validates authored content independently from the browser editor. */
 const { existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
@@ -15,7 +16,9 @@ describe("project content", () => {
     expect(content.kind).toBe("excalibur-game-content");
     expect(Array.isArray(content.levels)).toBe(true);
     expect(content.levels.length).toBeGreaterThan(0);
-    expect(content.levels.some((level) => level.id === content.activeLevelId)).toBe(true);
+    expect(
+      content.levels.some((level) => level.id === content.activeLevelId),
+    ).toBe(true);
   });
 
   test("every level grid matches its declared dimensions", () => {

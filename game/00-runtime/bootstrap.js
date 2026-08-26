@@ -1,8 +1,24 @@
   // -------------------------------------------------------------------------
-  // Boot
+  // Application boot and classic-script closure
   // -------------------------------------------------------------------------
   initBootSplash();
-  const STATES = ["menu", "intro", "counter", "run", "open", "collection", "items", "shop", "market", "crew", "debt", "leaderboard", "duel", "settings", "lost"];
+  const STATES = [
+    "menu",
+    "intro",
+    "counter",
+    "run",
+    "open",
+    "collection",
+    "items",
+    "shop",
+    "market",
+    "crew",
+    "debt",
+    "leaderboard",
+    "duel",
+    "settings",
+    "lost",
+  ];
   const REDCHIP_GAMEPLAY_TRACK = "assets/audio/RedChip_Is_A_BAD_COMPANY.mp3";
   const MENU_MUSIC_TRACKS = [
     "assets/audio/PennyRainMainTheme.mp3",

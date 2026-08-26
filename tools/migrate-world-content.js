@@ -1,19 +1,31 @@
 #!/usr/bin/env node
+/*
+ * One-way migration from the legacy executable world-map format to the
+ * editor's JSON content pack. The VM supplies only the globals required by the
+ * old map factory, keeping migration code isolated from the current runtime.
+ */
 "use strict";
 
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const root = path.resolve(__dirname, "..");
+const ROOT = path.resolve(__dirname, "..");
 const context = vm.createContext({
   console,
   TILE_SIZE: 32,
-  TILE: Object.freeze({ GRASS: 0, PATH: 1, WATER: 2, WOOD: 3, STONE: 4, FLOWERS: 5 }),
+  TILE: Object.freeze({
+    GRASS: 0,
+    PATH: 1,
+    WATER: 2,
+    WOOD: 3,
+    STONE: 4,
+    FLOWERS: 5,
+  }),
 });
 
 for (const relative of ["utils/mapUtils.js", "data/worldMaps.js"]) {
-  const filename = path.join(root, relative);
+  const filename = path.join(ROOT, relative);
   vm.runInContext(fs.readFileSync(filename, "utf8"), context, { filename });
 }
 
@@ -36,7 +48,10 @@ function dialogueForNpc(npc) {
         speaker: npc.name,
         text,
         nextId: index + 1 < npc.lines.length ? `line-${index + 2}` : null,
-        choices: [], conditions: [], effects: [], meta: {},
+        choices: [],
+        conditions: [],
+        effects: [],
+        meta: {},
       };
     }),
     meta: {},
@@ -67,7 +82,10 @@ function serializeNpc(npc) {
       route: (npc.route || []).map(function routePoint(point) {
         return { x: Math.floor(point.x / 32), y: Math.floor(point.y / 32) };
       }),
-      schedule: { start: (npc.active || [0, 24])[0], end: (npc.active || [0, 24])[1] },
+      schedule: {
+        start: (npc.active || [0, 24])[0],
+        end: (npc.active || [0, 24])[1],
+      },
       tags: npc.role ? [npc.role] : [],
       meta: npc.role ? { role: npc.role } : {},
     },
@@ -85,7 +103,11 @@ const levels = Object.values(runtimeMaps).map(function serializeMap(map) {
       offsetX: 0,
       offsetY: 0,
       defaultCell: "grass",
-      grid: map.ground.map(function row(tiles) { return tiles.map(function tile(value) { return tileNames[value] || "grass"; }); }),
+      grid: map.ground.map(function row(tiles) {
+        return tiles.map(function tile(value) {
+          return tileNames[value] || "grass";
+        });
+      }),
       elements: map.npcs.map(serializeNpc),
       meta: {
         collision: map.collision,
@@ -105,6 +127,8 @@ const content = {
   updatedAt: new Date().toISOString(),
 };
 
-const destination = path.join(root, "data", "game-content.json");
+const destination = path.join(ROOT, "data", "game-content.json");
 fs.writeFileSync(destination, `${JSON.stringify(content, null, 2)}\n`, "utf8");
-console.log(`Migrated ${levels.length} levels and ${dialogues.length} dialogues to ${destination}`);
+console.log(
+  `Migrated ${levels.length} levels and ${dialogues.length} dialogues to ${destination}`,
+);

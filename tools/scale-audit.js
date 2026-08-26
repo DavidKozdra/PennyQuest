@@ -28,13 +28,24 @@ function installDom() {
   });
   global.addEventListener = dom.window.addEventListener.bind(dom.window);
   global.removeEventListener = dom.window.removeEventListener.bind(dom.window);
-  global.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  global.matchMedia = () => ({
+    matches: false,
+    addListener() {},
+    removeListener() {},
+  });
   return dom;
 }
 
 function percentile(values, ratio) {
   const ordered = [...values].sort((a, b) => a - b);
-  return ordered[Math.max(0, Math.min(ordered.length - 1, Math.floor((ordered.length - 1) * ratio)))] || 0;
+  return (
+    ordered[
+      Math.max(
+        0,
+        Math.min(ordered.length - 1, Math.floor((ordered.length - 1) * ratio)),
+      )
+    ] || 0
+  );
 }
 
 function round(value, digits = 3) {
@@ -59,14 +70,19 @@ function auditPack(core, key) {
   core.G.dollars = [];
   core.G.wallet = [];
   core.G.weeklyGoal = core.calculateWeeklyGoal(core.G.week);
-  const payouts = Array.from({ length: samples }, (_, index) => core.generateRoll(index + 1, {}, key)
-    .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0));
+  const payouts = Array.from({ length: samples }, (_, index) =>
+    core
+      .generateRoll(index + 1, {}, key)
+      .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0),
+  );
   const mean = payouts.reduce((sum, value) => sum + value, 0) / payouts.length;
   const cost = core.packCost(key);
   const cashComparable = core.packCurrency(key) === "cash";
   const actualRatio = cashComparable ? mean / Math.max(1, cost) : null;
   const declaredRatio = Number(pack.expectedReturnRatio) || 1;
-  const opensPerWeek = Math.floor((core.ENERGY_MAX * 7) / Math.max(1, core.packEnergyCost(key)));
+  const opensPerWeek = Math.floor(
+    (core.ENERGY_MAX * 7) / Math.max(1, core.packEnergyCost(key)),
+  );
   return {
     id: key,
     unlockWeek: pack.unlockWeek,
@@ -78,7 +94,9 @@ function auditPack(core, key) {
     declaredRatio,
     actualRatio: actualRatio == null ? null : round(actualRatio),
     ratioDrift: actualRatio == null ? null : round(actualRatio - declaredRatio),
-    weeklyProfitAtBaseEnergy: cashComparable ? Math.round((mean - cost) * opensPerWeek) : null,
+    weeklyProfitAtBaseEnergy: cashComparable
+      ? Math.round((mean - cost) * opensPerWeek)
+      : null,
     weeklyGoal: core.G.weeklyGoal,
   };
 }
@@ -87,7 +105,10 @@ function run() {
   const dom = installDom();
   const { bootGame } = require("../tests/helpers/boot-game");
   const core = bootGame();
-  const packKeys = requestedPack && core.PACKS[requestedPack] ? [requestedPack] : Object.keys(core.PACKS);
+  const packKeys =
+    requestedPack && core.PACKS[requestedPack]
+      ? [requestedPack]
+      : Object.keys(core.PACKS);
   const packs = packKeys.map((key) => auditPack(core, key));
 
   core.G.week = 10;

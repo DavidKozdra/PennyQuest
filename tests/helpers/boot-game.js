@@ -30,7 +30,9 @@ function buildEngine() {
       saveApi: require("koz-engine-lib/SaveLoad/saveApi"),
       storageDrivers: require("koz-engine-lib/SaveLoad/storageDrivers"),
     },
-    Economy: { stagedAcquisition: require("koz-engine-lib/Economy/stagedAcquisition") },
+    Economy: {
+      stagedAcquisition: require("koz-engine-lib/Economy/stagedAcquisition"),
+    },
     Items: { itemFactory: require("koz-engine-lib/Items/itemFactory") },
     Card: { collectionModel: compat("collectionModel") },
     VisualFX: { particleSystemCore: compat("particleSystemCore") },
@@ -58,7 +60,8 @@ function bootGame({ localStorage: seedStorage = null, seed = 1337 } = {}) {
 
   window.localStorage.clear();
   if (seedStorage) {
-    for (const [k, v] of Object.entries(seedStorage)) window.localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries(seedStorage))
+      window.localStorage.setItem(k, v);
   }
 
   // Mount the same container skeleton index.html provides. These must be REAL,
@@ -79,15 +82,35 @@ function bootGame({ localStorage: seedStorage = null, seed = 1337 } = {}) {
   window.PQ_TEST = {};
   window.requestAnimationFrame = () => 0;
   window.cancelAnimationFrame = () => {};
-  window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {} }));
+  window.matchMedia =
+    window.matchMedia ||
+    (() => ({ matches: false, addListener() {}, removeListener() {} }));
   window.scrollTo = () => {};
   // Audio is fire-and-forget in game.js; a no-op context keeps play() silent.
   window.AudioContext = function AudioContextStub() {
     return {
-      createOscillator: () => ({ connect() {}, start() {}, stop() {}, frequency: { value: 0, setValueAtTime() {} }, type: "" }),
-      createGain: () => ({ connect() {}, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } }),
-      get destination() { return {}; },
-      get currentTime() { return 0; },
+      createOscillator: () => ({
+        connect() {},
+        start() {},
+        stop() {},
+        frequency: { value: 0, setValueAtTime() {} },
+        type: "",
+      }),
+      createGain: () => ({
+        connect() {},
+        gain: {
+          value: 0,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+          linearRampToValueAtTime() {},
+        },
+      }),
+      get destination() {
+        return {};
+      },
+      get currentTime() {
+        return 0;
+      },
       resume: () => Promise.resolve(),
       state: "running",
     };
@@ -95,16 +118,21 @@ function bootGame({ localStorage: seedStorage = null, seed = 1337 } = {}) {
 
   // jsdom implements <canvas> but not its 2D context. The particle layer only
   // draws, so a no-op context is enough to get past boot.
-  window.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, {
-    get: (_t, prop) => (prop === "canvas" ? null : () => {}),
-    set: () => true,
-  });
+  window.HTMLCanvasElement.prototype.getContext = () =>
+    new Proxy(
+      {},
+      {
+        get: (_t, prop) => (prop === "canvas" ? null : () => {}),
+        set: () => true,
+      },
+    );
 
   // The skeleton above covers every id game.js looks up at boot. Anything still
   // missing gets a detached stub so boot survives, but the containers that matter
   // for UI flow (overlay-root, screens, tabrow) are real nodes in the document.
   const realGet = document.getElementById.bind(document);
-  document.getElementById = (id) => realGet(id) || Object.assign(document.createElement("canvas"), { id });
+  document.getElementById = (id) =>
+    realGet(id) || Object.assign(document.createElement("canvas"), { id });
 
   // Evaluate in the jsdom realm. `new Function` closes over the test file's
   // globals (where `window` is jsdom's), unlike vm.runInThisContext which would
@@ -113,15 +141,21 @@ function bootGame({ localStorage: seedStorage = null, seed = 1337 } = {}) {
   Date.now = () => seed;
   try {
     // eslint-disable-next-line no-new-func
-    new Function("window", "document", "location", "localStorage", `${src}\n//# sourceURL=game.js`)(
-      window, document, window.location, window.localStorage
-    );
+    new Function(
+      "window",
+      "document",
+      "location",
+      "localStorage",
+      `${src}\n//# sourceURL=game.js`,
+    )(window, document, window.location, window.localStorage);
   } finally {
     Date.now = realNow;
   }
 
   if (!window.PQ_TEST.core) {
-    throw new Error("game.js did not publish PQ_TEST.core — did the TEST HOOK block get removed?");
+    throw new Error(
+      "game.js did not publish PQ_TEST.core — did the TEST HOOK block get removed?",
+    );
   }
   return window.PQ_TEST.core;
 }

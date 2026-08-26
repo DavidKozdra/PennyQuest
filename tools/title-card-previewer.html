@@ -1,660 +1,824 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Penny Quest — Title Card Previewer</title>
-<link id="favicon" rel="icon" href="../favicon.png" type="image/png">
-<style>
-  @font-face {
-    font-family: "Press Start 2P";
-    src: url("../assets/fonts/press-start-2p.ttf") format("truetype");
-  }
-  @font-face {
-    font-family: "VT323";
-    src: url("../assets/fonts/vt323.ttf") format("truetype");
-  }
-
-  :root {
-    --bg: #2a1a0f;
-    --table: #8d5a2b;
-    --paper: #f4e4bc;
-    --copper: #b87333;
-    --dark: #1a0f08;
-    --accent: #ff6b35;
-    --mint: #00ff9d;
-    --panel: #1a0f08;
-  }
-
-  * { box-sizing: border-box; }
-
-  html, body {
-    margin: 0;
-    height: 100%;
-    background: var(--bg);
-    color: var(--paper);
-    font-family: "VT323", monospace;
-    font-size: 16px;
-  }
-
-  body {
-    display: flex;
-    min-height: 100vh;
-  }
-
-  #controls {
-    width: 21rem;
-    flex: 0 0 auto;
-    padding: 1rem;
-    overflow-y: auto;
-    background: var(--panel);
-    border-right: 0.25rem solid var(--dark);
-    box-shadow: 0.25rem 0 0 #000;
-  }
-
-  #controls h1 {
-    margin: 0 0 0.75rem;
-    font-family: "Press Start 2P", monospace;
-    font-size: 0.7rem;
-    line-height: 1.4;
-    color: var(--mint);
-  }
-
-  fieldset {
-    margin: 0 0 1rem;
-    padding: 0.6rem 0.7rem 0.8rem;
-    border: 0.125rem solid var(--copper);
-    border-radius: 0.2rem;
-  }
-
-  legend {
-    padding: 0 0.4rem;
-    font-family: "Press Start 2P", monospace;
-    font-size: 0.5rem;
-    color: var(--accent);
-  }
-
-  label {
-    display: block;
-    margin-top: 0.5rem;
-    font-size: 1.05rem;
-    color: var(--paper);
-  }
-  label:first-of-type { margin-top: 0; }
-
-  label span.val {
-    float: right;
-    color: var(--mint);
-  }
-
-  input[type="text"],
-  input[type="range"],
-  input[type="color"],
-  select {
-    width: 100%;
-    margin-top: 0.25rem;
-    accent-color: var(--accent);
-  }
-
-  input[type="text"] {
-    padding: 0.35rem 0.4rem;
-    font-family: "VT323", monospace;
-    font-size: 1.1rem;
-    color: var(--paper);
-    background: #11100f;
-    border: 0.125rem solid var(--copper);
-    border-radius: 0.15rem;
-  }
-
-  input[type="color"] {
-    height: 2rem;
-    padding: 0;
-    background: none;
-    border: 0.125rem solid var(--copper);
-    border-radius: 0.15rem;
-  }
-
-  select {
-    padding: 0.3rem;
-    font-family: "VT323", monospace;
-    font-size: 1.05rem;
-    color: var(--paper);
-    background: #11100f;
-    border: 0.125rem solid var(--copper);
-    border-radius: 0.15rem;
-  }
-
-  .row2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-  }
-
-  .sprite-pick {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.35rem;
-  }
-
-  .sprite-pick button {
-    width: 2.4rem;
-    height: 2.4rem;
-    padding: 0;
-    cursor: pointer;
-    background: #11100f;
-    background-image: url("../assets/images/ui-icons.png");
-    background-repeat: no-repeat;
-    background-size: 76.8rem 2.4rem;
-    image-rendering: pixelated;
-    border: 0.125rem solid var(--copper);
-    border-radius: 0.2rem;
-  }
-  .sprite-pick button.active {
-    border-color: var(--mint);
-    box-shadow: 0 0 0 0.125rem var(--mint) inset;
-  }
-  .sprite-pick button.none {
-    display: grid;
-    place-items: center;
-    background-image: none;
-    font-family: "Press Start 2P", monospace;
-    font-size: 0.5rem;
-    color: var(--paper);
-  }
-
-  button.action {
-    display: block;
-    width: 100%;
-    margin-top: 0.4rem;
-    padding: 0.6rem;
-    cursor: pointer;
-    font-family: "Press Start 2P", monospace;
-    font-size: 0.6rem;
-    color: var(--dark);
-    background: var(--mint);
-    border: 0.125rem solid #000;
-    border-radius: 0.2rem;
-    box-shadow: 0.15rem 0.15rem 0 #000;
-  }
-  button.action:hover { filter: brightness(1.08); }
-  button.action:active {
-    transform: translate(0.1rem, 0.1rem);
-    box-shadow: 0.05rem 0.05rem 0 #000;
-  }
-  button.action.secondary {
-    color: var(--paper);
-    background: #3a2412;
-    border-color: var(--copper);
-  }
-
-  #stage {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-    overflow: auto;
-    background:
-      radial-gradient(ellipse at 50% 20%, rgba(255, 210, 142, 0.18), transparent 60%),
-      repeating-conic-gradient(#20140b 0% 25%, #241608 0% 50%) 50% / 2rem 2rem;
-  }
-
-  #canvasWrap {
-    position: relative;
-    box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6);
-  }
-
-  canvas#card {
-    display: block;
-    max-width: 78vw;
-    max-height: 82vh;
-    width: auto;
-    height: auto;
-    image-rendering: pixelated;
-    border: 0.3rem solid #000;
-  }
-
-  #dims {
-    margin-top: 0.6rem;
-    text-align: center;
-    font-size: 1rem;
-    color: var(--copper);
-  }
-</style>
-</head>
-<body>
-
-<div id="controls">
-  <h1>PENNY QUEST<br>TITLE CARD PREVIEWER</h1>
-
-  <fieldset>
-    <legend>CANVAS</legend>
-    <label>Preset
-      <select id="preset">
-        <option value="1200x630">Social / OG — 1200×630</option>
-        <option value="630x500">Itch cover — 630×500</option>
-        <option value="1260x1000">Itch cover @2x — 1260×1000</option>
-        <option value="1920x1080">Wide banner — 1920×1080</option>
-        <option value="1080x1080">Square — 1080×1080</option>
-        <option value="custom">Custom…</option>
-      </select>
-    </label>
-    <div class="row2">
-      <label>W <input type="text" id="cw" value="1200"></label>
-      <label>H <input type="text" id="ch" value="630"></label>
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>TEXT</legend>
-    <label>Kicker
-      <input type="text" id="kicker" value="RAYMOND'S">
-    </label>
-    <label>Title
-      <input type="text" id="title" value="PENNY QUEST">
-    </label>
-    <label>Tagline
-      <input type="text" id="tagline" value="COPPER IS LIFE">
-    </label>
-    <label>Title size <span class="val" id="titleSizeVal">72</span>
-      <input type="range" id="titleSize" min="24" max="140" value="72">
-    </label>
-  </fieldset>
-
-  <fieldset>
-    <legend>COLORS</legend>
-    <div class="row2">
-      <label>Background <input type="color" id="colBg" value="#2a1a0f"></label>
-      <label>Table <input type="color" id="colTable" value="#8d5a2b"></label>
-    </div>
-    <div class="row2">
-      <label>Title <input type="color" id="colTitle" value="#f4e4bc"></label>
-      <label>Kicker <input type="color" id="colKicker" value="#00ff9d"></label>
-    </div>
-    <div class="row2">
-      <label>Accent <input type="color" id="colAccent" value="#ff6b35"></label>
-      <label>Copper <input type="color" id="colCopper" value="#b87333"></label>
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>SPRITES</legend>
-    <label>Scatter sprites on card
-      <input type="range" id="spriteCount" min="0" max="24" value="10">
-      <span class="val" id="spriteCountVal">10</span>
-    </label>
-    <div class="sprite-pick" id="spritePick"></div>
-  </fieldset>
-
-  <fieldset>
-    <legend>EXPORT</legend>
-    <label>File name
-      <input type="text" id="fileName" value="pennyquest-title-card">
-    </label>
-    <label>Format
-      <select id="format">
-        <option value="png">PNG</option>
-        <option value="image/jpeg">JPEG</option>
-      </select>
-    </label>
-    <button class="action" id="exportBtn">DOWNLOAD IMAGE</button>
-    <button class="action secondary" id="randomizeBtn">🎲 RANDOMIZE LAYOUT</button>
-  </fieldset>
-</div>
-
-<div id="stage">
-  <div>
-    <div id="canvasWrap">
-      <canvas id="card" width="1200" height="630"></canvas>
-    </div>
-    <div id="dims"></div>
-  </div>
-</div>
-
-<script>
-"use strict";
-
-const SPRITE_KEYS = [
-  "cash","pack","trophy","calendar","goal","energy","pipe","moon","hammer",
-  "sleep","bear","penny","redpenny2","card","printer","factory","pick",
-  "house","bed","briefcase","drink","megaphone","book",
-];
-const FRAME = 16;
-
-const canvas = document.getElementById("card");
-const ctx = canvas.getContext("2d");
-
-const state = {
-  kicker: "RAYMOND'S",
-  title: "PENNY QUEST",
-  tagline: "COPPER IS LIFE",
-  titleSize: 72,
-  colBg: "#2a1a0f",
-  colTable: "#8d5a2b",
-  colTitle: "#f4e4bc",
-  colKicker: "#00ff9d",
-  colAccent: "#ff6b35",
-  colCopper: "#b87333",
-  spriteCount: 10,
-  activeSprites: new Set(["penny", "redpenny2", "bear", "energy"]),
-  seed: 1,
-};
-
-let spriteSheet = null;
-let fontsReady = false;
-
-function el(id) { return document.getElementById(id); }
-
-function mulberry32(a) {
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function buildSpritePicker() {
-  const wrap = el("spritePick");
-  wrap.innerHTML = "";
-
-  const noneBtn = document.createElement("button");
-  noneBtn.className = "sprite-pick none active";
-  noneBtn.textContent = "clear";
-  noneBtn.title = "Clear all sprite selections";
-  noneBtn.addEventListener("click", () => {
-    state.activeSprites.clear();
-    [...wrap.querySelectorAll("button")].forEach((b) => b.classList.remove("active"));
-    draw();
-  });
-  wrap.appendChild(noneBtn);
-
-  SPRITE_KEYS.forEach((key, i) => {
-    const btn = document.createElement("button");
-    btn.className = "sprite-pick" + (state.activeSprites.has(key) ? " active" : "");
-    btn.style.backgroundPosition = `-${i * FRAME * 3}px 0`;
-    btn.title = key;
-    btn.addEventListener("click", () => {
-      if (state.activeSprites.has(key)) {
-        state.activeSprites.delete(key);
-        btn.classList.remove("active");
-      } else {
-        state.activeSprites.add(key);
-        btn.classList.add("active");
+  <head>
+    <meta charset="UTF-8" />
+    <title>Penny Quest — Title Card Previewer</title>
+    <link id="favicon" rel="icon" href="../favicon.png" type="image/png" />
+    <style>
+      @font-face {
+        font-family: "Press Start 2P";
+        src: url("../assets/fonts/press-start-2p.ttf") format("truetype");
       }
-      draw();
-    });
-    wrap.appendChild(btn);
-  });
-}
+      @font-face {
+        font-family: "VT323";
+        src: url("../assets/fonts/vt323.ttf") format("truetype");
+      }
 
-function loadSpriteSheet() {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => { spriteSheet = img; resolve(); };
-    img.onerror = () => resolve();
-    img.src = "../assets/images/ui-icons.png";
-  });
-}
+      :root {
+        --bg: #2a1a0f;
+        --table: #8d5a2b;
+        --paper: #f4e4bc;
+        --copper: #b87333;
+        --dark: #1a0f08;
+        --accent: #ff6b35;
+        --mint: #00ff9d;
+        --panel: #1a0f08;
+      }
 
-async function loadFonts() {
-  try {
-    const [press, vt] = await Promise.all([
-      new FontFace("Press Start 2P", "url(../assets/fonts/press-start-2p.ttf)").load(),
-      new FontFace("VT323", "url(../assets/fonts/vt323.ttf)").load(),
-    ]);
-    document.fonts.add(press);
-    document.fonts.add(vt);
-    fontsReady = true;
-  } catch (err) {
-    console.warn("[title-card] font load failed, falling back to system fonts", err);
-  }
-}
+      * {
+        box-sizing: border-box;
+      }
 
-function frameIndex(key) {
-  return SPRITE_KEYS.indexOf(key);
-}
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--paper);
+        font-family: "VT323", monospace;
+        font-size: 16px;
+      }
 
-function drawSprite(key, x, y, size) {
-  if (!spriteSheet) return;
-  const idx = frameIndex(key);
-  if (idx < 0) return;
-  ctx.drawImage(
-    spriteSheet,
-    idx * FRAME, 0, FRAME, FRAME,
-    x, y, size, size
-  );
-}
+      body {
+        display: flex;
+        min-height: 100vh;
+      }
 
-function hexToRgba(hex, alpha) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  return `rgba(${r},${g},${b},${alpha})`;
-}
+      #controls {
+        width: 21rem;
+        flex: 0 0 auto;
+        padding: 1rem;
+        overflow-y: auto;
+        background: var(--panel);
+        border-right: 0.25rem solid var(--dark);
+        box-shadow: 0.25rem 0 0 #000;
+      }
 
-function wrapAndDrawCenteredText(text, x, y, font, color, maxWidth, letterSpacing) {
-  ctx.font = font;
-  ctx.fillStyle = color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  if (!letterSpacing) {
-    ctx.fillText(text, x, y);
-    return;
-  }
-  const chars = [...text];
-  const widths = chars.map((c) => ctx.measureText(c).width);
-  const total = widths.reduce((a, b) => a + b, 0) + letterSpacing * (chars.length - 1);
-  let cx = x - total / 2;
-  ctx.textAlign = "left";
-  chars.forEach((c, i) => {
-    ctx.fillText(c, cx, y);
-    cx += widths[i] + letterSpacing;
-  });
-  ctx.textAlign = "center";
-}
+      #controls h1 {
+        margin: 0 0 0.75rem;
+        font-family: "Press Start 2P", monospace;
+        font-size: 0.7rem;
+        line-height: 1.4;
+        color: var(--mint);
+      }
 
-function draw() {
-  const w = canvas.width, h = canvas.height;
-  const titleFont = fontsReady ? '"Press Start 2P", monospace' : 'monospace';
-  const bodyFont = fontsReady ? '"VT323", monospace' : 'monospace';
+      fieldset {
+        margin: 0 0 1rem;
+        padding: 0.6rem 0.7rem 0.8rem;
+        border: 0.125rem solid var(--copper);
+        border-radius: 0.2rem;
+      }
 
-  ctx.clearRect(0, 0, w, h);
+      legend {
+        padding: 0 0.4rem;
+        font-family: "Press Start 2P", monospace;
+        font-size: 0.5rem;
+        color: var(--accent);
+      }
 
-  // background: dark base + warm table glow + subtle pixel checker, like .table-backdrop
-  ctx.fillStyle = state.colBg;
-  ctx.fillRect(0, 0, w, h);
+      label {
+        display: block;
+        margin-top: 0.5rem;
+        font-size: 1.05rem;
+        color: var(--paper);
+      }
+      label:first-of-type {
+        margin-top: 0;
+      }
 
-  const glow = ctx.createRadialGradient(w / 2, h * 0.28, 0, w / 2, h * 0.28, Math.max(w, h) * 0.6);
-  glow.addColorStop(0, hexToRgba(state.colAccent, 0.28));
-  glow.addColorStop(1, hexToRgba(state.colBg, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, h);
+      label span.val {
+        float: right;
+        color: var(--mint);
+      }
 
-  ctx.fillStyle = hexToRgba(state.colTable, 0.14);
-  ctx.fillRect(0, h * 0.62, w, h * 0.38);
+      input[type="text"],
+      input[type="range"],
+      input[type="color"],
+      select {
+        width: 100%;
+        margin-top: 0.25rem;
+        accent-color: var(--accent);
+      }
 
-  // pixel-border panel behind text, matching .pixel-border / .boot-splash-panel
-  const panelW = w * 0.82, panelH = h * 0.56;
-  const panelX = (w - panelW) / 2, panelY = (h - panelH) / 2;
-  const shadowOff = Math.max(4, w * 0.006);
+      input[type="text"] {
+        padding: 0.35rem 0.4rem;
+        font-family: "VT323", monospace;
+        font-size: 1.1rem;
+        color: var(--paper);
+        background: #11100f;
+        border: 0.125rem solid var(--copper);
+        border-radius: 0.15rem;
+      }
 
-  ctx.fillStyle = "#000";
-  ctx.fillRect(panelX + shadowOff, panelY + shadowOff, panelW, panelH);
-  ctx.fillStyle = "#1a0f08";
-  ctx.fillRect(panelX, panelY, panelW, panelH);
-  ctx.strokeStyle = state.colCopper;
-  ctx.lineWidth = Math.max(3, w * 0.005);
-  ctx.strokeRect(panelX, panelY, panelW, panelH);
-  ctx.strokeStyle = "rgba(255,255,255,0.15)";
-  ctx.lineWidth = Math.max(1, w * 0.0015);
-  ctx.strokeRect(
-    panelX + ctx.lineWidth * 2, panelY + ctx.lineWidth * 2,
-    panelW - ctx.lineWidth * 4, panelH - ctx.lineWidth * 4
-  );
+      input[type="color"] {
+        height: 2rem;
+        padding: 0;
+        background: none;
+        border: 0.125rem solid var(--copper);
+        border-radius: 0.15rem;
+      }
 
-  // scattered sprites behind + around the panel
-  const active = [...state.activeSprites];
-  if (active.length && spriteSheet) {
-    const rng = mulberry32(state.seed);
-    const n = state.spriteCount;
-    const spriteSize = Math.max(24, w * 0.045);
-    for (let i = 0; i < n; i++) {
-      const key = active[i % active.length];
-      let x, y, tries = 0;
-      do {
-        x = rng() * (w - spriteSize);
-        y = rng() * (h - spriteSize);
-        tries++;
-      } while (
-        tries < 12 &&
-        x + spriteSize > panelX - spriteSize * 0.3 &&
-        x < panelX + panelW + spriteSize * 0.3 &&
-        y + spriteSize > panelY - spriteSize * 0.3 &&
-        y < panelY + panelH + spriteSize * 0.3
-      );
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
-      ctx.shadowBlur = spriteSize * 0.12;
-      ctx.shadowOffsetX = spriteSize * 0.08;
-      ctx.shadowOffsetY = spriteSize * 0.1;
-      drawSprite(key, x, y, spriteSize);
-      ctx.restore();
-    }
-  }
+      select {
+        padding: 0.3rem;
+        font-family: "VT323", monospace;
+        font-size: 1.05rem;
+        color: var(--paper);
+        background: #11100f;
+        border: 0.125rem solid var(--copper);
+        border-radius: 0.15rem;
+      }
 
-  // kicker
-  const kickerSize = Math.max(10, state.titleSize * 0.24);
-  wrapAndDrawCenteredText(
-    state.kicker, w / 2, panelY + panelH * 0.26,
-    `${kickerSize}px ${titleFont}`, state.colKicker,
-    panelW * 0.9, kickerSize * 0.15
-  );
+      .row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+      }
 
-  // title (with drop shadow, like the pixel text elsewhere)
-  const titleY = panelY + panelH * 0.5;
-  ctx.save();
-  ctx.font = `${state.titleSize}px ${titleFont}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#000";
-  ctx.fillText(state.title, w / 2 + Math.max(3, state.titleSize * 0.05), titleY + Math.max(3, state.titleSize * 0.05));
-  ctx.fillStyle = state.colTitle;
-  ctx.fillText(state.title, w / 2, titleY);
-  ctx.restore();
+      .sprite-pick {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-top: 0.35rem;
+      }
 
-  // tagline
-  const tagSize = Math.max(14, state.titleSize * 0.32);
-  wrapAndDrawCenteredText(
-    state.tagline, w / 2, panelY + panelH * 0.78,
-    `${tagSize}px ${bodyFont}`, state.colAccent,
-    panelW * 0.9, 0
-  );
+      .sprite-pick button {
+        width: 2.4rem;
+        height: 2.4rem;
+        padding: 0;
+        cursor: pointer;
+        background: #11100f;
+        background-image: url("../assets/images/ui-icons.png");
+        background-repeat: no-repeat;
+        background-size: 76.8rem 2.4rem;
+        image-rendering: pixelated;
+        border: 0.125rem solid var(--copper);
+        border-radius: 0.2rem;
+      }
+      .sprite-pick button.active {
+        border-color: var(--mint);
+        box-shadow: 0 0 0 0.125rem var(--mint) inset;
+      }
+      .sprite-pick button.none {
+        display: grid;
+        place-items: center;
+        background-image: none;
+        font-family: "Press Start 2P", monospace;
+        font-size: 0.5rem;
+        color: var(--paper);
+      }
 
-  // scanline / vignette overlay for texture
-  const vignette = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
-  vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(0,0,0,0.35)");
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, w, h);
+      button.action {
+        display: block;
+        width: 100%;
+        margin-top: 0.4rem;
+        padding: 0.6rem;
+        cursor: pointer;
+        font-family: "Press Start 2P", monospace;
+        font-size: 0.6rem;
+        color: var(--dark);
+        background: var(--mint);
+        border: 0.125rem solid #000;
+        border-radius: 0.2rem;
+        box-shadow: 0.15rem 0.15rem 0 #000;
+      }
+      button.action:hover {
+        filter: brightness(1.08);
+      }
+      button.action:active {
+        transform: translate(0.1rem, 0.1rem);
+        box-shadow: 0.05rem 0.05rem 0 #000;
+      }
+      button.action.secondary {
+        color: var(--paper);
+        background: #3a2412;
+        border-color: var(--copper);
+      }
 
-  el("dims").textContent = `${w} × ${h}px`;
-  updateFavicon();
-}
+      #stage {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        overflow: auto;
+        background:
+          radial-gradient(
+            ellipse at 50% 20%,
+            rgba(255, 210, 142, 0.18),
+            transparent 60%
+          ),
+          repeating-conic-gradient(#20140b 0% 25%, #241608 0% 50%) 50% / 2rem
+            2rem;
+      }
 
-const faviconCanvas = document.createElement("canvas");
-faviconCanvas.width = 64;
-faviconCanvas.height = 64;
-const faviconCtx = faviconCanvas.getContext("2d");
+      #canvasWrap {
+        position: relative;
+        box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6);
+      }
 
-function updateFavicon() {
-  const w = canvas.width, h = canvas.height;
-  const side = Math.min(w, h);
-  faviconCtx.imageSmoothingEnabled = true;
-  faviconCtx.clearRect(0, 0, 64, 64);
-  faviconCtx.drawImage(
-    canvas,
-    (w - side) / 2, (h - side) / 2, side, side,
-    0, 0, 64, 64
-  );
-  el("favicon").href = faviconCanvas.toDataURL("image/png");
-}
+      canvas#card {
+        display: block;
+        max-width: 78vw;
+        max-height: 82vh;
+        width: auto;
+        height: auto;
+        image-rendering: pixelated;
+        border: 0.3rem solid #000;
+      }
 
-function applyPreset(value) {
-  if (value === "custom") return;
-  const [w, h] = value.split("x").map(Number);
-  el("cw").value = w;
-  el("ch").value = h;
-  resizeCanvas();
-}
+      #dims {
+        margin-top: 0.6rem;
+        text-align: center;
+        font-size: 1rem;
+        color: var(--copper);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="controls">
+      <h1>PENNY QUEST<br />TITLE CARD PREVIEWER</h1>
 
-function resizeCanvas() {
-  const w = Math.max(64, Math.min(4096, parseInt(el("cw").value, 10) || 1200));
-  const h = Math.max(64, Math.min(4096, parseInt(el("ch").value, 10) || 630));
-  canvas.width = w;
-  canvas.height = h;
-  draw();
-}
+      <fieldset>
+        <legend>CANVAS</legend>
+        <label
+          >Preset
+          <select id="preset">
+            <option value="1200x630">Social / OG — 1200×630</option>
+            <option value="630x500">Itch cover — 630×500</option>
+            <option value="1260x1000">Itch cover @2x — 1260×1000</option>
+            <option value="1920x1080">Wide banner — 1920×1080</option>
+            <option value="1080x1080">Square — 1080×1080</option>
+            <option value="custom">Custom…</option>
+          </select>
+        </label>
+        <div class="row2">
+          <label>W <input type="text" id="cw" value="1200" /></label>
+          <label>H <input type="text" id="ch" value="630" /></label>
+        </div>
+      </fieldset>
 
-function bindInputs() {
-  el("preset").addEventListener("change", (e) => applyPreset(e.target.value));
-  el("cw").addEventListener("change", () => { el("preset").value = "custom"; resizeCanvas(); });
-  el("ch").addEventListener("change", () => { el("preset").value = "custom"; resizeCanvas(); });
+      <fieldset>
+        <legend>TEXT</legend>
+        <label
+          >Kicker
+          <input type="text" id="kicker" value="RAYMOND'S" />
+        </label>
+        <label
+          >Title
+          <input type="text" id="title" value="PENNY QUEST" />
+        </label>
+        <label
+          >Tagline
+          <input type="text" id="tagline" value="COPPER IS LIFE" />
+        </label>
+        <label
+          >Title size <span class="val" id="titleSizeVal">72</span>
+          <input type="range" id="titleSize" min="24" max="140" value="72" />
+        </label>
+      </fieldset>
 
-  el("kicker").addEventListener("input", (e) => { state.kicker = e.target.value; draw(); });
-  el("title").addEventListener("input", (e) => { state.title = e.target.value; draw(); });
-  el("tagline").addEventListener("input", (e) => { state.tagline = e.target.value; draw(); });
+      <fieldset>
+        <legend>COLORS</legend>
+        <div class="row2">
+          <label
+            >Background <input type="color" id="colBg" value="#2a1a0f"
+          /></label>
+          <label
+            >Table <input type="color" id="colTable" value="#8d5a2b"
+          /></label>
+        </div>
+        <div class="row2">
+          <label
+            >Title <input type="color" id="colTitle" value="#f4e4bc"
+          /></label>
+          <label
+            >Kicker <input type="color" id="colKicker" value="#00ff9d"
+          /></label>
+        </div>
+        <div class="row2">
+          <label
+            >Accent <input type="color" id="colAccent" value="#ff6b35"
+          /></label>
+          <label
+            >Copper <input type="color" id="colCopper" value="#b87333"
+          /></label>
+        </div>
+      </fieldset>
 
-  el("titleSize").addEventListener("input", (e) => {
-    state.titleSize = Number(e.target.value);
-    el("titleSizeVal").textContent = state.titleSize;
-    draw();
-  });
+      <fieldset>
+        <legend>SPRITES</legend>
+        <label
+          >Scatter sprites on card
+          <input type="range" id="spriteCount" min="0" max="24" value="10" />
+          <span class="val" id="spriteCountVal">10</span>
+        </label>
+        <div class="sprite-pick" id="spritePick"></div>
+      </fieldset>
 
-  const colorMap = {
-    colBg: "colBg", colTable: "colTable", colTitle: "colTitle",
-    colKicker: "colKicker", colAccent: "colAccent", colCopper: "colCopper",
-  };
-  Object.keys(colorMap).forEach((id) => {
-    el(id).addEventListener("input", (e) => { state[colorMap[id]] = e.target.value; draw(); });
-  });
+      <fieldset>
+        <legend>EXPORT</legend>
+        <label
+          >File name
+          <input type="text" id="fileName" value="pennyquest-title-card" />
+        </label>
+        <label
+          >Format
+          <select id="format">
+            <option value="png">PNG</option>
+            <option value="image/jpeg">JPEG</option>
+          </select>
+        </label>
+        <button class="action" id="exportBtn">DOWNLOAD IMAGE</button>
+        <button class="action secondary" id="randomizeBtn">
+          🎲 RANDOMIZE LAYOUT
+        </button>
+      </fieldset>
+    </div>
 
-  el("spriteCount").addEventListener("input", (e) => {
-    state.spriteCount = Number(e.target.value);
-    el("spriteCountVal").textContent = state.spriteCount;
-    draw();
-  });
+    <div id="stage">
+      <div>
+        <div id="canvasWrap">
+          <canvas id="card" width="1200" height="630"></canvas>
+        </div>
+        <div id="dims"></div>
+      </div>
+    </div>
 
-  el("randomizeBtn").addEventListener("click", () => {
-    state.seed = Math.floor(Math.random() * 1e9);
-    draw();
-  });
+    <script>
+      // Standalone preview/export tool for the social title card. It reads the
+      // same icon atlas as the game so exports match the shipped pixel art.
+      "use strict";
 
-  el("exportBtn").addEventListener("click", exportImage);
-}
+      const SPRITE_KEYS = [
+        "cash",
+        "pack",
+        "trophy",
+        "calendar",
+        "goal",
+        "energy",
+        "pipe",
+        "moon",
+        "hammer",
+        "sleep",
+        "bear",
+        "penny",
+        "redpenny2",
+        "card",
+        "printer",
+        "factory",
+        "pick",
+        "house",
+        "bed",
+        "briefcase",
+        "drink",
+        "megaphone",
+        "book",
+      ];
+      const FRAME = 16;
 
-function exportImage() {
-  const format = el("format").value;
-  const name = (el("fileName").value || "pennyquest-title-card").trim();
-  const ext = format === "image/jpeg" ? "jpg" : "png";
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${name}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, format, format === "image/jpeg" ? 0.95 : undefined);
-}
+      const canvas = document.getElementById("card");
+      const ctx = canvas.getContext("2d");
 
-(async function init() {
-  buildSpritePicker();
-  bindInputs();
-  await Promise.all([loadSpriteSheet(), loadFonts()]);
-  resizeCanvas();
-})();
-</script>
-</body>
+      const state = {
+        kicker: "RAYMOND'S",
+        title: "PENNY QUEST",
+        tagline: "COPPER IS LIFE",
+        titleSize: 72,
+        colBg: "#2a1a0f",
+        colTable: "#8d5a2b",
+        colTitle: "#f4e4bc",
+        colKicker: "#00ff9d",
+        colAccent: "#ff6b35",
+        colCopper: "#b87333",
+        spriteCount: 10,
+        activeSprites: new Set(["penny", "redpenny2", "bear", "energy"]),
+        seed: 1,
+      };
+
+      let spriteSheet = null;
+      let fontsReady = false;
+
+      function el(id) {
+        return document.getElementById(id);
+      }
+
+      function mulberry32(a) {
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function buildSpritePicker() {
+        const wrap = el("spritePick");
+        wrap.innerHTML = "";
+
+        const noneBtn = document.createElement("button");
+        noneBtn.className = "sprite-pick none active";
+        noneBtn.textContent = "clear";
+        noneBtn.title = "Clear all sprite selections";
+        noneBtn.addEventListener("click", () => {
+          state.activeSprites.clear();
+          [...wrap.querySelectorAll("button")].forEach((b) =>
+            b.classList.remove("active"),
+          );
+          draw();
+        });
+        wrap.appendChild(noneBtn);
+
+        SPRITE_KEYS.forEach((key, i) => {
+          const btn = document.createElement("button");
+          btn.className =
+            "sprite-pick" + (state.activeSprites.has(key) ? " active" : "");
+          btn.style.backgroundPosition = `-${i * FRAME * 3}px 0`;
+          btn.title = key;
+          btn.addEventListener("click", () => {
+            if (state.activeSprites.has(key)) {
+              state.activeSprites.delete(key);
+              btn.classList.remove("active");
+            } else {
+              state.activeSprites.add(key);
+              btn.classList.add("active");
+            }
+            draw();
+          });
+          wrap.appendChild(btn);
+        });
+      }
+
+      function loadSpriteSheet() {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            spriteSheet = img;
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = "../assets/images/ui-icons.png";
+        });
+      }
+
+      async function loadFonts() {
+        try {
+          const [press, vt] = await Promise.all([
+            new FontFace(
+              "Press Start 2P",
+              "url(../assets/fonts/press-start-2p.ttf)",
+            ).load(),
+            new FontFace("VT323", "url(../assets/fonts/vt323.ttf)").load(),
+          ]);
+          document.fonts.add(press);
+          document.fonts.add(vt);
+          fontsReady = true;
+        } catch (err) {
+          console.warn(
+            "[title-card] font load failed, falling back to system fonts",
+            err,
+          );
+        }
+      }
+
+      function frameIndex(key) {
+        return SPRITE_KEYS.indexOf(key);
+      }
+
+      function drawSprite(key, x, y, size) {
+        if (!spriteSheet) return;
+        const idx = frameIndex(key);
+        if (idx < 0) return;
+        ctx.drawImage(
+          spriteSheet,
+          idx * FRAME,
+          0,
+          FRAME,
+          FRAME,
+          x,
+          y,
+          size,
+          size,
+        );
+      }
+
+      function hexToRgba(hex, alpha) {
+        const n = parseInt(hex.slice(1), 16);
+        const r = (n >> 16) & 255,
+          g = (n >> 8) & 255,
+          b = n & 255;
+        return `rgba(${r},${g},${b},${alpha})`;
+      }
+
+      function wrapAndDrawCenteredText(
+        text,
+        x,
+        y,
+        font,
+        color,
+        maxWidth,
+        letterSpacing,
+      ) {
+        ctx.font = font;
+        ctx.fillStyle = color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        if (!letterSpacing) {
+          ctx.fillText(text, x, y);
+          return;
+        }
+        const chars = [...text];
+        const widths = chars.map((c) => ctx.measureText(c).width);
+        const total =
+          widths.reduce((a, b) => a + b, 0) +
+          letterSpacing * (chars.length - 1);
+        let cx = x - total / 2;
+        ctx.textAlign = "left";
+        chars.forEach((c, i) => {
+          ctx.fillText(c, cx, y);
+          cx += widths[i] + letterSpacing;
+        });
+        ctx.textAlign = "center";
+      }
+
+      function draw() {
+        const w = canvas.width,
+          h = canvas.height;
+        const titleFont = fontsReady
+          ? '"Press Start 2P", monospace'
+          : "monospace";
+        const bodyFont = fontsReady ? '"VT323", monospace' : "monospace";
+
+        ctx.clearRect(0, 0, w, h);
+
+        // background: dark base + warm table glow + subtle pixel checker, like .table-backdrop
+        ctx.fillStyle = state.colBg;
+        ctx.fillRect(0, 0, w, h);
+
+        const glow = ctx.createRadialGradient(
+          w / 2,
+          h * 0.28,
+          0,
+          w / 2,
+          h * 0.28,
+          Math.max(w, h) * 0.6,
+        );
+        glow.addColorStop(0, hexToRgba(state.colAccent, 0.28));
+        glow.addColorStop(1, hexToRgba(state.colBg, 0));
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = hexToRgba(state.colTable, 0.14);
+        ctx.fillRect(0, h * 0.62, w, h * 0.38);
+
+        // pixel-border panel behind text, matching .pixel-border / .boot-splash-panel
+        const panelW = w * 0.82,
+          panelH = h * 0.56;
+        const panelX = (w - panelW) / 2,
+          panelY = (h - panelH) / 2;
+        const shadowOff = Math.max(4, w * 0.006);
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(panelX + shadowOff, panelY + shadowOff, panelW, panelH);
+        ctx.fillStyle = "#1a0f08";
+        ctx.fillRect(panelX, panelY, panelW, panelH);
+        ctx.strokeStyle = state.colCopper;
+        ctx.lineWidth = Math.max(3, w * 0.005);
+        ctx.strokeRect(panelX, panelY, panelW, panelH);
+        ctx.strokeStyle = "rgba(255,255,255,0.15)";
+        ctx.lineWidth = Math.max(1, w * 0.0015);
+        ctx.strokeRect(
+          panelX + ctx.lineWidth * 2,
+          panelY + ctx.lineWidth * 2,
+          panelW - ctx.lineWidth * 4,
+          panelH - ctx.lineWidth * 4,
+        );
+
+        // scattered sprites behind + around the panel
+        const active = [...state.activeSprites];
+        if (active.length && spriteSheet) {
+          const rng = mulberry32(state.seed);
+          const n = state.spriteCount;
+          const spriteSize = Math.max(24, w * 0.045);
+          for (let i = 0; i < n; i++) {
+            const key = active[i % active.length];
+            let x,
+              y,
+              tries = 0;
+            do {
+              x = rng() * (w - spriteSize);
+              y = rng() * (h - spriteSize);
+              tries++;
+            } while (
+              tries < 12 &&
+              x + spriteSize > panelX - spriteSize * 0.3 &&
+              x < panelX + panelW + spriteSize * 0.3 &&
+              y + spriteSize > panelY - spriteSize * 0.3 &&
+              y < panelY + panelH + spriteSize * 0.3
+            );
+            ctx.save();
+            ctx.shadowColor = "rgba(0,0,0,0.5)";
+            ctx.shadowBlur = spriteSize * 0.12;
+            ctx.shadowOffsetX = spriteSize * 0.08;
+            ctx.shadowOffsetY = spriteSize * 0.1;
+            drawSprite(key, x, y, spriteSize);
+            ctx.restore();
+          }
+        }
+
+        // kicker
+        const kickerSize = Math.max(10, state.titleSize * 0.24);
+        wrapAndDrawCenteredText(
+          state.kicker,
+          w / 2,
+          panelY + panelH * 0.26,
+          `${kickerSize}px ${titleFont}`,
+          state.colKicker,
+          panelW * 0.9,
+          kickerSize * 0.15,
+        );
+
+        // title (with drop shadow, like the pixel text elsewhere)
+        const titleY = panelY + panelH * 0.5;
+        ctx.save();
+        ctx.font = `${state.titleSize}px ${titleFont}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#000";
+        ctx.fillText(
+          state.title,
+          w / 2 + Math.max(3, state.titleSize * 0.05),
+          titleY + Math.max(3, state.titleSize * 0.05),
+        );
+        ctx.fillStyle = state.colTitle;
+        ctx.fillText(state.title, w / 2, titleY);
+        ctx.restore();
+
+        // tagline
+        const tagSize = Math.max(14, state.titleSize * 0.32);
+        wrapAndDrawCenteredText(
+          state.tagline,
+          w / 2,
+          panelY + panelH * 0.78,
+          `${tagSize}px ${bodyFont}`,
+          state.colAccent,
+          panelW * 0.9,
+          0,
+        );
+
+        // scanline / vignette overlay for texture
+        const vignette = ctx.createRadialGradient(
+          w / 2,
+          h / 2,
+          Math.min(w, h) * 0.3,
+          w / 2,
+          h / 2,
+          Math.max(w, h) * 0.7,
+        );
+        vignette.addColorStop(0, "rgba(0,0,0,0)");
+        vignette.addColorStop(1, "rgba(0,0,0,0.35)");
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, w, h);
+
+        el("dims").textContent = `${w} × ${h}px`;
+        updateFavicon();
+      }
+
+      const faviconCanvas = document.createElement("canvas");
+      faviconCanvas.width = 64;
+      faviconCanvas.height = 64;
+      const faviconCtx = faviconCanvas.getContext("2d");
+
+      function updateFavicon() {
+        const w = canvas.width,
+          h = canvas.height;
+        const side = Math.min(w, h);
+        faviconCtx.imageSmoothingEnabled = true;
+        faviconCtx.clearRect(0, 0, 64, 64);
+        faviconCtx.drawImage(
+          canvas,
+          (w - side) / 2,
+          (h - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          64,
+          64,
+        );
+        el("favicon").href = faviconCanvas.toDataURL("image/png");
+      }
+
+      function applyPreset(value) {
+        if (value === "custom") return;
+        const [w, h] = value.split("x").map(Number);
+        el("cw").value = w;
+        el("ch").value = h;
+        resizeCanvas();
+      }
+
+      function resizeCanvas() {
+        const w = Math.max(
+          64,
+          Math.min(4096, parseInt(el("cw").value, 10) || 1200),
+        );
+        const h = Math.max(
+          64,
+          Math.min(4096, parseInt(el("ch").value, 10) || 630),
+        );
+        canvas.width = w;
+        canvas.height = h;
+        draw();
+      }
+
+      function bindInputs() {
+        el("preset").addEventListener("change", (e) =>
+          applyPreset(e.target.value),
+        );
+        el("cw").addEventListener("change", () => {
+          el("preset").value = "custom";
+          resizeCanvas();
+        });
+        el("ch").addEventListener("change", () => {
+          el("preset").value = "custom";
+          resizeCanvas();
+        });
+
+        el("kicker").addEventListener("input", (e) => {
+          state.kicker = e.target.value;
+          draw();
+        });
+        el("title").addEventListener("input", (e) => {
+          state.title = e.target.value;
+          draw();
+        });
+        el("tagline").addEventListener("input", (e) => {
+          state.tagline = e.target.value;
+          draw();
+        });
+
+        el("titleSize").addEventListener("input", (e) => {
+          state.titleSize = Number(e.target.value);
+          el("titleSizeVal").textContent = state.titleSize;
+          draw();
+        });
+
+        const colorMap = {
+          colBg: "colBg",
+          colTable: "colTable",
+          colTitle: "colTitle",
+          colKicker: "colKicker",
+          colAccent: "colAccent",
+          colCopper: "colCopper",
+        };
+        Object.keys(colorMap).forEach((id) => {
+          el(id).addEventListener("input", (e) => {
+            state[colorMap[id]] = e.target.value;
+            draw();
+          });
+        });
+
+        el("spriteCount").addEventListener("input", (e) => {
+          state.spriteCount = Number(e.target.value);
+          el("spriteCountVal").textContent = state.spriteCount;
+          draw();
+        });
+
+        el("randomizeBtn").addEventListener("click", () => {
+          state.seed = Math.floor(Math.random() * 1e9);
+          draw();
+        });
+
+        el("exportBtn").addEventListener("click", exportImage);
+      }
+
+      function exportImage() {
+        const format = el("format").value;
+        const name = (el("fileName").value || "pennyquest-title-card").trim();
+        const ext = format === "image/jpeg" ? "jpg" : "png";
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${name}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          },
+          format,
+          format === "image/jpeg" ? 0.95 : undefined,
+        );
+      }
+
+      (async function init() {
+        buildSpritePicker();
+        bindInputs();
+        await Promise.all([loadSpriteSheet(), loadFonts()]);
+        resizeCanvas();
+      })();
+    </script>
+  </body>
 </html>

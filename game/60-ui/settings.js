@@ -1,45 +1,65 @@
-  // ---- SETTINGS screen ----
-  const SETTINGS_TABS = [
-    ["game", "settings.tab.game"],
-    ["sound", "settings.tab.sound"],
-    ["visuals", "settings.tab.visuals"],
-    ["access", "settings.tab.access"],
-    ["language", "settings.tab.language"],
-  ];
-  let settingsTab = "game";
-  screensCtl.registerScreen("settings", {
-    validStates: ["settings"],
-    create() {
-      const s = makeScreen(screensRoot);
-      s.el.innerHTML = `<div class="table-bg settings-screen" style="padding:1rem;min-height:70vh;">
+// ---- SETTINGS screen ----
+const SETTINGS_TABS = [
+  ["game", "settings.tab.game"],
+  ["sound", "settings.tab.sound"],
+  ["visuals", "settings.tab.visuals"],
+  ["access", "settings.tab.access"],
+  ["language", "settings.tab.language"],
+];
+let settingsTab = "game";
+screensCtl.registerScreen("settings", {
+  validStates: ["settings"],
+  create() {
+    const s = makeScreen(screensRoot);
+    s.el.innerHTML = `<div class="table-bg settings-screen" style="padding:1rem;min-height:70vh;">
         <button id="settings-translation" class="main-menu-translate settings-translate" type="button" aria-label=""></button>
         <div id="settings-body" style="max-width:61.25rem;margin:0 auto;"></div>
       </div>`;
-      s.el.querySelector("#settings-translation").addEventListener("click", showTranslationModal);
-      return s;
-    },
-    show() { renderSettings(); },
-  });
+    s.el
+      .querySelector("#settings-translation")
+      .addEventListener("click", showTranslationModal);
+    return s;
+  },
+  show() {
+    renderSettings();
+  },
+});
 
-  // Filter ids double as their i18n key stem: filter.<id> / filter.<id>.desc
-  const VISUAL_FILTERS = ["film", "crt", "pixel", "dither", "loupe", "museum", "auction", "macro", "collector", "off"];
-  const filterLabel = (id) => t(`filter.${id}`);
-  const filterDesc = (id) => t(`filter.${id}.desc`);
+// Filter ids double as their i18n key stem: filter.<id> / filter.<id>.desc
+const VISUAL_FILTERS = [
+  "film",
+  "crt",
+  "pixel",
+  "dither",
+  "loupe",
+  "museum",
+  "auction",
+  "macro",
+  "collector",
+  "off",
+];
+const filterLabel = (id) => t(`filter.${id}`);
+const filterDesc = (id) => t(`filter.${id}.desc`);
 
-  function settingsToggleRow(id, checked, label, hint) {
-    return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
+function settingsToggleRow(id, checked, label, hint) {
+  return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
         <input id="${id}" type="checkbox" ${checked ? "checked" : ""} style="margin-top:0.15rem;flex-shrink:0;">
         <span>${label}${hint ? `<br><small style="color:#5a2a0f;">${hint}</small>` : ""}</span>
       </label>`;
-  }
+}
 
-  function renderSettings() {
-    const scr = screensCtl.screens.settings; if (!scr || !scr.container) return;
-    const body = scr.container.el.querySelector("#settings-body");
-    renderTranslationButton(scr.container.el.querySelector("#settings-translation"));
-    const visualFilter = VISUAL_FILTERS.includes(G.settings.visualFilter) ? G.settings.visualFilter : "film";
+function renderSettings() {
+  const scr = screensCtl.screens.settings;
+  if (!scr || !scr.container) return;
+  const body = scr.container.el.querySelector("#settings-body");
+  renderTranslationButton(
+    scr.container.el.querySelector("#settings-translation"),
+  );
+  const visualFilter = VISUAL_FILTERS.includes(G.settings.visualFilter)
+    ? G.settings.visualFilter
+    : "film";
 
-    const gamePanel = `
+  const gamePanel = `
       <div style="font-family:'VT323';font-size:1.125rem;line-height:1.3;">
         ${escapeHtml(t("settings.redPennies"))} <b style="color:#cc3322;">${icon("redpenny2")} ${G.redPennies}</b> ${escapeHtml(t("settings.redPenniesNote", { mult: redPennyValueMult().toFixed(2) }))}<br>
         ${escapeHtml(t("settings.resetBonus"))} <b style="color:#cc3322;">${icon("redpenny2")} ${redPenniesOnReset()}</b>${G.debt > 0 ? escapeHtml(t("settings.clearDebtFirst", { amount: fmt$(G.debt) })) : ""}
@@ -51,11 +71,12 @@
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.redPerks"))}</div>
       <div style="display:grid;gap:0.5rem;">
-        ${Object.entries(PRESTIGE_PERKS).map(([key, perk]) => {
-          const lvl = prestigeLevel(key);
-          const maxed = lvl >= perk.max;
-          const cost = perk.cost(lvl);
-          return `<div class="pixel-border" style="background:#fff;padding:0.5rem;">
+        ${Object.entries(PRESTIGE_PERKS)
+          .map(([key, perk]) => {
+            const lvl = prestigeLevel(key);
+            const maxed = lvl >= perk.max;
+            const cost = perk.cost(lvl);
+            return `<div class="pixel-border" style="background:#fff;padding:0.5rem;">
             <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;flex-wrap:wrap;">
               <div style="flex:1;min-width:12rem;">
                 <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${escapeHtml(t(`perk.${key}.name`))} [${lvl}/${perk.max}]</div>
@@ -64,10 +85,11 @@
               <button data-prestige="${key}" ${maxed || G.redPennies < cost ? "disabled" : ""} style="background:#7a1010;color:white;">${maxed ? escapeHtml(t("settings.max")) : `${icon("redpenny2")} ${cost}`}</button>
             </div>
           </div>`;
-        }).join("")}
+          })
+          .join("")}
       </div>`;
 
-    const soundPanel = `
+  const soundPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.volume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
         <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 0.2) * 100)}" style="flex:1;">
@@ -89,7 +111,7 @@
         <button data-sound-test="win">${escapeHtml(t("settings.soundWin"))}</button>
       </div>`;
 
-    const visualsPanel = `
+  const visualsPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.uiScale"))}</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
         <input id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}" style="flex:1;">
@@ -102,7 +124,7 @@
       </select>
       <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(filterDesc(visualFilter))}</div>`;
 
-    const accessPanel = `
+  const accessPanel = `
       ${settingsToggleRow("set-flash", G.settings.reduceFlash, t("settings.reduceFlash"))}
       ${settingsToggleRow("set-motion", G.settings.reduceMotion, t("settings.reduceMotion"), t("settings.reduceMotionHint"))}
       ${settingsToggleRow("set-particles", G.settings.reduceParticles, t("settings.reduceParticles"), t("settings.reduceParticlesHint"))}
@@ -110,25 +132,38 @@
       ${settingsToggleRow("set-largetext", G.settings.largeText, t("settings.largeText"), t("settings.largeTextHint"))}
       ${settingsToggleRow("set-analytics-optout", G.settings.analyticsOptOut, t("settings.analyticsOptOut"), t("settings.analyticsOptOutHint"))}`;
 
-    const activeLang = currentLocale();
-    const languagePanel = `
+  const activeLang = currentLocale();
+  const languagePanel = `
       <div class="language-grid">
-        ${Object.entries(LOCALES).map(([code, data]) => `
+        ${Object.entries(LOCALES)
+          .map(
+            ([code, data]) => `
           <button data-lang="${code}" type="button" class="${code === activeLang ? "active" : ""}" aria-pressed="${code === activeLang ? "true" : "false"}">
             <span>${escapeHtml(data.name)}</span>
             <small>${code === activeLang ? escapeHtml(t("menu.active")) : code.toUpperCase()}</small>
           </button>
-        `).join("")}
+        `,
+          )
+          .join("")}
       </div>
       <p style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.5rem;color:#5a2a0f;">${escapeHtml(t("menu.languageFoot"))}</p>`;
 
-    const panelByTab = { game: gamePanel, sound: soundPanel, visuals: visualsPanel, access: accessPanel, language: languagePanel };
-    const activeKey = (SETTINGS_TABS.find(([key]) => key === settingsTab) || SETTINGS_TABS[0])[1];
-    const tabNav = SETTINGS_TABS.map(([key, labelKey]) => `
+  const panelByTab = {
+    game: gamePanel,
+    sound: soundPanel,
+    visuals: visualsPanel,
+    access: accessPanel,
+    language: languagePanel,
+  };
+  const activeKey = (SETTINGS_TABS.find(([key]) => key === settingsTab) ||
+    SETTINGS_TABS[0])[1];
+  const tabNav = SETTINGS_TABS.map(
+    ([key, labelKey]) => `
       <button data-settings-tab="${key}" class="${settingsTab === key ? "active" : ""}" style="width:100%;text-align:left;background:${settingsTab === key ? "var(--accent)" : "#1a0f08"};color:#f4e4bc;">${escapeHtml(t(labelKey))}</button>
-    `).join("");
+    `,
+  ).join("");
 
-    body.innerHTML = `
+  body.innerHTML = `
       <div style="display:grid;grid-template-columns:minmax(8.75rem,12rem) minmax(0,1fr);gap:0.875rem;align-items:start;">
         <div class="paper-bg pixel-border" style="padding:0.75rem;">
           <div style="text-align:center;font-size:2.25rem;">${icon("book")}</div>
@@ -141,66 +176,129 @@
         </div>
       </div>`;
 
-    body.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+  body.querySelectorAll("[data-lang]").forEach((b) =>
+    b.addEventListener("click", () => {
       play("pop");
       setLanguage(b.dataset.lang);
-    }));
+    }),
+  );
 
-    body.querySelectorAll("[data-settings-tab]").forEach((b) => b.addEventListener("click", () => { settingsTab = b.dataset.settingsTab; play("pop"); renderSettings(); }));
+  body.querySelectorAll("[data-settings-tab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      settingsTab = b.dataset.settingsTab;
+      play("pop");
+      renderSettings();
+    }),
+  );
 
-    const reset = body.querySelector("#set-reset"); if (reset) reset.addEventListener("click", requestResetRun);
-    const tut = body.querySelector("#set-tutorial"); if (tut) tut.addEventListener("click", showTutorial);
-    body.querySelectorAll("[data-prestige]").forEach((b) => b.addEventListener("click", () => buyPrestige(b.dataset.prestige)));
-    body.querySelectorAll("[data-sound-test]").forEach((b) => b.addEventListener("click", () => play(b.dataset.soundTest)));
+  const reset = body.querySelector("#set-reset");
+  if (reset) reset.addEventListener("click", requestResetRun);
+  const tut = body.querySelector("#set-tutorial");
+  if (tut) tut.addEventListener("click", showTutorial);
+  body
+    .querySelectorAll("[data-prestige]")
+    .forEach((b) =>
+      b.addEventListener("click", () => buyPrestige(b.dataset.prestige)),
+    );
+  body
+    .querySelectorAll("[data-sound-test]")
+    .forEach((b) =>
+      b.addEventListener("click", () => play(b.dataset.soundTest)),
+    );
 
-    const vol = body.querySelector("#set-volume");
-    if (vol) {
-      vol.addEventListener("input", () => {
-        G.settings.volume = vol.value / 100;
-        body.querySelector("#set-volume-num").textContent = `${vol.value}%`;
-        scheduleSave();
-      });
-      vol.addEventListener("change", () => play("pop"));
-    }
-    const mute = body.querySelector("#set-mute");
-    if (mute) mute.addEventListener("change", (e) => { G.settings.muteSfx = e.target.checked; scheduleSave(); if (!e.target.checked) play("pop"); });
+  const vol = body.querySelector("#set-volume");
+  if (vol) {
+    vol.addEventListener("input", () => {
+      G.settings.volume = vol.value / 100;
+      body.querySelector("#set-volume-num").textContent = `${vol.value}%`;
+      scheduleSave();
+    });
+    vol.addEventListener("change", () => play("pop"));
+  }
+  const mute = body.querySelector("#set-mute");
+  if (mute)
+    mute.addEventListener("change", (e) => {
+      G.settings.muteSfx = e.target.checked;
+      scheduleSave();
+      if (!e.target.checked) play("pop");
+    });
 
-    const musicVol = body.querySelector("#set-music-volume");
-    if (musicVol) {
-      musicVol.addEventListener("input", () => {
-        G.settings.musicVolume = musicVol.value / 100;
-        body.querySelector("#set-music-volume-num").textContent = `${musicVol.value}%`;
-        applyMusicVolume();
-        scheduleSave();
-      });
-    }
-    const muteMusic = body.querySelector("#set-mute-music");
-    if (muteMusic) muteMusic.addEventListener("change", (e) => { G.settings.muteMusic = e.target.checked; applyMusicVolume(); scheduleSave(); });
+  const musicVol = body.querySelector("#set-music-volume");
+  if (musicVol) {
+    musicVol.addEventListener("input", () => {
+      G.settings.musicVolume = musicVol.value / 100;
+      body.querySelector("#set-music-volume-num").textContent =
+        `${musicVol.value}%`;
+      applyMusicVolume();
+      scheduleSave();
+    });
+  }
+  const muteMusic = body.querySelector("#set-mute-music");
+  if (muteMusic)
+    muteMusic.addEventListener("change", (e) => {
+      G.settings.muteMusic = e.target.checked;
+      applyMusicVolume();
+      scheduleSave();
+    });
 
-    const sc = body.querySelector("#set-scale");
-    if (sc) sc.addEventListener("input", () => {
+  const sc = body.querySelector("#set-scale");
+  if (sc)
+    sc.addEventListener("input", () => {
       G.settings.uiScale = Number(sc.value) / 100;
       body.querySelector("#set-scale-num").textContent = `${sc.value}%`;
-      applySettings(); scheduleSave();
+      applySettings();
+      scheduleSave();
     });
-    const filter = body.querySelector("#set-filter");
-    if (filter) filter.addEventListener("change", (e) => {
-      const next = VISUAL_FILTERS.includes(e.target.value) ? e.target.value : VISUAL_FILTERS[0];
+  const filter = body.querySelector("#set-filter");
+  if (filter)
+    filter.addEventListener("change", (e) => {
+      const next = VISUAL_FILTERS.includes(e.target.value)
+        ? e.target.value
+        : VISUAL_FILTERS[0];
       G.settings.visualFilter = next;
       body.querySelector("#set-filter-desc").textContent = filterDesc(next);
-      applySettings(); scheduleSave(); play("pop");
+      applySettings();
+      scheduleSave();
+      play("pop");
     });
 
-    const flash = body.querySelector("#set-flash");
-    if (flash) flash.addEventListener("change", (e) => { G.settings.reduceFlash = e.target.checked; scheduleSave(); });
-    const motion = body.querySelector("#set-motion");
-    if (motion) motion.addEventListener("change", (e) => { G.settings.reduceMotion = e.target.checked; applySettings(); scheduleSave(); });
-    const particles = body.querySelector("#set-particles");
-    if (particles) particles.addEventListener("change", (e) => { G.settings.reduceParticles = e.target.checked; scheduleSave(); });
-    const contrast = body.querySelector("#set-contrast");
-    if (contrast) contrast.addEventListener("change", (e) => { G.settings.highContrast = e.target.checked; applySettings(); scheduleSave(); });
-    const largetext = body.querySelector("#set-largetext");
-    if (largetext) largetext.addEventListener("change", (e) => { G.settings.largeText = e.target.checked; applySettings(); scheduleSave(); });
-    const analyticsOptOut = body.querySelector("#set-analytics-optout");
-    if (analyticsOptOut) analyticsOptOut.addEventListener("change", (e) => { G.settings.analyticsOptOut = e.target.checked; scheduleSave(); });
-  }
+  const flash = body.querySelector("#set-flash");
+  if (flash)
+    flash.addEventListener("change", (e) => {
+      G.settings.reduceFlash = e.target.checked;
+      scheduleSave();
+    });
+  const motion = body.querySelector("#set-motion");
+  if (motion)
+    motion.addEventListener("change", (e) => {
+      G.settings.reduceMotion = e.target.checked;
+      applySettings();
+      scheduleSave();
+    });
+  const particles = body.querySelector("#set-particles");
+  if (particles)
+    particles.addEventListener("change", (e) => {
+      G.settings.reduceParticles = e.target.checked;
+      scheduleSave();
+    });
+  const contrast = body.querySelector("#set-contrast");
+  if (contrast)
+    contrast.addEventListener("change", (e) => {
+      G.settings.highContrast = e.target.checked;
+      applySettings();
+      scheduleSave();
+    });
+  const largetext = body.querySelector("#set-largetext");
+  if (largetext)
+    largetext.addEventListener("change", (e) => {
+      G.settings.largeText = e.target.checked;
+      applySettings();
+      scheduleSave();
+    });
+  const analyticsOptOut = body.querySelector("#set-analytics-optout");
+  if (analyticsOptOut)
+    analyticsOptOut.addEventListener("change", (e) => {
+      G.settings.analyticsOptOut = e.target.checked;
+      scheduleSave();
+    });
+}

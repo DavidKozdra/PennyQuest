@@ -37,7 +37,9 @@ describe("cracked-roll progress is transactional", () => {
       const core = bootGame();
       const roll = startReveal(core);
 
-      window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Space" }));
+      window.dispatchEvent(
+        new window.KeyboardEvent("keydown", { code: "Space" }),
+      );
 
       expect(roll.collected).toHaveLength(1);
       expect(roll.index).toBe(1);
@@ -50,7 +52,10 @@ describe("cracked-roll progress is transactional", () => {
   test("loading a stale transition resumes at the first unpaid penny", () => {
     const core = bootGame();
     const roll = startReveal(core);
-    const paid = Object.assign({}, roll.pennies[0], { collectedValue: 37, value: 37 });
+    const paid = Object.assign({}, roll.pennies[0], {
+      collectedValue: 37,
+      value: 37,
+    });
     roll.collected = [paid];
     roll.collectedCents = 1;
     roll.index = 0;
@@ -67,7 +72,10 @@ describe("cracked-roll progress is transactional", () => {
   test("loading a roll derives its tally from the paid pennies", () => {
     const core = bootGame();
     const roll = startReveal(core);
-    const paid = Object.assign({}, roll.pennies[0], { collectedValue: 37, value: 37 });
+    const paid = Object.assign({}, roll.pennies[0], {
+      collectedValue: 37,
+      value: 37,
+    });
     roll.collected = [paid];
     roll.collectedCents = 999999;
     roll.index = 0;
@@ -97,18 +105,30 @@ describe("cracked-roll progress is transactional", () => {
     core.collectAllAndContinue(false);
 
     expect(core.G.totalOpened - openedBefore).toBe(roll.pennies.length - 1);
-    expect(core.G.collection.filter((penny) => penny.id === paid.id)).toHaveLength(1);
+    expect(
+      core.G.collection.filter((penny) => penny.id === paid.id),
+    ).toHaveLength(1);
     expect(core.G.cash - cashBefore).toBe(
-      roll.pennies.slice(1).reduce((sum, penny) => sum + core.finalPennyValue(penny), 0)
+      roll.pennies
+        .slice(1)
+        .reduce((sum, penny) => sum + core.finalPennyValue(penny), 0),
     );
   });
 
   test("collect all end-day flow defers async milestone/achievement work with toasts off", () => {
-    const source = readFileSync(resolve(__dirname, "../game/70-systems/collection-and-packs.js"), "utf8");
-    const fnBlockMatch = source.match(/function collectAllAndContinue[\s\S]*?(?=\n  function finishRoll\()/);
+    const source = readFileSync(
+      resolve(__dirname, "../game/70-systems/collection-and-packs.js"),
+      "utf8",
+    );
+    const fnBlockMatch = source.match(
+      /function collectAllAndContinue[\s\S]*?(?=\nfunction finishRoll\()/,
+    );
     expect(fnBlockMatch).not.toBeNull();
     const block = fnBlockMatch[0];
-    const branchMatch = /\}\s*else if \(\s*forEndDay\s*\)\s*\{([\s\S]*?)\n\s*\}\s*else\s*\{/m.exec(block);
+    const branchMatch =
+      /\}\s*else if \(\s*forEndDay\s*\)\s*\{([\s\S]*?)\n\s*\}\s*else\s*\{/m.exec(
+        block,
+      );
     expect(branchMatch).not.toBeNull();
     const branch = branchMatch[1];
     expect(branch).toContain("setTimeout(() => {");
@@ -161,7 +181,11 @@ describe("marks cannot create duplicate-value exploits", () => {
 
     expect(first).toBe(true);
     expect(core.addPennyMark(penny, "Double Die Obverse")).toBe(false);
-    expect(core.pennyMarks(penny).filter((mark) => mark.name === "Double Die Obverse")).toHaveLength(1);
+    expect(
+      core
+        .pennyMarks(penny)
+        .filter((mark) => mark.name === "Double Die Obverse"),
+    ).toHaveLength(1);
     expect(penny.value).toBe(valueAfterFirst);
   });
 
@@ -169,8 +193,11 @@ describe("marks cannot create duplicate-value exploits", () => {
     const core = bootGame();
     core.grantDollar("princess", []);
     const roll = startReveal(core);
-    const goodMarks = core.ERRORS.filter((mark) => mark.name !== "None" && !mark.bad);
-    for (const mark of goodMarks.slice(0, -1)) core.addPennyMark(core.G.current, mark);
+    const goodMarks = core.ERRORS.filter(
+      (mark) => mark.name !== "None" && !mark.bad,
+    );
+    for (const mark of goodMarks.slice(0, -1))
+      core.addPennyMark(core.G.current, mark);
 
     const options = core.princessDollarOptions(roll);
 
@@ -220,7 +247,9 @@ describe("crack-time bonus effects preserve pack balance", () => {
     core.crackRoll("standard");
 
     expect(core.G.openRoll.pennies).toHaveLength(core.PACKS.standard.size + 1);
-    expect(core.G.openRoll.pennies.every((penny) => core.pennyMarkCount(penny) > 0)).toBe(true);
+    expect(
+      core.G.openRoll.pennies.every((penny) => core.pennyMarkCount(penny) > 0),
+    ).toBe(true);
   });
 
   test("Energy Charm retention rolls do not change which pack seed is opened", () => {
@@ -285,7 +314,9 @@ describe("roll summary actions reflect real affordability", () => {
     core.showRollSummary(core.computeBreakdown([penny]), "standard");
 
     expect(document.querySelector("#sum-again").disabled).toBe(true);
-    expect(document.querySelector("#sum-endday").style.display).toBe("inline-block");
+    expect(document.querySelector("#sum-endday").style.display).toBe(
+      "inline-block",
+    );
   });
 
   test("REST is not offered when a different owned pack is affordable", () => {

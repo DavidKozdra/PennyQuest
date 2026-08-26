@@ -24,7 +24,9 @@ describe("localization", () => {
     for (const code of Object.keys(core.LOCALES)) {
       core.setLanguage(code);
       expect(core.t("menu.saveFound", { week: 3, day: 2 })).toContain("3");
-      expect(core.t("settings.clearDebtFirst", { amount: "$4.20" })).toContain("$4.20");
+      expect(core.t("settings.clearDebtFirst", { amount: "$4.20" })).toContain(
+        "$4.20",
+      );
     }
   });
 
@@ -61,7 +63,8 @@ describe("localization", () => {
 
     // #screens stacks every registered screen; only the active one carries .on.
     // Reading the whole container would let this pass on a hidden screen's text.
-    const bodyText = () => document.querySelector("#screens .screen.on").textContent;
+    const bodyText = () =>
+      document.querySelector("#screens .screen.on").textContent;
     expect(bodyText()).toContain("ACCESSIBILITY");
 
     core.setLanguage("fr");
@@ -123,32 +126,61 @@ describe("localization", () => {
   const LATIN_ALLOWED = new RegExp(
     `^(${[
       // brand and character names
-      "Raymond", "Raymonds", "Smudge", "Koontz", "Chen", "Strayer", "RedCoins",
-      "BinThereDoneThat", "Grizly", "Glizzy", "Glizzies", "CHIPPEDCOINS",
-      "PENNY", "QUEST", "Penny", "Monkey", "Kunt",
+      "Raymond",
+      "Raymonds",
+      "Smudge",
+      "Koontz",
+      "Chen",
+      "Strayer",
+      "RedCoins",
+      "BinThereDoneThat",
+      "Grizly",
+      "Glizzy",
+      "Glizzies",
+      "CHIPPEDCOINS",
+      "PENNY",
+      "QUEST",
+      "Penny",
+      "Monkey",
+      "Kunt",
       // units, codes and abbreviations that are the same everywhere
-      "MP", "XP", "BIE", "CRT", "MAX", "Lv", "lvl", "Wk", "D",
+      "MP",
+      "XP",
+      "BIE",
+      "CRT",
+      "MAX",
+      "Lv",
+      "lvl",
+      "Wk",
+      "D",
     ].join("|")})$`,
   );
 
-  test.each(["counter", "run", "collection", "items", "shop", "crew", "debt", "settings"])(
-    "the %s screen has no untranslated English left in it",
-    (state) => {
-      const core = bootGame();
-      // Fund and unlock enough that the optional branches of each screen render.
-      core.G.cash = 500000;
-      core.G.crewUnlocked = true;
-      core.G.packs.standard = 5;
-      core.setLanguage("ja");
+  test.each([
+    "counter",
+    "run",
+    "collection",
+    "items",
+    "shop",
+    "crew",
+    "debt",
+    "settings",
+  ])("the %s screen has no untranslated English left in it", (state) => {
+    const core = bootGame();
+    // Fund and unlock enough that the optional branches of each screen render.
+    core.G.cash = 500000;
+    core.G.crewUnlocked = true;
+    core.G.packs.standard = 5;
+    core.setLanguage("ja");
 
-      core.gsm.setState(state);
-      const screen = document.querySelector("#screens .screen.on");
-      const words = (screen.textContent.match(/[A-Za-z][A-Za-z'’-]{3,}/g) || [])
-        .filter((word) => !LATIN_ALLOWED.test(word));
+    core.gsm.setState(state);
+    const screen = document.querySelector("#screens .screen.on");
+    const words = (
+      screen.textContent.match(/[A-Za-z][A-Za-z'’-]{3,}/g) || []
+    ).filter((word) => !LATIN_ALLOWED.test(word));
 
-      expect([...new Set(words)]).toEqual([]);
-    },
-  );
+    expect([...new Set(words)]).toEqual([]);
+  });
 
   test("menu marquee text is locale-aware", () => {
     const core = bootGame();

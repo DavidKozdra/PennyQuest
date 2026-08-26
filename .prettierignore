@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+coverage/
+dist/
+
+# Deterministically generated browser bundles
+game.js
+koz-engine.js
+
+# These two files are the opening and closing fragments of game.js's IIFE, so
+# they are intentionally not valid as standalone JavaScript. Format them by hand.
+game/00-runtime/engine.js
+game/00-runtime/bootstrap.js
+
+# Generated or editor-owned data and atlas artifacts
+data/game-content.json
+data/.editor-backups/
+assets/images/ui-icons.json
+assets/images/ui-icons.css
+package-lock.json
+
+# Documentation is outside the code-formatting contract.
+**/*.md

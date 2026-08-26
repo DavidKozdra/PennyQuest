@@ -23,9 +23,15 @@ describe("round trip", () => {
     const core = bootWithSave({
       pennypedia: {
         entries: {},
-        catalog: Object.fromEntries([
-          "grade:Mint", "grade:Mid", "grade:Meh", "grade:Mediocre", "grade:GOD DAMN IT GOD DAMN IT",
-        ].map((id) => [id, true])),
+        catalog: Object.fromEntries(
+          [
+            "grade:Mint",
+            "grade:Mid",
+            "grade:Meh",
+            "grade:Mediocre",
+            "grade:GOD DAMN IT GOD DAMN IT",
+          ].map((id) => [id, true]),
+        ),
       },
     });
 
@@ -51,7 +57,10 @@ describe("round trip", () => {
       stamp: "7:2",
       sessionId: "tray-session",
       seed: 42,
-      board: Array.from({ length: 49 }, (_, index) => (Math.floor(index / 7) + index % 7) % 4),
+      board: Array.from(
+        { length: 49 },
+        (_, index) => (Math.floor(index / 7) + (index % 7)) % 4,
+      ),
       movesLeft: 2,
       round: 4,
       purchases: 1,
@@ -63,7 +72,9 @@ describe("round trip", () => {
     core.saveNow();
 
     // Fresh boot reading the save we just wrote.
-    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    const reloaded = bootGame({
+      localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) },
+    });
 
     expect(reloaded.G.cash).toBe(123456);
     expect(reloaded.G.week).toBe(7);
@@ -124,22 +135,39 @@ describe("round trip", () => {
   });
 
   test("a stale or unknown daily lead cannot survive save loading", () => {
-    const core = bootWithSave({ week: 3, day: 2, dailyLead: "not-real", dailyLeadStamp: "3:2" });
+    const core = bootWithSave({
+      week: 3,
+      day: 2,
+      dailyLead: "not-real",
+      dailyLeadStamp: "3:2",
+    });
     expect(core.G.dailyLead).toBe("");
     expect(core.G.dailyLeadStamp).toBe("");
 
-    const stale = bootWithSave({ week: 3, day: 2, dailyLead: "cashRoute", dailyLeadStamp: "3:1" });
+    const stale = bootWithSave({
+      week: 3,
+      day: 2,
+      dailyLead: "cashRoute",
+      dailyLeadStamp: "3:1",
+    });
     expect(stale.G.dailyLead).toBe("");
     expect(stale.G.dailyLeadStamp).toBe("");
   });
 
   test("a legacy post-win save enters mechanical Overdrive on week seven", () => {
-    const core = bootWithSave({ week: 7, day: 1, runVictory: true, overdrive: false });
+    const core = bootWithSave({
+      week: 7,
+      day: 1,
+      runVictory: true,
+      overdrive: false,
+    });
     expect(core.G.overdrive).toBe(true);
   });
 
   test("legacy and hostile difficulty values fall back to Meh", () => {
-    expect(bootWithSave({ difficulty: "not-a-contract" }).G.difficulty).toBe("meh");
+    expect(bootWithSave({ difficulty: "not-a-contract" }).G.difficulty).toBe(
+      "meh",
+    );
     expect(bootWithSave({}).G.difficulty).toBe("meh");
   });
 
@@ -155,7 +183,9 @@ describe("round trip", () => {
     core.G.collection = [penny];
     core.saveNow();
 
-    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    const reloaded = bootGame({
+      localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) },
+    });
 
     expect(reloaded.G.collection).toHaveLength(1);
     const back = reloaded.G.collection[0];
@@ -180,7 +210,9 @@ describe("round trip", () => {
 describe("hostile and malformed saves", () => {
   test("a save that is not an object does not throw", () => {
     for (const payload of ['"nope"', "42", "null", "[]", "{{{"]) {
-      expect(() => bootGame({ localStorage: { [SAVE_KEY]: payload } })).not.toThrow();
+      expect(() =>
+        bootGame({ localStorage: { [SAVE_KEY]: payload } }),
+      ).not.toThrow();
     }
   });
 
@@ -188,23 +220,38 @@ describe("hostile and malformed saves", () => {
     const core = bootWithSave({
       v: 1,
       cash: "not-a-number",
-      week: NaN,          // serializes to null
+      week: NaN, // serializes to null
       debt: undefined,
       redPennies: "∞",
       lifetimeEarned: {},
       hype: [],
     });
 
-    for (const key of ["cash", "week", "debt", "redPennies", "lifetimeEarned", "hype"]) {
+    for (const key of [
+      "cash",
+      "week",
+      "debt",
+      "redPennies",
+      "lifetimeEarned",
+      "hype",
+    ]) {
       expect(Number.isFinite(core.G[key])).toBe(true);
     }
     // Week must land on a real week, not 0 or NaN — the goal formula depends on it.
     expect(core.G.week).toBeGreaterThanOrEqual(1);
-    expect(Number.isFinite(core.calculateWeeklyGoal(core.G.week, core.G.cash))).toBe(true);
+    expect(
+      Number.isFinite(core.calculateWeeklyGoal(core.G.week, core.G.cash)),
+    ).toBe(true);
   });
 
   test("negative money in a save cannot become negative debt or cash", () => {
-    const core = bootWithSave({ v: 1, debt: -99999, debtWeeks: -5, redPennies: -10, pipes: -3 });
+    const core = bootWithSave({
+      v: 1,
+      debt: -99999,
+      debtWeeks: -5,
+      redPennies: -10,
+      pipes: -3,
+    });
 
     expect(core.G.debt).toBeGreaterThanOrEqual(0);
     expect(core.G.debtWeeks).toBeGreaterThanOrEqual(0);
@@ -227,7 +274,10 @@ describe("hostile and malformed saves", () => {
   });
 
   test("an oversized collection is capped at 400 entries", () => {
-    const huge = Array.from({ length: 900 }, (_, i) => ({ value: i + 1, year: 1990 }));
+    const huge = Array.from({ length: 900 }, (_, i) => ({
+      value: i + 1,
+      year: 1990,
+    }));
     const core = bootWithSave({ v: 1, collection: huge });
     expect(core.G.collection.length).toBeLessThanOrEqual(400);
   });
@@ -240,7 +290,10 @@ describe("hostile and malformed saves", () => {
     const core = bootWithSave({
       v: 1,
       crewUnlocked: true,
-      pennyWorkers: Array.from({ length: 5 }, () => ({ id: 1, packKey: "standard" })),
+      pennyWorkers: Array.from({ length: 5 }, () => ({
+        id: 1,
+        packKey: "standard",
+      })),
     });
 
     const ids = core.G.pennyWorkers.map((w) => w.id);
@@ -288,8 +341,9 @@ describe("hostile and malformed saves", () => {
 describe("save-controlled strings are escaped, not executed", () => {
   test("escapeHtml neutralizes every HTML-significant character", () => {
     const core = bootGame();
-    expect(core.escapeHtml(`<img src=x onerror="alert(1)">`))
-      .toBe("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(core.escapeHtml(`<img src=x onerror="alert(1)">`)).toBe(
+      "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;",
+    );
     expect(core.escapeHtml("a & b")).toBe("a &amp; b");
     expect(core.escapeHtml("it's")).toBe("it&#39;s");
     // Non-strings must not blow up — saves can hold anything.
@@ -331,20 +385,26 @@ describe("save-controlled strings are escaped, not executed", () => {
     expect(inMemory).toBe(400);
 
     core.saveNow();
-    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    const reloaded = bootGame({
+      localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) },
+    });
 
     // What you saw is what you keep.
     expect(reloaded.G.collection).toHaveLength(inMemory);
-    const value = (list) => list.reduce((sum, p) => sum + (p.collectedValue ?? p.value), 0);
+    const value = (list) =>
+      list.reduce((sum, p) => sum + (p.collectedValue ?? p.value), 0);
     expect(value(reloaded.G.collection)).toBe(value(core.G.collection));
   });
 
   test("single-penny collecting also respects the cap", () => {
     const core = bootGame();
-    for (const p of core.generateRoll(7, core.G.upgrades, "standard")) core.collectPenny(p);
-    core.G.collection = new Array(399).fill(null).map((_, i) => ({ id: `x${i}`, value: 1, year: 1999 }));
-    for (const p of core.generateRoll(9, core.G.upgrades, "standard")) core.collectPenny(p);
+    for (const p of core.generateRoll(7, core.G.upgrades, "standard"))
+      core.collectPenny(p);
+    core.G.collection = new Array(399)
+      .fill(null)
+      .map((_, i) => ({ id: `x${i}`, value: 1, year: 1999 }));
+    for (const p of core.generateRoll(9, core.G.upgrades, "standard"))
+      core.collectPenny(p);
     expect(core.G.collection.length).toBeLessThanOrEqual(400);
   });
-
 });

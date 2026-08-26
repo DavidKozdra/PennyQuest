@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-/* Bundle the installed Koz Engine package into PennyQuest's browser contract. */
+/*
+ * Bundle the installed Koz Engine package into PennyQuest's browser contract.
+ * --check performs the same deterministic build in memory and only compares it
+ * with the tracked artifact.
+ */
 "use strict";
 
 const fs = require("node:fs");
@@ -28,7 +32,9 @@ function buildSource() {
 
 try {
   const source = buildSource();
-  const current = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT, "utf8") : null;
+  const current = fs.existsSync(OUTPUT)
+    ? fs.readFileSync(OUTPUT, "utf8")
+    : null;
   if (checkOnly) {
     if (current !== source) {
       console.error("engine browser bundle is stale: run npm run build:engine");
@@ -38,7 +44,9 @@ try {
     }
   } else {
     if (current !== source) fs.writeFileSync(OUTPUT, source);
-    console.log("built koz-engine.js from koz-engine-lib and host compatibility modules.");
+    console.log(
+      "built koz-engine.js from koz-engine-lib and host compatibility modules.",
+    );
   }
 } catch (error) {
   console.error(`build-engine: ${error.message}`);

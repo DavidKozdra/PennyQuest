@@ -11,7 +11,13 @@
 const CACHE_VERSION = "pq-dev-v6"; // @build-cache-version
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
-const APP_SHELL_PATHS = new Set(["/", "/index.html", "/koz-engine.js", "/game.js", "/style.css"]);
+const APP_SHELL_PATHS = new Set([
+  "/",
+  "/index.html",
+  "/koz-engine.js",
+  "/game.js",
+  "/style.css",
+]);
 const DEVELOPMENT_BUILD = CACHE_VERSION.startsWith("pq-dev-");
 
 // This source list supports local HTTP testing. build-dist.js replaces it with
@@ -40,7 +46,7 @@ const PRECACHE_ASSETS = [
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/maskable-192.png",
-  "./assets/icons/maskable-512.png"
+  "./assets/icons/maskable-512.png",
 ]; // @build-precache-assets
 
 self.addEventListener("install", (event) => {
@@ -50,10 +56,10 @@ self.addEventListener("install", (event) => {
       // Intentionally all-or-nothing: an incomplete cache must never become the
       // active offline build.
       await cache.addAll(
-        PRECACHE_ASSETS.map((url) => new Request(url, { cache: "reload" }))
+        PRECACHE_ASSETS.map((url) => new Request(url, { cache: "reload" })),
       );
       await self.skipWaiting();
-    })()
+    })(),
   );
 });
 
@@ -64,10 +70,10 @@ self.addEventListener("activate", (event) => {
       await Promise.all(
         keys
           .filter((key) => key !== APP_CACHE && key !== RUNTIME_CACHE)
-          .map((key) => caches.delete(key))
+          .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
-    })()
+    })(),
   );
 });
 
@@ -91,7 +97,13 @@ function parseRangeHeader(header, size) {
     end = match[2] === "" ? size - 1 : Number(match[2]);
   }
 
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || end < start) {
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    start >= size ||
+    end < start
+  ) {
     return null;
   }
   return { start, end: Math.min(end, size - 1) };
@@ -113,7 +125,10 @@ async function cachedResponse(request, response) {
   const headers = new Headers(response.headers);
   headers.set("Accept-Ranges", "bytes");
   headers.set("Content-Length", String(range.end - range.start + 1));
-  headers.set("Content-Range", `bytes ${range.start}-${range.end}/${bytes.byteLength}`);
+  headers.set(
+    "Content-Range",
+    `bytes ${range.start}-${range.end}/${bytes.byteLength}`,
+  );
   return new Response(bytes.slice(range.start, range.end + 1), {
     status: 206,
     statusText: "Partial Content",
@@ -126,7 +141,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/"))
+    return;
 
   event.respondWith(
     (async () => {
@@ -163,6 +179,6 @@ self.addEventListener("fetch", (event) => {
         }
         throw error;
       }
-    })()
+    })(),
   );
 });

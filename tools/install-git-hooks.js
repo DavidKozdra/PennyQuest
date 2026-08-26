@@ -1,3 +1,5 @@
+// Install the repository-owned hooks without replacing a developer's custom
+// hooksPath. This script runs from npm's prepare lifecycle.
 const { spawnSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const { join } = require("node:path");

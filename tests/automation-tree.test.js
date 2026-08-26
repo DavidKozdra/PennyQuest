@@ -8,7 +8,9 @@
 const { bootGame } = require("./helpers/boot-game");
 
 let core;
-beforeEach(() => { core = bootGame(); });
+beforeEach(() => {
+  core = bootGame();
+});
 
 /** Cost of `key` at each stack level, without permanently mutating state. */
 function costCurve(key, levels = 5) {
@@ -74,10 +76,13 @@ describe("free coffee daily cap", () => {
   test("COFFEE PUNCH CARD adds one daily use per stack and caps at five stacks", () => {
     core.G.packMasteryUpgrades.coffeePunchCard = 2;
     expect(core.freeCoffeeDailyLimit()).toBe(5);
-    for (let i = 0; i < 5; i += 1) expect(core.grantFreeCoffee(`upgrade ${i}`)).toBe(true);
+    for (let i = 0; i < 5; i += 1)
+      expect(core.grantFreeCoffee(`upgrade ${i}`)).toBe(true);
     expect(core.grantFreeCoffee("blocked")).toBe(false);
 
-    core.G.packMasteryUpgrades = core.normalizePackMasteryUpgrades({ coffeePunchCard: 99 });
+    core.G.packMasteryUpgrades = core.normalizePackMasteryUpgrades({
+      coffeePunchCard: 99,
+    });
     expect(core.packMasteryUpgradeLevel("coffeePunchCard")).toBe(5);
     expect(core.freeCoffeeDailyLimit()).toBe(8);
   });
@@ -92,10 +97,18 @@ describe("Free Coffee supplies gateway", () => {
 
     core.gsm.setState("run");
     document.querySelector('[data-tree-category="supplies"]').click();
-    expect(document.querySelector(".unlock-tree-root").textContent).toContain("FREE COFFEE");
-    expect(document.querySelector('[data-supply-upgrade="koontzCups"]').disabled).toBe(false);
+    expect(document.querySelector(".unlock-tree-root").textContent).toContain(
+      "FREE COFFEE",
+    );
+    expect(
+      document.querySelector('[data-supply-upgrade="koontzCups"]').disabled,
+    ).toBe(false);
     document.querySelector('[data-tree-category="market"]').click();
-    expect(document.querySelector('[data-mastery-upgrade="freeCoffee"]').closest(".unlock-node").textContent).toContain("SUPPLY TREE");
+    expect(
+      document
+        .querySelector('[data-mastery-upgrade="freeCoffee"]')
+        .closest(".unlock-node").textContent,
+    ).toContain("SUPPLY TREE");
   });
 });
 
@@ -107,7 +120,10 @@ describe("weekly Mastery rewards", () => {
     core.G.packMasteryPoints = 0;
     core.endWeek();
     expect(core.G.packMasteryPoints).toBe(30);
-    expect(core.G.lastWeeklySummary.weeklyMastery).toEqual({ base: 30, awarded: 30 });
+    expect(core.G.lastWeeklySummary.weeklyMastery).toEqual({
+      base: 30,
+      awarded: 30,
+    });
   });
 });
 
@@ -123,7 +139,8 @@ describe("ELECTRIC RUBBER BANDS", () => {
     }
 
     // Monotonically cheaper, never below 1.
-    for (let i = 1; i < seen.length; i += 1) expect(seen[i]).toBeLessThanOrEqual(seen[i - 1]);
+    for (let i = 1; i < seen.length; i += 1)
+      expect(seen[i]).toBeLessThanOrEqual(seen[i - 1]);
     expect(Math.min(...seen)).toBeGreaterThanOrEqual(1);
     expect(seen[0]).toBe(Math.round(base * 0.85));
   });
@@ -165,7 +182,9 @@ describe("pack mastery breakthroughs", () => {
 
     expect(core.recordPackOpen("standard", true)).toBe(true);
     expect(core.G.packs.standard).toBe(1);
-    expect(document.querySelector("#toasts").textContent).toContain("one free COPPER GOLD pack set aside");
+    expect(document.querySelector("#toasts").textContent).toContain(
+      "one free COPPER GOLD pack set aside",
+    );
     expect(core.recordPackOpen("standard", true)).toBe(false);
     expect(core.G.packs.standard).toBe(1);
   });
@@ -176,15 +195,28 @@ describe("pack mastery breakthroughs", () => {
     core.G.energy = core.packEnergyCost("standard");
     expect(core.openPackBatch("standard", 1)).toBe(1);
     expect(core.G.packs.standard).toBe(1);
-    expect(document.querySelector("#toasts").textContent).toContain("MASTERY BREAKTHROUGH: COPPER GOLD ×1 added");
+    expect(document.querySelector("#toasts").textContent).toContain(
+      "MASTERY BREAKTHROUGH: COPPER GOLD ×1 added",
+    );
 
     core.G.crewUnlocked = true;
     core.G.week = 3;
-    core.G.pennyWorkers = [{
-      id: 1, name: "Test Monkey", enabled: true, packKey: "mold",
-      budget: core.workerPackCost("mold"), energy: core.packEnergyCost("mold"),
-      earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "", preset: "safe",
-    }];
+    core.G.pennyWorkers = [
+      {
+        id: 1,
+        name: "Test Monkey",
+        enabled: true,
+        packKey: "mold",
+        budget: core.workerPackCost("mold"),
+        energy: core.packEnergyCost("mold"),
+        earned: 0,
+        opened: 0,
+        packsOpened: 0,
+        xp: 0,
+        specialization: "",
+        preset: "safe",
+      },
+    ];
     core.G.packMastery.mold = core.PACK_MASTERY_THRESHOLDS[0] - 1;
     const report = core.processPennyCrew();
     expect(report.masteryGifts).toEqual({ mold: 1 });
@@ -212,7 +244,7 @@ describe("daily pre-opening", () => {
     // The perk is "arrives pre-opened" — granting packs the day's energy cannot
     // crack would hand the player a free unopened stockpile they never bought.
     core.G.packMasteryUpgrades.preOpen = 5; // wants 10 packs
-    core.G.energy = 30;                     // affords 2
+    core.G.energy = 30; // affords 2
     core.G.packs.standard = 0;
 
     core.processPackMasteryDaily();
@@ -226,7 +258,9 @@ describe("daily pre-opening", () => {
     core.G.noEnergyCapToday = true;
     core.G.energy = 100000;
     core.G.collection = [];
-    core.G.packs = Object.fromEntries(Object.keys(core.PACKS).map((k) => [k, 0]));
+    core.G.packs = Object.fromEntries(
+      Object.keys(core.PACKS).map((k) => [k, 0]),
+    );
 
     core.processPackMasteryDaily();
 
@@ -276,12 +310,17 @@ describe("AUTO CHARM", () => {
 describe("BOX weekly duplication", () => {
   test("each owned pack gets one 5%-per-stack duplication roll", () => {
     core.G.packMasteryUpgrades.box = 2;
-    core.G.packs = Object.fromEntries(Object.keys(core.PACKS).map((key) => [key, 0]));
+    core.G.packs = Object.fromEntries(
+      Object.keys(core.PACKS).map((key) => [key, 0]),
+    );
     core.G.packs.standard = 2;
     core.G.packs.lucky = 1;
     let rolls = 0;
 
-    const duplicated = core.duplicateWeeklyBoxPacks(() => { rolls += 1; return 0; });
+    const duplicated = core.duplicateWeeklyBoxPacks(() => {
+      rolls += 1;
+      return 0;
+    });
 
     expect(duplicated).toBe(3);
     expect(rolls).toBe(3);
@@ -294,7 +333,9 @@ describe("BOX weekly duplication", () => {
     core.G.cash = core.weeklyRent();
 
     core.endWeek();
-    expect(document.querySelector("#toasts").textContent).not.toContain("BOX ×1");
+    expect(document.querySelector("#toasts").textContent).not.toContain(
+      "BOX ×1",
+    );
 
     document.querySelector("#week-continue").click();
     expect(document.querySelector("#toasts").textContent).toContain("BOX ×1");
@@ -310,23 +351,38 @@ describe("BOX weekly duplication", () => {
 
 describe("MONKEY LUCK worker pack discount", () => {
   test("preset value bonuses are part of the live worker payout upgrades", () => {
-    const safe = { packKey: "standard", preset: "safe", specialization: "", xp: 0 };
+    const safe = {
+      packKey: "standard",
+      preset: "safe",
+      specialization: "",
+      xp: 0,
+    };
     const profit = { ...safe, preset: "profit" };
 
     expect(core.effectiveWorkerUpgrades(safe).workerValue).toBe(0);
     expect(core.effectiveWorkerUpgrades(profit).workerValue).toBeCloseTo(0.05);
-    expect(core.effectiveWorkerUpgrades({ ...safe, preset: "keyHunt" }).workerValue).toBeCloseTo(0.12);
+    expect(
+      core.effectiveWorkerUpgrades({ ...safe, preset: "keyHunt" }).workerValue,
+    ).toBeCloseTo(0.12);
 
     // Keep the estimate aligned with the collector: the preset multiplier is
     // supplied by effectiveWorkerUpgrades, not layered on a second time.
     const profile = core.PACKS.standard;
-    const reference = core.packEconomyReport("standard", { week: core.G.week, goal: core.weeklyRent() }).cost;
+    const reference = core.packEconomyReport("standard", {
+      week: core.G.week,
+      goal: core.weeklyRent(),
+    }).cost;
     const expected = Math.round(reference * profile.expectedReturnRatio * 1.05);
     expect(core.projectedWorkerEconomy(profit).expectedPayout).toBe(expected);
   });
 
   test("improves the worker projection instead of shrinking its expected payout", () => {
-    const worker = { packKey: "standard", preset: "safe", specialization: "", xp: 0 };
+    const worker = {
+      packKey: "standard",
+      preset: "safe",
+      specialization: "",
+      xp: 0,
+    };
     const baseline = core.projectedWorkerEconomy(worker);
 
     core.G.industryUpgrades.monkeyLuck = 1;
@@ -341,18 +397,38 @@ describe("MONKEY LUCK worker pack discount", () => {
     const wholesale = Math.round(core.packCost("standard") * 0.75);
     expect(core.workerPackCost("standard")).toBe(wholesale);
     core.G.industryUpgrades.monkeyLuck = 1;
-    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.75 * 0.85));
+    expect(core.workerPackCost("standard")).toBe(
+      Math.round(core.packCost("standard") * 0.75 * 0.85),
+    );
     core.G.industryUpgrades.monkeyLuck = 2;
-    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.75 * 0.70));
+    expect(core.workerPackCost("standard")).toBe(
+      Math.round(core.packCost("standard") * 0.75 * 0.7),
+    );
     core.G.industryUpgrades.monkeyLuck = 7;
-    expect(core.workerPackCost("standard")).toBe(Math.round(core.packCost("standard") * 0.75 * 0.10));
+    expect(core.workerPackCost("standard")).toBe(
+      Math.round(core.packCost("standard") * 0.75 * 0.1),
+    );
   });
 
   test("worker processing and its budget use the discounted cost", () => {
     core.G.crewUnlocked = true;
     core.G.industryUpgrades.monkeyLuck = 1;
     const cost = core.workerPackCost("standard");
-    core.G.pennyWorkers = [{ id: 1, name: "Test Monkey", enabled: true, packKey: "standard", budget: cost, energy: 15, earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "" }];
+    core.G.pennyWorkers = [
+      {
+        id: 1,
+        name: "Test Monkey",
+        enabled: true,
+        packKey: "standard",
+        budget: cost,
+        energy: 15,
+        earned: 0,
+        opened: 0,
+        packsOpened: 0,
+        xp: 0,
+        specialization: "",
+      },
+    ];
 
     const report = core.processPennyCrew();
 
@@ -367,12 +443,22 @@ describe("crew pack-opening carry-over", () => {
     const cost = core.workerPackCost(packKey);
     core.G.crewUnlocked = true;
     core.G.week = Math.max(3, core.G.week);
-    core.G.pennyWorkers = [{
-      id: 1, name: "Test Monkey", enabled: true, packKey,
-      budget: cost, energy: core.packEnergyCost(packKey),
-      earned: 0, opened: 0, packsOpened: 0, xp: 0,
-      specialization: "", preset: "safe",
-    }];
+    core.G.pennyWorkers = [
+      {
+        id: 1,
+        name: "Test Monkey",
+        enabled: true,
+        packKey,
+        budget: cost,
+        energy: core.packEnergyCost(packKey),
+        earned: 0,
+        opened: 0,
+        packsOpened: 0,
+        xp: 0,
+        specialization: "",
+        preset: "safe",
+      },
+    ];
   }
 
   test("crew opens advance the assigned pack's mastery and weekly pack totals", () => {
@@ -399,6 +485,8 @@ describe("crew pack-opening carry-over", () => {
 
     expect(report.opened).toBe(core.PACKS.standard.size);
     expect(core.G.weekStats.errors).toBe(core.PACKS.standard.size);
-    expect(core.G.collection.every((penny) => core.pennyMarkCount(penny) > 0)).toBe(true);
+    expect(
+      core.G.collection.every((penny) => core.pennyMarkCount(penny) > 0),
+    ).toBe(true);
   });
 });

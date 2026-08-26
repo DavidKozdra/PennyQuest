@@ -26,8 +26,14 @@ function readManifest() {
     throw new Error(`Unable to read game module manifest: ${error.message}`);
   }
 
-  if (!manifest || typeof manifest.entry !== "string" || !Array.isArray(manifest.parts)) {
-    throw new Error("game/manifest.json must contain an entry and a parts array.");
+  if (
+    !manifest ||
+    typeof manifest.entry !== "string" ||
+    !Array.isArray(manifest.parts)
+  ) {
+    throw new Error(
+      "game/manifest.json must contain an entry and a parts array.",
+    );
   }
   return manifest;
 }
@@ -37,7 +43,11 @@ function safePartPath(part) {
     throw new Error("Every game module needs a string path.");
   }
   const normalized = path.normalize(part.path);
-  if (path.isAbsolute(normalized) || normalized.startsWith(`..${path.sep}`) || normalized === "..") {
+  if (
+    path.isAbsolute(normalized) ||
+    normalized.startsWith(`..${path.sep}`) ||
+    normalized === ".."
+  ) {
     throw new Error(`Unsafe game module path: ${part.path}`);
   }
   return normalized;
@@ -53,9 +63,13 @@ function buildSource(manifest) {
   const modules = manifest.parts.map((part) => {
     const relativePath = safePartPath(part);
     const sourcePath = path.join(SOURCE_ROOT, relativePath);
-    if (!fs.existsSync(sourcePath)) throw new Error(`Missing game module: game/${relativePath}`);
+    if (!fs.existsSync(sourcePath))
+      throw new Error(`Missing game module: game/${relativePath}`);
     const source = fs.readFileSync(sourcePath, "utf8");
-    if (!source.endsWith("\n")) throw new Error(`Game module must end in a newline: game/${relativePath}`);
+    if (!source.endsWith("\n"))
+      throw new Error(
+        `Game module must end in a newline: game/${relativePath}`,
+      );
     return source;
   });
 
@@ -66,7 +80,9 @@ function main() {
   const manifest = readManifest();
   const outputPath = path.join(ROOT, manifest.entry);
   const source = buildSource(manifest);
-  const current = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, "utf8") : null;
+  const current = fs.existsSync(outputPath)
+    ? fs.readFileSync(outputPath, "utf8")
+    : null;
 
   if (checkOnly) {
     if (current !== source) {
@@ -74,12 +90,16 @@ function main() {
       process.exitCode = 1;
       return;
     }
-    console.log(`game build is current (${manifest.parts.length} source modules).`);
+    console.log(
+      `game build is current (${manifest.parts.length} source modules).`,
+    );
     return;
   }
 
   if (current !== source) fs.writeFileSync(outputPath, source);
-  console.log(`built ${manifest.entry} from ${manifest.parts.length} source modules.`);
+  console.log(
+    `built ${manifest.entry} from ${manifest.parts.length} source modules.`,
+  );
 }
 
 try {

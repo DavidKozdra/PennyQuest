@@ -17,15 +17,35 @@ describe("bug-hunt regressions", () => {
   test("key-date catalog is generated from realistic Lincoln cent specimens", () => {
     const core = bootGame();
     const expected = [
-      "1909-S", "1909-S VDB", "1914-D", "1922 No D", "1931-S",
-      "1917 DDO", "1936 DDO", "1943-D Bronze", "1944 Steel", "1955 DDO",
-      "1969-S DDO", "1970-S Small Date", "1971 DDO", "1972 DDO", "1992 Close AM",
+      "1909-S",
+      "1909-S VDB",
+      "1914-D",
+      "1922 No D",
+      "1931-S",
+      "1917 DDO",
+      "1936 DDO",
+      "1943-D Bronze",
+      "1944 Steel",
+      "1955 DDO",
+      "1969-S DDO",
+      "1970-S Small Date",
+      "1971 DDO",
+      "1972 DDO",
+      "1992 Close AM",
     ];
 
-    expect(Object.keys(core.KEY_DATE_DEFS)).toEqual(expect.arrayContaining(expected));
-    expect(Object.values(core.KEY_DATE_DEFS).every((specimen) => (
-      specimen.label && Number.isInteger(specimen.year) && specimen.baseValue > 0 && specimen.rarity > 0
-    ))).toBe(true);
+    expect(Object.keys(core.KEY_DATE_DEFS)).toEqual(
+      expect.arrayContaining(expected),
+    );
+    expect(
+      Object.values(core.KEY_DATE_DEFS).every(
+        (specimen) =>
+          specimen.label &&
+          Number.isInteger(specimen.year) &&
+          specimen.baseValue > 0 &&
+          specimen.rarity > 0,
+      ),
+    ).toBe(true);
     expect(core.KEY_DATE_DEFS["1943-D Bronze"].ultra).toBe(true);
     expect(core.KEY_DATE_DEFS["1943-D Bronze"].tags).toEqual(["key", "ultra"]);
   });
@@ -37,10 +57,16 @@ describe("bug-hunt regressions", () => {
     core.crackRoll("standard");
     core.saveNow();
 
-    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    const reloaded = bootGame({
+      localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) },
+    });
 
-    expect(reloaded.G.openRoll).toEqual(expect.objectContaining({ pack: "standard", phase: "crack" }));
-    expect(reloaded.G.openRoll.pennies).toHaveLength(reloaded.PACKS.standard.size);
+    expect(reloaded.G.openRoll).toEqual(
+      expect.objectContaining({ pack: "standard", phase: "crack" }),
+    );
+    expect(reloaded.G.openRoll.pennies).toHaveLength(
+      reloaded.PACKS.standard.size,
+    );
   });
 
   test("Continue resumes a saved roll on the opening screen", () => {
@@ -50,9 +76,13 @@ describe("bug-hunt regressions", () => {
     core.crackRoll("standard");
     core.saveNow();
 
-    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    const reloaded = bootGame({
+      localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) },
+    });
     document.querySelector("#menu-continue").click();
-    document.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    document
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
 
     expect(reloaded.gsm.is("open")).toBe(true);
   });
@@ -63,8 +93,12 @@ describe("bug-hunt regressions", () => {
     core.G.energy = 60;
     core.crackRoll("standard");
     const pennyCount = core.G.openRoll.pennies.length;
-    const expectedCash = core.G.cash + core.G.openRoll.pennies
-      .reduce((total, penny) => total + core.finalPennyValue(penny), 0);
+    const expectedCash =
+      core.G.cash +
+      core.G.openRoll.pennies.reduce(
+        (total, penny) => total + core.finalPennyValue(penny),
+        0,
+      );
     const cashLabelBefore = document.querySelector(".chip-cash").textContent;
 
     document.querySelector('[data-tab="collection"]').click();
@@ -73,19 +107,26 @@ describe("bug-hunt regressions", () => {
     expect(core.G.openRoll).toBeNull();
     expect(core.G.cash).toBe(expectedCash);
     expect(core.G.collection).toHaveLength(pennyCount);
-    expect(document.querySelector(".chip-cash").textContent).not.toBe(cashLabelBefore);
+    expect(document.querySelector(".chip-cash").textContent).not.toBe(
+      cashLabelBefore,
+    );
     expect(document.querySelector("#sum-continue")).toBeNull();
   });
 
   test("named RNG streams resume at the saved positions", () => {
     const core = bootGame();
-    for (const name of ["rolls", "market", "pipes", "items"]) core.rngNext(name);
+    for (const name of ["rolls", "market", "pipes", "items"])
+      core.rngNext(name);
     core.saveNow();
     const saved = window.localStorage.getItem(SAVE_KEY);
-    const expected = ["rolls", "market", "pipes", "items"].map((name) => core.rngNext(name));
+    const expected = ["rolls", "market", "pipes", "items"].map((name) =>
+      core.rngNext(name),
+    );
 
     const reloaded = bootGame({ localStorage: { [SAVE_KEY]: saved } });
-    const actual = ["rolls", "market", "pipes", "items"].map((name) => reloaded.rngNext(name));
+    const actual = ["rolls", "market", "pipes", "items"].map((name) =>
+      reloaded.rngNext(name),
+    );
 
     expect(actual).toEqual(expected);
   });
@@ -104,7 +145,9 @@ describe("bug-hunt regressions", () => {
     expect(core.G.printerParts).toEqual([]);
     expect(core.G.printerRig.every((part) => part == null)).toBe(true);
     expect(core.G.printerScrap).toBe(0);
-    expect(Object.values(core.G.industryUpgrades).every((level) => level === 0)).toBe(true);
+    expect(
+      Object.values(core.G.industryUpgrades).every((level) => level === 0),
+    ).toBe(true);
     expect(core.G.energyOverflow).toBe(0);
   });
 
@@ -116,7 +159,9 @@ describe("bug-hunt regressions", () => {
 
     expect(core.resetRun()).toBe(true);
 
-    expect(Object.values(core.G.industryUpgrades).every((level) => level === 0)).toBe(true);
+    expect(
+      Object.values(core.G.industryUpgrades).every((level) => level === 0),
+    ).toBe(true);
     expect(core.G.energyOverflow).toBe(0);
   });
 
@@ -200,8 +245,12 @@ describe("bug-hunt regressions", () => {
       core.G.openRoll.phase = "reveal";
       core.G.current = core.G.openRoll.pennies[0];
 
-      window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Space" }));
-      window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Space" }));
+      window.dispatchEvent(
+        new window.KeyboardEvent("keydown", { code: "Space" }),
+      );
+      window.dispatchEvent(
+        new window.KeyboardEvent("keydown", { code: "Space" }),
+      );
 
       expect(core.G.openRoll.collected).toHaveLength(1);
       expect(core.G.collection).toHaveLength(1);
@@ -219,7 +268,9 @@ describe("bug-hunt regressions", () => {
     core.G.collection = [penny];
     core.saveNow();
 
-    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) } });
+    const reloaded = bootGame({
+      localStorage: { [SAVE_KEY]: window.localStorage.getItem(SAVE_KEY) },
+    });
 
     expect(reloaded.G.collection[0].sourcePack).toBe("bucket");
   });

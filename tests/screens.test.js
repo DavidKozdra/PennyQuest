@@ -40,15 +40,27 @@ function showCurrentReveal(pack = "standard") {
 
 describe("the open screen is never left showing an empty roll", () => {
   test("multiplayer Raymond duel exposes public matchmaking and private lobbies", () => {
-    expect(document.querySelector("#menu-duel").textContent).toContain("RAYMOND DUELS");
+    expect(document.querySelector("#menu-duel").textContent).toContain(
+      "RAYMOND DUELS",
+    );
     document.querySelector("#menu-duel").click();
-    document.querySelector(".menu-scene-curtain-left")?.dispatchEvent(new Event("transitionend"));
+    document
+      .querySelector(".menu-scene-curtain-left")
+      ?.dispatchEvent(new Event("transitionend"));
 
     expect(core.gsm.is("duel")).toBe(true);
-    expect(document.querySelector("#duel-public").textContent).toContain("PUBLIC MATCH");
-    expect(document.querySelector("#duel-private").textContent).toContain("PRIVATE LOBBY");
-    expect(document.querySelector("#duel-code").placeholder).toBe("PRIVATE CODE");
-    expect(document.querySelector("#multiplayer-duel-body").textContent).toContain("First to two round wins");
+    expect(document.querySelector("#duel-public").textContent).toContain(
+      "PUBLIC MATCH",
+    );
+    expect(document.querySelector("#duel-private").textContent).toContain(
+      "PRIVATE LOBBY",
+    );
+    expect(document.querySelector("#duel-code").placeholder).toBe(
+      "PRIVATE CODE",
+    );
+    expect(
+      document.querySelector("#multiplayer-duel-body").textContent,
+    ).toContain("First to two round wins");
     expect(document.querySelector("#tab-duel")).toBeNull();
   });
 
@@ -105,8 +117,12 @@ describe("the open screen is never left showing an empty roll", () => {
 
     const goalbar = document.querySelector(".goalbar");
     expect(goalbar.classList.contains("met")).toBe(false);
-    expect(parseFloat(goalbar.querySelector(".goalbar-fill").style.width)).toBeCloseTo((3000 / 3500) * 100, 5);
-    expect(document.querySelector(".chip-goal").title).toContain("$20.00 debt is paid first");
+    expect(
+      parseFloat(goalbar.querySelector(".goalbar-fill").style.width),
+    ).toBeCloseTo((3000 / 3500) * 100, 5);
+    expect(document.querySelector(".chip-goal").title).toContain(
+      "$20.00 debt is paid first",
+    );
   });
 
   test("a new day auto-assigns one Opening Bell lead the player can review", () => {
@@ -151,38 +167,58 @@ describe("the open screen is never left showing an empty roll", () => {
     core.showDailyLead();
 
     expect(core.G.dailyLead).toBeTruthy();
-    expect(core.dailyLeadEffectMultiplier()).toBe(core.OVERDRIVE_DAILY_LEAD_MULT);
+    expect(core.dailyLeadEffectMultiplier()).toBe(
+      core.OVERDRIVE_DAILY_LEAD_MULT,
+    );
   });
 
   test("the Buyer Board localizes its daily sweep reward", () => {
     core.setLanguage("ja");
     core.openCollectionContracts();
 
-    expect(document.querySelector("#collection-panel").textContent).toContain("今日の買い手を全員達成すると +1 MP。");
+    expect(document.querySelector("#collection-panel").textContent).toContain(
+      "今日の買い手を全員達成すると +1 MP。",
+    );
   });
 
   test("Pennypedia shows the next curator milestone instead of ending at the specimen count", () => {
     core.G.pennypedia = {
       entries: {},
-      catalog: Object.fromEntries([
-        "grade:Mint", "grade:Mid", "grade:Meh", "grade:Mediocre", "grade:GOD DAMN IT GOD DAMN IT",
-      ].map((id) => [id, true])),
+      catalog: Object.fromEntries(
+        [
+          "grade:Mint",
+          "grade:Mid",
+          "grade:Meh",
+          "grade:Mediocre",
+          "grade:GOD DAMN IT GOD DAMN IT",
+        ].map((id) => [id, true]),
+      ),
     };
     core.checkPennypediaMilestones(false);
     core.gsm.setState("collection");
     document.querySelector('[data-collection-tab="pennypedia"]').click();
 
-    expect(document.querySelector("#collection-panel").textContent).toContain("NEXT CURATOR MILESTONE 5/10 · +2 MP");
+    expect(document.querySelector("#collection-panel").textContent).toContain(
+      "NEXT CURATOR MILESTONE 5/10 · +2 MP",
+    );
   });
 
   test("the Buyer Board makes the cash-versus-mastery settlement visible and actionable", () => {
     const penny = core.generateRoll(59, {}, "standard")[0];
     penny.isCopper = true;
     core.G.collection = [penny];
-    core.G.contracts = [{
-      id: "settlement-buyer", title: "Old Copper Buyer", req: { copper: true }, count: 1,
-      reward: { cash: 100 }, masteryReward: 2, pinned: false, pinnedDays: 0,
-    }];
+    core.G.contracts = [
+      {
+        id: "settlement-buyer",
+        title: "Old Copper Buyer",
+        req: { copper: true },
+        count: 1,
+        reward: { cash: 100 },
+        masteryReward: 2,
+        pinned: false,
+        pinnedDays: 0,
+      },
+    ];
     core.G.contractStats.generatedWeek = core.G.week;
     core.G.contractStats.generatedDay = core.G.day;
     const beforeMp = core.G.packMasteryPoints;
@@ -193,7 +229,11 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(panel.textContent).toContain("CASH OUT");
     expect(panel.textContent).toContain("BANK MP");
     expect(panel.textContent).toContain("+2 MP");
-    panel.querySelector('[data-contract="settlement-buyer"][data-contract-settlement="mastery"]').click();
+    panel
+      .querySelector(
+        '[data-contract="settlement-buyer"][data-contract-settlement="mastery"]',
+      )
+      .click();
     expect(core.G.packMasteryPoints).toBe(beforeMp + 3); // 2 banked + the daily board sweep.
   });
 
@@ -202,7 +242,11 @@ describe("the open screen is never left showing an empty roll", () => {
 
     expect(document.querySelector("#pack-route")).toBeNull();
     expect(document.querySelector("#pack-progress")).toBeNull();
-    expect(document.querySelector("#pack-card").contains(document.querySelector("#pack-mastery"))).toBe(true);
+    expect(
+      document
+        .querySelector("#pack-card")
+        .contains(document.querySelector("#pack-mastery")),
+    ).toBe(true);
     expect(document.querySelector("#pack-mastery i b").style.width).toBe("0%");
   });
 
@@ -220,11 +264,18 @@ describe("the open screen is never left showing an empty roll", () => {
     core.G.stats.packSamplesClaimedThisRun.red = true;
     core.gsm.setState("counter");
 
-    for (let index = 0; index < 4 && document.querySelector("#pack-name").textContent !== "RED PACK"; index += 1) {
+    for (
+      let index = 0;
+      index < 4 &&
+      document.querySelector("#pack-name").textContent !== "RED PACK";
+      index += 1
+    ) {
       document.querySelector("#pack-next").click();
     }
     expect(document.querySelector("#pack-name").textContent).toBe("RED PACK");
-    expect(document.querySelector("#pack-desc").textContent).toContain("Cash capstone — $10000.00");
+    expect(document.querySelector("#pack-desc").textContent).toContain(
+      "Cash capstone — $10000.00",
+    );
   });
 
   test("the counter surfaces buyer progress and opens the contract board directly", () => {
@@ -232,33 +283,54 @@ describe("the open screen is never left showing an empty roll", () => {
     core.gsm.setState("counter");
 
     const nextBuyer = core.G.contracts
-      .map((contract) => ({ title: contract.title, have: core.contractProgress(contract), count: contract.count }))
-      .sort((a, b) => (b.have / Math.max(1, b.count)) - (a.have / Math.max(1, a.count)))[0];
+      .map((contract) => ({
+        title: contract.title,
+        have: core.contractProgress(contract),
+        count: contract.count,
+      }))
+      .sort(
+        (a, b) => b.have / Math.max(1, b.count) - a.have / Math.max(1, a.count),
+      )[0];
     const buyerBoard = document.querySelector("#btn-buyer-board");
     expect(buyerBoard.title).toContain("BUYER BOARD");
     expect(buyerBoard.title).toContain(nextBuyer.title);
     buyerBoard.click();
 
     expect(core.gsm.is("collection")).toBe(true);
-    expect(document.querySelector("#collection-panel").textContent).toContain("BUYER CONTRACTS");
-    expect(document.querySelector("#collection-panel").textContent).toContain("Sweep every buyer today for +1 MP");
+    expect(document.querySelector("#collection-panel").textContent).toContain(
+      "BUYER CONTRACTS",
+    );
+    expect(document.querySelector("#collection-panel").textContent).toContain(
+      "Sweep every buyer today for +1 MP",
+    );
   });
 
   test("a completed roll surfaces a ready buyer without an inline turn-in", () => {
     const penny = core.generateRoll(41, {}, "standard")[0];
     penny.isCopper = true;
     core.G.collection = [penny];
-    core.G.contracts = [{
-      id: "summary-buyer", title: "Summary Copper Buyer", req: { copper: true }, count: 1,
-      reward: { cash: 321 }, pinned: false, pinnedDays: 0,
-    }];
+    core.G.contracts = [
+      {
+        id: "summary-buyer",
+        title: "Summary Copper Buyer",
+        req: { copper: true },
+        count: 1,
+        reward: { cash: 321 },
+        pinned: false,
+        pinnedDays: 0,
+      },
+    ];
     core.G.contractStats.generatedWeek = core.G.week;
     core.G.contractStats.generatedDay = core.G.day;
     expect(core.contractProgress(core.G.contracts[0])).toBe(1);
 
     core.showRollSummary(core.computeBreakdown([penny]), "standard");
-    expect(document.querySelector(".modal-wrap").textContent).toContain("BUYER READY");
-    expect(document.querySelector(".modal-wrap").textContent).toContain("Summary Copper Buyer");
+    expect(document.querySelector(".modal-wrap").textContent).toContain(
+      "BUYER READY",
+    );
+    expect(document.querySelector(".modal-wrap").textContent).toContain(
+      "Summary Copper Buyer",
+    );
     // The turn-in moved to the Buyer Board: the summary reports readiness only,
     // so the contract stays open until the player claims it there.
     expect(document.querySelector("#sum-turn-in-buyer")).toBeNull();
@@ -270,23 +342,42 @@ describe("the open screen is never left showing an empty roll", () => {
     const penny = core.generateRoll(77, {}, "standard")[0];
     penny.collectedValue = 321;
     core.G.openRoll = {
-      pack: "standard", collected: [penny], phase: "reveal", bestFindBefore: 320,
+      pack: "standard",
+      collected: [penny],
+      phase: "reveal",
+      bestFindBefore: 320,
     };
 
     core.finishRoll();
 
-    expect(document.querySelector(".modal-wrap").textContent).toContain("NEW TABLE RECORD · $3.21");
+    expect(document.querySelector(".modal-wrap").textContent).toContain(
+      "NEW TABLE RECORD · $3.21",
+    );
   });
 
   test("an energy-starved crew member shows their next-bell recovery", () => {
     core.G.crewUnlocked = true;
-    core.G.pennyWorkers = [{
-      id: 1, name: "Rest Test", enabled: true, packKey: "standard", budget: 0,
-      energy: 0, earned: 0, opened: 0, packsOpened: 0, xp: 0, specialization: "", preset: "safe",
-    }];
+    core.G.pennyWorkers = [
+      {
+        id: 1,
+        name: "Rest Test",
+        enabled: true,
+        packKey: "standard",
+        budget: 0,
+        energy: 0,
+        earned: 0,
+        opened: 0,
+        packsOpened: 0,
+        xp: 0,
+        specialization: "",
+        preset: "safe",
+      },
+    ];
     core.gsm.setState("crew");
 
-    expect(document.querySelector("#crew-body").textContent).toContain("Next bell: +15");
+    expect(document.querySelector("#crew-body").textContent).toContain(
+      "Next bell: +15",
+    );
   });
 
   test("the five-week duel reveals pack types while keeping their values sealed", () => {
@@ -295,8 +386,16 @@ describe("the open screen is never left showing an empty roll", () => {
 
     const choices = [...document.querySelectorAll("[data-duel-pack]")];
     expect(choices).toHaveLength(9);
-    expect(choices.every((choice) => choice.textContent.includes("SEALED VALUE"))).toBe(true);
-    expect(choices.some((choice) => Object.values(core.PACKS).some((pack) => choice.textContent.includes(pack.name)))).toBe(true);
+    expect(
+      choices.every((choice) => choice.textContent.includes("SEALED VALUE")),
+    ).toBe(true);
+    expect(
+      choices.some((choice) =>
+        Object.values(core.PACKS).some((pack) =>
+          choice.textContent.includes(pack.name),
+        ),
+      ),
+    ).toBe(true);
   });
 
   test("a clean week-six victory offers a visible choice to bank the run or enter overdrive", () => {
@@ -307,7 +406,9 @@ describe("the open screen is never left showing an empty roll", () => {
 
     core.endWeek();
 
-    expect(document.querySelector("#week-continue").textContent).toContain("ENTER OVERDRIVE");
+    expect(document.querySelector("#week-continue").textContent).toContain(
+      "ENTER OVERDRIVE",
+    );
     const bank = document.querySelector("#week-bank-victory");
     expect(bank).not.toBeNull();
     expect(bank.textContent).toContain("BANK THE WIN");
@@ -377,17 +478,20 @@ describe("the open screen is never left showing an empty roll", () => {
     ["easy", "Three debt weeks in a row", "extra time"],
     ["meh", "Two debt weeks in a row", "learning lesson"],
     ["hard", "tears up the contract", "performance management"],
-    ["redchip", "One missed qouta", "standard procedure"],
-  ])("the %s loss screen explains that contract", (difficulty, reason, lesson) => {
-    core.G.difficulty = difficulty;
-    core.G.lost = true;
-    core.gsm.setState("lost");
+    ["redchip", "One missed quota", "standard procedure"],
+  ])(
+    "the %s loss screen explains that contract",
+    (difficulty, reason, lesson) => {
+      core.G.difficulty = difficulty;
+      core.G.lost = true;
+      core.gsm.setState("lost");
 
-    const copy = document.querySelector("#lost-body").textContent;
-    expect(copy).toContain(core.DIFFICULTY_DEFS[difficulty].name);
-    expect(copy).toContain(reason);
-    expect(copy.toLowerCase()).toContain(lesson);
-  });
+      const copy = document.querySelector("#lost-body").textContent;
+      expect(copy).toContain(core.DIFFICULTY_DEFS[difficulty].name);
+      expect(copy).toContain(reason);
+      expect(copy.toLowerCase()).toContain(lesson);
+    },
+  );
 
   test("the permit draft tells the player when an offer completes a route", () => {
     core.G.draftPending = true;
@@ -396,7 +500,9 @@ describe("the open screen is never left showing an empty roll", () => {
 
     core.showCopperDraft(() => {});
 
-    const floorMattress = document.querySelector('[data-draft-pick="floor_mattress"]');
+    const floorMattress = document.querySelector(
+      '[data-draft-pick="floor_mattress"]',
+    );
     expect(floorMattress.textContent).toContain("COMPLETES NIGHT SHIFT");
     expect(floorMattress.textContent).toContain("Paid packs cost 10% less");
   });
@@ -404,7 +510,9 @@ describe("the open screen is never left showing an empty roll", () => {
   test("the Shop tab highlights at $50 until the player opens it", () => {
     core.G.cash = core.SHOP_PROMPT_CASH - 1;
     core.gsm.setState("counter");
-    expect(document.querySelector('[data-tab="shop"]').classList).not.toContain("shop-attention");
+    expect(document.querySelector('[data-tab="shop"]').classList).not.toContain(
+      "shop-attention",
+    );
 
     core.G.cash = core.SHOP_PROMPT_CASH;
     core.gsm.setState("collection");
@@ -415,7 +523,9 @@ describe("the open screen is never left showing an empty roll", () => {
     shopTab.click();
     expect(core.gsm.getState()).toBe("shop");
     expect(core.G.shopVisited).toBe(true);
-    expect(document.querySelector('[data-tab="shop"]').classList).not.toContain("shop-attention");
+    expect(document.querySelector('[data-tab="shop"]').classList).not.toContain(
+      "shop-attention",
+    );
   });
 
   test("the Tree tab highlights at 10 MP until the player opens it", () => {
@@ -428,31 +538,45 @@ describe("the open screen is never left showing an empty roll", () => {
     treeTab.click();
     expect(core.gsm.getState()).toBe("run");
     expect(core.G.treeVisited).toBe(true);
-    expect(document.querySelector('[data-tab="tree"]').classList).not.toContain("tree-attention");
+    expect(document.querySelector('[data-tab="tree"]').classList).not.toContain(
+      "tree-attention",
+    );
   });
 
   test("Crew and Items use the notifier for unresolved work", () => {
     core.G.crewUnlocked = true;
     core.gsm.setState("counter");
-    expect(document.querySelector('[data-tab="crew"]').classList).toContain("tab-notifier");
+    expect(document.querySelector('[data-tab="crew"]').classList).toContain(
+      "tab-notifier",
+    );
 
     document.querySelector('[data-tab="crew"]').click();
-    expect(document.querySelector('[data-tab="crew"]').classList).not.toContain("tab-notifier");
+    expect(document.querySelector('[data-tab="crew"]').classList).not.toContain(
+      "tab-notifier",
+    );
 
     core.G.pennyWorkers = [{ enabled: true, packKey: "standard", budget: 0 }];
     core.gsm.setState("collection");
-    expect(document.querySelector('[data-tab="crew"]').classList).toContain("tab-notifier");
+    expect(document.querySelector('[data-tab="crew"]').classList).toContain(
+      "tab-notifier",
+    );
 
     core.G.pennyWorkers = [];
     core.grantDollar("plainSimple", []);
     core.G.wallet = Array.from({ length: core.WALLET_SIZE }, () => null);
     core.gsm.setState("items");
-    expect(document.querySelector('[data-tab="items"]').classList).toContain("tab-notifier");
+    expect(document.querySelector('[data-tab="items"]').classList).toContain(
+      "tab-notifier",
+    );
   });
 
   test("the main-menu music pool excludes the gameplay-only RedChip song", () => {
-    expect(core.ambientTracksForState("menu")).not.toContain(core.REDCHIP_GAMEPLAY_TRACK);
-    expect(core.ambientTracksForState("counter")).toContain(core.REDCHIP_GAMEPLAY_TRACK);
+    expect(core.ambientTracksForState("menu")).not.toContain(
+      core.REDCHIP_GAMEPLAY_TRACK,
+    );
+    expect(core.ambientTracksForState("counter")).toContain(
+      core.REDCHIP_GAMEPLAY_TRACK,
+    );
   });
 
   test("progression cutscenes replace the tutorial instead of stacking behind it", () => {
@@ -494,7 +618,9 @@ describe("the open screen is never left showing an empty roll", () => {
       expect(core.G.collection).toHaveLength(1);
       expect(roll.collected).toHaveLength(1);
       expect(roll.index).toBe(1);
-      expect(document.querySelector(".chip-cash").textContent).not.toBe(labelBefore);
+      expect(document.querySelector(".chip-cash").textContent).not.toBe(
+        labelBefore,
+      );
     } finally {
       jest.clearAllTimers();
       jest.useRealTimers();
@@ -503,7 +629,10 @@ describe("the open screen is never left showing an empty roll", () => {
 
   test("the COLLECT ALL button pays the full roll, updates cash, and opens one summary", () => {
     const roll = showCurrentReveal();
-    const expectedValue = roll.pennies.reduce((sum, penny) => sum + core.finalPennyValue(penny), 0);
+    const expectedValue = roll.pennies.reduce(
+      (sum, penny) => sum + core.finalPennyValue(penny),
+      0,
+    );
     const cashBefore = core.G.cash;
     const labelBefore = document.querySelector(".chip-cash").textContent;
 
@@ -512,7 +641,9 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.G.cash).toBe(cashBefore + expectedValue);
     expect(core.G.collection).toHaveLength(roll.pennies.length);
     expect(core.G.openRoll).toBeNull();
-    expect(document.querySelector(".chip-cash").textContent).not.toBe(labelBefore);
+    expect(document.querySelector(".chip-cash").textContent).not.toBe(
+      labelBefore,
+    );
     expect(document.querySelectorAll("#sum-continue")).toHaveLength(1);
   });
 
@@ -520,7 +651,10 @@ describe("the open screen is never left showing an empty roll", () => {
     jest.useFakeTimers();
     try {
       const roll = showCurrentReveal();
-      const expectedValue = roll.pennies.reduce((sum, penny) => sum + core.finalPennyValue(penny), 0);
+      const expectedValue = roll.pennies.reduce(
+        (sum, penny) => sum + core.finalPennyValue(penny),
+        0,
+      );
       const cashBefore = core.G.cash;
 
       document.querySelector("#btn-keep").click();
@@ -528,7 +662,9 @@ describe("the open screen is never left showing an empty roll", () => {
 
       expect(core.G.cash).toBe(cashBefore + expectedValue);
       expect(core.G.collection).toHaveLength(roll.pennies.length);
-      expect(new Set(core.G.collection.map((penny) => penny.id)).size).toBe(roll.pennies.length);
+      expect(new Set(core.G.collection.map((penny) => penny.id)).size).toBe(
+        roll.pennies.length,
+      );
       expect(core.G.openRoll).toBeNull();
       expect(document.querySelector("#sum-continue")).toBeNull();
 
@@ -547,7 +683,9 @@ describe("the open screen is never left showing an empty roll", () => {
   test("Collect All settles the whole roll in newest-first order", () => {
     crackAndReveal();
     const roll = core.G.openRoll;
-    const expectedValues = roll.pennies.map((penny) => core.finalPennyValue(penny)).reverse();
+    const expectedValues = roll.pennies
+      .map((penny) => core.finalPennyValue(penny))
+      .reverse();
     const startingCollectionSize = core.G.collection.length;
     const startingOpened = core.G.totalOpened;
 
@@ -555,8 +693,14 @@ describe("the open screen is never left showing an empty roll", () => {
 
     expect(core.G.openRoll).toBeNull();
     expect(core.G.totalOpened).toBe(startingOpened + roll.pennies.length);
-    expect(core.G.collection.length).toBe(startingCollectionSize + roll.pennies.length);
-    expect(core.G.collection.slice(0, roll.pennies.length).map((penny) => penny.collectedValue)).toEqual(expectedValues);
+    expect(core.G.collection.length).toBe(
+      startingCollectionSize + roll.pennies.length,
+    );
+    expect(
+      core.G.collection
+        .slice(0, roll.pennies.length)
+        .map((penny) => penny.collectedValue),
+    ).toEqual(expectedValues);
   });
 
   test("ending the week from the open screen lands on the counter, not NO ROLL CRACKED", () => {
@@ -598,7 +742,9 @@ describe("the open screen is never left showing an empty roll", () => {
     endDayButton.click();
 
     expect(core.G.day).toBe(1);
-    expect(endDayButton.textContent).toContain("FULL ENERGY — CLICK AGAIN TO CONFIRM");
+    expect(endDayButton.textContent).toContain(
+      "FULL ENERGY — CLICK AGAIN TO CONFIRM",
+    );
     expect(endDayButton.classList.contains("end-day-confirming")).toBe(true);
 
     endDayButton.click();
@@ -606,10 +752,14 @@ describe("the open screen is never left showing an empty roll", () => {
     const endDayCurtain = document.querySelector(".menu-scene-transition");
     expect(endDayCurtain).not.toBeNull();
     expect(core.G.day).toBe(1);
-    endDayCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    endDayCurtain
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
     expect(core.G.day).toBe(2);
     expect(endDayButton.classList.contains("end-day-confirming")).toBe(false);
-    endDayCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    endDayCurtain
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
   });
 
   test("resting refills energy and day-start automation leaves a playable reserve", () => {
@@ -622,10 +772,16 @@ describe("the open screen is never left showing an empty roll", () => {
     core.endDay();
 
     expect(core.G.day).toBe(2);
-    expect(core.G.energy).toBeGreaterThanOrEqual(core.packEnergyCost("standard"));
+    expect(core.G.energy).toBeGreaterThanOrEqual(
+      core.packEnergyCost("standard"),
+    );
     expect(core.gsm.getState()).toBe("counter");
-    expect(document.querySelector("#toasts").textContent).toContain("Energy restored to 60");
-    expect(document.querySelector("#toasts").textContent).toContain("automation used");
+    expect(document.querySelector("#toasts").textContent).toContain(
+      "Energy restored to 60",
+    );
+    expect(document.querySelector("#toasts").textContent).toContain(
+      "automation used",
+    );
   });
 
   test("the Ledger REST button refreshes the global energy display", () => {
@@ -636,12 +792,16 @@ describe("the open screen is never left showing an empty roll", () => {
     document.querySelector("#btn-end-day-2").click();
     const ledgerCurtain = document.querySelector(".menu-scene-transition");
     expect(core.G.energy).toBe(0);
-    ledgerCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    ledgerCurtain
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
 
     expect(core.G.energy).toBe(core.ENERGY_MAX);
     expect(core.gsm.getState()).toBe("counter");
     expect(document.querySelector("#topbar").textContent).toContain("60/60");
-    ledgerCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    ledgerCurtain
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
   });
 
   test("the live-roll END DAY button refreshes the global energy display", () => {
@@ -655,7 +815,10 @@ describe("the open screen is never left showing an empty roll", () => {
     core.gsm.setState("open");
     const roll = core.G.openRoll;
     const cashBefore = core.G.cash;
-    const expectedRollValue = roll.pennies.reduce((sum, penny) => sum + core.finalPennyValue(penny), 0);
+    const expectedRollValue = roll.pennies.reduce(
+      (sum, penny) => sum + core.finalPennyValue(penny),
+      0,
+    );
 
     const rest = document.querySelector("#btn-open-endday");
     expect(rest.style.display).toBe("inline-block");
@@ -667,7 +830,9 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.G.openRoll).toBeNull();
     expect(core.G.collection).toHaveLength(roll.pennies.length);
     expect(core.G.cash).toBe(cashBefore + expectedRollValue);
-    rollCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    rollCurtain
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
 
     expect(core.G.energy).toBe(core.ENERGY_MAX);
     expect(core.gsm.getState()).toBe("counter");
@@ -677,7 +842,9 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(saved.collection).toHaveLength(roll.pennies.length);
     expect(saved.openRoll).toBeNull();
     expect(saved.day).toBe(2);
-    rollCurtain.querySelector(".menu-scene-curtain-left").dispatchEvent(new Event("transitionend"));
+    rollCurtain
+      .querySelector(".menu-scene-curtain-left")
+      .dispatchEvent(new Event("transitionend"));
   });
 
   test("the roll summary uses the effective energy cost when offering REST", () => {
@@ -692,9 +859,15 @@ describe("the open screen is never left showing an empty roll", () => {
 
     core.collectAllAndContinue();
 
-    expect(core.packEnergyCost("standard")).toBeLessThan(core.PACKS.standard.energy);
-    expect(document.querySelector("#sum-again").textContent).toContain("CRACK ANOTHER");
-    expect(document.querySelector("#sum-again").textContent).not.toContain("NEEDS");
+    expect(core.packEnergyCost("standard")).toBeLessThan(
+      core.PACKS.standard.energy,
+    );
+    expect(document.querySelector("#sum-again").textContent).toContain(
+      "CRACK ANOTHER",
+    );
+    expect(document.querySelector("#sum-again").textContent).not.toContain(
+      "NEEDS",
+    );
     expect(document.querySelector("#sum-endday").style.display).toBe("none");
   });
 
@@ -746,9 +919,10 @@ describe("Collection sorting tray", () => {
   test("awards a clean daily clear once and rejects duplicate rewards", () => {
     const frame = openSortingTray();
     const tray = core.G.patternShift;
-    const clearBoard = Array.from({ length: 49 }, (_, index) => (
-      (Math.floor(index / 7) + index % 7) % 4
-    ));
+    const clearBoard = Array.from(
+      { length: 49 },
+      (_, index) => (Math.floor(index / 7) + (index % 7)) % 4,
+    );
     const startingMp = core.G.packMasteryPoints;
     const completion = {
       origin: window.location.origin,
@@ -774,16 +948,24 @@ describe("Collection sorting tray", () => {
   });
 
   test("a clean Sorting Tray streak grows on consecutive days and breaks when a day is missed", () => {
-    const clearBoard = Array.from({ length: 49 }, (_, index) => (
-      (Math.floor(index / 7) + index % 7) % 4
-    ));
+    const clearBoard = Array.from(
+      { length: 49 },
+      (_, index) => (Math.floor(index / 7) + (index % 7)) % 4,
+    );
     const completeCurrentTray = () => {
       const frame = openSortingTray();
       const tray = core.G.patternShift;
       core.handlePatternShiftMessage({
         origin: window.location.origin,
         source: frame.contentWindow,
-        data: { source: "pattern-shift", version: 1, type: "pattern-shift:complete", sessionId: tray.sessionId, board: clearBoard, movesLeft: 1 },
+        data: {
+          source: "pattern-shift",
+          version: 1,
+          type: "pattern-shift:complete",
+          sessionId: tray.sessionId,
+          board: clearBoard,
+          movesLeft: 1,
+        },
       });
     };
 
