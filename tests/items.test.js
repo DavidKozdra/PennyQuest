@@ -80,6 +80,29 @@ describe("Gumball Machine", () => {
     expect(odds).toContain("NOTHING");
   });
 
+  test("plays the machine sprite before resolving a shop roll", () => {
+    core.G.packMasteryPoints = 5;
+    core.gsm.setState("shop");
+    document.querySelector('[data-shop-tab="gumball"]').click();
+
+    const button = document.querySelector("#shop-gumball-roll");
+    const machine = document.querySelector("#gumball-machine-visual");
+    button.click();
+
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(machine.classList.contains("gumball-machine-visual--spin")).toBe(
+      true,
+    );
+    expect(core.G.gumballRolls).toBe(0);
+
+    machine.dispatchEvent(new Event("animationend"));
+
+    expect(core.G.gumballRolls).toBe(1);
+    expect(core.G.packMasteryPoints).toBeLessThan(5);
+    expect(document.querySelector(".gumball-result")).not.toBeNull();
+  });
+
   test("uses distinct existing visuals for Dollar and pack-bundle drops", () => {
     core.gsm.setState("shop");
     document.querySelector('[data-shop-tab="gumball"]').click();

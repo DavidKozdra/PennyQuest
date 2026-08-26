@@ -18184,6 +18184,7 @@ const SHOP_TABS = [
 ];
 const shopTabLabel = (key) => t(`shop.tab.${key}`);
 let shopTab = "upgrades";
+let gumballRollPending = false;
 function goToSupplyUpgrade(key) {
   const targetKey = SUPPLY_UPGRADE_DEFS[key] ? key : "koontzCups";
   play("pop");
@@ -18423,7 +18424,7 @@ function renderShop() {
             <div><b>${Math.round(gumball.dollar * 100)}%</b><span>${escapeHtml(t("gumball.dollar"))}<small>${Math.round(DOLLAR_GUMBALL_RARITY_ODDS.COMMON * 100)}% COMMON · ${Math.round(DOLLAR_GUMBALL_RARITY_ODDS.RARE * 100)}% RARE · ${Math.round(DOLLAR_GUMBALL_RARITY_ODDS["GOD LEVEL"] * 100)}% GOD</small></span></div>
             <div><b>${Math.round(gumball.nothing * 100)}%</b><span>${escapeHtml(t("gumball.nothing"))}</span></div>
           </div>
-          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
+          <button id="shop-gumball-roll" ${G.packMasteryPoints < GUMBALL_COST_MP || gumballRollPending ? "disabled" : ""}>${escapeHtml(t("gumball.roll"))} · ${GUMBALL_COST_MP} MP</button>
           ${
             gumballLastResult
               ? `<article class="gumball-result ${gumballLastResult.outcome}" aria-live="polite">
@@ -18478,15 +18479,34 @@ function renderShop() {
   const gb = body.querySelector("#shop-gumball-roll");
   if (gb)
     gb.addEventListener("click", () => {
+      if (gumballRollPending) return;
       const machine = body.querySelector("#gumball-machine-visual");
-      if (machine) {
-        machine.classList.add("gumball-machine-visual--spin");
-        window.setTimeout(
-          () => machine.classList.remove("gumball-machine-visual--spin"),
-          1100,
-        );
+      const reduceMotion =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let finished = false;
+      let fallbackTimer = 0;
+      const finishRoll = () => {
+        if (finished) return;
+        finished = true;
+        if (fallbackTimer) window.clearTimeout(fallbackTimer);
+        gumballRollPending = false;
+        if (!rollGumball() && gsm.is("shop")) renderShop();
+      };
+
+      gumballRollPending = true;
+      gb.disabled = true;
+      gb.setAttribute("aria-busy", "true");
+      if (!machine || reduceMotion) {
+        finishRoll();
+        return;
       }
-      rollGumball();
+
+      machine.addEventListener("animationend", finishRoll, { once: true });
+      machine.classList.add("gumball-machine-visual--spin");
+      // Background-image animation events are reliable in browsers, while this
+      // guard still completes a pull if a stylesheet or animation is interrupted.
+      fallbackTimer = window.setTimeout(finishRoll, 900);
     });
   body
     .querySelectorAll("[data-go-run-supplies]")
