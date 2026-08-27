@@ -207,6 +207,64 @@ describe("round trip", () => {
   });
 });
 
+describe("save backup transfer", () => {
+  test("an exported backup replaces the local save without a pagehide overwrite", () => {
+    const core = bootGame();
+    core.G.cash = 123456;
+    core.G.week = 7;
+    core.G.day = 3;
+
+    const backup = core.createSaveBackup();
+    expect(backup).toMatchObject({
+      format: core.SAVE_BACKUP_FORMAT,
+      version: core.SAVE_BACKUP_VERSION,
+      save: { cash: 123456, week: 7, day: 3 },
+    });
+
+    core.G.cash = 1;
+    const imported = core.parseSaveBackup(JSON.stringify(backup));
+    expect(core.installSaveBackup(imported)).toBe(true);
+    core.saveNow();
+
+    const installed = window.localStorage.getItem(SAVE_KEY);
+    expect(JSON.parse(installed).cash).toBe(123456);
+    const reloaded = bootGame({ localStorage: { [SAVE_KEY]: installed } });
+    expect(reloaded.G.cash).toBe(123456);
+    expect(reloaded.G.week).toBe(7);
+    expect(reloaded.G.day).toBe(3);
+  });
+
+  test("rejects unbranded, unsupported, and malformed backup files", () => {
+    const core = bootGame();
+    const valid = core.createSaveBackup();
+
+    expect(() => core.parseSaveBackup("{")).toThrow("valid JSON");
+    expect(() =>
+      core.parseSaveBackup(JSON.stringify({ save: valid.save })),
+    ).toThrow("format or version");
+    expect(() =>
+      core.parseSaveBackup(
+        JSON.stringify({ ...valid, version: valid.version + 1 }),
+      ),
+    ).toThrow("format or version");
+    expect(() =>
+      core.parseSaveBackup(JSON.stringify({ ...valid, save: { v: 1 } })),
+    ).toThrow("valid Penny Quest save");
+  });
+
+  test("settings exposes file-based export and import controls", () => {
+    const core = bootGame();
+    core.gsm.setState("settings");
+
+    expect(document.querySelector("#set-export-save")).not.toBeNull();
+    expect(document.querySelector("#set-import-save")).not.toBeNull();
+    expect(document.querySelector("#set-import-file")).toMatchObject({
+      type: "file",
+      accept: ".json,application/json",
+    });
+  });
+});
+
 describe("hostile and malformed saves", () => {
   test("a save that is not an object does not throw", () => {
     for (const payload of ['"nope"', "42", "null", "[]", "{{{"]) {

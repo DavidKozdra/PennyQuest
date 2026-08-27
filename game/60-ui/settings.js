@@ -40,6 +40,50 @@ const VISUAL_FILTERS = [
 ];
 const filterLabel = (id) => t(`filter.${id}`);
 const filterDesc = (id) => t(`filter.${id}.desc`);
+function saveBackupFilename() {
+  return `pennyquest-save-${new Date().toISOString().slice(0, 10)}.json`;
+}
+
+function downloadSaveBackup() {
+  try {
+    const json = `${JSON.stringify(createSaveBackup(), null, 2)}\n`;
+    const url = window.URL.createObjectURL(
+      new window.Blob([json], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = saveBackupFilename();
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 0);
+    play("cash");
+    toast(t("settings.exportSuccess"));
+  } catch (_error) {
+    play("thud");
+    toast(t("settings.exportFailed"));
+  }
+}
+
+async function importSaveBackupFile(file) {
+  if (!file) return;
+  if (file.size > SAVE_BACKUP_MAX_BYTES) {
+    play("thud");
+    toast(t("settings.importInvalid"));
+    return;
+  }
+  try {
+    const save = parseSaveBackup(await file.text());
+    if (!confirm(t("settings.importConfirm"))) return;
+    installSaveBackup(save);
+    play("win");
+    location.reload();
+  } catch (_error) {
+    play("thud");
+    toast(t("settings.importInvalid"));
+  }
+}
 
 function settingsToggleRow(id, checked, label, hint) {
   return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
@@ -67,6 +111,16 @@ function renderSettings() {
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
         <button id="set-tutorial">${escapeHtml(t("settings.playTutorial"))} ${icon("book")}</button>
+      </div>
+
+      <div class="pixel-border" style="margin-top:0.875rem;padding:0.625rem;background:#fff;">
+        <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${escapeHtml(t("settings.saveData"))}</div>
+        <div style="font-family:'VT323';font-size:1rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(t("settings.saveDataHint"))}</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
+          <button id="set-export-save" type="button">${escapeHtml(t("settings.exportSave"))}</button>
+          <button id="set-import-save" type="button">${escapeHtml(t("settings.importSave"))}</button>
+          <input id="set-import-file" type="file" accept=".json,application/json" hidden>
+        </div>
       </div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.redPerks"))}</div>
@@ -195,6 +249,19 @@ function renderSettings() {
   if (reset) reset.addEventListener("click", requestResetRun);
   const tut = body.querySelector("#set-tutorial");
   if (tut) tut.addEventListener("click", showTutorial);
+  const exportSave = body.querySelector("#set-export-save");
+  if (exportSave) exportSave.addEventListener("click", downloadSaveBackup);
+  const importSave = body.querySelector("#set-import-save");
+  const importFile = body.querySelector("#set-import-file");
+  if (importSave && importFile) {
+    importSave.addEventListener("click", () => {
+      importFile.value = "";
+      importFile.click();
+    });
+    importFile.addEventListener("change", () => {
+      void importSaveBackupFile(importFile.files?.[0]);
+    });
+  }
   body
     .querySelectorAll("[data-prestige]")
     .forEach((b) =>

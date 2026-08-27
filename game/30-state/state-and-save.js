@@ -196,6 +196,26 @@ const saveApi = new SaveAPI({
   driver: createLocalStorageDriver(),
   key: "raymond-quest-koz-v1",
 });
+const SAVE_BACKUP_FORMAT = "raymonds-penny-quest-save";
+const SAVE_BACKUP_VERSION = 1;
+const SAVE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+
+function saveDataRecord(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateSaveBackupData(value) {
+  if (
+    !saveDataRecord(value) ||
+    value.v !== 1 ||
+    !saveDataRecord(value.packs) ||
+    !Array.isArray(value.collection) ||
+    !saveDataRecord(value.settings)
+  ) {
+    throw new Error("Backup does not contain a valid Penny Quest save.");
+  }
+  return value;
+}
 
 let saveTimer = null;
 let saveDisabled = false;
@@ -325,7 +345,54 @@ function saveNow() {
       openRoll: G.openRoll,
       rng: SeededRNG.getState(),
     });
-  } catch (_e) {}
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+function createSaveBackup() {
+  if (!saveNow()) throw new Error("The current save could not be written.");
+  const save = validateSaveBackupData(saveApi.load());
+  return {
+    format: SAVE_BACKUP_FORMAT,
+    version: SAVE_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    save,
+  };
+}
+
+function parseSaveBackup(text) {
+  if (typeof text !== "string" || text.length > SAVE_BACKUP_MAX_BYTES) {
+    throw new Error("Backup is empty or too large.");
+  }
+  let backup;
+  try {
+    backup = JSON.parse(text);
+  } catch (_error) {
+    throw new Error("Backup is not valid JSON.");
+  }
+  if (
+    !saveDataRecord(backup) ||
+    backup.format !== SAVE_BACKUP_FORMAT ||
+    backup.version !== SAVE_BACKUP_VERSION
+  ) {
+    throw new Error("Backup format or version is not supported.");
+  }
+  return validateSaveBackupData(backup.save);
+}
+
+function installSaveBackup(save) {
+  validateSaveBackupData(save);
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  saveDisabled = true;
+  try {
+    saveApi.save(save);
+    return true;
+  } catch (error) {
+    saveDisabled = false;
+    throw error;
+  }
 }
 
 // The service-worker update path (index.html) reloads the page when a new

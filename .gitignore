@@ -21,3 +21,6 @@ Thumbs.db
 # editor
 *.swp
 *.swo
+
+.codex
+.agents

@@ -190,6 +190,8 @@
       pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt, dailyLeadDef, dailyLeadBonus, dailyLeadEffectMultiplier,
       // save/load
       loadSave, saveNow, saveApi, restoreRngState,
+      createSaveBackup, parseSaveBackup, installSaveBackup,
+      SAVE_BACKUP_FORMAT, SAVE_BACKUP_VERSION, SAVE_BACKUP_MAX_BYTES,
       rngState: () => SeededRNG.getState(),
       rngNext: (name) => SeededRNG.stream(name).random(),
       normalizeSavedPenny, normalizeContracts, normalizeContractStats, normalizeDailyLead, normalizeDailyLeadStamp,

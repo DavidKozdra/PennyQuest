@@ -3658,6 +3658,26 @@ const saveApi = new SaveAPI({
   driver: createLocalStorageDriver(),
   key: "raymond-quest-koz-v1",
 });
+const SAVE_BACKUP_FORMAT = "raymonds-penny-quest-save";
+const SAVE_BACKUP_VERSION = 1;
+const SAVE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+
+function saveDataRecord(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateSaveBackupData(value) {
+  if (
+    !saveDataRecord(value) ||
+    value.v !== 1 ||
+    !saveDataRecord(value.packs) ||
+    !Array.isArray(value.collection) ||
+    !saveDataRecord(value.settings)
+  ) {
+    throw new Error("Backup does not contain a valid Penny Quest save.");
+  }
+  return value;
+}
 
 let saveTimer = null;
 let saveDisabled = false;
@@ -3787,7 +3807,54 @@ function saveNow() {
       openRoll: G.openRoll,
       rng: SeededRNG.getState(),
     });
-  } catch (_e) {}
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+function createSaveBackup() {
+  if (!saveNow()) throw new Error("The current save could not be written.");
+  const save = validateSaveBackupData(saveApi.load());
+  return {
+    format: SAVE_BACKUP_FORMAT,
+    version: SAVE_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    save,
+  };
+}
+
+function parseSaveBackup(text) {
+  if (typeof text !== "string" || text.length > SAVE_BACKUP_MAX_BYTES) {
+    throw new Error("Backup is empty or too large.");
+  }
+  let backup;
+  try {
+    backup = JSON.parse(text);
+  } catch (_error) {
+    throw new Error("Backup is not valid JSON.");
+  }
+  if (
+    !saveDataRecord(backup) ||
+    backup.format !== SAVE_BACKUP_FORMAT ||
+    backup.version !== SAVE_BACKUP_VERSION
+  ) {
+    throw new Error("Backup format or version is not supported.");
+  }
+  return validateSaveBackupData(backup.save);
+}
+
+function installSaveBackup(save) {
+  validateSaveBackupData(save);
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  saveDisabled = true;
+  try {
+    saveApi.save(save);
+    return true;
+  } catch (error) {
+    saveDisabled = false;
+    throw error;
+  }
 }
 
 // The service-worker update path (index.html) reloads the page when a new
@@ -4474,6 +4541,16 @@ const STRINGS = {
     "settings.clearDebtFirst": ({ amount }) => ` — clear ${amount} debt first`,
     "settings.resetRun": "RESET RUN",
     "settings.playTutorial": "PLAY TUTORIAL",
+    "settings.saveData": "SAVE DATA",
+    "settings.saveDataHint":
+      "Download a backup or replace this device's progress with one you exported earlier.",
+    "settings.exportSave": "EXPORT SAVE",
+    "settings.importSave": "IMPORT SAVE",
+    "settings.exportSuccess": "Save backup downloaded.",
+    "settings.exportFailed": "Save backup could not be downloaded.",
+    "settings.importConfirm":
+      "Import this backup? It will replace the current save on this device.",
+    "settings.importInvalid": "That file is not a valid Penny Quest backup.",
     "settings.redPerks": "RED PERKS",
     "settings.max": "MAX",
     "settings.volume": "VOLUME",
@@ -5280,6 +5357,17 @@ const STRINGS = {
       ` — primero salda ${amount} de deuda`,
     "settings.resetRun": "REINICIAR PARTIDA",
     "settings.playTutorial": "VER TUTORIAL",
+    "settings.saveData": "DATOS GUARDADOS",
+    "settings.saveDataHint":
+      "Descarga una copia o reemplaza el progreso de este dispositivo con una exportada antes.",
+    "settings.exportSave": "EXPORTAR PARTIDA",
+    "settings.importSave": "IMPORTAR PARTIDA",
+    "settings.exportSuccess": "Copia de la partida descargada.",
+    "settings.exportFailed": "No se pudo descargar la copia de la partida.",
+    "settings.importConfirm":
+      "¿Importar esta copia? Reemplazará la partida actual de este dispositivo.",
+    "settings.importInvalid":
+      "Ese archivo no es una copia válida de Penny Quest.",
     "settings.redPerks": "VENTAJAS ROJAS",
     "settings.max": "MÁX",
     "settings.volume": "VOLUMEN",
@@ -6103,6 +6191,18 @@ const STRINGS = {
       ` — remboursez d'abord ${amount} de dette`,
     "settings.resetRun": "RÉINITIALISER",
     "settings.playTutorial": "VOIR LE TUTORIEL",
+    "settings.saveData": "DONNÉES DE SAUVEGARDE",
+    "settings.saveDataHint":
+      "Téléchargez une copie ou remplacez la progression de cet appareil par une sauvegarde exportée.",
+    "settings.exportSave": "EXPORTER",
+    "settings.importSave": "IMPORTER",
+    "settings.exportSuccess": "Copie de sauvegarde téléchargée.",
+    "settings.exportFailed":
+      "Impossible de télécharger la copie de sauvegarde.",
+    "settings.importConfirm":
+      "Importer cette copie ? Elle remplacera la sauvegarde actuelle sur cet appareil.",
+    "settings.importInvalid":
+      "Ce fichier n'est pas une sauvegarde Penny Quest valide.",
     "settings.redPerks": "ATOUTS ROUGES",
     "settings.max": "MAX",
     "settings.volume": "VOLUME",
@@ -6931,6 +7031,18 @@ const STRINGS = {
       ` — zuerst ${amount} Schulden tilgen`,
     "settings.resetRun": "LAUF ZURÜCKSETZEN",
     "settings.playTutorial": "TUTORIAL ANSEHEN",
+    "settings.saveData": "SPEICHERDATEN",
+    "settings.saveDataHint":
+      "Lade eine Sicherung herunter oder ersetze den Fortschritt dieses Geräts durch eine frühere Sicherung.",
+    "settings.exportSave": "SPIELSTAND EXPORTIEREN",
+    "settings.importSave": "SPIELSTAND IMPORTIEREN",
+    "settings.exportSuccess": "Spielstandsicherung heruntergeladen.",
+    "settings.exportFailed":
+      "Spielstandsicherung konnte nicht heruntergeladen werden.",
+    "settings.importConfirm":
+      "Diese Sicherung importieren? Sie ersetzt den aktuellen Spielstand auf diesem Gerät.",
+    "settings.importInvalid":
+      "Diese Datei ist keine gültige Penny-Quest-Sicherung.",
     "settings.redPerks": "ROTE VORTEILE",
     "settings.max": "MAX",
     "settings.volume": "LAUTSTÄRKE",
@@ -7738,6 +7850,17 @@ const STRINGS = {
     "settings.clearDebtFirst": ({ amount }) => ` — 先に借金 ${amount} を返済`,
     "settings.resetRun": "ランをリセット",
     "settings.playTutorial": "チュートリアル",
+    "settings.saveData": "セーブデータ",
+    "settings.saveDataHint":
+      "バックアップを保存するか、以前に書き出したデータでこの端末の進行を置き換えます。",
+    "settings.exportSave": "セーブを書き出す",
+    "settings.importSave": "セーブを読み込む",
+    "settings.exportSuccess": "セーブのバックアップを保存しました。",
+    "settings.exportFailed": "セーブのバックアップを保存できませんでした。",
+    "settings.importConfirm":
+      "このバックアップを読み込みますか？この端末の現在のセーブは置き換えられます。",
+    "settings.importInvalid":
+      "このファイルは有効な Penny Quest のバックアップではありません。",
     "settings.redPerks": "レッド特典",
     "settings.max": "最大",
     "settings.volume": "音量",
@@ -8518,6 +8641,17 @@ const PT_STRINGS = {
     ` — quite ${amount} de divida primeiro`,
   "settings.resetRun": "REINICIAR RUN",
   "settings.playTutorial": "JOGAR TUTORIAL",
+  "settings.saveData": "DADOS DO SAVE",
+  "settings.saveDataHint":
+    "Baixe um backup ou substitua o progresso deste dispositivo por um save exportado antes.",
+  "settings.exportSave": "EXPORTAR SAVE",
+  "settings.importSave": "IMPORTAR SAVE",
+  "settings.exportSuccess": "Backup do save baixado.",
+  "settings.exportFailed": "Nao foi possivel baixar o backup do save.",
+  "settings.importConfirm":
+    "Importar este backup? Ele substituirá o save atual deste dispositivo.",
+  "settings.importInvalid":
+    "Este arquivo nao e um backup valido do Penny Quest.",
   "settings.redPerks": "VANTAGENS VERMELHAS",
   "settings.volume": "VOLUME",
   "settings.muteSfx": "Silenciar todos os efeitos sonoros",
@@ -8666,6 +8800,14 @@ const ZH_STRINGS = {
   "settings.clearDebtFirst": ({ amount }) => ` — 请先还清 ${amount} 债务`,
   "settings.resetRun": "重置本轮",
   "settings.playTutorial": "播放教程",
+  "settings.saveData": "存档数据",
+  "settings.saveDataHint": "下载备份，或用之前导出的存档替换此设备上的进度。",
+  "settings.exportSave": "导出存档",
+  "settings.importSave": "导入存档",
+  "settings.exportSuccess": "存档备份已下载。",
+  "settings.exportFailed": "无法下载存档备份。",
+  "settings.importConfirm": "导入此备份？它会替换此设备上的当前存档。",
+  "settings.importInvalid": "此文件不是有效的 Penny Quest 存档备份。",
   "settings.redPerks": "红色特权",
   "settings.volume": "音量",
   "settings.muteSfx": "静音所有音效",
@@ -8807,6 +8949,16 @@ const KO_STRINGS = {
   "settings.clearDebtFirst": ({ amount }) => ` — 먼저 빚 ${amount}을 갚으세요`,
   "settings.resetRun": "런 리셋",
   "settings.playTutorial": "튜토리얼 보기",
+  "settings.saveData": "저장 데이터",
+  "settings.saveDataHint":
+    "백업을 다운로드하거나 이전에 내보낸 저장 데이터로 이 기기의 진행 상황을 교체합니다.",
+  "settings.exportSave": "저장 내보내기",
+  "settings.importSave": "저장 가져오기",
+  "settings.exportSuccess": "저장 백업을 다운로드했습니다.",
+  "settings.exportFailed": "저장 백업을 다운로드하지 못했습니다.",
+  "settings.importConfirm":
+    "이 백업을 가져오시겠습니까? 이 기기의 현재 저장 데이터가 교체됩니다.",
+  "settings.importInvalid": "이 파일은 올바른 Penny Quest 백업이 아닙니다.",
   "settings.redPerks": "레드 특전",
   "settings.volume": "볼륨",
   "settings.muteSfx": "모든 효과음 끄기",
@@ -20186,6 +20338,50 @@ const VISUAL_FILTERS = [
 ];
 const filterLabel = (id) => t(`filter.${id}`);
 const filterDesc = (id) => t(`filter.${id}.desc`);
+function saveBackupFilename() {
+  return `pennyquest-save-${new Date().toISOString().slice(0, 10)}.json`;
+}
+
+function downloadSaveBackup() {
+  try {
+    const json = `${JSON.stringify(createSaveBackup(), null, 2)}\n`;
+    const url = window.URL.createObjectURL(
+      new window.Blob([json], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = saveBackupFilename();
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 0);
+    play("cash");
+    toast(t("settings.exportSuccess"));
+  } catch (_error) {
+    play("thud");
+    toast(t("settings.exportFailed"));
+  }
+}
+
+async function importSaveBackupFile(file) {
+  if (!file) return;
+  if (file.size > SAVE_BACKUP_MAX_BYTES) {
+    play("thud");
+    toast(t("settings.importInvalid"));
+    return;
+  }
+  try {
+    const save = parseSaveBackup(await file.text());
+    if (!confirm(t("settings.importConfirm"))) return;
+    installSaveBackup(save);
+    play("win");
+    location.reload();
+  } catch (_error) {
+    play("thud");
+    toast(t("settings.importInvalid"));
+  }
+}
 
 function settingsToggleRow(id, checked, label, hint) {
   return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
@@ -20213,6 +20409,16 @@ function renderSettings() {
       <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button id="set-reset" ${G.debt > 0 ? "disabled" : ""} style="background:#ff4444;color:white;">${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
         <button id="set-tutorial">${escapeHtml(t("settings.playTutorial"))} ${icon("book")}</button>
+      </div>
+
+      <div class="pixel-border" style="margin-top:0.875rem;padding:0.625rem;background:#fff;">
+        <div style="font-family:'Press Start 2P';font-size:0.5625rem;">${escapeHtml(t("settings.saveData"))}</div>
+        <div style="font-family:'VT323';font-size:1rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(t("settings.saveDataHint"))}</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
+          <button id="set-export-save" type="button">${escapeHtml(t("settings.exportSave"))}</button>
+          <button id="set-import-save" type="button">${escapeHtml(t("settings.importSave"))}</button>
+          <input id="set-import-file" type="file" accept=".json,application/json" hidden>
+        </div>
       </div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.redPerks"))}</div>
@@ -20341,6 +20547,19 @@ function renderSettings() {
   if (reset) reset.addEventListener("click", requestResetRun);
   const tut = body.querySelector("#set-tutorial");
   if (tut) tut.addEventListener("click", showTutorial);
+  const exportSave = body.querySelector("#set-export-save");
+  if (exportSave) exportSave.addEventListener("click", downloadSaveBackup);
+  const importSave = body.querySelector("#set-import-save");
+  const importFile = body.querySelector("#set-import-file");
+  if (importSave && importFile) {
+    importSave.addEventListener("click", () => {
+      importFile.value = "";
+      importFile.click();
+    });
+    importFile.addEventListener("change", () => {
+      void importSaveBackupFile(importFile.files?.[0]);
+    });
+  }
   body
     .querySelectorAll("[data-prestige]")
     .forEach((b) =>
@@ -22815,6 +23034,8 @@ addEventListener("keydown", (e) => {
       pennyMarks, pennyHasMark, pennyMarkCount, addPennyMark, applyDollarRollEffects, keyHuntBonus, advanceKeyHunt, dailyLeadDef, dailyLeadBonus, dailyLeadEffectMultiplier,
       // save/load
       loadSave, saveNow, saveApi, restoreRngState,
+      createSaveBackup, parseSaveBackup, installSaveBackup,
+      SAVE_BACKUP_FORMAT, SAVE_BACKUP_VERSION, SAVE_BACKUP_MAX_BYTES,
       rngState: () => SeededRNG.getState(),
       rngNext: (name) => SeededRNG.stream(name).random(),
       normalizeSavedPenny, normalizeContracts, normalizeContractStats, normalizeDailyLead, normalizeDailyLeadStamp,
