@@ -458,8 +458,10 @@ function buySupplyUpgrade(key) {
   refreshAll();
 }
 
-function resetActiveIndustryState() {
-  G.industryUpgrades = normalizeIndustryUpgrades({});
+function resetActiveIndustryState({ preserveUpgrades = false } = {}) {
+  G.industryUpgrades = normalizeIndustryUpgrades(
+    preserveUpgrades ? G.industryUpgrades : {},
+  );
   G.energyOverflow = 0;
   G.printerParts = [];
   G.printerRig = Array.from({ length: PRINTER_RIG_SIZE }, () => null);
@@ -468,7 +470,7 @@ function resetActiveIndustryState() {
 }
 
 function resetRunConfirmation(red) {
-  return `Walk away and reset? You keep Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Items, Dollar Tree, run cash, collection and industry reset.`;
+  return `Walk away and reset? You keep purchased Tree upgrades, Red Pennies, Pennypedia and album tiers, gain 🔴 ${red}, and receive three new Raymond terms. Copper Draft permits, items, machines, run cash and collection reset.`;
 }
 
 function resetRun() {
@@ -543,8 +545,8 @@ function performResetRun(red) {
   G.lastWeeklySummary = null;
   G.packMastery = normalizePackMastery(G.packMastery);
   G.runPerks = normalizeRunPerks({});
-  G.supplyUpgrades = normalizeSupplyUpgrades({});
-  resetActiveIndustryState();
+  G.supplyUpgrades = normalizeSupplyUpgrades(G.supplyUpgrades);
+  resetActiveIndustryState({ preserveUpgrades: true });
   resetDailySupplies();
   G.draftOffers = [];
   G.draftPending = true;
@@ -565,8 +567,8 @@ function performResetRun(red) {
   G.dollars = [];
   G.wallet = Array.from({ length: WALLET_SIZE }, () => null);
   G.nextItemId = 1;
-  G.dollarTree = normalizeDollarTree({});
-  G.copperBucket = normalizeCopperBucket({}, Date.now());
+  G.dollarTree = normalizeDollarTree(G.dollarTree);
+  G.copperBucket = normalizeCopperBucket(G.copperBucket, Date.now());
   G.gumballRolls = 0;
   G.gumballHistory = [];
   G.gumballLastResult = null;
@@ -633,7 +635,7 @@ function performResetRun(red) {
   flash();
   shake();
   toast(
-    `${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Red Pennies, Pennypedia and album tiers retained.`,
+    `${icon("redpenny2")} FRESH RUN. Raymond changed the terms. Tree upgrades, Red Pennies, Pennypedia and album tiers retained.`,
     { html: true },
   );
   scheduleSave();

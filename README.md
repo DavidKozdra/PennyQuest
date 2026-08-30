@@ -62,8 +62,8 @@ files, so new assets require no service-worker edits and updates remain atomic.
 
 - **Crew** — hired workers (unlocks after week 2) who crack packs for you using pipe currency.
 - **Debt** — Raymond's ledger. He collects weekly rent that doubles monthly. **Reset Run**
-  keeps red pennies, Pennypedia discoveries, and album tiers while resetting the active
-  collection and industry.
+  keeps purchased Tree upgrades, red pennies, Pennypedia discoveries, and album tiers while
+  resetting Copper Draft permits, the active collection, and machinery.
 - **Raymond's Terms** — every run receives three clauses that can change pack prices and
   availability, weekly goals, drop odds, valuations, or copper-hype volatility.
 - **Copper Draft** — choose one of three permits each week and stack them into a focused

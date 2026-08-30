@@ -695,6 +695,11 @@ describe("upgrade costs", () => {
 });
 
 describe("endless automation scale", () => {
+  test("factory purchases use the halved base-price curve", () => {
+    expect(core.factoryCost(0)).toBe(12500000);
+    expect(core.factoryCost(1)).toBe(30625000);
+  });
+
   test("extreme imported levels stay finite and inside the safe-integer range", () => {
     const values = [
       core.printerCost(1e6),

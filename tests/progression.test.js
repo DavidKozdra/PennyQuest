@@ -67,11 +67,13 @@ describe("prestige reset (resetRun)", () => {
     expect(core.G.lost).toBe(false);
   });
 
-  test("clears item progress just like losing the game", () => {
+  test("clears item progress while retaining purchased Tree upgrades", () => {
     core.G.charms.foleyCharm = 2;
     const dollar = core.grantDollar("plainSimple", []);
     core.G.dollarTree.makeItRain = 1;
-    core.G.copperBucket.upgrades.bucket = 2;
+    core.G.copperBucket.upgrades.biggerBucket = 2;
+    core.G.supplyUpgrades.koontzCups = 1;
+    core.G.industryUpgrades.printerGuy = 2;
     core.G.gumballRolls = 4;
     core.G.gumballHistory = [{ outcome: "dollar" }];
     core.G.gumballLastResult = { outcome: "dollar" };
@@ -85,12 +87,10 @@ describe("prestige reset (resetRun)", () => {
     expect(core.G.dollars).toEqual([]);
     expect(core.G.wallet).toEqual(Array(core.WALLET_SIZE).fill(null));
     expect(core.G.wallet).not.toContain(dollar.id);
-    expect(Object.values(core.G.dollarTree).every((level) => level === 0)).toBe(
-      true,
-    );
-    expect(
-      Object.values(core.G.copperBucket.upgrades).every((level) => level === 0),
-    ).toBe(true);
+    expect(core.G.dollarTree.makeItRain).toBe(1);
+    expect(core.G.copperBucket.upgrades.biggerBucket).toBe(2);
+    expect(core.G.supplyUpgrades.koontzCups).toBe(1);
+    expect(core.G.industryUpgrades.printerGuy).toBe(2);
     expect(core.G.gumballRolls).toBe(0);
     expect(core.G.gumballHistory).toEqual([]);
     expect(core.G.gumballLastResult).toBeNull();

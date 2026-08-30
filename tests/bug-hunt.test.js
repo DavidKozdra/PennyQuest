@@ -131,7 +131,7 @@ describe("bug-hunt regressions", () => {
     expect(actual).toEqual(expected);
   });
 
-  test("prestige reset clears active printer parts and industry progress", () => {
+  test("prestige reset clears active printer parts but keeps industry upgrades", () => {
     const core = bootGame();
     window.confirm = () => true;
     core.G.printerParts = [{ id: "part-1", type: "motor" }];
@@ -145,19 +145,17 @@ describe("bug-hunt regressions", () => {
     expect(core.G.printerParts).toEqual([]);
     expect(core.G.printerRig.every((part) => part == null)).toBe(true);
     expect(core.G.printerScrap).toBe(0);
-    expect(
-      Object.values(core.G.industryUpgrades).every((level) => level === 0),
-    ).toBe(true);
+    expect(core.G.industryUpgrades.printerGuy).toBe(2);
     expect(core.G.energyOverflow).toBe(0);
   });
 
-  test("prestige reset clears industry upgrades and overflow independently", () => {
+  test("full restart clears industry upgrades and overflow", () => {
     const core = bootGame();
     window.confirm = () => true;
     core.G.industryUpgrades = { printerGuy: 2 };
     core.G.energyOverflow = 20;
 
-    expect(core.resetRun()).toBe(true);
+    core.startOverAfterLoss();
 
     expect(
       Object.values(core.G.industryUpgrades).every((level) => level === 0),
