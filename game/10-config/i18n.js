@@ -522,7 +522,7 @@ const STRINGS = {
     "gumball.shopRoll": "SHOP ROLL",
     "gumball.machine": "GUMBALL MACHINE",
     "gumball.blurb": ({ n }) =>
-      `Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${n} unlocked cash packs.`,
+      `Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${n} unlocked penny packs.`,
     "gumball.charmItem": "CHARM ITEM",
     "gumball.dollar": "DOLLAR",
     "gumball.nothing": "NOTHING",
@@ -536,7 +536,7 @@ const STRINGS = {
     "gumball.title.nothing": "EMPTY DROP",
     "gumball.hint.dollar": "Placed in the first open wallet slot.",
     "gumball.hint.bundle": ({ n }) =>
-      `${n} unlocked cash packs added to your counter.`,
+      `${n} unlocked penny packs added to your counter.`,
     "gumball.hint.item": "Charm effects are active as soon as you own it.",
     "gumball.hint.nothing":
       "Some mastery points were refunded. The next pull cannot be empty.",
@@ -694,7 +694,7 @@ const STRINGS = {
     "draft.red_signal.desc": "+0.035% red chance per stack.",
     "draft.bank_friend.name": "BANK TELLER FRIEND",
     "draft.bank_friend.tag": "ECONOMY",
-    "draft.bank_friend.desc": "Cash packs cost 8% less per stack.",
+    "draft.bank_friend.desc": "Penny packs cost 8% less per stack.",
     "draft.floor_mattress.name": "FLOOR MATTRESS",
     "draft.floor_mattress.tag": "ENERGY",
     "draft.floor_mattress.desc": "+8 maximum energy per stack.",
@@ -766,7 +766,7 @@ const STRINGS = {
       "A free Copper Gold pack arrives pre-opened every day.",
     "mastery.up.amazon.name": "AMAZON FOR COPPER",
     "mastery.up.amazon.desc":
-      "Each day, buy and pre-open one of every unlocked cash pack you can afford.",
+      "Each day, buy and pre-open one of every unlocked penny pack you can afford.",
     "mastery.up.copperGod.name": "COPPER IS HIS GOD !!!",
     "mastery.up.copperGod.desc":
       "Buy and open every selected pack you can afford at once, capped by energy.",
@@ -834,7 +834,7 @@ const STRINGS = {
     "mastery.up.glizzyGentry.desc":
       "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.",
     "term.bank_markup.name": "BANK MARKUP",
-    "term.bank_markup.desc": "Cash packs cost 60% more.",
+    "term.bank_markup.desc": "Penny packs cost 60% more.",
     "term.raymonds_share.name": "RAYMOND'S SHARE",
     "term.raymonds_share.desc": "Weekly quotas are 25% higher.",
     "term.sealed_premium.name": "SEALED PREMIUM",
@@ -3008,7 +3008,7 @@ const STRINGS = {
     "gumball.shopRoll": "SHOP-WURF",
     "gumball.machine": "KAUGUMMIAUTOMAT",
     "gumball.blurb": ({ n }) =>
-      `Gib 5 Meisterschaftspunkte für einen Wurf aus. Dollars füllen den ersten freien Platz; Gratis-Bündel enthalten ${n} freigeschaltete Cash-Packs.`,
+      `Gib 5 Meisterschaftspunkte für einen Wurf aus. Dollars füllen den ersten freien Platz; Gratis-Bündel enthalten ${n} freigeschaltete Penny-Packs.`,
     "gumball.charmItem": "TALISMAN",
     "gumball.dollar": "DOLLAR",
     "gumball.nothing": "NICHTS",
@@ -3022,7 +3022,7 @@ const STRINGS = {
     "gumball.title.nothing": "KEIN GEWINN",
     "gumball.hint.dollar": "In den ersten freien Geldbeutel-Platz gelegt.",
     "gumball.hint.bundle": ({ n }) =>
-      `${n} freigeschaltete Cash-Packs auf deinen Tresen gelegt.`,
+      `${n} freigeschaltete Penny-Packs auf deinen Tresen gelegt.`,
     "gumball.hint.item": "Talisman-Effekte wirken, sobald du ihn besitzt.",
     "gumball.hint.nothing":
       "Ein Teil der Meisterschaftspunkte wurde erstattet. Der nächste Wurf kann nicht leer sein.",
@@ -3184,7 +3184,7 @@ const STRINGS = {
     "draft.red_signal.desc": "+0,035 % Rot-Chance je Stapel.",
     "draft.bank_friend.name": "BANKSCHALTER-FREUND",
     "draft.bank_friend.tag": "WIRTSCHAFT",
-    "draft.bank_friend.desc": "Cash-Packs kosten 8 % weniger je Stapel.",
+    "draft.bank_friend.desc": "Penny-Packs kosten 8 % weniger je Stapel.",
     "draft.floor_mattress.name": "BODENMATRATZE",
     "draft.floor_mattress.tag": "ENERGIE",
     "draft.floor_mattress.desc": "+8 maximale Energie je Stapel.",
@@ -3259,7 +3259,7 @@ const STRINGS = {
       "Ein gratis Kupfergold-Pack kommt täglich vorgeöffnet an.",
     "mastery.up.amazon.name": "AMAZON FÜR KUPFER",
     "mastery.up.amazon.desc":
-      "Kaufe und öffne täglich je eines von jedem freigeschalteten Cash-Pack, das du dir leisten kannst.",
+      "Kaufe und öffne täglich je eines von jedem freigeschalteten Penny-Pack, das du dir leisten kannst.",
     "mastery.up.copperGod.name": "KUPFER IST SEIN GOTT !!!",
     "mastery.up.copperGod.desc":
       "Kaufe und öffne auf einmal jedes gewählte Pack, das du dir leisten kannst — begrenzt durch Energie.",
@@ -3328,7 +3328,7 @@ const STRINGS = {
     "mastery.up.glizzyGentry.desc":
       "REIN DAMIT. Der erste Hotdog, den du täglich isst, erstattet einen Hotdog, und eine gute Wochenbilanz gewährt 2 weitere.",
     "term.bank_markup.name": "BANKAUFSCHLAG",
-    "term.bank_markup.desc": "Cash-Packs kosten 60 % mehr.",
+    "term.bank_markup.desc": "Penny-Packs kosten 60 % mehr.",
     "term.raymonds_share.name": "RAYMONDS ANTEIL",
     "term.raymonds_share.desc": "Wochenziele sind 25 % höher.",
     "term.sealed_premium.name": "VERSIEGELTES PREMIUM",

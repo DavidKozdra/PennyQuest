@@ -10,6 +10,7 @@
 "use strict";
 
 const { bootGame } = require("./helpers/boot-game");
+const { ICON_SPRITES } = require("../data/iconSprites.js");
 
 const SAVE_KEY = "raymond-quest-koz-v1";
 
@@ -588,6 +589,43 @@ describe("the open screen is never left showing an empty roll", () => {
     );
   });
 
+  test("every upgrade-tree node renders a valid pixel-art visual", () => {
+    core.G.settings.tutorialSeen = true;
+    core.gsm.setState("run");
+
+    for (const category of [
+      "draft",
+      "bucket",
+      "supplies",
+      "mastery",
+      "red",
+      "dollars",
+      "market",
+      "industry",
+      "clauses",
+    ]) {
+      document.querySelector(`[data-tree-category="${category}"]`).click();
+      const nodes = [
+        ...document.querySelectorAll("#tree-category-panel .unlock-node"),
+      ];
+      expect(nodes.length).toBeGreaterThan(0);
+      for (const node of nodes) {
+        const title = node.querySelector(".unlock-node-top-title");
+        expect(title).not.toBeNull();
+        expect(title.tagName).toBe("B");
+        expect(title.textContent.trim()).not.toBe("");
+        const sprite = node.querySelector(".unlock-node-visual .spr-lg");
+        expect(sprite).not.toBeNull();
+        const iconClass = [...sprite.classList].find(
+          (name) => name.startsWith("spr-") && name !== "spr-lg",
+        );
+        expect(
+          ICON_SPRITES.frames[iconClass.replace(/^spr-/, "")],
+        ).toBeTruthy();
+      }
+    }
+  });
+
   test("Crew and Items use the notifier for unresolved work", () => {
     core.G.crewUnlocked = true;
     core.gsm.setState("counter");
@@ -1023,5 +1061,240 @@ describe("Collection sorting tray", () => {
     core.G.day += 2;
     core.ensurePatternShiftState();
     expect(core.G.patternShiftStreak).toBe(0);
+  });
+});
+
+describe("Copper speculation chart", () => {
+  const TICK = 8000;
+
+  /** Build a run of evenly spaced samples ending now, newest last. */
+  function seedSamples(values, { now = Date.now(), step = TICK } = {}) {
+    return values.map((v, i) => ({
+      t: now - (values.length - 1 - i) * step,
+      v: typeof v === "number" ? v : v.v,
+      cause: typeof v === "number" ? null : v.cause,
+    }));
+  }
+
+  /**
+   * Open the market the way a player does. The standalone "market" state has no
+   * tab and no legal transition into it (see the rules in bootstrap.js), so the
+   * shop's MARKET tab is the only route the chart is actually reached through.
+   */
+  function showMarket() {
+    core.gsm.setState("counter");
+    core.gsm.setState("shop");
+    document.querySelector('[data-shop-tab="market"]').click();
+    return document.querySelector('[data-hype-chart="shop"]');
+  }
+
+  test("the chart plots one point per market sample across the selected window", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2, 1.4, 1.6, 1.5]);
+    const el = showMarket();
+
+    const line = el.querySelector(".hype-line");
+    expect(line).not.toBeNull();
+    expect(line.getAttribute("points").trim().split(/\s+/)).toHaveLength(5);
+  });
+
+  test("a market with no history yet says so instead of drawing an empty frame", () => {
+    core.G.hypeSamples = [];
+    const el = showMarket();
+
+    expect(el.querySelector(".hype-chart-empty")).not.toBeNull();
+    expect(el.querySelector(".hype-line")).toBeNull();
+  });
+
+  test("the value axis labels the mean-reversion baseline the market drifts toward", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2, 1.4]);
+    const el = showMarket();
+
+    const baseline = el.querySelector(".hype-axis-v.baseline");
+    expect(baseline).not.toBeNull();
+    expect(baseline.textContent).toBe(core.HYPE_BASELINE.toFixed(2) + "x");
+    expect(el.querySelector(".hype-grid.baseline")).not.toBeNull();
+  });
+
+  test("the time axis reports how long ago each sample landed", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2, 1.4, 1.6, 1.5]);
+    const el = showMarket();
+
+    const labels = [...el.querySelectorAll(".hype-axis-t")].map(
+      (n) => n.textContent,
+    );
+    expect(labels[labels.length - 1]).toBe("now");
+    // The oldest of five 8s-spaced samples is 32s back.
+    expect(labels[0]).toBe("-32s");
+  });
+
+  test("a hype move the player paid for is marked on the line with its cause", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.1, 1.2]);
+    core.pushHype(2.4, "trump");
+    const el = showMarket();
+
+    const marker = el.querySelector('.hype-marker[data-cause="trump"]');
+    expect(marker).not.toBeNull();
+    expect(marker.querySelector("title").textContent).toContain("TRUMP LIE");
+    expect(el.querySelector(".hype-legend").textContent).toContain("TRUMP LIE");
+  });
+
+  test("an ordinary drift tick leaves no purchase marker", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.1]);
+    core.pushHype(1.15);
+    const el = showMarket();
+
+    expect(el.querySelector(".hype-marker")).toBeNull();
+    expect(el.querySelector(".hype-legend")).toBeNull();
+  });
+
+  test("switching the range widens the window without touching the save payload", () => {
+    // A continuous 6-minute run of ordinary ticks: 3m shows the recent half,
+    // 8m reaches back over the whole thing.
+    const ticks = 45;
+    core.G.hypeSamples = seedSamples(
+      Array.from({ length: ticks }, (_, i) => 1 + i * 0.01),
+    );
+    const within = (span) =>
+      core.G.hypeSamples.filter((s) => Date.now() - s.t <= span).length;
+
+    const el = showMarket();
+    const plotted = (root) =>
+      [...root.querySelectorAll(".hype-line")].reduce(
+        (n, l) => n + l.getAttribute("points").trim().split(/\s+/).length,
+        0,
+      );
+    const narrow = plotted(el);
+    expect(narrow).toBe(within(3 * 60 * 1000));
+
+    el.querySelector('[data-hype-range="8m"]').click();
+    const wide = document.querySelector('[data-hype-chart="shop"]');
+    expect(
+      wide.querySelector('[data-hype-range="8m"]').getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(plotted(wide)).toBe(ticks);
+    expect(plotted(wide)).toBeGreaterThan(narrow);
+
+    core.saveNow();
+    const saved = JSON.parse(window.localStorage.getItem(SAVE_KEY));
+    expect(saved.hypeRange).toBeUndefined();
+  });
+
+  test("scrubbing the plot reads out the nearest sample's value and age", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2, 1.4, 1.6, 1.85]);
+    const el = showMarket();
+    const plot = el.querySelector("[data-hype-plot]");
+    plot.getBoundingClientRect = () => ({
+      left: 0,
+      width: 320,
+      top: 0,
+      height: 120,
+    });
+
+    const move = new window.Event("pointermove", { bubbles: true });
+    move.clientX = 320; // far right — the newest sample
+    plot.dispatchEvent(move);
+
+    const tip = el.querySelector(".hype-tooltip");
+    expect(tip.hasAttribute("hidden")).toBe(false);
+    expect(tip.querySelector("b").textContent).toBe("1.85x");
+    expect(el.querySelector(".hype-cursor").hasAttribute("hidden")).toBe(false);
+
+    plot.dispatchEvent(new window.Event("pointerleave", { bubbles: true }));
+    expect(el.querySelector(".hype-tooltip").hasAttribute("hidden")).toBe(true);
+  });
+
+  test("a quiet stretch breaks the line instead of inventing a price move", () => {
+    const now = Date.now();
+    // A five-minute hole in the middle: the tab was backgrounded.
+    core.G.hypeSamples = [
+      { t: now - 400000, v: 1.0, cause: null },
+      { t: now - 392000, v: 1.1, cause: null },
+      { t: now - 92000, v: 1.3, cause: null },
+      { t: now - 84000, v: 1.4, cause: null },
+      { t: now, v: 1.45, cause: null },
+    ];
+    const el = showMarket();
+    el.querySelector('[data-hype-range="all"]').click();
+
+    const lines = document
+      .querySelector('[data-hype-chart="shop"]')
+      .querySelectorAll(".hype-line");
+    expect(lines.length).toBe(2);
+  });
+
+  test("a save written before the chart existed still charts on load", () => {
+    core.G.hypeHistory = Array.from(
+      { length: core.HYPE_HISTORY_LEN },
+      () => 1.3,
+    );
+    core.saveNow();
+    const saved = JSON.parse(window.localStorage.getItem(SAVE_KEY));
+    delete saved.hypeSamples;
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+
+    core.loadSave();
+    expect(core.G.hypeSamples).toHaveLength(core.HYPE_HISTORY_LEN);
+    // Backfilled at the normal tick rate, oldest first.
+    expect(core.G.hypeSamples[0].t).toBeLessThan(
+      core.G.hypeSamples[core.G.hypeSamples.length - 1].t,
+    );
+    expect(core.G.hypeSamples.every((s) => s.cause === null)).toBe(true);
+
+    const el = showMarket();
+    expect(el.querySelector(".hype-line")).not.toBeNull();
+  });
+
+  test("market history round-trips through a save with its timestamps and causes", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2]);
+    core.pushHype(1.9, "press");
+    const before = core.G.hypeSamples[core.G.hypeSamples.length - 1];
+
+    core.saveNow();
+    core.loadSave();
+
+    const after = core.G.hypeSamples[core.G.hypeSamples.length - 1];
+    expect(after.t).toBe(before.t);
+    expect(after.v).toBeCloseTo(before.v, 5);
+    expect(after.cause).toBe("press");
+  });
+
+  test("malformed sample entries are dropped rather than breaking the chart", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2]);
+    core.saveNow();
+    const saved = JSON.parse(window.localStorage.getItem(SAVE_KEY));
+    saved.hypeSamples = [
+      { t: Date.now() - 8000, v: 1.1, cause: "press" },
+      { t: "not-a-time", v: 1.2, cause: null },
+      null,
+      { t: Date.now(), v: 1.3, cause: "made-up-cause" },
+    ];
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+
+    core.loadSave();
+    expect(core.G.hypeSamples).toHaveLength(2);
+    expect(core.G.hypeSamples[0].cause).toBe("press");
+    // An unrecognized cause degrades to an ordinary tick, not a bogus marker.
+    expect(core.G.hypeSamples[1].cause).toBeNull();
+  });
+
+  test("the chart carries a screen-reader summary of value and direction", () => {
+    core.G.hypeSamples = seedSamples([1.0, 1.2, 1.5]);
+    const el = showMarket();
+
+    const label = el
+      .querySelector("[data-hype-plot]")
+      .getAttribute("aria-label");
+    expect(label).toContain("1.50x");
+    expect(label).toContain("up");
+  });
+
+  test("history stays capped so a long session cannot grow the save forever", () => {
+    core.G.hypeSamples = seedSamples(
+      Array.from({ length: core.HYPE_HISTORY_LEN }, () => 1.2),
+    );
+    for (let i = 0; i < 10; i++) core.pushHype(1.3);
+
+    expect(core.G.hypeSamples).toHaveLength(core.HYPE_HISTORY_LEN);
+    expect(core.G.hypeHistory).toHaveLength(core.HYPE_HISTORY_LEN);
   });
 });

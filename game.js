@@ -618,6 +618,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 3,
     recoveryPlan: true,
     rewardMult: 0.75,
+    drinkPriceGrowth: 0.5,
     termsStartWeek: 3,
     lossMessage:
       "Three debt weeks in a row. Raymond finally closes the ledger and takes the table.",
@@ -632,6 +633,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 2,
     recoveryPlan: true,
     rewardMult: 1,
+    drinkPriceGrowth: 0.7,
     termsStartWeek: 3,
     lossMessage:
       "Two debt weeks in a row. Raymond closes the ledger and takes the table.",
@@ -646,6 +648,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 2,
     recoveryPlan: false,
     rewardMult: 1.25,
+    drinkPriceGrowth: 0.9,
     termsStartWeek: 2,
     lossMessage:
       "Two debt weeks in a row. Raymond tears up the contract and takes the table.",
@@ -660,6 +663,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 1,
     recoveryPlan: false,
     rewardMult: 1.75,
+    drinkPriceGrowth: 1.1,
     termsStartWeek: 1,
     lossMessage:
       "One missed quota. Red Chip repossesses the table before Raymond can pretend he was in charge.",
@@ -761,6 +765,14 @@ const SMUDGE_VALUE_SCALE = 415;
 const HYPE_BASELINE = 1.2;
 const HYPE_REVERSION = 0.22; // fraction of the gap closed each tick
 const HYPE_NOISE = 0.16;
+// Market ticks kept for the speculation chart. At the 8s tick rate this is
+// roughly eight minutes of history, enough for the chart's widest range while
+// staying small enough to serialize into every save.
+const HYPE_HISTORY_LEN = 60;
+const HYPE_TICK_MS = 8000;
+// Causes a sample can carry. null is the ordinary drift tick; the rest mark a
+// move the player paid for, so the chart can pin it to the purchase.
+const HYPE_CAUSES = ["press", "ir", "trump", "reward"];
 // Crew opens when week 3 is banked, so the player starts week 4 with a crew.
 // One full week is enough to learn the counter/pack loop, and pipes drip in
 // too slowly (PIPE_FIND_CHANCE) to bootstrap a crew without the grant below.
@@ -1682,7 +1694,7 @@ const TERMS_START_WEEK = 3;
 const RUN_TERM_DEFS = {
   bank_markup: {
     name: "BANK MARKUP",
-    desc: "Cash packs cost 60% more.",
+    desc: "Penny packs cost 60% more.",
     packCost: 1.6,
     bad: true,
   },
@@ -1740,14 +1752,14 @@ const MODIFIER_DEFS = {
   bank_markup: {
     id: "bank_markup",
     name: "BANK MARKUP",
-    description: "Cash packs cost more, but pack mastery rewards are doubled.",
+    description: "Penny packs cost more, but pack mastery rewards are doubled.",
     affectedSystems: ["packs", "mastery"],
     penalty: { packCost: 1.25 },
     reward: { masteryPoints: 2 },
     minimumViableStrategyTags: ["standard", "automation", "cash"],
     unlockWeek: 2,
     difficultyRating: 2,
-    desc: "Cash packs cost 25% more; pack mastery rewards are doubled.",
+    desc: "Penny packs cost 25% more; pack mastery rewards are doubled.",
     packCost: 1.25,
   },
   sealed_premium: {
@@ -1828,7 +1840,7 @@ const MODIFIER_DEFS = {
     id: "red_weather",
     name: "RED WEATHER",
     description:
-      "Red pennies are more common, but ordinary cash pack value is reduced.",
+      "Red pennies are more common, but ordinary penny pack value is reduced.",
     affectedSystems: ["red", "packs"],
     penalty: { value: 0.9 },
     reward: { redChance: 2 },
@@ -1936,7 +1948,7 @@ const PACK_MASTERY_UPGRADES = {
     cost: 1000,
     max: 1,
     requires: "uber",
-    desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford.",
+    desc: "Each day, buy and pre-open one of every unlocked penny pack you can afford.",
     branch: "automation",
     tier: "D",
   },
@@ -2313,7 +2325,7 @@ const COPPER_DRAFT_DEFS = {
   },
   bank_friend: {
     name: "BANK TELLER FRIEND",
-    desc: "Cash packs cost 8% less per stack.",
+    desc: "Penny packs cost 8% less per stack.",
     tag: "ECONOMY",
     packDiscount: 0.08,
   },
@@ -3620,7 +3632,13 @@ const G = {
   },
   hype: 1,
   marketWeekStartHype: 1,
-  hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
+  hypeHistory: Array.from(
+    { length: HYPE_HISTORY_LEN },
+    () => 0.9 + Math.random() * 0.6,
+  ),
+  // Timestamped { t, v, cause } mirror of hypeHistory for the market chart.
+  // Starts empty and backfills on first load so a new game still charts.
+  hypeSamples: [],
   marketPulse: 0,
   quoteIndex: 0, // index into QUOTES; the string itself is resolved per-language at render
   filter: "ALL",
@@ -3762,6 +3780,7 @@ function saveNow() {
       marketSeason: G.marketSeason,
       hype: G.hype,
       hypeHistory: G.hypeHistory,
+      hypeSamples: G.hypeSamples,
       marketWeekStartHype: G.marketWeekStartHype,
       prestige: G.prestige,
       upgrades: G.upgrades,
@@ -3922,6 +3941,37 @@ function normalizeGumballHistory(value) {
     })
     .filter(Boolean)
     .slice(0, 10);
+}
+// Timestamped market samples for the speculation chart. Saves written before
+// the chart existed carry hypeHistory but no hypeSamples, so `history` seeds a
+// synthetic backfill walking backwards from now at the normal tick rate — the
+// spacing is a guess, but it charts immediately instead of showing an empty
+// plot until a minute of fresh ticks accumulates.
+function normalizeHypeSamples(value, history, now) {
+  const clean = Array.isArray(value)
+    ? value
+        .map((entry) => {
+          if (!entry || typeof entry !== "object") return null;
+          const t = Number(entry.t);
+          const v = Number(entry.v);
+          if (!Number.isFinite(t) || !Number.isFinite(v)) return null;
+          return {
+            t,
+            v: Math.max(0.75, v),
+            cause: HYPE_CAUSES.includes(entry.cause) ? entry.cause : null,
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.t - b.t)
+        .slice(-HYPE_HISTORY_LEN)
+    : [];
+  if (clean.length) return clean;
+  const seed = Array.isArray(history) ? history.slice(-HYPE_HISTORY_LEN) : [];
+  return seed.map((v, i) => ({
+    t: now - (seed.length - 1 - i) * HYPE_TICK_MS,
+    v: Math.max(0.75, Number(v) || 1),
+    cause: null,
+  }));
 }
 function normalizePendingCharmEffect(value) {
   const key = String(value || "");
@@ -4271,11 +4321,16 @@ function loadSave() {
     G.hypeHistory =
       Array.isArray(data.hypeHistory) && data.hypeHistory.length
         ? data.hypeHistory
-            .slice(-24)
+            .slice(-HYPE_HISTORY_LEN)
             .map((value) => Math.max(0.75, Number(value) || 1))
-        : Array.from({ length: 24 }, () => G.hype);
-    while (G.hypeHistory.length < 24)
+        : Array.from({ length: HYPE_HISTORY_LEN }, () => G.hype);
+    while (G.hypeHistory.length < HYPE_HISTORY_LEN)
       G.hypeHistory.unshift(G.hypeHistory[0] || G.hype);
+    G.hypeSamples = normalizeHypeSamples(
+      data.hypeSamples,
+      G.hypeHistory,
+      Date.now(),
+    );
     G.marketWeekStartHype = Math.max(
       0.75,
       Number(data.marketWeekStartHype) ||
@@ -4975,7 +5030,7 @@ const STRINGS = {
     "gumball.shopRoll": "SHOP ROLL",
     "gumball.machine": "GUMBALL MACHINE",
     "gumball.blurb": ({ n }) =>
-      `Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${n} unlocked cash packs.`,
+      `Spend 5 mastery points for one roll. Dollars auto-fill the first open wallet slot; free bundles contain ${n} unlocked penny packs.`,
     "gumball.charmItem": "CHARM ITEM",
     "gumball.dollar": "DOLLAR",
     "gumball.nothing": "NOTHING",
@@ -4989,7 +5044,7 @@ const STRINGS = {
     "gumball.title.nothing": "EMPTY DROP",
     "gumball.hint.dollar": "Placed in the first open wallet slot.",
     "gumball.hint.bundle": ({ n }) =>
-      `${n} unlocked cash packs added to your counter.`,
+      `${n} unlocked penny packs added to your counter.`,
     "gumball.hint.item": "Charm effects are active as soon as you own it.",
     "gumball.hint.nothing":
       "Some mastery points were refunded. The next pull cannot be empty.",
@@ -5147,7 +5202,7 @@ const STRINGS = {
     "draft.red_signal.desc": "+0.035% red chance per stack.",
     "draft.bank_friend.name": "BANK TELLER FRIEND",
     "draft.bank_friend.tag": "ECONOMY",
-    "draft.bank_friend.desc": "Cash packs cost 8% less per stack.",
+    "draft.bank_friend.desc": "Penny packs cost 8% less per stack.",
     "draft.floor_mattress.name": "FLOOR MATTRESS",
     "draft.floor_mattress.tag": "ENERGY",
     "draft.floor_mattress.desc": "+8 maximum energy per stack.",
@@ -5219,7 +5274,7 @@ const STRINGS = {
       "A free Copper Gold pack arrives pre-opened every day.",
     "mastery.up.amazon.name": "AMAZON FOR COPPER",
     "mastery.up.amazon.desc":
-      "Each day, buy and pre-open one of every unlocked cash pack you can afford.",
+      "Each day, buy and pre-open one of every unlocked penny pack you can afford.",
     "mastery.up.copperGod.name": "COPPER IS HIS GOD !!!",
     "mastery.up.copperGod.desc":
       "Buy and open every selected pack you can afford at once, capped by energy.",
@@ -5287,7 +5342,7 @@ const STRINGS = {
     "mastery.up.glizzyGentry.desc":
       "SUCK UM DOWN. The first Glizzy you eat each day refunds one Glizzy, and a good weekly summary grants 2 more.",
     "term.bank_markup.name": "BANK MARKUP",
-    "term.bank_markup.desc": "Cash packs cost 60% more.",
+    "term.bank_markup.desc": "Penny packs cost 60% more.",
     "term.raymonds_share.name": "RAYMOND'S SHARE",
     "term.raymonds_share.desc": "Weekly quotas are 25% higher.",
     "term.sealed_premium.name": "SEALED PREMIUM",
@@ -7461,7 +7516,7 @@ const STRINGS = {
     "gumball.shopRoll": "SHOP-WURF",
     "gumball.machine": "KAUGUMMIAUTOMAT",
     "gumball.blurb": ({ n }) =>
-      `Gib 5 Meisterschaftspunkte für einen Wurf aus. Dollars füllen den ersten freien Platz; Gratis-Bündel enthalten ${n} freigeschaltete Cash-Packs.`,
+      `Gib 5 Meisterschaftspunkte für einen Wurf aus. Dollars füllen den ersten freien Platz; Gratis-Bündel enthalten ${n} freigeschaltete Penny-Packs.`,
     "gumball.charmItem": "TALISMAN",
     "gumball.dollar": "DOLLAR",
     "gumball.nothing": "NICHTS",
@@ -7475,7 +7530,7 @@ const STRINGS = {
     "gumball.title.nothing": "KEIN GEWINN",
     "gumball.hint.dollar": "In den ersten freien Geldbeutel-Platz gelegt.",
     "gumball.hint.bundle": ({ n }) =>
-      `${n} freigeschaltete Cash-Packs auf deinen Tresen gelegt.`,
+      `${n} freigeschaltete Penny-Packs auf deinen Tresen gelegt.`,
     "gumball.hint.item": "Talisman-Effekte wirken, sobald du ihn besitzt.",
     "gumball.hint.nothing":
       "Ein Teil der Meisterschaftspunkte wurde erstattet. Der nächste Wurf kann nicht leer sein.",
@@ -7637,7 +7692,7 @@ const STRINGS = {
     "draft.red_signal.desc": "+0,035 % Rot-Chance je Stapel.",
     "draft.bank_friend.name": "BANKSCHALTER-FREUND",
     "draft.bank_friend.tag": "WIRTSCHAFT",
-    "draft.bank_friend.desc": "Cash-Packs kosten 8 % weniger je Stapel.",
+    "draft.bank_friend.desc": "Penny-Packs kosten 8 % weniger je Stapel.",
     "draft.floor_mattress.name": "BODENMATRATZE",
     "draft.floor_mattress.tag": "ENERGIE",
     "draft.floor_mattress.desc": "+8 maximale Energie je Stapel.",
@@ -7712,7 +7767,7 @@ const STRINGS = {
       "Ein gratis Kupfergold-Pack kommt täglich vorgeöffnet an.",
     "mastery.up.amazon.name": "AMAZON FÜR KUPFER",
     "mastery.up.amazon.desc":
-      "Kaufe und öffne täglich je eines von jedem freigeschalteten Cash-Pack, das du dir leisten kannst.",
+      "Kaufe und öffne täglich je eines von jedem freigeschalteten Penny-Pack, das du dir leisten kannst.",
     "mastery.up.copperGod.name": "KUPFER IST SEIN GOTT !!!",
     "mastery.up.copperGod.desc":
       "Kaufe und öffne auf einmal jedes gewählte Pack, das du dir leisten kannst — begrenzt durch Energie.",
@@ -7781,7 +7836,7 @@ const STRINGS = {
     "mastery.up.glizzyGentry.desc":
       "REIN DAMIT. Der erste Hotdog, den du täglich isst, erstattet einen Hotdog, und eine gute Wochenbilanz gewährt 2 weitere.",
     "term.bank_markup.name": "BANKAUFSCHLAG",
-    "term.bank_markup.desc": "Cash-Packs kosten 60 % mehr.",
+    "term.bank_markup.desc": "Penny-Packs kosten 60 % mehr.",
     "term.raymonds_share.name": "RAYMONDS ANTEIL",
     "term.raymonds_share.desc": "Wochenziele sind 25 % höher.",
     "term.sealed_premium.name": "VERSIEGELTES PREMIUM",
@@ -11693,8 +11748,13 @@ function drinkEnergy(drink) {
     Math.round(drink.energy * cupEnergyMult() * runTermTotal("drinkEnergy", 1)),
   );
 }
+function drinkPriceGrowth() {
+  return Math.max(0, Number(difficultyDef().drinkPriceGrowth) || 0.7);
+}
 function drinkCost(drink) {
-  return Math.max(1, Math.round(drink.cost * cupPriceMult()));
+  const uses = normalizeSupplyUses(G.supplyUses).cups;
+  const escalatingPrice = Math.pow(1 + drinkPriceGrowth(), uses);
+  return Math.max(1, Math.round(drink.cost * cupPriceMult() * escalatingPrice));
 }
 function dailyCupLimit() {
   const bonus = cupUpgradeBonus();
@@ -12390,7 +12450,7 @@ function modifierViability(modifiers, economy = {}) {
         modifierDef(key)?.blocks || modifierDef(key)?.penalty?.blocks || [],
     ),
   );
-  const cashPacks = Object.keys(PACKS).filter(
+  const cashPricedPacks = Object.keys(PACKS).filter(
     (key) => PACKS[key].currency === "cash" && !blocked.has(key),
   );
   const goalMult = keys.reduce(
@@ -12427,7 +12487,7 @@ function modifierViability(modifiers, economy = {}) {
     1,
     Number(economy.week || (typeof G === "undefined" ? 1 : G.week)),
   );
-  const hasBaseline = cashPacks.some(
+  const hasBaseline = cashPricedPacks.some(
     (key) => PACKS[key].unlockWeek <= Math.max(2, week),
   );
   const runway =
@@ -12445,7 +12505,9 @@ function modifierViability(modifiers, economy = {}) {
       packMult <= 1.75 &&
       runway >= minimumCash,
     reasons: [
-      !hasBaseline ? "keeps a cash baseline pack" : "cash baseline available",
+      !hasBaseline
+        ? "keeps a baseline penny pack"
+        : "baseline penny pack available",
       goalMult > 1.6
         ? "goal pressure is too high"
         : `goal ×${goalMult.toFixed(2)}`,
@@ -14105,7 +14167,7 @@ function completeContract(id, settlement = "cash") {
   if (reward.cash) G.cash += redDollarGain(reward.cash);
   if (reward.red) G.redPennies += redDollarGain(reward.red);
   if (reward.pipes) G.pipes += redDollarGain(reward.pipes);
-  if (reward.hype) pushHype(G.hype + reward.hype);
+  if (reward.hype) pushHype(G.hype + reward.hype, "reward");
   const masteryAwarded = reward.mastery ? gainMasteryPoints(reward.mastery) : 0;
   G.contractStats.completed += 1;
   G.contractStats.tier = 1 + Math.floor(G.contractStats.completed / 3);
@@ -14139,9 +14201,23 @@ function rebuildSetCounts() {
 }
 // No ceiling — hype can run as hot as the market lets it. Floor stays so a
 // bad streak can't zero out your finds.
-function pushHype(next) {
+//
+// hypeHistory stays the bare number ring every other caller reads. hypeSamples
+// runs alongside it carrying a timestamp and the purchase that caused the move,
+// which is what lets the speculation chart plot a real time axis instead of
+// assuming every sample is one even tick apart — player-bought spikes land
+// off-schedule, and a backgrounded tab stops the interval entirely.
+function pushHype(next, cause = null) {
   G.hype = Math.max(0.75, Number.isFinite(next) ? next : 1);
   G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
+  G.hypeSamples = [
+    ...G.hypeSamples.slice(-(HYPE_HISTORY_LEN - 1)),
+    {
+      t: Date.now(),
+      v: G.hype,
+      cause: HYPE_CAUSES.includes(cause) ? cause : null,
+    },
+  ];
 }
 let bootSplashStop = null;
 const BOOT_SPLASH_LOAD_MS = 650;
@@ -14828,8 +14904,107 @@ screensCtl.registerScreen("run", {
 // Render and bind the category-based progression tree. Rule modules decide
 // whether nodes are affordable or unlocked; this file only presents them and
 // dispatches the corresponding purchase action.
-function treeNode(state, eyebrow, name, desc, action, attrs = "") {
-  return `<article class="unlock-node ${state}" ${attrs}><span class="unlock-node-state">${escapeHtml(state === "owned" ? t("tree.unlocked") : state === "available" ? t("tree.available") : t("tree.locked"))}</span><small>${escapeHtml(eyebrow)}</small><b>${escapeHtml(name)}</b><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
+const TREE_NODE_VISUALS = {
+  draft: {
+    key_hole: "pick",
+    mint_whisperer: "trophy",
+    error_desk: "receipt",
+    red_signal: "redpenny2",
+    bank_friend: "handshake",
+    floor_mattress: "bed",
+    fake_receipts: "receipt",
+    raw_pipeline: "pipe",
+    wrapper_twice: "pack",
+  },
+  bucket: {
+    biggerBucket: "bucket",
+    copperLid: "lid",
+    pennyMagnet: "magnet",
+    nightShift: "moon",
+  },
+  supplies: {
+    koontzCups: "cup",
+    chenCup: "cup",
+    cupPrinter: "printer",
+    refillBottoms: "drink",
+    grizlyGrill: "grill",
+    glizzyUpdates: "hotdog",
+    gentryGoon: "goon",
+    copperGrail: "grail",
+  },
+  industry: {
+    printerGuy: "printer",
+    bananas: "banana",
+    monkeyLuck: "monkey",
+    industrialist: "factory",
+    doctorGenius: "book",
+    beerBoy: "beer",
+    superEnergyMan: "energy",
+  },
+  mastery: {
+    rubberBands: "rubber-band",
+    box: "pack",
+    uber: "delivery",
+    amazon: "delivery",
+    copperGod: "hammer",
+    electricBands: "energy",
+    studentBands: "book",
+    preOpen: "pack",
+    anyPackOpen: "phone",
+    redValue1: "redpenny2",
+    redPackOdds: "pack",
+    redValue2: "redpenny2",
+    freeRedDrinkPack: "drink",
+    redValue3: "redpenny2",
+    breakTheGame: "button",
+    redGoalRisk: "goal",
+    redDollar: "dollar",
+    kuntsButton: "button",
+    freeCoffee: "coffee",
+    hideSupply: "briefcase",
+    coffeeRaymond6: "coffee",
+    coffeePunchCard: "card",
+    smudgeGlizzy: "hotdog",
+    irFriends: "handshake",
+    marketSetPrice: "chart",
+    suedForGlizzies: "receipt",
+    glizzyGentry: "hotdog",
+  },
+  dollars: {
+    makeItRain: "rain",
+    dollarsOverPennies: "dollar",
+    raymondSmudge: "smudge",
+    neverWorkAgain: "sleep",
+    georgeWashington: "house",
+    oopsAllSmudge: "smudge",
+  },
+  clauses: {
+    bank_markup: "cash",
+    raymonds_share: "goal",
+    sealed_premium: "lock",
+    hype_seizure: "chart",
+    error_hunt: "pick",
+    red_weather: "redpenny2",
+    copper_crazed: "penny",
+    raymonds_friend: "handshake",
+    raw_deal: "penny",
+  },
+};
+
+function treeNodeVisual(group, key) {
+  return TREE_NODE_VISUALS[group]?.[key] || "penny";
+}
+
+function treeNode(
+  state,
+  eyebrow,
+  name,
+  desc,
+  action,
+  attrs = "",
+  visual = "penny",
+) {
+  return `<article class="unlock-node ${state}" ${attrs}><div class="unlock-node-top"><span class="unlock-node-state">${escapeHtml(state === "owned" ? t("tree.unlocked") : state === "available" ? t("tree.available") : t("tree.locked"))}</span><span class="unlock-node-visual" aria-hidden="true">${icon(visual, "spr-lg")}</span><small class="unlock-node-top-eyebrow">${escapeHtml(eyebrow)}</small><b class="unlock-node-top-title">${escapeHtml(name)}</b></div><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
 }
 
 function renderTree() {
@@ -14928,6 +15103,7 @@ function renderCopperBucketTree(root) {
         desc,
         action,
         treeConnectionAttrs(key, def),
+        treeNodeVisual("bucket", key),
       );
     })
     .join("");
@@ -14953,6 +15129,8 @@ function renderDraftTree(root) {
         `${t(`draft.${key}.name`)}${level ? ` ×${level}` : ""}`,
         t(`draft.${key}.desc`),
         "",
+        "",
+        treeNodeVisual("draft", key),
       );
     })
     .join("");
@@ -14989,11 +15167,13 @@ function renderSupplyTree(root) {
         unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }),
         action,
         treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`),
+        treeNodeVisual("supplies", key),
       );
     })
     .join("");
   root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}
       <div class="unlock-tree-root ${coffeeUnlocked ? "owned" : "locked"}">
+        <div class="tree-root-visual" aria-hidden="true">${icon("coffee", "spr-lg")}</div>
         <b>${escapeHtml(coffeeGateway)}</b>
         <span>${escapeHtml(t("mastery.up.freeCoffee.desc"))}</span>
         ${coffeeUnlocked ? "" : `<button data-go-supply-coffee>${escapeHtml(t("tree.cat.market"))}</button>`}
@@ -15024,11 +15204,13 @@ function renderIndustryTree(root) {
         `${need}${t(`industry.${key}.desc`)}`,
         action,
         treeConnectionAttrs(key, def, `data-industry-node="${key}"`),
+        treeNodeVisual("industry", key),
       );
     })
     .join("");
   root.innerHTML = `${treeHeader(t("tree.crewBranch"), t("tree.industryTitle"), t("tree.industryCopy"), `${G.packMasteryPoints} MP`)}
       <div class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}">
+        <div class="tree-root-visual" aria-hidden="true">${icon("monkey", "spr-lg")}</div>
         <b>${escapeHtml(G.crewUnlocked ? t("tree.shopFloor") : t("tree.crewMilestone"))}</b>
         <span>${escapeHtml(
           G.crewUnlocked
@@ -15086,11 +15268,12 @@ function renderDollarTree(root) {
       copy,
       action,
       `data-dollar-tree-node="${key}"`,
+      treeNodeVisual("dollars", key),
     );
   };
   const odds = gumballOdds();
   root.innerHTML = `${treeHeader(t("tree.permanentBranch"), t("tree.cat.dollars"), t("tree.dollarCopy"), `${G.packMasteryPoints} MP`)}
-      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><b>${escapeHtml(t("tree.sixSlotWallet"))}</b><span>${escapeHtml(t("tree.walletStats", { owned: G.dollars.length, active: walletDollarCount(), pct: Math.round(odds.dollar * 100) }))}</span></div>
+      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><div class="tree-root-visual" aria-hidden="true">${icon("dollar", "spr-lg")}</div><b>${escapeHtml(t("tree.sixSlotWallet"))}</b><span>${escapeHtml(t("tree.walletStats", { owned: G.dollars.length, active: walletDollarCount(), pct: Math.round(odds.dollar * 100) }))}</span></div>
       <section class="dollar-tree-section pixel-border"><header><span>${escapeHtml(t("tree.branchAPick"))}</span><b>${escapeHtml(t("tree.branchATitle"))}</b></header><div class="dollar-tree-choice">${renderNode("makeItRain")}${renderNode("dollarsOverPennies")}</div></section>
       <section class="dollar-tree-section pixel-border"><header><span>${escapeHtml(t("tree.branchBPick"))}</span><b>${escapeHtml(t("tree.branchBTitle"))}</b></header><div class="dollar-tree-choice">${renderNode("raymondSmudge")}${renderNode("neverWorkAgain")}</div><div class="dollar-tree-tier-label">${escapeHtml(t("tree.branchB1"))}</div><div class="dollar-tree-choice capstone">${renderNode("georgeWashington")}${renderNode("oopsAllSmudge")}</div></section>`;
 }
@@ -15198,6 +15381,7 @@ function renderMasteryTree(root, only, header) {
               : `${t("shop.requires", { req: reqText })}.`,
             action,
             attrs,
+            treeNodeVisual("mastery", key),
           );
         })
         .join("");
@@ -15251,6 +15435,8 @@ function renderClauseTree(root) {
         t(`term.${key}.name`),
         desc,
         "",
+        "",
+        treeNodeVisual("clauses", key),
       );
     })
     .join("");
@@ -18798,6 +18984,364 @@ screensCtl.registerScreen("market", {
   },
 });
 
+// ---- Copper speculation chart ----
+// The panel is re-rendered wholesale every 8s by the market tick, which wipes
+// every listener and any hover the player was mid-way through. Chart view state
+// therefore lives out here, keyed by namespace, and is re-applied after each
+// render. It is deliberately NOT on G: it is view state, not game state, and
+// has no business in the save payload.
+const HYPE_RANGES = [
+  ["3m", "3M", 3 * 60 * 1000],
+  ["8m", "8M", 8 * 60 * 1000],
+  ["all", "ALL", Infinity],
+];
+// A gap wider than this means the tick stopped — a backgrounded tab or a
+// reload. Drawing straight through it would invent a price move that never
+// happened, so the line breaks instead.
+const HYPE_GAP_MS = HYPE_TICK_MS * 3;
+const HYPE_VIEW_W = 320;
+const HYPE_VIEW_H = 120;
+const HYPE_CAUSE_LABELS = {
+  press: "PRESS RELEASE",
+  ir: "IR FIRM",
+  trump: "TRUMP LIE",
+  reward: "BUYER PAYOUT",
+};
+const HYPE_CAUSE_COLORS = {
+  press: "#00c97d",
+  ir: "#9b7fd4",
+  trump: "#ff4444",
+  reward: "var(--mint)",
+};
+const hypeView = {};
+function hypeViewState(ns) {
+  if (!hypeView[ns]) hypeView[ns] = { range: "3m", hoverT: null, drawn: false };
+  return hypeView[ns];
+}
+
+// Pure geometry: samples in, plot coordinates out. Kept free of DOM so the
+// scaling, gap-splitting, and axis maths are all directly testable.
+function hypeChartGeometry(samples, rangeKey, now = Date.now()) {
+  const span = (HYPE_RANGES.find((r) => r[0] === rangeKey) ||
+    HYPE_RANGES[0])[2];
+  const clean = (Array.isArray(samples) ? samples : []).filter(
+    (s) => s && Number.isFinite(s.t) && Number.isFinite(s.v),
+  );
+  const windowed =
+    span === Infinity ? clean : clean.filter((s) => now - s.t <= span);
+  // One point cannot describe a line, and an empty window would collapse the
+  // time domain to zero width. Fall back to the whole series.
+  const pts = windowed.length >= 2 ? windowed : clean;
+  if (!pts.length) {
+    return {
+      points: [],
+      segments: [],
+      markers: [],
+      gridlines: [],
+      timeLabels: [],
+      empty: true,
+    };
+  }
+  const t0 = pts.length > 1 ? pts[0].t : pts[0].t - HYPE_TICK_MS;
+  const t1 = Math.max(now, pts[pts.length - 1].t);
+  const tSpan = Math.max(1, t1 - t0);
+
+  // Keep the historical 1.95 floor so a calm market still reads as calm rather
+  // than being stretched to fill the plot, then pad so the line never touches
+  // the frame.
+  const values = pts.map((s) => s.v);
+  const rawMin = Math.min(0.75, ...values);
+  const rawMax = Math.max(1.95, ...values, HYPE_BASELINE);
+  const pad = (rawMax - rawMin) * 0.08;
+  const vMin = Math.max(0, rawMin - pad);
+  const vMax = rawMax + pad;
+  const vSpan = Math.max(0.0001, vMax - vMin);
+
+  const x = (t) => ((t - t0) / tSpan) * HYPE_VIEW_W;
+  const y = (v) => HYPE_VIEW_H - ((v - vMin) / vSpan) * HYPE_VIEW_H;
+
+  const points = pts.map((s) => ({
+    t: s.t,
+    v: s.v,
+    cause: s.cause || null,
+    x: x(s.t),
+    y: y(s.v),
+  }));
+
+  // Break the polyline wherever the market went quiet.
+  const segments = [];
+  let run = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].t - points[i - 1].t > HYPE_GAP_MS) {
+      segments.push(run);
+      run = [];
+    }
+    run.push(points[i]);
+  }
+  if (run.length) segments.push(run);
+
+  const gridlines = hypeGridValues(vMin, vMax).map((v) => ({
+    v,
+    y: y(v),
+    baseline: Math.abs(v - HYPE_BASELINE) < 0.0001,
+  }));
+
+  const timeLabels = [];
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const t = t0 + (tSpan * i) / steps;
+    timeLabels.push({
+      t,
+      x: x(t),
+      label: hypeAgoLabel(now - t, true),
+    });
+  }
+
+  return {
+    points,
+    segments,
+    markers: points.filter((p) => p.cause),
+    gridlines,
+    timeLabels,
+    domain: { t0, t1, vMin, vMax },
+    empty: false,
+    baselineY: y(HYPE_BASELINE),
+  };
+}
+
+// Round gridline values so labels read 1.20x / 1.80x rather than 1.3719x.
+function hypeGridValues(vMin, vMax) {
+  const raw = (vMax - vMin) / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step =
+    [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+  const out = [];
+  for (let v = Math.ceil(vMin / step) * step; v <= vMax; v += step) {
+    out.push(Number(v.toFixed(4)));
+  }
+  // The mean-reversion target is the single most useful reference on the
+  // chart, so it always gets a line even when the rounding skips past it.
+  if (HYPE_BASELINE > vMin && HYPE_BASELINE < vMax) {
+    if (!out.some((v) => Math.abs(v - HYPE_BASELINE) < step * 0.35))
+      out.push(HYPE_BASELINE);
+    else
+      for (let i = 0; i < out.length; i++)
+        if (Math.abs(out[i] - HYPE_BASELINE) < step * 0.35)
+          out[i] = HYPE_BASELINE;
+  }
+  return out.sort((a, b) => a - b);
+}
+
+function hypeAgoLabel(ms, terse = false) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 5) return "now";
+  if (s < 60) return terse ? `-${s}s` : `${s}s ago`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (terse) return `-${m}m`;
+  return rem ? `${m}m ${rem}s ago` : `${m}m ago`;
+}
+
+function hypeLineColor(v) {
+  return v > 1.25 ? "var(--accent)" : v > 1 ? "var(--mint)" : "#b87333";
+}
+
+function hypeChartHtml(ns) {
+  const view = hypeViewState(ns);
+  const geo = hypeChartGeometry(G.hypeSamples, view.range);
+  const rangeBtns = HYPE_RANGES.map(
+    ([key, label]) =>
+      `<button type="button" class="hype-range-btn${view.range === key ? " on" : ""}" data-hype-range="${key}" aria-pressed="${view.range === key}">${label}</button>`,
+  ).join("");
+
+  if (geo.empty) {
+    return `<div class="hype-chart" data-hype-chart="${ns}">
+          <div class="hype-chart-head"><div class="hype-chart-title">COPPER PRICE</div><div class="hype-range">${rangeBtns}</div></div>
+          <div class="hype-chart-empty">WAITING FOR THE FIRST TICK…</div>
+        </div>`;
+  }
+
+  const last = geo.points[geo.points.length - 1];
+  const first = geo.points[0];
+  const color = hypeLineColor(last.v);
+  const dir = last.v >= first.v ? "up" : "down";
+  const pct = ((last.v / Math.max(0.0001, first.v) - 1) * 100).toFixed(1);
+  const rangeLabel = (HYPE_RANGES.find((r) => r[0] === view.range) ||
+    HYPE_RANGES[0])[1];
+  const gradId = `hype-fill-${ns}`;
+
+  const lines = geo.segments
+    .filter((seg) => seg.length > 1)
+    .map(
+      (seg) =>
+        `<polyline class="hype-line" points="${seg.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />`,
+    )
+    .join("");
+
+  // Area fill follows each segment independently so a quiet gap leaves a real
+  // hole rather than a filled block under nothing.
+  const areas = geo.segments
+    .filter((seg) => seg.length > 1)
+    .map(
+      (seg) =>
+        `<path class="hype-area" d="M${seg[0].x.toFixed(2)},${HYPE_VIEW_H} ${seg.map((p) => `L${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")} L${seg[seg.length - 1].x.toFixed(2)},${HYPE_VIEW_H} Z" fill="url(#${gradId})" />`,
+    )
+    .join("");
+
+  const grid = geo.gridlines
+    .map(
+      (g) =>
+        `<line class="hype-grid${g.baseline ? " baseline" : ""}" x1="0" y1="${g.y.toFixed(2)}" x2="${HYPE_VIEW_W}" y2="${g.y.toFixed(2)}" vector-effect="non-scaling-stroke" />`,
+    )
+    .join("");
+
+  const markers = geo.markers
+    .map(
+      (m) =>
+        `<g class="hype-marker" data-cause="${m.cause}"><line x1="${m.x.toFixed(2)}" y1="${m.y.toFixed(2)}" x2="${m.x.toFixed(2)}" y2="${HYPE_VIEW_H}" stroke="${HYPE_CAUSE_COLORS[m.cause]}" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity="0.55" /><rect x="${(m.x - 3).toFixed(2)}" y="${(m.y - 3).toFixed(2)}" width="6" height="6" transform="rotate(45 ${m.x.toFixed(2)} ${m.y.toFixed(2)})" fill="${HYPE_CAUSE_COLORS[m.cause]}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"><title>${escapeHtml(HYPE_CAUSE_LABELS[m.cause])} — ${m.v.toFixed(2)}x, ${escapeHtml(hypeAgoLabel(Date.now() - m.t))}</title></rect></g>`,
+    )
+    .join("");
+
+  const valueLabels = geo.gridlines
+    .map(
+      (g) =>
+        `<span class="hype-axis-v${g.baseline ? " baseline" : ""}" style="top:${((g.y / HYPE_VIEW_H) * 100).toFixed(2)}%;">${g.v.toFixed(2)}x</span>`,
+    )
+    .join("");
+
+  const timeLabels = geo.timeLabels
+    .map(
+      (l) =>
+        `<span class="hype-axis-t" style="left:${((l.x / HYPE_VIEW_W) * 100).toFixed(2)}%;">${escapeHtml(l.label)}</span>`,
+    )
+    .join("");
+
+  const causesShown = [...new Set(geo.markers.map((m) => m.cause))];
+  const legend = causesShown.length
+    ? `<div class="hype-legend">${causesShown
+        .map(
+          (c) =>
+            `<span><i style="background:${HYPE_CAUSE_COLORS[c]};"></i>${escapeHtml(HYPE_CAUSE_LABELS[c])}</span>`,
+        )
+        .join("")}</div>`
+    : "";
+
+  // Announce a summary rather than the raw series: a screen reader gets the
+  // value, the direction, and the window in one read. No aria-live — the panel
+  // re-renders every 8s and would natter endlessly.
+  const summary = `Copper hype ${last.v.toFixed(2)}x, ${dir} ${Math.abs(pct)}% over the last ${rangeLabel}.`;
+
+  return `<div class="hype-chart" data-hype-chart="${ns}">
+          <div class="hype-chart-head">
+            <div class="hype-chart-title">COPPER PRICE <b class="${dir}">${pct >= 0 ? "+" : ""}${pct}%</b></div>
+            <div class="hype-range">${rangeBtns}</div>
+          </div>
+          <div class="hype-chart-body">
+            <div class="hype-axis-values">${valueLabels}</div>
+            <div class="hype-plot" data-hype-plot role="img" aria-label="${escapeHtml(summary)}">
+              <svg viewBox="0 0 ${HYPE_VIEW_W} ${HYPE_VIEW_H}" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+                <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.42" /><stop offset="100%" stop-color="${color}" stop-opacity="0.02" /></linearGradient></defs>
+                ${grid}${areas}${lines}${markers}
+                <g class="hype-cursor" hidden><line y1="0" y2="${HYPE_VIEW_H}" stroke="#f4e4bc" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" /><circle r="3.5" fill="#f4e4bc" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" /></g>
+                <circle class="hype-last" cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="3" fill="${color}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" />
+              </svg>
+              <div class="hype-tooltip" hidden></div>
+            </div>
+          </div>
+          <div class="hype-axis-times">${timeLabels}</div>
+          ${legend}
+        </div>`;
+}
+
+// Pointer scrubbing. Re-attached on every render like every other listener in
+// this codebase, and the hovered timestamp is restored from view state so an
+// 8s tick mid-hover doesn't yank the tooltip out from under the pointer.
+function wireHypeChart(root, ns) {
+  const chart = root.querySelector(`[data-hype-chart="${ns}"]`);
+  if (!chart) return;
+  const view = hypeViewState(ns);
+
+  chart.querySelectorAll("[data-hype-range]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      view.range = btn.dataset.hypeRange;
+      view.hoverT = null;
+      view.drawn = false;
+      rerenderMarketPanels();
+    }),
+  );
+
+  const plot = chart.querySelector("[data-hype-plot]");
+  if (!plot) return;
+  const geo = hypeChartGeometry(G.hypeSamples, view.range);
+  if (geo.empty) return;
+
+  const move = (clientX) => {
+    const r = plot.getBoundingClientRect();
+    if (!r.width) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    const targetX = ratio * HYPE_VIEW_W;
+    let best = geo.points[0];
+    for (const p of geo.points)
+      if (Math.abs(p.x - targetX) < Math.abs(best.x - targetX)) best = p;
+    view.hoverT = best.t;
+    paintHypeCursor(chart, geo, best);
+  };
+
+  plot.addEventListener("pointermove", (e) => move(e.clientX));
+  plot.addEventListener("pointerdown", (e) => move(e.clientX));
+  plot.addEventListener("pointerleave", () => {
+    view.hoverT = null;
+    paintHypeCursor(chart, geo, null);
+  });
+
+  if (view.hoverT != null) {
+    const held = geo.points.reduce(
+      (a, p) =>
+        Math.abs(p.t - view.hoverT) < Math.abs(a.t - view.hoverT) ? p : a,
+      geo.points[0],
+    );
+    paintHypeCursor(chart, geo, held);
+  }
+  if (!view.drawn) {
+    view.drawn = true;
+    if (!G.settings.reduceMotion) chart.classList.add("hype-draw");
+  }
+}
+
+function paintHypeCursor(chart, geo, point) {
+  const cursor = chart.querySelector(".hype-cursor");
+  const tip = chart.querySelector(".hype-tooltip");
+  if (!cursor || !tip) return;
+  if (!point) {
+    cursor.setAttribute("hidden", "");
+    tip.setAttribute("hidden", "");
+    return;
+  }
+  cursor.removeAttribute("hidden");
+  const line = cursor.querySelector("line");
+  const dot = cursor.querySelector("circle");
+  line.setAttribute("x1", point.x.toFixed(2));
+  line.setAttribute("x2", point.x.toFixed(2));
+  dot.setAttribute("cx", point.x.toFixed(2));
+  dot.setAttribute("cy", point.y.toFixed(2));
+
+  tip.removeAttribute("hidden");
+  tip.innerHTML = `<b>${point.v.toFixed(2)}x</b><span>${escapeHtml(hypeAgoLabel(Date.now() - point.t))}</span>${point.cause ? `<i style="color:${HYPE_CAUSE_COLORS[point.cause]};">${escapeHtml(HYPE_CAUSE_LABELS[point.cause])}</i>` : ""}`;
+  // Keep the tooltip inside the plot: flip it to the left of the cursor once
+  // the reading would otherwise run off the right edge.
+  const ratio = point.x / HYPE_VIEW_W;
+  tip.style.left = `${(ratio * 100).toFixed(2)}%`;
+  tip.classList.toggle("flip", ratio > 0.62);
+}
+
+// The market panel is mounted on two screens at once. Whichever is live needs
+// to redraw when chart view state changes, and only renderShop/renderMarket
+// know how to rebuild their own host.
+function rerenderMarketPanels() {
+  if (gsm.is("market")) renderMarket();
+  else if (gsm.is("shop")) renderShop();
+}
+
 // Shared marketing controls: rendered on both the MARKET screen and the
 // shop's MARKET tab. `ns` namespaces the ids so both can be mounted at once.
 function marketingActionsHtml(ns) {
@@ -18873,6 +19417,7 @@ function wireMarketingActions(root, ns) {
   if (mu) mu.addEventListener("click", () => setMarketDirectionBet("up"));
   const md = root.querySelector(`#${ns}-market-down`);
   if (md) md.addEventListener("click", () => setMarketDirectionBet("down"));
+  wireHypeChart(root, ns);
 }
 
 function marketChangeSummary(
@@ -18892,7 +19437,6 @@ function marketChangeSummary(
 
 function marketPanelHtml(ns) {
   const best = G.collection.find((p) => p.value === G.bestFind);
-  const hypeChartMax = Math.max(1.95, ...G.hypeHistory, G.hype);
   const season = currentSeason();
   const change = marketChangeSummary();
   return `
@@ -18908,9 +19452,7 @@ function marketPanelHtml(ns) {
           <div style="font-family:'Press Start 2P';font-size:0.5625rem;">THIS WEEK: ${season.name}</div>
           <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${season.desc}</div>
         </div>
-        <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
-          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / hypeChartMax) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
-        </div>
+        ${hypeChartHtml(ns)}
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Pennies still come from banks at face value, but copper hype decides what Raymond can flip them for. Hype drifts every 8 seconds toward ${HYPE_BASELINE.toFixed(2)}x, so a paid spike bleeds off slowly. There is no ceiling. Raymond says: <i>"${escapeHtml(currentQuote())}"</i></div>
         <div style="margin-top:0.75rem;">${marketingActionsHtml(ns)}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">
@@ -22225,7 +22767,7 @@ function publishPressRelease() {
     const pump = marketRng.random() < PRESS_RISK_PUMP_CHANCE;
     const pct = (pump ? PRESS_RISK_PUMP : PRESS_RISK_DIP) * pressBoost;
     if (pump) G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 2));
-    pushHype(G.hype * (1 + pct));
+    pushHype(G.hype * (1 + pct), "press");
     G.quote = pump
       ? "Another press release. Against all reason, copper went up again."
       : "The market has read four of these this week. It is no longer impressed.";
@@ -22243,7 +22785,10 @@ function publishPressRelease() {
         (1 + prestigeLevel("marketLies") * 0.06) *
         pressBoost;
       G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
-      pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
+      pushHype(
+        Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35),
+        "press",
+      );
       G.quote =
         "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
       toast(
@@ -22253,7 +22798,7 @@ function publishPressRelease() {
       play("cash");
       moneyBurst();
     } else {
-      pushHype(G.hype + marketRng.random() * 0.08);
+      pushHype(G.hype + marketRng.random() * 0.08, "press");
       G.quote =
         "Bull Stuff Marketing LLC used too many exclamation marks. The market barely moved.";
       toast(
@@ -22284,7 +22829,7 @@ function hireIrFirm() {
 
   const good = marketRng.random() < IR_FIRM_GOOD_CHANCE;
   const pct = good ? IR_FIRM_GOOD : IR_FIRM_BAD;
-  pushHype(G.hype * (1 + pct));
+  pushHype(G.hype * (1 + pct), "ir");
   if (good) {
     G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 3));
     G.quote =
@@ -22325,14 +22870,14 @@ function buyTrumpLie() {
       (0.45 + marketRng.random() * 0.55) *
       (1 + prestigeLevel("marketLies") * 0.06);
     G.marketPulse = Math.max(G.marketPulse, 4 + marketRng.int(0, 3));
-    pushHype(G.hype + bump);
+    pushHype(G.hype + bump, "trump");
     G.quote =
       "He held up a penny. He called it the greatest penny. Copper exploded.";
     toast(`🇺🇸 TRUMP LIED ABOUT COPPER: hype ${G.hype.toFixed(2)}x`);
     play("cash");
     moneyBurst();
   } else {
-    pushHype(G.hype * 0.92);
+    pushHype(G.hype * 0.92, "trump");
     G.quote =
       "He got distracted halfway through and talked about a boat. Copper drifted down.";
     toast("🇺🇸 The copper line never came. Hype slipped.");
@@ -22681,7 +23226,8 @@ function performResetRun(red) {
   G.marketSeason = "steady";
   G.hype = 1;
   G.marketWeekStartHype = 1;
-  G.hypeHistory = Array.from({ length: 24 }, () => 1);
+  G.hypeHistory = Array.from({ length: HYPE_HISTORY_LEN }, () => 1);
+  G.hypeSamples = [];
   ensureContracts(true);
   G.pressReleasesThisWeek = 0;
   G.trumpsThisWeek = 0;
@@ -22823,7 +23369,8 @@ function startOverAfterLoss() {
   G.marketSeason = "steady";
   G.hype = 1;
   G.marketWeekStartHype = 1;
-  G.hypeHistory = Array.from({ length: 24 }, () => 1);
+  G.hypeHistory = Array.from({ length: HYPE_HISTORY_LEN }, () => 1);
+  G.hypeSamples = [];
   G.contracts = [];
   G.contractStats = {
     completed: 0,
@@ -23107,7 +23654,7 @@ addEventListener("keydown", (e) => {
       GUMBALL_COST_MP, DOLLAR_GUMBALL_RARITY_ODDS, ENERGY_CHARM_CARRY_RATE, SMUDGE_CHARM_MARK_CHANCE, KEY_HUNT_STREAK_BONUS, KEY_HUNT_STREAK_MAX, CONTRACT_PIN_DAILY_BONUS, CONTRACT_PIN_MAX_DAYS, CONTRACT_MASTERY_CASH_RATE, CONTRACT_MASTERY_MP_MAX, CERTIFIED_GOAL_COST_RATE, LAWSUIT_GOAL_COST_RATE, LAWSUIT_EXPECTED_RETURN_RATIO, LAWSUIT_GOAL_MIN, LAWSUIT_GOAL_MAX, LAWSUIT_CURVE, SMUDGE_COST, SMUDGE_VALUE_SCALE, PEDIA_MILESTONES,
       // economy
       upgradeCost, calculateWeeklyGoal, calculateCurrentWeeklyGoal, activeRaymondDuelGoalMultiplier, weeklyGoalForWeek, weeklyRent, redPenniesOnReset,
-      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax,
+      finalPennyValue, redPennyValueMult, redDollarValueMult, redDollarGain, packCost, packCurrency, packUnlocked, currentEnergyMax, drinkCost, drinkPriceGrowth,
       // rolls
       generateRoll, generateWelcomeRoll, generatePenny, computeBreakdown, rollTypeFor,
       certifiedRollTarget, lawsuitRollTarget, premiumRollTarget, premiumTargetMultiplier, auctionHeatProfile, balanceAuctionRoll,
@@ -23140,6 +23687,7 @@ addEventListener("keydown", (e) => {
       collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, contractSettlementReward, recordPennypedia,
       WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
+      HYPE_HISTORY_LEN, HYPE_TICK_MS, HYPE_BASELINE, normalizeHypeSamples, hypeChartGeometry, hypeAgoLabel, renderMarket,
       gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,
       showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,

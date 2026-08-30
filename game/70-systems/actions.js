@@ -156,7 +156,7 @@ function publishPressRelease() {
     const pump = marketRng.random() < PRESS_RISK_PUMP_CHANCE;
     const pct = (pump ? PRESS_RISK_PUMP : PRESS_RISK_DIP) * pressBoost;
     if (pump) G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 2));
-    pushHype(G.hype * (1 + pct));
+    pushHype(G.hype * (1 + pct), "press");
     G.quote = pump
       ? "Another press release. Against all reason, copper went up again."
       : "The market has read four of these this week. It is no longer impressed.";
@@ -174,7 +174,10 @@ function publishPressRelease() {
         (1 + prestigeLevel("marketLies") * 0.06) *
         pressBoost;
       G.marketPulse = Math.max(G.marketPulse, 3 + marketRng.int(0, 3));
-      pushHype(Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35));
+      pushHype(
+        Math.max(G.hype + bump, 1.35 + marketRng.random() * 0.35),
+        "press",
+      );
       G.quote =
         "Bull Stuff Marketing LLC says copper is the best buy. Somehow, people listened.";
       toast(
@@ -184,7 +187,7 @@ function publishPressRelease() {
       play("cash");
       moneyBurst();
     } else {
-      pushHype(G.hype + marketRng.random() * 0.08);
+      pushHype(G.hype + marketRng.random() * 0.08, "press");
       G.quote =
         "Bull Stuff Marketing LLC used too many exclamation marks. The market barely moved.";
       toast(
@@ -215,7 +218,7 @@ function hireIrFirm() {
 
   const good = marketRng.random() < IR_FIRM_GOOD_CHANCE;
   const pct = good ? IR_FIRM_GOOD : IR_FIRM_BAD;
-  pushHype(G.hype * (1 + pct));
+  pushHype(G.hype * (1 + pct), "ir");
   if (good) {
     G.marketPulse = Math.max(G.marketPulse, 2 + marketRng.int(0, 3));
     G.quote =
@@ -256,14 +259,14 @@ function buyTrumpLie() {
       (0.45 + marketRng.random() * 0.55) *
       (1 + prestigeLevel("marketLies") * 0.06);
     G.marketPulse = Math.max(G.marketPulse, 4 + marketRng.int(0, 3));
-    pushHype(G.hype + bump);
+    pushHype(G.hype + bump, "trump");
     G.quote =
       "He held up a penny. He called it the greatest penny. Copper exploded.";
     toast(`🇺🇸 TRUMP LIED ABOUT COPPER: hype ${G.hype.toFixed(2)}x`);
     play("cash");
     moneyBurst();
   } else {
-    pushHype(G.hype * 0.92);
+    pushHype(G.hype * 0.92, "trump");
     G.quote =
       "He got distracted halfway through and talked about a boat. Copper drifted down.";
     toast("🇺🇸 The copper line never came. Hype slipped.");
@@ -612,7 +615,8 @@ function performResetRun(red) {
   G.marketSeason = "steady";
   G.hype = 1;
   G.marketWeekStartHype = 1;
-  G.hypeHistory = Array.from({ length: 24 }, () => 1);
+  G.hypeHistory = Array.from({ length: HYPE_HISTORY_LEN }, () => 1);
+  G.hypeSamples = [];
   ensureContracts(true);
   G.pressReleasesThisWeek = 0;
   G.trumpsThisWeek = 0;
@@ -754,7 +758,8 @@ function startOverAfterLoss() {
   G.marketSeason = "steady";
   G.hype = 1;
   G.marketWeekStartHype = 1;
-  G.hypeHistory = Array.from({ length: 24 }, () => 1);
+  G.hypeHistory = Array.from({ length: HYPE_HISTORY_LEN }, () => 1);
+  G.hypeSamples = [];
   G.contracts = [];
   G.contractStats = {
     completed: 0,

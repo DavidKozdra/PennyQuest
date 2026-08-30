@@ -11,6 +11,364 @@ screensCtl.registerScreen("market", {
   },
 });
 
+// ---- Copper speculation chart ----
+// The panel is re-rendered wholesale every 8s by the market tick, which wipes
+// every listener and any hover the player was mid-way through. Chart view state
+// therefore lives out here, keyed by namespace, and is re-applied after each
+// render. It is deliberately NOT on G: it is view state, not game state, and
+// has no business in the save payload.
+const HYPE_RANGES = [
+  ["3m", "3M", 3 * 60 * 1000],
+  ["8m", "8M", 8 * 60 * 1000],
+  ["all", "ALL", Infinity],
+];
+// A gap wider than this means the tick stopped — a backgrounded tab or a
+// reload. Drawing straight through it would invent a price move that never
+// happened, so the line breaks instead.
+const HYPE_GAP_MS = HYPE_TICK_MS * 3;
+const HYPE_VIEW_W = 320;
+const HYPE_VIEW_H = 120;
+const HYPE_CAUSE_LABELS = {
+  press: "PRESS RELEASE",
+  ir: "IR FIRM",
+  trump: "TRUMP LIE",
+  reward: "BUYER PAYOUT",
+};
+const HYPE_CAUSE_COLORS = {
+  press: "#00c97d",
+  ir: "#9b7fd4",
+  trump: "#ff4444",
+  reward: "var(--mint)",
+};
+const hypeView = {};
+function hypeViewState(ns) {
+  if (!hypeView[ns]) hypeView[ns] = { range: "3m", hoverT: null, drawn: false };
+  return hypeView[ns];
+}
+
+// Pure geometry: samples in, plot coordinates out. Kept free of DOM so the
+// scaling, gap-splitting, and axis maths are all directly testable.
+function hypeChartGeometry(samples, rangeKey, now = Date.now()) {
+  const span = (HYPE_RANGES.find((r) => r[0] === rangeKey) ||
+    HYPE_RANGES[0])[2];
+  const clean = (Array.isArray(samples) ? samples : []).filter(
+    (s) => s && Number.isFinite(s.t) && Number.isFinite(s.v),
+  );
+  const windowed =
+    span === Infinity ? clean : clean.filter((s) => now - s.t <= span);
+  // One point cannot describe a line, and an empty window would collapse the
+  // time domain to zero width. Fall back to the whole series.
+  const pts = windowed.length >= 2 ? windowed : clean;
+  if (!pts.length) {
+    return {
+      points: [],
+      segments: [],
+      markers: [],
+      gridlines: [],
+      timeLabels: [],
+      empty: true,
+    };
+  }
+  const t0 = pts.length > 1 ? pts[0].t : pts[0].t - HYPE_TICK_MS;
+  const t1 = Math.max(now, pts[pts.length - 1].t);
+  const tSpan = Math.max(1, t1 - t0);
+
+  // Keep the historical 1.95 floor so a calm market still reads as calm rather
+  // than being stretched to fill the plot, then pad so the line never touches
+  // the frame.
+  const values = pts.map((s) => s.v);
+  const rawMin = Math.min(0.75, ...values);
+  const rawMax = Math.max(1.95, ...values, HYPE_BASELINE);
+  const pad = (rawMax - rawMin) * 0.08;
+  const vMin = Math.max(0, rawMin - pad);
+  const vMax = rawMax + pad;
+  const vSpan = Math.max(0.0001, vMax - vMin);
+
+  const x = (t) => ((t - t0) / tSpan) * HYPE_VIEW_W;
+  const y = (v) => HYPE_VIEW_H - ((v - vMin) / vSpan) * HYPE_VIEW_H;
+
+  const points = pts.map((s) => ({
+    t: s.t,
+    v: s.v,
+    cause: s.cause || null,
+    x: x(s.t),
+    y: y(s.v),
+  }));
+
+  // Break the polyline wherever the market went quiet.
+  const segments = [];
+  let run = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].t - points[i - 1].t > HYPE_GAP_MS) {
+      segments.push(run);
+      run = [];
+    }
+    run.push(points[i]);
+  }
+  if (run.length) segments.push(run);
+
+  const gridlines = hypeGridValues(vMin, vMax).map((v) => ({
+    v,
+    y: y(v),
+    baseline: Math.abs(v - HYPE_BASELINE) < 0.0001,
+  }));
+
+  const timeLabels = [];
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const t = t0 + (tSpan * i) / steps;
+    timeLabels.push({
+      t,
+      x: x(t),
+      label: hypeAgoLabel(now - t, true),
+    });
+  }
+
+  return {
+    points,
+    segments,
+    markers: points.filter((p) => p.cause),
+    gridlines,
+    timeLabels,
+    domain: { t0, t1, vMin, vMax },
+    empty: false,
+    baselineY: y(HYPE_BASELINE),
+  };
+}
+
+// Round gridline values so labels read 1.20x / 1.80x rather than 1.3719x.
+function hypeGridValues(vMin, vMax) {
+  const raw = (vMax - vMin) / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step =
+    [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+  const out = [];
+  for (let v = Math.ceil(vMin / step) * step; v <= vMax; v += step) {
+    out.push(Number(v.toFixed(4)));
+  }
+  // The mean-reversion target is the single most useful reference on the
+  // chart, so it always gets a line even when the rounding skips past it.
+  if (HYPE_BASELINE > vMin && HYPE_BASELINE < vMax) {
+    if (!out.some((v) => Math.abs(v - HYPE_BASELINE) < step * 0.35))
+      out.push(HYPE_BASELINE);
+    else
+      for (let i = 0; i < out.length; i++)
+        if (Math.abs(out[i] - HYPE_BASELINE) < step * 0.35)
+          out[i] = HYPE_BASELINE;
+  }
+  return out.sort((a, b) => a - b);
+}
+
+function hypeAgoLabel(ms, terse = false) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 5) return "now";
+  if (s < 60) return terse ? `-${s}s` : `${s}s ago`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (terse) return `-${m}m`;
+  return rem ? `${m}m ${rem}s ago` : `${m}m ago`;
+}
+
+function hypeLineColor(v) {
+  return v > 1.25 ? "var(--accent)" : v > 1 ? "var(--mint)" : "#b87333";
+}
+
+function hypeChartHtml(ns) {
+  const view = hypeViewState(ns);
+  const geo = hypeChartGeometry(G.hypeSamples, view.range);
+  const rangeBtns = HYPE_RANGES.map(
+    ([key, label]) =>
+      `<button type="button" class="hype-range-btn${view.range === key ? " on" : ""}" data-hype-range="${key}" aria-pressed="${view.range === key}">${label}</button>`,
+  ).join("");
+
+  if (geo.empty) {
+    return `<div class="hype-chart" data-hype-chart="${ns}">
+          <div class="hype-chart-head"><div class="hype-chart-title">COPPER PRICE</div><div class="hype-range">${rangeBtns}</div></div>
+          <div class="hype-chart-empty">WAITING FOR THE FIRST TICK…</div>
+        </div>`;
+  }
+
+  const last = geo.points[geo.points.length - 1];
+  const first = geo.points[0];
+  const color = hypeLineColor(last.v);
+  const dir = last.v >= first.v ? "up" : "down";
+  const pct = ((last.v / Math.max(0.0001, first.v) - 1) * 100).toFixed(1);
+  const rangeLabel = (HYPE_RANGES.find((r) => r[0] === view.range) ||
+    HYPE_RANGES[0])[1];
+  const gradId = `hype-fill-${ns}`;
+
+  const lines = geo.segments
+    .filter((seg) => seg.length > 1)
+    .map(
+      (seg) =>
+        `<polyline class="hype-line" points="${seg.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />`,
+    )
+    .join("");
+
+  // Area fill follows each segment independently so a quiet gap leaves a real
+  // hole rather than a filled block under nothing.
+  const areas = geo.segments
+    .filter((seg) => seg.length > 1)
+    .map(
+      (seg) =>
+        `<path class="hype-area" d="M${seg[0].x.toFixed(2)},${HYPE_VIEW_H} ${seg.map((p) => `L${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")} L${seg[seg.length - 1].x.toFixed(2)},${HYPE_VIEW_H} Z" fill="url(#${gradId})" />`,
+    )
+    .join("");
+
+  const grid = geo.gridlines
+    .map(
+      (g) =>
+        `<line class="hype-grid${g.baseline ? " baseline" : ""}" x1="0" y1="${g.y.toFixed(2)}" x2="${HYPE_VIEW_W}" y2="${g.y.toFixed(2)}" vector-effect="non-scaling-stroke" />`,
+    )
+    .join("");
+
+  const markers = geo.markers
+    .map(
+      (m) =>
+        `<g class="hype-marker" data-cause="${m.cause}"><line x1="${m.x.toFixed(2)}" y1="${m.y.toFixed(2)}" x2="${m.x.toFixed(2)}" y2="${HYPE_VIEW_H}" stroke="${HYPE_CAUSE_COLORS[m.cause]}" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity="0.55" /><rect x="${(m.x - 3).toFixed(2)}" y="${(m.y - 3).toFixed(2)}" width="6" height="6" transform="rotate(45 ${m.x.toFixed(2)} ${m.y.toFixed(2)})" fill="${HYPE_CAUSE_COLORS[m.cause]}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"><title>${escapeHtml(HYPE_CAUSE_LABELS[m.cause])} — ${m.v.toFixed(2)}x, ${escapeHtml(hypeAgoLabel(Date.now() - m.t))}</title></rect></g>`,
+    )
+    .join("");
+
+  const valueLabels = geo.gridlines
+    .map(
+      (g) =>
+        `<span class="hype-axis-v${g.baseline ? " baseline" : ""}" style="top:${((g.y / HYPE_VIEW_H) * 100).toFixed(2)}%;">${g.v.toFixed(2)}x</span>`,
+    )
+    .join("");
+
+  const timeLabels = geo.timeLabels
+    .map(
+      (l) =>
+        `<span class="hype-axis-t" style="left:${((l.x / HYPE_VIEW_W) * 100).toFixed(2)}%;">${escapeHtml(l.label)}</span>`,
+    )
+    .join("");
+
+  const causesShown = [...new Set(geo.markers.map((m) => m.cause))];
+  const legend = causesShown.length
+    ? `<div class="hype-legend">${causesShown
+        .map(
+          (c) =>
+            `<span><i style="background:${HYPE_CAUSE_COLORS[c]};"></i>${escapeHtml(HYPE_CAUSE_LABELS[c])}</span>`,
+        )
+        .join("")}</div>`
+    : "";
+
+  // Announce a summary rather than the raw series: a screen reader gets the
+  // value, the direction, and the window in one read. No aria-live — the panel
+  // re-renders every 8s and would natter endlessly.
+  const summary = `Copper hype ${last.v.toFixed(2)}x, ${dir} ${Math.abs(pct)}% over the last ${rangeLabel}.`;
+
+  return `<div class="hype-chart" data-hype-chart="${ns}">
+          <div class="hype-chart-head">
+            <div class="hype-chart-title">COPPER PRICE <b class="${dir}">${pct >= 0 ? "+" : ""}${pct}%</b></div>
+            <div class="hype-range">${rangeBtns}</div>
+          </div>
+          <div class="hype-chart-body">
+            <div class="hype-axis-values">${valueLabels}</div>
+            <div class="hype-plot" data-hype-plot role="img" aria-label="${escapeHtml(summary)}">
+              <svg viewBox="0 0 ${HYPE_VIEW_W} ${HYPE_VIEW_H}" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+                <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.42" /><stop offset="100%" stop-color="${color}" stop-opacity="0.02" /></linearGradient></defs>
+                ${grid}${areas}${lines}${markers}
+                <g class="hype-cursor" hidden><line y1="0" y2="${HYPE_VIEW_H}" stroke="#f4e4bc" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" /><circle r="3.5" fill="#f4e4bc" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" /></g>
+                <circle class="hype-last" cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="3" fill="${color}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" />
+              </svg>
+              <div class="hype-tooltip" hidden></div>
+            </div>
+          </div>
+          <div class="hype-axis-times">${timeLabels}</div>
+          ${legend}
+        </div>`;
+}
+
+// Pointer scrubbing. Re-attached on every render like every other listener in
+// this codebase, and the hovered timestamp is restored from view state so an
+// 8s tick mid-hover doesn't yank the tooltip out from under the pointer.
+function wireHypeChart(root, ns) {
+  const chart = root.querySelector(`[data-hype-chart="${ns}"]`);
+  if (!chart) return;
+  const view = hypeViewState(ns);
+
+  chart.querySelectorAll("[data-hype-range]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      view.range = btn.dataset.hypeRange;
+      view.hoverT = null;
+      view.drawn = false;
+      rerenderMarketPanels();
+    }),
+  );
+
+  const plot = chart.querySelector("[data-hype-plot]");
+  if (!plot) return;
+  const geo = hypeChartGeometry(G.hypeSamples, view.range);
+  if (geo.empty) return;
+
+  const move = (clientX) => {
+    const r = plot.getBoundingClientRect();
+    if (!r.width) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    const targetX = ratio * HYPE_VIEW_W;
+    let best = geo.points[0];
+    for (const p of geo.points)
+      if (Math.abs(p.x - targetX) < Math.abs(best.x - targetX)) best = p;
+    view.hoverT = best.t;
+    paintHypeCursor(chart, geo, best);
+  };
+
+  plot.addEventListener("pointermove", (e) => move(e.clientX));
+  plot.addEventListener("pointerdown", (e) => move(e.clientX));
+  plot.addEventListener("pointerleave", () => {
+    view.hoverT = null;
+    paintHypeCursor(chart, geo, null);
+  });
+
+  if (view.hoverT != null) {
+    const held = geo.points.reduce(
+      (a, p) =>
+        Math.abs(p.t - view.hoverT) < Math.abs(a.t - view.hoverT) ? p : a,
+      geo.points[0],
+    );
+    paintHypeCursor(chart, geo, held);
+  }
+  if (!view.drawn) {
+    view.drawn = true;
+    if (!G.settings.reduceMotion) chart.classList.add("hype-draw");
+  }
+}
+
+function paintHypeCursor(chart, geo, point) {
+  const cursor = chart.querySelector(".hype-cursor");
+  const tip = chart.querySelector(".hype-tooltip");
+  if (!cursor || !tip) return;
+  if (!point) {
+    cursor.setAttribute("hidden", "");
+    tip.setAttribute("hidden", "");
+    return;
+  }
+  cursor.removeAttribute("hidden");
+  const line = cursor.querySelector("line");
+  const dot = cursor.querySelector("circle");
+  line.setAttribute("x1", point.x.toFixed(2));
+  line.setAttribute("x2", point.x.toFixed(2));
+  dot.setAttribute("cx", point.x.toFixed(2));
+  dot.setAttribute("cy", point.y.toFixed(2));
+
+  tip.removeAttribute("hidden");
+  tip.innerHTML = `<b>${point.v.toFixed(2)}x</b><span>${escapeHtml(hypeAgoLabel(Date.now() - point.t))}</span>${point.cause ? `<i style="color:${HYPE_CAUSE_COLORS[point.cause]};">${escapeHtml(HYPE_CAUSE_LABELS[point.cause])}</i>` : ""}`;
+  // Keep the tooltip inside the plot: flip it to the left of the cursor once
+  // the reading would otherwise run off the right edge.
+  const ratio = point.x / HYPE_VIEW_W;
+  tip.style.left = `${(ratio * 100).toFixed(2)}%`;
+  tip.classList.toggle("flip", ratio > 0.62);
+}
+
+// The market panel is mounted on two screens at once. Whichever is live needs
+// to redraw when chart view state changes, and only renderShop/renderMarket
+// know how to rebuild their own host.
+function rerenderMarketPanels() {
+  if (gsm.is("market")) renderMarket();
+  else if (gsm.is("shop")) renderShop();
+}
+
 // Shared marketing controls: rendered on both the MARKET screen and the
 // shop's MARKET tab. `ns` namespaces the ids so both can be mounted at once.
 function marketingActionsHtml(ns) {
@@ -86,6 +444,7 @@ function wireMarketingActions(root, ns) {
   if (mu) mu.addEventListener("click", () => setMarketDirectionBet("up"));
   const md = root.querySelector(`#${ns}-market-down`);
   if (md) md.addEventListener("click", () => setMarketDirectionBet("down"));
+  wireHypeChart(root, ns);
 }
 
 function marketChangeSummary(
@@ -105,7 +464,6 @@ function marketChangeSummary(
 
 function marketPanelHtml(ns) {
   const best = G.collection.find((p) => p.value === G.bestFind);
-  const hypeChartMax = Math.max(1.95, ...G.hypeHistory, G.hype);
   const season = currentSeason();
   const change = marketChangeSummary();
   return `
@@ -121,9 +479,7 @@ function marketPanelHtml(ns) {
           <div style="font-family:'Press Start 2P';font-size:0.5625rem;">THIS WEEK: ${season.name}</div>
           <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;">${season.desc}</div>
         </div>
-        <div style="margin-top:0.75rem;height:7.5rem;background:#1a0f08;border:0.25rem solid #000;display:flex;align-items:flex-end;gap:0.125rem;padding:0.375rem;overflow:hidden;">
-          ${G.hypeHistory.map((h) => `<div style="flex:1;background:${h > 1.25 ? "var(--accent)" : h > 1 ? "var(--mint)" : "#b87333"};height:${Math.min(100, (h / hypeChartMax) * 100)}%;min-height:0.25rem;border-top:0.125rem solid rgba(255,255,255,.25);"></div>`).join("")}
-        </div>
+        ${hypeChartHtml(ns)}
         <div style="font-family:'VT323';font-size:1.125rem;margin-top:0.625rem;">Pennies still come from banks at face value, but copper hype decides what Raymond can flip them for. Hype drifts every 8 seconds toward ${HYPE_BASELINE.toFixed(2)}x, so a paid spike bleeds off slowly. There is no ceiling. Raymond says: <i>"${escapeHtml(currentQuote())}"</i></div>
         <div style="margin-top:0.75rem;">${marketingActionsHtml(ns)}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.5rem;margin-top:0.75rem;">

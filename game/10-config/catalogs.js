@@ -591,6 +591,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 3,
     recoveryPlan: true,
     rewardMult: 0.75,
+    drinkPriceGrowth: 0.5,
     termsStartWeek: 3,
     lossMessage:
       "Three debt weeks in a row. Raymond finally closes the ledger and takes the table.",
@@ -605,6 +606,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 2,
     recoveryPlan: true,
     rewardMult: 1,
+    drinkPriceGrowth: 0.7,
     termsStartWeek: 3,
     lossMessage:
       "Two debt weeks in a row. Raymond closes the ledger and takes the table.",
@@ -619,6 +621,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 2,
     recoveryPlan: false,
     rewardMult: 1.25,
+    drinkPriceGrowth: 0.9,
     termsStartWeek: 2,
     lossMessage:
       "Two debt weeks in a row. Raymond tears up the contract and takes the table.",
@@ -633,6 +636,7 @@ const DIFFICULTY_DEFS = {
     debtWeeksToLose: 1,
     recoveryPlan: false,
     rewardMult: 1.75,
+    drinkPriceGrowth: 1.1,
     termsStartWeek: 1,
     lossMessage:
       "One missed quota. Red Chip repossesses the table before Raymond can pretend he was in charge.",
@@ -734,6 +738,14 @@ const SMUDGE_VALUE_SCALE = 415;
 const HYPE_BASELINE = 1.2;
 const HYPE_REVERSION = 0.22; // fraction of the gap closed each tick
 const HYPE_NOISE = 0.16;
+// Market ticks kept for the speculation chart. At the 8s tick rate this is
+// roughly eight minutes of history, enough for the chart's widest range while
+// staying small enough to serialize into every save.
+const HYPE_HISTORY_LEN = 60;
+const HYPE_TICK_MS = 8000;
+// Causes a sample can carry. null is the ordinary drift tick; the rest mark a
+// move the player paid for, so the chart can pin it to the purchase.
+const HYPE_CAUSES = ["press", "ir", "trump", "reward"];
 // Crew opens when week 3 is banked, so the player starts week 4 with a crew.
 // One full week is enough to learn the counter/pack loop, and pipes drip in
 // too slowly (PIPE_FIND_CHANCE) to bootstrap a crew without the grant below.

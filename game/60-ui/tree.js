@@ -1,8 +1,107 @@
 // Render and bind the category-based progression tree. Rule modules decide
 // whether nodes are affordable or unlocked; this file only presents them and
 // dispatches the corresponding purchase action.
-function treeNode(state, eyebrow, name, desc, action, attrs = "") {
-  return `<article class="unlock-node ${state}" ${attrs}><span class="unlock-node-state">${escapeHtml(state === "owned" ? t("tree.unlocked") : state === "available" ? t("tree.available") : t("tree.locked"))}</span><small>${escapeHtml(eyebrow)}</small><b>${escapeHtml(name)}</b><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
+const TREE_NODE_VISUALS = {
+  draft: {
+    key_hole: "pick",
+    mint_whisperer: "trophy",
+    error_desk: "receipt",
+    red_signal: "redpenny2",
+    bank_friend: "handshake",
+    floor_mattress: "bed",
+    fake_receipts: "receipt",
+    raw_pipeline: "pipe",
+    wrapper_twice: "pack",
+  },
+  bucket: {
+    biggerBucket: "bucket",
+    copperLid: "lid",
+    pennyMagnet: "magnet",
+    nightShift: "moon",
+  },
+  supplies: {
+    koontzCups: "cup",
+    chenCup: "cup",
+    cupPrinter: "printer",
+    refillBottoms: "drink",
+    grizlyGrill: "grill",
+    glizzyUpdates: "hotdog",
+    gentryGoon: "goon",
+    copperGrail: "grail",
+  },
+  industry: {
+    printerGuy: "printer",
+    bananas: "banana",
+    monkeyLuck: "monkey",
+    industrialist: "factory",
+    doctorGenius: "book",
+    beerBoy: "beer",
+    superEnergyMan: "energy",
+  },
+  mastery: {
+    rubberBands: "rubber-band",
+    box: "pack",
+    uber: "delivery",
+    amazon: "delivery",
+    copperGod: "hammer",
+    electricBands: "energy",
+    studentBands: "book",
+    preOpen: "pack",
+    anyPackOpen: "phone",
+    redValue1: "redpenny2",
+    redPackOdds: "pack",
+    redValue2: "redpenny2",
+    freeRedDrinkPack: "drink",
+    redValue3: "redpenny2",
+    breakTheGame: "button",
+    redGoalRisk: "goal",
+    redDollar: "dollar",
+    kuntsButton: "button",
+    freeCoffee: "coffee",
+    hideSupply: "briefcase",
+    coffeeRaymond6: "coffee",
+    coffeePunchCard: "card",
+    smudgeGlizzy: "hotdog",
+    irFriends: "handshake",
+    marketSetPrice: "chart",
+    suedForGlizzies: "receipt",
+    glizzyGentry: "hotdog",
+  },
+  dollars: {
+    makeItRain: "rain",
+    dollarsOverPennies: "dollar",
+    raymondSmudge: "smudge",
+    neverWorkAgain: "sleep",
+    georgeWashington: "house",
+    oopsAllSmudge: "smudge",
+  },
+  clauses: {
+    bank_markup: "cash",
+    raymonds_share: "goal",
+    sealed_premium: "lock",
+    hype_seizure: "chart",
+    error_hunt: "pick",
+    red_weather: "redpenny2",
+    copper_crazed: "penny",
+    raymonds_friend: "handshake",
+    raw_deal: "penny",
+  },
+};
+
+function treeNodeVisual(group, key) {
+  return TREE_NODE_VISUALS[group]?.[key] || "penny";
+}
+
+function treeNode(
+  state,
+  eyebrow,
+  name,
+  desc,
+  action,
+  attrs = "",
+  visual = "penny",
+) {
+  return `<article class="unlock-node ${state}" ${attrs}><div class="unlock-node-top"><span class="unlock-node-state">${escapeHtml(state === "owned" ? t("tree.unlocked") : state === "available" ? t("tree.available") : t("tree.locked"))}</span><span class="unlock-node-visual" aria-hidden="true">${icon(visual, "spr-lg")}</span><small class="unlock-node-top-eyebrow">${escapeHtml(eyebrow)}</small><b class="unlock-node-top-title">${escapeHtml(name)}</b></div><p>${escapeHtml(desc)}</p>${action || ""}</article>`;
 }
 
 function renderTree() {
@@ -101,6 +200,7 @@ function renderCopperBucketTree(root) {
         desc,
         action,
         treeConnectionAttrs(key, def),
+        treeNodeVisual("bucket", key),
       );
     })
     .join("");
@@ -126,6 +226,8 @@ function renderDraftTree(root) {
         `${t(`draft.${key}.name`)}${level ? ` ×${level}` : ""}`,
         t(`draft.${key}.desc`),
         "",
+        "",
+        treeNodeVisual("draft", key),
       );
     })
     .join("");
@@ -162,11 +264,13 @@ function renderSupplyTree(root) {
         unlocked ? t(`supply.${key}.desc`) : t("shop.requires", { req: needs }),
         action,
         treeConnectionAttrs(key, def, `data-run-supply-key="${key}"`),
+        treeNodeVisual("supplies", key),
       );
     })
     .join("");
   root.innerHTML = `${treeHeader(t("tree.cashBranch"), t("tree.supplyTitle"), t("tree.supplyCopy"), fmt$(G.cash))}
       <div class="unlock-tree-root ${coffeeUnlocked ? "owned" : "locked"}">
+        <div class="tree-root-visual" aria-hidden="true">${icon("coffee", "spr-lg")}</div>
         <b>${escapeHtml(coffeeGateway)}</b>
         <span>${escapeHtml(t("mastery.up.freeCoffee.desc"))}</span>
         ${coffeeUnlocked ? "" : `<button data-go-supply-coffee>${escapeHtml(t("tree.cat.market"))}</button>`}
@@ -197,11 +301,13 @@ function renderIndustryTree(root) {
         `${need}${t(`industry.${key}.desc`)}`,
         action,
         treeConnectionAttrs(key, def, `data-industry-node="${key}"`),
+        treeNodeVisual("industry", key),
       );
     })
     .join("");
   root.innerHTML = `${treeHeader(t("tree.crewBranch"), t("tree.industryTitle"), t("tree.industryCopy"), `${G.packMasteryPoints} MP`)}
       <div class="unlock-tree-root ${G.crewUnlocked ? "owned" : "locked"}">
+        <div class="tree-root-visual" aria-hidden="true">${icon("monkey", "spr-lg")}</div>
         <b>${escapeHtml(G.crewUnlocked ? t("tree.shopFloor") : t("tree.crewMilestone"))}</b>
         <span>${escapeHtml(
           G.crewUnlocked
@@ -259,11 +365,12 @@ function renderDollarTree(root) {
       copy,
       action,
       `data-dollar-tree-node="${key}"`,
+      treeNodeVisual("dollars", key),
     );
   };
   const odds = gumballOdds();
   root.innerHTML = `${treeHeader(t("tree.permanentBranch"), t("tree.cat.dollars"), t("tree.dollarCopy"), `${G.packMasteryPoints} MP`)}
-      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><b>${escapeHtml(t("tree.sixSlotWallet"))}</b><span>${escapeHtml(t("tree.walletStats", { owned: G.dollars.length, active: walletDollarCount(), pct: Math.round(odds.dollar * 100) }))}</span></div>
+      <div class="unlock-tree-root ${G.dollars.length ? "owned" : "available"}"><div class="tree-root-visual" aria-hidden="true">${icon("dollar", "spr-lg")}</div><b>${escapeHtml(t("tree.sixSlotWallet"))}</b><span>${escapeHtml(t("tree.walletStats", { owned: G.dollars.length, active: walletDollarCount(), pct: Math.round(odds.dollar * 100) }))}</span></div>
       <section class="dollar-tree-section pixel-border"><header><span>${escapeHtml(t("tree.branchAPick"))}</span><b>${escapeHtml(t("tree.branchATitle"))}</b></header><div class="dollar-tree-choice">${renderNode("makeItRain")}${renderNode("dollarsOverPennies")}</div></section>
       <section class="dollar-tree-section pixel-border"><header><span>${escapeHtml(t("tree.branchBPick"))}</span><b>${escapeHtml(t("tree.branchBTitle"))}</b></header><div class="dollar-tree-choice">${renderNode("raymondSmudge")}${renderNode("neverWorkAgain")}</div><div class="dollar-tree-tier-label">${escapeHtml(t("tree.branchB1"))}</div><div class="dollar-tree-choice capstone">${renderNode("georgeWashington")}${renderNode("oopsAllSmudge")}</div></section>`;
 }
@@ -371,6 +478,7 @@ function renderMasteryTree(root, only, header) {
               : `${t("shop.requires", { req: reqText })}.`,
             action,
             attrs,
+            treeNodeVisual("mastery", key),
           );
         })
         .join("");
@@ -424,6 +532,8 @@ function renderClauseTree(root) {
         t(`term.${key}.name`),
         desc,
         "",
+        "",
+        treeNodeVisual("clauses", key),
       );
     })
     .join("");

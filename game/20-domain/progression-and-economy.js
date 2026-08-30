@@ -1241,7 +1241,7 @@ function completeContract(id, settlement = "cash") {
   if (reward.cash) G.cash += redDollarGain(reward.cash);
   if (reward.red) G.redPennies += redDollarGain(reward.red);
   if (reward.pipes) G.pipes += redDollarGain(reward.pipes);
-  if (reward.hype) pushHype(G.hype + reward.hype);
+  if (reward.hype) pushHype(G.hype + reward.hype, "reward");
   const masteryAwarded = reward.mastery ? gainMasteryPoints(reward.mastery) : 0;
   G.contractStats.completed += 1;
   G.contractStats.tier = 1 + Math.floor(G.contractStats.completed / 3);
@@ -1275,9 +1275,23 @@ function rebuildSetCounts() {
 }
 // No ceiling — hype can run as hot as the market lets it. Floor stays so a
 // bad streak can't zero out your finds.
-function pushHype(next) {
+//
+// hypeHistory stays the bare number ring every other caller reads. hypeSamples
+// runs alongside it carrying a timestamp and the purchase that caused the move,
+// which is what lets the speculation chart plot a real time axis instead of
+// assuming every sample is one even tick apart — player-bought spikes land
+// off-schedule, and a backgrounded tab stops the interval entirely.
+function pushHype(next, cause = null) {
   G.hype = Math.max(0.75, Number.isFinite(next) ? next : 1);
   G.hypeHistory = [...G.hypeHistory.slice(1), G.hype];
+  G.hypeSamples = [
+    ...G.hypeSamples.slice(-(HYPE_HISTORY_LEN - 1)),
+    {
+      t: Date.now(),
+      v: G.hype,
+      cause: HYPE_CAUSES.includes(cause) ? cause : null,
+    },
+  ];
 }
 let bootSplashStop = null;
 const BOOT_SPLASH_LOAD_MS = 650;

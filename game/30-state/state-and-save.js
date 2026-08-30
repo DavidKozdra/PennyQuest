@@ -158,7 +158,13 @@ const G = {
   },
   hype: 1,
   marketWeekStartHype: 1,
-  hypeHistory: Array.from({ length: 24 }, () => 0.9 + Math.random() * 0.6),
+  hypeHistory: Array.from(
+    { length: HYPE_HISTORY_LEN },
+    () => 0.9 + Math.random() * 0.6,
+  ),
+  // Timestamped { t, v, cause } mirror of hypeHistory for the market chart.
+  // Starts empty and backfills on first load so a new game still charts.
+  hypeSamples: [],
   marketPulse: 0,
   quoteIndex: 0, // index into QUOTES; the string itself is resolved per-language at render
   filter: "ALL",
@@ -300,6 +306,7 @@ function saveNow() {
       marketSeason: G.marketSeason,
       hype: G.hype,
       hypeHistory: G.hypeHistory,
+      hypeSamples: G.hypeSamples,
       marketWeekStartHype: G.marketWeekStartHype,
       prestige: G.prestige,
       upgrades: G.upgrades,
@@ -460,6 +467,37 @@ function normalizeGumballHistory(value) {
     })
     .filter(Boolean)
     .slice(0, 10);
+}
+// Timestamped market samples for the speculation chart. Saves written before
+// the chart existed carry hypeHistory but no hypeSamples, so `history` seeds a
+// synthetic backfill walking backwards from now at the normal tick rate — the
+// spacing is a guess, but it charts immediately instead of showing an empty
+// plot until a minute of fresh ticks accumulates.
+function normalizeHypeSamples(value, history, now) {
+  const clean = Array.isArray(value)
+    ? value
+        .map((entry) => {
+          if (!entry || typeof entry !== "object") return null;
+          const t = Number(entry.t);
+          const v = Number(entry.v);
+          if (!Number.isFinite(t) || !Number.isFinite(v)) return null;
+          return {
+            t,
+            v: Math.max(0.75, v),
+            cause: HYPE_CAUSES.includes(entry.cause) ? entry.cause : null,
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.t - b.t)
+        .slice(-HYPE_HISTORY_LEN)
+    : [];
+  if (clean.length) return clean;
+  const seed = Array.isArray(history) ? history.slice(-HYPE_HISTORY_LEN) : [];
+  return seed.map((v, i) => ({
+    t: now - (seed.length - 1 - i) * HYPE_TICK_MS,
+    v: Math.max(0.75, Number(v) || 1),
+    cause: null,
+  }));
 }
 function normalizePendingCharmEffect(value) {
   const key = String(value || "");
@@ -809,11 +847,16 @@ function loadSave() {
     G.hypeHistory =
       Array.isArray(data.hypeHistory) && data.hypeHistory.length
         ? data.hypeHistory
-            .slice(-24)
+            .slice(-HYPE_HISTORY_LEN)
             .map((value) => Math.max(0.75, Number(value) || 1))
-        : Array.from({ length: 24 }, () => G.hype);
-    while (G.hypeHistory.length < 24)
+        : Array.from({ length: HYPE_HISTORY_LEN }, () => G.hype);
+    while (G.hypeHistory.length < HYPE_HISTORY_LEN)
       G.hypeHistory.unshift(G.hypeHistory[0] || G.hype);
+    G.hypeSamples = normalizeHypeSamples(
+      data.hypeSamples,
+      G.hypeHistory,
+      Date.now(),
+    );
     G.marketWeekStartHype = Math.max(
       0.75,
       Number(data.marketWeekStartHype) ||

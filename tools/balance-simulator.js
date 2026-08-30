@@ -207,7 +207,7 @@ function run() {
   console.log(
     JSON.stringify(
       {
-        scope: `${dailyLead ? `${dailyLead} daily lead assumed every day; ` : "neutral "}real-engine expected route; 200 deterministic rolls per cash pack; excludes contracts, market, items, industry, crew, and Drafts`,
+        scope: `${dailyLead ? `${dailyLead} daily lead assumed every day; ` : "neutral "}real-engine expected route; 200 deterministic rolls per penny pack; excludes contracts, market, items, industry, crew, and Drafts`,
         requestedWeek,
         welcomeCents,
         startingCash: STARTING_CASH,

@@ -55,8 +55,13 @@ function drinkEnergy(drink) {
     Math.round(drink.energy * cupEnergyMult() * runTermTotal("drinkEnergy", 1)),
   );
 }
+function drinkPriceGrowth() {
+  return Math.max(0, Number(difficultyDef().drinkPriceGrowth) || 0.7);
+}
 function drinkCost(drink) {
-  return Math.max(1, Math.round(drink.cost * cupPriceMult()));
+  const uses = normalizeSupplyUses(G.supplyUses).cups;
+  const escalatingPrice = Math.pow(1 + drinkPriceGrowth(), uses);
+  return Math.max(1, Math.round(drink.cost * cupPriceMult() * escalatingPrice));
 }
 function dailyCupLimit() {
   const bonus = cupUpgradeBonus();
@@ -752,7 +757,7 @@ function modifierViability(modifiers, economy = {}) {
         modifierDef(key)?.blocks || modifierDef(key)?.penalty?.blocks || [],
     ),
   );
-  const cashPacks = Object.keys(PACKS).filter(
+  const cashPricedPacks = Object.keys(PACKS).filter(
     (key) => PACKS[key].currency === "cash" && !blocked.has(key),
   );
   const goalMult = keys.reduce(
@@ -789,7 +794,7 @@ function modifierViability(modifiers, economy = {}) {
     1,
     Number(economy.week || (typeof G === "undefined" ? 1 : G.week)),
   );
-  const hasBaseline = cashPacks.some(
+  const hasBaseline = cashPricedPacks.some(
     (key) => PACKS[key].unlockWeek <= Math.max(2, week),
   );
   const runway =
@@ -807,7 +812,9 @@ function modifierViability(modifiers, economy = {}) {
       packMult <= 1.75 &&
       runway >= minimumCash,
     reasons: [
-      !hasBaseline ? "keeps a cash baseline pack" : "cash baseline available",
+      !hasBaseline
+        ? "keeps a baseline penny pack"
+        : "baseline penny pack available",
       goalMult > 1.6
         ? "goal pressure is too high"
         : `goal ×${goalMult.toFixed(2)}`,

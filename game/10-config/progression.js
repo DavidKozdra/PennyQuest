@@ -491,7 +491,7 @@ const TERMS_START_WEEK = 3;
 const RUN_TERM_DEFS = {
   bank_markup: {
     name: "BANK MARKUP",
-    desc: "Cash packs cost 60% more.",
+    desc: "Penny packs cost 60% more.",
     packCost: 1.6,
     bad: true,
   },
@@ -549,14 +549,14 @@ const MODIFIER_DEFS = {
   bank_markup: {
     id: "bank_markup",
     name: "BANK MARKUP",
-    description: "Cash packs cost more, but pack mastery rewards are doubled.",
+    description: "Penny packs cost more, but pack mastery rewards are doubled.",
     affectedSystems: ["packs", "mastery"],
     penalty: { packCost: 1.25 },
     reward: { masteryPoints: 2 },
     minimumViableStrategyTags: ["standard", "automation", "cash"],
     unlockWeek: 2,
     difficultyRating: 2,
-    desc: "Cash packs cost 25% more; pack mastery rewards are doubled.",
+    desc: "Penny packs cost 25% more; pack mastery rewards are doubled.",
     packCost: 1.25,
   },
   sealed_premium: {
@@ -637,7 +637,7 @@ const MODIFIER_DEFS = {
     id: "red_weather",
     name: "RED WEATHER",
     description:
-      "Red pennies are more common, but ordinary cash pack value is reduced.",
+      "Red pennies are more common, but ordinary penny pack value is reduced.",
     affectedSystems: ["red", "packs"],
     penalty: { value: 0.9 },
     reward: { redChance: 2 },
@@ -745,7 +745,7 @@ const PACK_MASTERY_UPGRADES = {
     cost: 1000,
     max: 1,
     requires: "uber",
-    desc: "Each day, buy and pre-open one of every unlocked cash pack you can afford.",
+    desc: "Each day, buy and pre-open one of every unlocked penny pack you can afford.",
     branch: "automation",
     tier: "D",
   },
@@ -1122,7 +1122,7 @@ const COPPER_DRAFT_DEFS = {
   },
   bank_friend: {
     name: "BANK TELLER FRIEND",
-    desc: "Cash packs cost 8% less per stack.",
+    desc: "Penny packs cost 8% less per stack.",
     tag: "ECONOMY",
     packDiscount: 0.08,
   },

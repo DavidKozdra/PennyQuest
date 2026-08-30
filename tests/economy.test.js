@@ -163,6 +163,49 @@ describe("weekly goal", () => {
   });
 });
 
+describe("energy drink pricing", () => {
+  test.each([
+    ["easy", 0.5, 38],
+    ["meh", 0.7, 43],
+    ["hard", 0.9, 48],
+    ["redchip", 1.1, 53],
+  ])(
+    "%s compounds drink prices by its per-use difficulty rate",
+    (difficulty, growth, secondHalfDrinkCost) => {
+      core.G.difficulty = difficulty;
+      core.G.supplyUses = { cups: 0 };
+      expect(core.drinkPriceGrowth()).toBeCloseTo(growth, 10);
+      expect(core.drinkCost(core.HALF_DRINK)).toBe(25);
+
+      core.G.supplyUses.cups = 1;
+      expect(core.drinkCost(core.HALF_DRINK)).toBe(secondHalfDrinkCost);
+    },
+  );
+
+  test("half and full drinks share the same daily use escalation", () => {
+    core.G.difficulty = "meh";
+    core.G.supplyUses = { cups: 1 };
+    expect(core.drinkCost(core.HALF_DRINK)).toBe(43);
+    expect(core.drinkCost(core.FULL_DRINK)).toBe(340);
+
+    core.G.supplyUses.cups = 2;
+    expect(core.drinkCost(core.HALF_DRINK)).toBe(72);
+    expect(core.drinkCost(core.FULL_DRINK)).toBe(578);
+  });
+
+  test("a successful purchase immediately raises the next displayed price", () => {
+    core.G.difficulty = "meh";
+    core.G.cash = 1000;
+    core.G.energy = 0;
+    core.G.supplyUses = { cups: 0 };
+
+    expect(core.buyDrink(false)).toBe(true);
+    expect(core.G.cash).toBe(975);
+    expect(core.G.supplyUses.cups).toBe(1);
+    expect(core.drinkCost(core.HALF_DRINK)).toBe(43);
+  });
+});
+
 describe("achievement rewards", () => {
   test("combines a fresh unlock and its payout into one toast", () => {
     const yachts = core.ACHIEVEMENT_DEFS.two_yachts_money;
@@ -935,7 +978,7 @@ describe("pack unlock schedule", () => {
     );
   });
 
-  test("specialty cash packs are viable routes instead of price-scale traps", () => {
+  test("specialty penny packs are viable routes instead of price-scale traps", () => {
     const routes = [
       [1, "standard"],
       [1, "premium"],
