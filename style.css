@@ -2534,6 +2534,77 @@ body[data-state="menu"] .tabrow {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.tutorial-wrap {
+  background: rgba(20, 10, 4, 0.9);
+}
+.tutorial-wrap.has-tutorial-target {
+  display: block;
+  background: transparent;
+}
+.tutorial-spotlight {
+  display: none;
+  position: fixed;
+  z-index: 0;
+  border: 0.1875rem solid #ffd166;
+  border-radius: 0.35rem;
+  box-shadow:
+    0 0 0 200vmax rgba(20, 10, 4, 0.9),
+    0 0 1rem 0.25rem rgba(255, 209, 102, 0.8);
+  pointer-events: none;
+  animation: tutorialSpotlightPulse 1.1s steps(2, end) infinite;
+}
+.has-tutorial-target .tutorial-spotlight {
+  display: block;
+}
+.tutorial-card {
+  width: min(26rem, calc(100vw - 1rem));
+  padding: 1.125rem;
+  text-align: center;
+  color: #1a0f08;
+  z-index: 1;
+}
+.has-tutorial-target .tutorial-card {
+  position: fixed;
+  overflow: visible;
+}
+.has-tutorial-target .tutorial-card::before {
+  content: "";
+  position: absolute;
+  left: var(--tutorial-arrow-left, 50%);
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 0.7rem solid transparent;
+  border-right: 0.7rem solid transparent;
+}
+.has-tutorial-target .tutorial-card[data-placement="below"]::before {
+  top: -0.7rem;
+  border-bottom: 0.7rem solid #000;
+}
+.has-tutorial-target .tutorial-card[data-placement="above"]::before {
+  bottom: -0.7rem;
+  border-top: 0.7rem solid #000;
+}
+.tutorial-title {
+  margin-bottom: 0.75rem;
+  font-family: "Press Start 2P";
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #1a0f08;
+}
+.tutorial-body {
+  font-family: "VT323";
+  font-size: 1.25rem;
+  line-height: 1.35;
+  color: #3a2510;
+  text-align: left;
+}
+@keyframes tutorialSpotlightPulse {
+  50% {
+    border-color: var(--accent);
+    filter: brightness(1.15);
+  }
+}
 .difficulty-card {
   width: min(52rem, 100%);
   padding: clamp(1rem, 3vw, 1.5rem);
@@ -3787,6 +3858,10 @@ footer {
   .modal-wrap {
     padding: 0.5rem;
   }
+  .tutorial-card {
+    width: min(26rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+  }
   .credits-modal-card {
     width: 100%;
   }
@@ -3832,6 +3907,12 @@ footer {
   }
   .week-next {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-spotlight {
+    animation: none;
   }
 }
 

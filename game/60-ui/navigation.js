@@ -21,7 +21,7 @@ function renderTopbar() {
     : `Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly quota`;
   topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal${goalMet ? " goal-met" : ""}" title="${escapeHtml(goalTitle)}">
+      <div class="chip chip-goal${goalMet ? " goal-met" : ""}" data-tutorial-target="quota" title="${escapeHtml(goalTitle)}">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
         <span class="chip-sep"></span>
         <span class="goalbar-group">
@@ -32,14 +32,14 @@ function renderTopbar() {
           </span>
         </span>
         <span class="chip-sep"></span>
-        <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
+        <span class="chip-red" data-tutorial-target="red-pennies">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
       </div>
       <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
         <span class="chip-sep"></span>
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
-      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
+      <div class="chip chip-packs" data-tutorial-target="mp" title="Every opened pack earns one spendable Pack Mastery Point">
         ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
         <span class="chip-sep"></span>
         MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}

@@ -14293,7 +14293,7 @@ function renderTopbar() {
     : `Cash ${fmt$(G.cash)} toward Raymond's ${fmt$(goal)} weekly quota`;
   topbar.innerHTML = `
       <span class="brand">${pixelIcon("raymond", 1.75)}<span class="brand-wave">${brandWave}</span></span>
-      <div class="chip chip-goal${goalMet ? " goal-met" : ""}" title="${escapeHtml(goalTitle)}">
+      <div class="chip chip-goal${goalMet ? " goal-met" : ""}" data-tutorial-target="quota" title="${escapeHtml(goalTitle)}">
         <span class="chip-cash">${icon("cash")} ${fmt$(G.cash)}</span>
         <span class="chip-sep"></span>
         <span class="goalbar-group">
@@ -14304,14 +14304,14 @@ function renderTopbar() {
           </span>
         </span>
         <span class="chip-sep"></span>
-        <span class="chip-red">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
+        <span class="chip-red" data-tutorial-target="red-pennies">${pixelIcon("redpenny", 1)} ${G.redPennies}</span>
       </div>
       <div class="chip">${icon("calendar")} Wk ${G.week}·D${G.day}/${DAYS_PER_WEEK}
         <span class="chip-sep"></span>
         ${icon("energy")} ${G.energy}/${currentEnergyMax()}
         <span class="weekbar"><div class="${G.energy < minimumOwnedPackEnergy() ? "low" : ""}" style="width:${Math.min(100, (G.energy / currentEnergyMax()) * 100)}%"></div></span>
       </div>
-      <div class="chip chip-packs" title="Every opened pack earns one spendable Pack Mastery Point">
+      <div class="chip chip-packs" data-tutorial-target="mp" title="Every opened pack earns one spendable Pack Mastery Point">
         ${icon("pack")} Packs: ${Object.values(G.packs).reduce((a, b) => a + b, 0)}
         <span class="chip-sep"></span>
         MP: ${Math.max(0, Math.floor(Number(G.packMasteryPoints) || 0))}
@@ -15333,37 +15333,58 @@ screensCtl.registerScreen("counter", {
 });
 
 const TUTORIAL_STEPS = [
-  [
-    `${icon("bear")} RAYMOND'S COPPER PLAY`,
-    "The government stopped printing pennies, so Raymond is obsessed with copper cents like his nose candy habit. Banks still hand them out at face value. Old copper can sell for more than one cent.",
-  ],
-  [
-    `${icon("pack")} BANK ROLLS`,
-    `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}${icon("energy")}</b>. Other roll types show their own energy cost. When you're out of energy, END DAY and start fresh.`,
-  ],
-  [
-    `${icon("penny")} READING PENNIES`,
-    "Every penny has a Year, Grade, one or more Marks, an Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead.",
-  ],
-  [
-    `${icon("cash")} COPPER SPREAD`,
-    "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Bad rolls can flop; hot copper turns trash into margin.",
-  ],
-  [
-    `${icon("house")} RAYMOND'S QUOTA`,
-    `Raymond sets a weekly copper haul quota, then takes his cut at week's end. Miss it and the shortfall becomes debt you can repay with cash or Red Pennies ${icon("redpenny2")}.`,
-  ],
-  [
-    `${icon("redpenny2")} RED PENNIES`,
-    "Rare finds worth $1 each. They boost all penny values, survive resets, and buy special stuff in the shop. Raymond says he can't take these. Mostly.",
-  ],
+  {
+    title: `${icon("goal")} WEEKLY QUOTA`,
+    body: "This is Raymond's weekly target. Your cash fills the bar. Meet it before the week ends; any shortfall becomes debt.",
+    target: '[data-tutorial-target="quota"]',
+    targetName: "the weekly quota meter",
+  },
+  {
+    title: `${icon("pack")} MASTERY POINTS (MP)`,
+    body: "Every pack you open earns <b>1 MP</b>. Spend MP on permanent pack upgrades and the upgrade trees; unused MP stays with you.",
+    target: '[data-tutorial-target="mp"]',
+    targetName: "the Pack Mastery Point counter",
+  },
+  {
+    title: `${icon("redpenny2")} RED PENNIES`,
+    body: "These are rare permanent finds. Each is worth $1, boosts every penny's value, survives resets, and buys special upgrades and supplies.",
+    target: '[data-tutorial-target="red-pennies"]',
+    targetName: "the Red Penny counter",
+  },
+  {
+    title: `${icon("bear")} RAYMOND'S COPPER PLAY`,
+    body: "Banks still hand pennies out at face value. Raymond wants the old copper cents, key dates, and anything strange enough to sell for more.",
+  },
+  {
+    title: `${icon("pack")} BANK ROLLS`,
+    body: `Buy penny rolls for <b>$0.50</b> and crack them open. Cracking a Copper Gold roll costs <b>${COPPER_GOLD_ENERGY}${icon("energy")}</b>. Other roll types show their own energy cost. When you're out of energy, END DAY and start fresh.`,
+  },
+  {
+    title: `${icon("penny")} READING PENNIES`,
+    body: "Every penny has a Year, Grade, one or more Marks, an Authenticator and market Demand. Read them one by one, or hit <b>COLLECT ALL</b> to skip ahead.",
+  },
+  {
+    title: `${icon("cash")} COPPER SPREAD`,
+    body: "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Bad rolls can flop; hot copper turns trash into margin.",
+  },
 ];
 
 let activeTutorialWrap = null;
+let activeTutorialCleanup = null;
+function blockingModalIsOpen() {
+  // Screen-owned modal markup (Raymond's intro) stays mounted permanently and
+  // can still have its old `.on` class during the synchronous intro → counter
+  // handoff. Real blocking modals are mounted directly in the overlay layer.
+  return [...document.querySelectorAll(".modal-wrap")].some(
+    (modal) => !modal.closest(".screen"),
+  );
+}
 function dismissTutorialForProgression() {
   if (!activeTutorialWrap) return false;
+  if (activeTutorialCleanup) activeTutorialCleanup();
   activeTutorialWrap.remove();
   activeTutorialWrap = null;
+  activeTutorialCleanup = null;
   // Reaching a weekly progression beat is enough context that the opening
   // tutorial no longer needs to reclaim the counter on the next transition.
   G.settings.tutorialSeen = true;
@@ -15372,7 +15393,7 @@ function dismissTutorialForProgression() {
 }
 
 function showTiredModal(packKey) {
-  if (document.querySelector(".modal-wrap")) return;
+  if (blockingModalIsOpen()) return;
   play("thud");
   const pk = PACKS[packKey] || PACKS.standard;
   const canHalf = G.cash >= drinkCost(HALF_DRINK) && canUseCup();
@@ -15417,24 +15438,72 @@ function showTiredModal(packKey) {
 }
 
 function showTutorial() {
-  if (activeTutorialWrap || document.querySelector(".modal-wrap")) return;
+  if (activeTutorialWrap || blockingModalIsOpen()) return;
   let step = 0;
   const wrap = document.createElement("div");
-  wrap.className = "modal-wrap";
+  wrap.className = "modal-wrap tutorial-wrap";
   activeTutorialWrap = wrap;
+  const positionCoachmark = () => {
+    const tutorialStep = TUTORIAL_STEPS[step];
+    const card = wrap.querySelector(".tutorial-card");
+    const spotlight = wrap.querySelector(".tutorial-spotlight");
+    const target = tutorialStep.target
+      ? document.querySelector(tutorialStep.target)
+      : null;
+    wrap.classList.toggle("has-tutorial-target", !!target);
+    if (!card || !spotlight || !target) return;
+
+    const rect = target.getBoundingClientRect();
+    const viewportWidth =
+      window.innerWidth || document.documentElement.clientWidth;
+    const viewportHeight =
+      window.innerHeight || document.documentElement.clientHeight;
+    const edge = 8;
+    const halo = 6;
+    spotlight.style.left = `${Math.max(edge, rect.left - halo)}px`;
+    spotlight.style.top = `${Math.max(edge, rect.top - halo)}px`;
+    spotlight.style.width = `${Math.min(viewportWidth - edge * 2, rect.width + halo * 2)}px`;
+    spotlight.style.height = `${Math.min(viewportHeight - edge * 2, rect.height + halo * 2)}px`;
+
+    // Put the explanation below top-bar targets when possible, then clamp it
+    // into the viewport for wrapped phone layouts and enlarged UI scales.
+    const cardRect = card.getBoundingClientRect();
+    const gap = 18;
+    const roomBelow = viewportHeight - rect.bottom;
+    const placeBelow =
+      roomBelow >= cardRect.height + gap || rect.top < roomBelow;
+    const idealTop = placeBelow
+      ? rect.bottom + gap
+      : rect.top - cardRect.height - gap;
+    const idealLeft = rect.left + rect.width / 2 - cardRect.width / 2;
+    const cardLeft = Math.max(
+      edge,
+      Math.min(idealLeft, viewportWidth - cardRect.width - edge),
+    );
+    const arrowLeft = Math.max(
+      16,
+      Math.min(rect.left + rect.width / 2 - cardLeft, cardRect.width - 16),
+    );
+    card.style.left = `${cardLeft}px`;
+    card.style.top = `${Math.max(edge, Math.min(idealTop, viewportHeight - cardRect.height - edge))}px`;
+    card.style.setProperty("--tutorial-arrow-left", `${arrowLeft}px`);
+    card.dataset.placement = placeBelow ? "below" : "above";
+  };
   const render = () => {
-    const [title, body] = TUTORIAL_STEPS[step];
+    const tutorialStep = TUTORIAL_STEPS[step];
     const last = step === TUTORIAL_STEPS.length - 1;
     wrap.innerHTML = `
-        <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:26rem;width:100%;text-align:center;">
-          <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.75rem;color:#1a0f08;">${title}</div>
-          <div style="font-family:'VT323';font-size:1.25rem;line-height:1.35;color:#3a2510;text-align:left;">${body.replace("${CRACK_ENERGY}", String(CRACK_ENERGY))}</div>
+        <div class="tutorial-spotlight" aria-hidden="true"></div>
+        <section class="paper-bg pixel-border tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title" aria-describedby="tutorial-body">
+          <div id="tutorial-title" class="tutorial-title">${tutorialStep.title}</div>
+          <div id="tutorial-body" class="tutorial-body">${tutorialStep.body.replace("${CRACK_ENERGY}", String(CRACK_ENERGY))}</div>
           <div style="font-family:'Press Start 2P';font-size:0.5rem;margin-top:0.75rem;opacity:.6;">${step + 1} / ${TUTORIAL_STEPS.length}</div>
           <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;">
             <button id="tut-skip">SKIP</button>
             <button id="tut-next" style="background:var(--accent);color:white;">${last ? `LET'S GO ${icon("hammer")}` : "NEXT ▶"}</button>
           </div>
-        </div>`;
+        </section>`;
+    wrap.dataset.tutorialTarget = tutorialStep.targetName || "";
     wrap.querySelector("#tut-skip").addEventListener("click", done);
     wrap.querySelector("#tut-next").addEventListener("click", () => {
       play("pop");
@@ -15444,18 +15513,27 @@ function showTutorial() {
         render();
       }
     });
+    paintIcons(wrap);
+    requestAnimationFrame(positionCoachmark);
+    wrap.querySelector("#tut-next").focus();
   };
   const done = () => {
+    if (activeTutorialCleanup) activeTutorialCleanup();
     wrap.remove();
     if (activeTutorialWrap === wrap) activeTutorialWrap = null;
+    activeTutorialCleanup = null;
     G.stats = normalizeStats(G.stats);
     G.stats.tutorialCompletionsThisRun += 1;
     G.settings.tutorialSeen = true;
     checkAchievements(true);
     scheduleSave();
   };
+  window.addEventListener("resize", positionCoachmark, { passive: true });
+  activeTutorialCleanup = () =>
+    window.removeEventListener("resize", positionCoachmark);
   render();
   overlayRoot.appendChild(wrap);
+  requestAnimationFrame(positionCoachmark);
 }
 
 function showOpeningBellPanel() {

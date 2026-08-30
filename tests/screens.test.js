@@ -125,6 +125,51 @@ describe("the open screen is never left showing an empty roll", () => {
     );
   });
 
+  test("the opening tutorial spotlights quota, MP, and Red Pennies in order", () => {
+    core.gsm.setState("counter");
+
+    const tutorial = document.querySelector(".tutorial-wrap");
+    expect(tutorial).not.toBeNull();
+    expect(tutorial.dataset.tutorialTarget).toBe("the weekly quota meter");
+    expect(
+      document.querySelector('[data-tutorial-target="quota"]'),
+    ).not.toBeNull();
+
+    document.querySelector("#tut-next").click();
+    expect(tutorial.dataset.tutorialTarget).toBe(
+      "the Pack Mastery Point counter",
+    );
+    expect(document.querySelector("#tutorial-body").textContent).toContain(
+      "Every pack you open earns 1 MP",
+    );
+
+    document.querySelector("#tut-next").click();
+    expect(tutorial.dataset.tutorialTarget).toBe("the Red Penny counter");
+    expect(document.querySelector("#tutorial-body").textContent).toContain(
+      "survives resets",
+    );
+  });
+
+  test("Play Tutorial works after the opening cutscene has been mounted", () => {
+    core.G.settings.reduceMotion = true;
+    document.querySelector("#menu-continue").click();
+    document.querySelector("#intro-skip").click();
+    document.querySelector('[data-difficulty="meh"]').click();
+
+    // Finish the automatic first-run tutorial, then replay it from Settings.
+    document.querySelector("#tut-skip").click();
+    core.gsm.setState("settings");
+    expect(
+      document.querySelector(".screen:not(.on) .modal-wrap"),
+    ).not.toBeNull();
+
+    document.querySelector("#set-tutorial").click();
+    expect(document.querySelector(".tutorial-wrap")).not.toBeNull();
+    expect(document.querySelector("#tutorial-title").textContent).toContain(
+      "WEEKLY QUOTA",
+    );
+  });
+
   test("a new day auto-assigns one Opening Bell lead the player can review", () => {
     core.G.settings.tutorialSeen = true;
     core.gsm.setState("counter");
