@@ -569,7 +569,10 @@ const PRINTER_PART_DEFS = {
   },
 };
 const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
-const PREMIUM_ROLL_MIN = 200;
+// The floor is the promise Premium makes: a bad roll still returns 80% of the
+// ticket. Deliberately below PREMIUM_COST -- a floor at cost would make the pack
+// risk-free and strictly dominant, which collapses the route tradeoff.
+const PREMIUM_ROLL_MIN = 400;
 const PREMIUM_ROLL_MAX = 4000;
 const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
 // Per-penny red odds. Reds are prestige currency, not normal income.

@@ -118,12 +118,13 @@ function buyBedding(level) {
 }
 
 function buyRedPackDailyAccess(currency) {
-  if (G.redPackDaily) return;
+  if (G.redPackDaily || !packUnlocked("red") || packBuyingLocked())
+    return false;
   if (currency === "red") {
-    if (G.redPennies < RED_PACK_DAILY_RED_COST) return;
+    if (G.redPennies < RED_PACK_DAILY_RED_COST) return false;
     G.redPennies -= RED_PACK_DAILY_RED_COST;
   } else {
-    if (G.cash < RED_PACK_DAILY_CASH_COST) return;
+    if (G.cash < RED_PACK_DAILY_CASH_COST) return false;
     G.cash -= RED_PACK_DAILY_CASH_COST;
   }
   G.redPackDaily = true;
@@ -134,6 +135,7 @@ function buyRedPackDailyAccess(currency) {
   });
   scheduleSave();
   refreshAll();
+  return true;
 }
 
 // Press release. Cost escalates within the week. Once you have already run

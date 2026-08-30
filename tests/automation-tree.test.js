@@ -29,6 +29,7 @@ describe("cost curves", () => {
     expect(costCurve("studentBands")).toEqual([10, 50, 250, 1250, 6250]);
     expect(costCurve("preOpen")).toEqual([15, 30, 60, 120, 240]);
     expect(costCurve("anyPackOpen")).toEqual([150, 300, 600, 1200, 2400]);
+    expect(costCurve("freeCoffee")).toEqual([5, 10, 20, 40, 80]);
     expect(costCurve("coffeePunchCard")).toEqual([25, 50, 100, 200, 400]);
   });
 
@@ -53,6 +54,23 @@ describe("cost curves", () => {
     // Fourth stack costs 400 and is unaffordable — must be a no-op.
     core.buyPackMasteryUpgrade("electricBands");
     expect(core.packMasteryUpgradeLevel("electricBands")).toBe(3);
+    expect(core.G.packMasteryPoints).toBe(0);
+  });
+
+  test("FREE COFFEE keeps its first stack cheap, then doubles each purchase", () => {
+    core.G.packMasteryUpgrades.kuntsButton = 1;
+    core.G.packMasteryPoints = 5 + 10 + 20;
+
+    core.buyPackMasteryUpgrade("freeCoffee");
+    expect(core.packMasteryUpgradeLevel("freeCoffee")).toBe(1);
+    expect(core.G.packMasteryPoints).toBe(30);
+
+    core.buyPackMasteryUpgrade("freeCoffee");
+    expect(core.packMasteryUpgradeLevel("freeCoffee")).toBe(2);
+    expect(core.G.packMasteryPoints).toBe(20);
+
+    core.buyPackMasteryUpgrade("freeCoffee");
+    expect(core.packMasteryUpgradeLevel("freeCoffee")).toBe(3);
     expect(core.G.packMasteryPoints).toBe(0);
   });
 });

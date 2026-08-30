@@ -1405,25 +1405,64 @@ body.flash::before {
   color: rgba(244, 228, 188, 0.45);
 }
 /* Draw-on animation, applied only on first mount of a namespace — the panel
- * re-renders every 8s and replaying the sweep each tick would be unreadable. */
+ * re-renders every 8s and replaying the sweep each tick would be unreadable.
+ *
+ * The finished state is the default and the animation runs FROM hidden, so an
+ * interrupted, blocked, or never-started animation still leaves a fully drawn
+ * chart rather than a blank frame. */
 .hype-chart.hype-draw .hype-line {
   stroke-dasharray: 1200;
-  stroke-dashoffset: 1200;
-  animation: hypeDraw 700ms ease-out forwards;
+  animation: hypeDraw 700ms ease-out;
 }
 .hype-chart.hype-draw .hype-area {
-  animation: hypeFade 700ms ease-out forwards;
-  opacity: 0;
+  animation: hypeFade 700ms ease-out;
+}
+/* Point marks are DOM, not SVG: the plot's viewBox stretches to fill the panel,
+ * which would squash a circle into an ellipse. These are sized in rem and only
+ * positioned in percentages, so they stay round at any aspect ratio. */
+.hype-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hype-marks i {
+  position: absolute;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: -0.225rem 0 0 -0.225rem;
+  border: 0.0625rem solid #000;
+}
+.hype-marks i.hype-marker {
+  transform: rotate(45deg);
+}
+.hype-marks i.hype-last,
+.hype-marks i.hype-cursor-dot {
+  border-radius: 50%;
+}
+.hype-marks i.hype-cursor-dot {
+  background: var(--paper);
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0 0 -0.25rem;
+}
+.hype-marks i[hidden] {
+  display: none;
 }
 .hype-last {
   animation: hypeLastPulse 2s ease-in-out infinite;
 }
 @keyframes hypeDraw {
+  from {
+    stroke-dashoffset: 1200;
+  }
   to {
     stroke-dashoffset: 0;
   }
 }
 @keyframes hypeFade {
+  from {
+    opacity: 0;
+  }
   to {
     opacity: 1;
   }
@@ -1431,11 +1470,11 @@ body.flash::before {
 @keyframes hypeLastPulse {
   0%,
   100% {
-    r: 3;
+    transform: scale(1);
     opacity: 1;
   }
   50% {
-    r: 4.5;
+    transform: scale(1.5);
     opacity: 0.65;
   }
 }
@@ -2731,6 +2770,597 @@ body[data-state="menu"] .tabrow {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* ---- roll breakdown / collector receipt ---- */
+.roll-summary-wrap {
+  background:
+    radial-gradient(
+      circle at 50% 18%,
+      rgba(184, 115, 51, 0.24),
+      transparent 24rem
+    ),
+    rgba(20, 10, 4, 0.92);
+}
+.roll-summary-card {
+  --summary-tier: #1a0f08;
+  --summary-tier-ink: #fff;
+  position: relative;
+  width: min(100%, 34rem);
+  padding: 0.85rem;
+  color: #1a0f08;
+  text-align: left;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgba(90, 42, 15, 0.055) 0.0625rem, transparent 0.0625rem),
+    linear-gradient(
+      90deg,
+      rgba(90, 42, 15, 0.035) 0.0625rem,
+      transparent 0.0625rem
+    );
+  background-size: 1rem 1rem;
+  animation: rollSummaryEnter 180ms steps(4, end) both;
+}
+.roll-summary-card.summary-tier-bad {
+  --summary-tier: #d93636;
+  --summary-tier-ink: #fff;
+}
+.roll-summary-card.summary-tier-normal {
+  --summary-tier: #302015;
+  --summary-tier-ink: #fff4d6;
+}
+.roll-summary-card.summary-tier-good {
+  --summary-tier: var(--mint);
+  --summary-tier-ink: #1a0f08;
+}
+.roll-summary-card.summary-tier-rare {
+  --summary-tier: var(--accent);
+  --summary-tier-ink: #fff;
+}
+.roll-summary-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.65rem;
+  color: #f4e4bc;
+  border: 0.1875rem solid #000;
+  background: #24130b;
+  box-shadow:
+    0.16rem 0.16rem 0 #000,
+    inset 0 -0.1rem 0 rgba(255, 255, 255, 0.08);
+}
+.roll-summary-pack-art {
+  display: grid;
+  width: 5.3rem;
+  height: 4rem;
+  place-items: center;
+  border: 0.125rem solid #000;
+  background:
+    radial-gradient(circle, rgba(255, 209, 102, 0.24), transparent 65%), #5a2a0f;
+  box-shadow: inset 0 0 0 0.08rem rgba(255, 255, 255, 0.12);
+}
+.roll-summary-pack-art canvas {
+  image-rendering: pixelated;
+}
+.roll-summary-heading {
+  min-width: 0;
+}
+.roll-summary-heading > span {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: #ffd166;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.43rem;
+  line-height: 1.45;
+}
+.roll-summary-heading h2 {
+  margin: 0.42rem 0 0;
+  color: #fff4d6;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-shadow: 0.1rem 0.1rem 0 #000;
+}
+.roll-summary-tier-stamp {
+  max-width: 7.5rem;
+  padding: 0.48rem 0.52rem;
+  color: var(--summary-tier-ink);
+  border: 0.18rem solid #000;
+  background: var(--summary-tier);
+  box-shadow: 0.12rem 0.12rem 0 #000;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.48rem;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform: rotate(-2deg);
+  animation: rollSummaryStamp 320ms steps(4, end) 360ms both;
+}
+.roll-summary-value-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 0.75rem;
+  align-items: end;
+  margin-top: 0.7rem;
+  padding: 0.75rem 0.85rem;
+  overflow: hidden;
+  border: 0.1875rem solid #1a0f08;
+  border-left: 0.42rem solid var(--summary-tier);
+  background: #fff7d7;
+  box-shadow:
+    0.15rem 0.15rem 0 rgba(0, 0, 0, 0.72),
+    inset 0 -0.12rem 0 rgba(90, 42, 15, 0.12);
+}
+.roll-summary-value-panel > span {
+  align-self: center;
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.48rem;
+  line-height: 1.45;
+}
+.roll-summary-value-panel > b {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: #1a0f08;
+  font-family: "VT323", monospace;
+  font-size: clamp(2.2rem, 8vw, 3.3rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.85;
+  text-align: right;
+  text-shadow: 0.1rem 0.1rem 0 rgba(184, 115, 51, 0.28);
+  white-space: nowrap;
+}
+.roll-summary-card.is-settled .roll-summary-value-panel > b {
+  animation: rollSummaryTotalSettle 220ms steps(3, end);
+}
+.roll-summary-value-panel > small {
+  color: #5a2a0f;
+  font-family: "VT323", monospace;
+  font-size: 1rem;
+}
+.summary-tier-rare .roll-summary-value-panel::after {
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -35%;
+  width: 22%;
+  content: "";
+  background: rgba(255, 255, 255, 0.58);
+  transform: skewX(-18deg);
+  animation: rollSummaryShine 650ms steps(6, end) 120ms both;
+}
+.roll-summary-record {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.62rem;
+  padding: 0.48rem 0.58rem;
+  color: #fff;
+  border: 0.15rem solid #000;
+  background: var(--accent);
+  box-shadow: 0.13rem 0.13rem 0 #000;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.47rem;
+  line-height: 1.45;
+  animation: rollSummaryRecord 520ms steps(5, end) 560ms both;
+}
+.roll-summary-record b {
+  color: #fff7d7;
+  font-size: 0.58rem;
+  white-space: nowrap;
+}
+.roll-summary-grades {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+  padding: 0.65rem;
+  border: 0.125rem solid #8d5a2b;
+  background: rgba(255, 247, 215, 0.78);
+  box-shadow: inset 0 0 0 0.08rem rgba(90, 42, 15, 0.08);
+}
+.roll-summary-grade {
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(0.3rem);
+  animation: rollSummaryRow 240ms steps(4, end) both;
+  animation-delay: calc(160ms + var(--summary-index) * 60ms);
+}
+.roll-summary-grade-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.45rem;
+  align-items: center;
+  font-family: "VT323", monospace;
+  font-size: 1.12rem;
+  line-height: 1;
+}
+.roll-summary-grade-line b {
+  font-variant-numeric: tabular-nums;
+}
+.roll-summary-grade-swatch {
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 0.1rem solid #1a0f08;
+  background: var(--grade-color);
+  box-shadow: 0.08rem 0.08rem 0 #000;
+}
+.roll-summary-grade-track {
+  height: 0.32rem;
+  margin: 0.24rem 0 0 1.1rem;
+  overflow: hidden;
+  border: 0.08rem solid #1a0f08;
+  background: #d7c699;
+}
+.roll-summary-grade-track i {
+  display: block;
+  width: var(--grade-share);
+  height: 100%;
+  background: var(--grade-color);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: rollSummaryBar 420ms ease-out both;
+  animation-delay: calc(240ms + var(--summary-index) * 60ms);
+}
+.roll-summary-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+.roll-summary-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.52rem;
+  border: 0.125rem solid #1a0f08;
+  background: #ead5a4;
+  box-shadow: 0.1rem 0.1rem 0 rgba(0, 0, 0, 0.5);
+}
+.roll-summary-stat > span {
+  display: flex;
+  min-width: 0;
+  gap: 0.3rem;
+  align-items: center;
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.4rem;
+  line-height: 1.45;
+}
+.roll-summary-stat > b {
+  font-family: "VT323", monospace;
+  font-size: 1.25rem;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.roll-summary-marked {
+  grid-column: 1 / -1;
+}
+.roll-summary-best {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  border-left: 0.32rem solid var(--summary-tier);
+}
+.roll-summary-best em {
+  color: #7a1010;
+  font-family: "VT323", monospace;
+  font-size: 1.35rem;
+  font-style: normal;
+  white-space: nowrap;
+}
+.roll-summary-key-details {
+  margin-top: 0.55rem;
+  border: 0.125rem solid #1a0f08;
+  background: #ead5a4;
+  box-shadow: 0.1rem 0.1rem 0 rgba(0, 0, 0, 0.5);
+}
+.roll-summary-key-details summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.55rem 0.62rem;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.roll-summary-key-details summary::-webkit-details-marker {
+  display: none;
+}
+.roll-summary-key-details summary:hover,
+.roll-summary-key-details summary:focus-visible {
+  background: #fff7d7;
+  outline: 0;
+}
+.roll-summary-key-details summary > span {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.42rem;
+  line-height: 1.45;
+}
+.roll-summary-key-details summary > b {
+  padding: 0.2rem 0.28rem;
+  color: #f4e4bc;
+  border: 0.1rem solid #000;
+  background: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.4rem;
+}
+.roll-summary-key-details summary > i {
+  width: 0.72rem;
+  height: 0.72rem;
+  border-right: 0.16rem solid #1a0f08;
+  border-bottom: 0.16rem solid #1a0f08;
+  transform: translateY(-0.12rem) rotate(45deg);
+  transition: transform 150ms ease-out;
+}
+.roll-summary-key-details[open] summary > i {
+  transform: translateY(0.12rem) rotate(225deg);
+}
+.roll-summary-key-list {
+  display: flex;
+  gap: 0.38rem;
+  padding: 0.6rem;
+  flex-wrap: wrap;
+  border-top: 0.1rem dashed #8d5a2b;
+  background: #fff7d7;
+  animation: rollSummaryDetailsOpen 180ms steps(3, end) both;
+}
+.roll-summary-key-list > span {
+  padding: 0.3rem 0.4rem;
+  color: #f4e4bc;
+  border: 0.1rem solid #000;
+  background: #5a2a0f;
+  box-shadow: 0.08rem 0.08rem 0 #000;
+  font-family: "VT323", monospace;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.roll-summary-buyer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: center;
+  margin-top: 0.55rem;
+  padding: 0.55rem 0.62rem;
+  border: 0.125rem solid #1a0f08;
+  background: #ead5a4;
+  box-shadow: 0.1rem 0.1rem 0 rgba(0, 0, 0, 0.5);
+}
+.roll-summary-buyer.is-ready {
+  background: var(--mint);
+  animation: rollSummaryBuyerReady 560ms steps(5, end) 620ms both;
+}
+.roll-summary-buyer-icon {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border: 0.1rem solid #1a0f08;
+  background: #fff7d7;
+}
+.roll-summary-buyer b {
+  display: block;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.45rem;
+  line-height: 1.45;
+}
+.roll-summary-buyer div > span {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: "VT323", monospace;
+  font-size: 1.08rem;
+}
+.roll-summary-quip {
+  margin-top: 0.6rem;
+  padding: 0.48rem 0.55rem;
+  color: #5a2a0f;
+  border-top: 0.1rem dashed #8d5a2b;
+  border-bottom: 0.1rem dashed #8d5a2b;
+  font-family: "VT323", monospace;
+  font-size: 1.08rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.roll-summary-actions {
+  display: flex;
+  gap: 0.48rem;
+  justify-content: center;
+  margin-top: 0.7rem;
+  flex-wrap: wrap;
+}
+.roll-summary-actions button {
+  flex: 1 1 8rem;
+  min-width: 0;
+  box-shadow: 0.13rem 0.13rem 0 #000;
+}
+.roll-summary-continue {
+  color: #fff;
+  background: var(--accent);
+}
+.roll-summary-again {
+  color: #fff;
+  background: var(--copper);
+}
+.roll-summary-endday {
+  display: none;
+  color: #f4e4bc;
+  background: #1a0f08;
+}
+.roll-summary-actions button:disabled {
+  filter: grayscale(0.6);
+  box-shadow: none;
+}
+
+@keyframes rollSummaryEnter {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes rollSummaryStamp {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-1deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+@keyframes rollSummaryTotalSettle {
+  50% {
+    color: var(--summary-tier);
+    transform: scale(1.08);
+  }
+}
+@keyframes rollSummaryShine {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 125%;
+  }
+}
+@keyframes rollSummaryRecord {
+  from {
+    opacity: 0;
+    transform: translateX(-0.55rem);
+    box-shadow: 0 0 0 #000;
+  }
+  60% {
+    opacity: 1;
+    transform: translateX(0.12rem);
+    box-shadow: 0 0 0.8rem rgba(255, 107, 53, 0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    box-shadow: 0.13rem 0.13rem 0 #000;
+  }
+}
+@keyframes rollSummaryRow {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes rollSummaryBar {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes rollSummaryBuyerReady {
+  50% {
+    box-shadow: 0 0 0 0.22rem rgba(0, 255, 157, 0.35);
+    transform: translateY(-0.08rem);
+  }
+}
+@keyframes rollSummaryDetailsOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-0.24rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 38rem) {
+  .roll-summary-card {
+    padding: 0.62rem;
+  }
+  .roll-summary-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .roll-summary-pack-art {
+    width: 4.5rem;
+  }
+  .roll-summary-tier-stamp {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+  }
+  .roll-summary-value-panel {
+    grid-template-columns: 1fr;
+  }
+  .roll-summary-value-panel > b {
+    grid-column: 1;
+    grid-row: auto;
+    text-align: left;
+  }
+  .roll-summary-stat-grid {
+    grid-template-columns: 1fr;
+  }
+  .roll-summary-best {
+    grid-column: auto;
+  }
+}
+
+body.high-contrast .roll-summary-card {
+  background-image: none;
+}
+body.high-contrast .roll-summary-grades,
+body.high-contrast .roll-summary-stat,
+body.high-contrast .roll-summary-buyer,
+body.high-contrast .roll-summary-value-panel {
+  border-width: 0.18rem;
+}
+
+body.reduce-motion .roll-summary-card,
+body.reduce-motion .roll-summary-tier-stamp,
+body.reduce-motion .roll-summary-record,
+body.reduce-motion .roll-summary-grade,
+body.reduce-motion .roll-summary-grade-track i,
+body.reduce-motion .roll-summary-buyer,
+body.reduce-motion .roll-summary-key-list,
+body.reduce-motion .summary-tier-rare .roll-summary-value-panel::after,
+body.reduce-motion .roll-summary-card.is-settled .roll-summary-value-panel > b {
+  opacity: 1;
+  animation: none !important;
+  transform: none;
+}
+body.reduce-motion .roll-summary-grade-track i {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-summary-card,
+  .roll-summary-tier-stamp,
+  .roll-summary-record,
+  .roll-summary-grade,
+  .roll-summary-grade-track i,
+  .roll-summary-buyer,
+  .roll-summary-key-list,
+  .summary-tier-rare .roll-summary-value-panel::after,
+  .roll-summary-card.is-settled .roll-summary-value-panel > b {
+    opacity: 1;
+    animation: none !important;
+    transform: none;
+  }
+  .roll-summary-grade-track i {
+    transform: scaleX(1);
+  }
+}
 .tutorial-wrap {
   background: rgba(20, 10, 4, 0.9);
 }
@@ -2887,17 +3517,38 @@ body[data-state="menu"] .tabrow {
   }
 }
 .week-summary {
-  width: min(100%, 42rem);
-  max-height: min(100%, 46rem);
+  --week-state: var(--mint);
+  position: relative;
+  width: min(100%, 46rem);
+  max-height: min(100%, 54rem);
   overflow: auto;
-  padding: 0.75rem;
+  padding: 0.9rem;
   text-align: left;
+  animation: weekReceiptIn 240ms steps(4, end);
+}
+.week-summary-debt {
+  --week-state: #ff5f57;
+}
+.week-summary::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 0.38rem;
+  content: "";
+  background: repeating-linear-gradient(
+    90deg,
+    var(--week-state) 0 1.25rem,
+    #1a0f08 1.25rem 2.5rem
+  );
 }
 .week-summary-hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.875rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.8rem;
   align-items: center;
+  padding: 0.35rem 0 0.75rem;
+  border-bottom: 0.15rem dashed #8d5a2b;
 }
 .week-raymond {
   width: 4.25rem;
@@ -2911,24 +3562,31 @@ body[data-state="menu"] .tabrow {
 }
 .week-summary-title {
   min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
 }
-.week-kicker {
-  font-family: "Press Start 2P";
-  font-size: 0.8125rem;
+.week-summary-title h2 {
+  margin: 0.35rem 0 0;
+  color: #1a0f08;
+  font-family: "Press Start 2P", monospace;
+  font-size: clamp(0.72rem, 2vw, 1rem);
   line-height: 1.35;
 }
+.week-kicker {
+  color: #7a1010;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.48rem;
+  line-height: 1.5;
+}
 .week-status {
-  font-family: "Press Start 2P";
-  font-size: 0.5625rem;
-  padding: 0.5rem 0.625rem;
+  padding: 0.48rem 0.56rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.52rem;
+  line-height: 1.35;
+  white-space: nowrap;
   border: 0.125rem solid #000;
   box-shadow: 0.125rem 0.125rem 0 #000;
   color: #1a0f08;
+  transform: rotate(1.5deg);
+  animation: weekStampIn 360ms steps(3, end);
 }
 .week-status.success {
   background: var(--mint);
@@ -2937,20 +3595,41 @@ body[data-state="menu"] .tabrow {
   background: #ff4444;
   color: #fff;
 }
+.week-summary-section {
+  margin-top: 0.65rem;
+}
+.week-section-heading {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.44rem;
+  line-height: 1.45;
+}
+.week-section-heading i {
+  height: 0;
+  flex: 1;
+  border-top: 0.12rem dashed #8d5a2b;
+}
 .week-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
-  margin-top: 0.625rem;
+  margin-top: 0.45rem;
 }
 .week-stat {
-  min-height: 5rem;
+  min-width: 0;
+  min-height: 5.25rem;
   background: #fff7d7;
   padding: 0.5rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.5rem;
   align-items: center;
+  border-left: 0.28rem solid var(--week-state);
+  animation: weekStatIn 260ms steps(3, end) backwards;
+  animation-delay: calc(120ms + var(--week-index) * 55ms);
 }
 .week-stat span,
 .week-debt-card span,
@@ -2969,7 +3648,7 @@ body[data-state="menu"] .tabrow {
 .week-red-card b,
 .week-next b {
   display: block;
-  font-family: "VT323";
+  font-family: "VT323", monospace;
   font-size: 1.4rem;
   line-height: 1;
   margin-top: 0.25rem;
@@ -2993,10 +3672,13 @@ body[data-state="menu"] .tabrow {
   margin-top: 0.25rem;
 }
 .week-goal {
+  position: relative;
   background: #1a0f08;
   color: #f4e4bc;
-  padding: 0.55rem 0.625rem;
-  margin-top: 0.55rem;
+  padding: 0.7rem 0.75rem;
+  margin-top: 0.7rem;
+  overflow: hidden;
+  border-left: 0.42rem solid var(--week-state);
 }
 .week-goal-head,
 .week-goal-foot {
@@ -3007,24 +3689,58 @@ body[data-state="menu"] .tabrow {
   flex-wrap: wrap;
 }
 .week-goal-head {
-  font-family: "Press Start 2P";
-  font-size: 0.5625rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.5rem;
+  line-height: 1.4;
 }
-.week-goal-head b {
+.week-goal-head > div:first-child > span,
+.week-goal-head > div:first-child > strong {
+  display: block;
+}
+.week-goal-head > div:first-child > strong {
+  margin-top: 0.32rem;
+  color: var(--week-state);
+  font-size: 0.68rem;
+}
+.week-goal-total {
+  display: flex;
+  gap: 0.35rem;
+  align-items: baseline;
+  font-family: "VT323", monospace;
+}
+.week-goal-total b {
   color: var(--mint);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+.week-summary-debt .week-goal-total b {
+  color: #ff8b85;
+}
+.week-goal-total span {
+  color: #f4e4bc;
+  font-size: 1.08rem;
 }
 .week-goal-bar {
+  position: relative;
   height: 0.875rem;
   background: #5a1f18;
   border: 0.125rem solid #000;
   margin-top: 0.45rem;
+  overflow: hidden;
 }
 .week-goal-bar > div {
+  width: var(--week-goal-progress);
   height: 100%;
-  background: linear-gradient(90deg, #00ff9d, #e8c07a);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--week-state) 0 0.75rem,
+    #e8c07a 0.75rem 1rem
+  );
+  transform-origin: left;
+  animation: weekGoalFill 700ms steps(10, end);
 }
 .week-goal-foot {
-  font-family: "VT323";
+  font-family: "VT323", monospace;
   font-size: 1.05rem;
   margin-top: 0.25rem;
 }
@@ -3110,7 +3826,7 @@ body[data-state="menu"] .tabrow {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 0.5rem;
-  margin-top: 0.55rem;
+  margin-top: 0.45rem;
 }
 .week-debt-card,
 .week-pack-gift,
@@ -3118,6 +3834,12 @@ body[data-state="menu"] .tabrow {
 .week-unlock,
 .week-next {
   padding: 0.625rem;
+}
+.week-debt-card,
+.week-pack-gift,
+.week-red-card {
+  animation: weekStatIn 280ms steps(3, end) backwards;
+  animation-delay: calc(170ms + var(--week-index) * 55ms);
 }
 .week-debt-card {
   background: #3a0c0c;
@@ -3131,6 +3853,9 @@ body[data-state="menu"] .tabrow {
   text-shadow: 0.125rem 0.125rem 0 #000;
   min-height: 5rem;
 }
+.week-pack-gift.recovery {
+  background: #7a1010;
+}
 .week-red-card {
   background: #fff7d7;
   display: grid;
@@ -3142,11 +3867,106 @@ body[data-state="menu"] .tabrow {
   background: #7a1010;
   color: #fff;
 }
+.week-red-card.mastery {
+  color: #1a0f08;
+  background: var(--mint);
+}
+.week-report-details {
+  margin-top: 0.65rem;
+  border: 0.125rem solid #1a0f08;
+  background: #ead5a4;
+  box-shadow: 0.1rem 0.1rem 0 rgba(0, 0, 0, 0.5);
+}
+.week-report-details summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.58rem 0.65rem;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.week-report-details summary::-webkit-details-marker {
+  display: none;
+}
+.week-report-details summary:hover,
+.week-report-details summary:focus-visible {
+  background: #fff7d7;
+  outline: 0;
+}
+.week-report-details summary > span {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.46rem;
+  line-height: 1.45;
+}
+.week-report-details summary > b {
+  padding: 0.22rem 0.3rem;
+  color: #f4e4bc;
+  border: 0.1rem solid #000;
+  background: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.38rem;
+}
+.week-report-details summary > i {
+  width: 0.72rem;
+  height: 0.72rem;
+  border-right: 0.16rem solid #1a0f08;
+  border-bottom: 0.16rem solid #1a0f08;
+  transform: translateY(-0.12rem) rotate(45deg);
+  transition: transform 150ms ease-out;
+}
+.week-report-details[open] summary > i {
+  transform: translateY(0.12rem) rotate(225deg);
+}
+.week-report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding: 0.58rem;
+  border-top: 0.1rem dashed #8d5a2b;
+  background: #fff7d7;
+  animation: weekReportOpen 180ms steps(3, end);
+}
+.week-report-grid > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.28rem 0.45rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 0.1rem solid #8d5a2b;
+  background: #ead5a4;
+}
+.week-report-grid > div > .spr {
+  grid-row: 1 / 3;
+}
+.week-report-grid span,
+.week-report-grid b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.week-report-grid span {
+  color: #7a1010;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.4rem;
+  line-height: 1.35;
+}
+.week-report-grid b {
+  font-family: "VT323", monospace;
+  font-size: 1.05rem;
+  font-weight: 400;
+  line-height: 1.05;
+}
 .week-unlocks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem;
-  margin-top: 0.55rem;
+  margin-top: 0.45rem;
 }
 .week-unlock {
   background: #1a0f08;
@@ -3155,21 +3975,42 @@ body[data-state="menu"] .tabrow {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.5rem;
   align-items: center;
+  animation: weekUnlockIn 260ms steps(3, end);
 }
 .week-next {
-  margin-top: 0.55rem;
-  background: #e8c07a;
+  margin-top: 0.65rem;
+  background: #f0d28b;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(10rem, 0.8fr) minmax(0, 1.2fr);
+  gap: 0.75rem;
+  align-items: center;
+  border-left: 0.35rem solid #7a1010;
+}
+.week-next > div + div {
+  padding-left: 0.75rem;
+  border-left: 0.12rem dashed #8d5a2b;
+}
+.week-next-quota {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.5rem;
+  align-items: center;
 }
 .week-quote {
   font-family: "VT323";
-  font-size: 1rem;
+  font-size: 1.1rem;
   line-height: 1.2;
   text-align: center;
-  margin-top: 0.5rem;
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
   color: #5a2a0f;
+  border-top: 0.12rem dashed #8d5a2b;
+}
+.week-summary-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
 }
 .week-continue {
   display: block;
@@ -3177,6 +4018,248 @@ body[data-state="menu"] .tabrow {
   margin: 0.5rem auto 0;
   background: var(--accent);
   color: white;
+}
+.week-bank-victory {
+  color: #fff;
+  background: #7a1010;
+}
+@keyframes weekReceiptIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.65rem) scale(0.98);
+  }
+}
+@keyframes weekStampIn {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-4deg);
+  }
+}
+@keyframes weekGoalFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes weekStatIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+@keyframes weekReportOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+@keyframes weekUnlockIn {
+  from {
+    filter: brightness(1.8);
+    transform: scale(0.96);
+  }
+}
+body.high-contrast .week-summary,
+body.high-contrast .recovery-plan-card,
+body.high-contrast .modifier-draft-card {
+  background-image: none;
+}
+body.high-contrast .week-goal,
+body.high-contrast .week-stat,
+body.high-contrast .week-red-card,
+body.high-contrast .week-report-details,
+body.high-contrast .week-next {
+  border-width: 0.18rem;
+}
+
+/* Post-week decisions share the receipt's strong heading and card hierarchy. */
+.recovery-plan-card,
+.modifier-draft-card {
+  width: min(100%, 50rem);
+  max-height: min(100%, 46rem);
+  padding: 0.9rem;
+  overflow: auto;
+  color: #1a0f08;
+  animation: weekReceiptIn 240ms steps(4, end);
+}
+.recovery-plan-card {
+  width: min(100%, 42rem);
+}
+.recovery-plan-head,
+.modifier-draft-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  padding-bottom: 0.7rem;
+  border-bottom: 0.15rem dashed #8d5a2b;
+}
+.recovery-plan-raymond,
+.modifier-draft-head > div:first-child {
+  display: flex;
+  width: 3.75rem;
+  height: 3.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 0.16rem solid #000;
+  background: #1a0f08;
+  box-shadow: 0.14rem 0.14rem 0 #000;
+}
+.recovery-plan-head span,
+.modifier-draft-head span {
+  color: #7a1010;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.44rem;
+  line-height: 1.45;
+}
+.recovery-plan-head h2,
+.modifier-draft-head h2 {
+  margin: 0.35rem 0 0;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.recovery-plan-card > p,
+.modifier-draft-head p {
+  margin: 0.55rem 0 0;
+  font-family: "VT323", monospace;
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+.recovery-plan-card > p {
+  margin-bottom: 0.65rem;
+}
+.recovery-plan-options,
+.modifier-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+button.recovery-plan-option,
+button.modifier-draft-option {
+  min-width: 0;
+  padding: 0.75rem;
+  text-align: left;
+  color: #1a0f08;
+  background: #f4e4bc;
+  text-shadow: none;
+  animation: weekStatIn 260ms steps(3, end) backwards;
+}
+button.recovery-plan-option:nth-child(2),
+button.modifier-draft-option:nth-child(2) {
+  animation-delay: 70ms;
+}
+button.recovery-plan-option:nth-child(3),
+button.modifier-draft-option:nth-child(3) {
+  animation-delay: 140ms;
+}
+button.recovery-plan-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.42rem 0.55rem;
+  align-content: start;
+}
+button.recovery-plan-option > .spr {
+  grid-row: 1 / 3;
+}
+button.recovery-plan-option b,
+button.modifier-draft-option strong {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.54rem;
+  line-height: 1.45;
+}
+button.recovery-plan-option span,
+.modifier-description {
+  font-family: "VT323", monospace;
+  font-size: 1.08rem;
+  line-height: 1.08;
+}
+button.recovery-plan-option em {
+  grid-column: 1 / -1;
+  width: fit-content;
+  margin-top: 0.35rem;
+  padding: 0.24rem 0.32rem;
+  border: 0.1rem solid #000;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.36rem;
+  font-style: normal;
+}
+button.recovery-plan-option.debt {
+  color: #f4e4bc;
+  background: #7a1010;
+}
+button.recovery-plan-option.premium {
+  color: #f4e4bc;
+  background: #4b0082;
+}
+button.recovery-plan-option.red {
+  color: #ff8b85;
+  background: #1a0f08;
+}
+button.recovery-plan-option:hover,
+button.recovery-plan-option:focus-visible,
+button.modifier-draft-option:hover,
+button.modifier-draft-option:focus-visible {
+  transform: translate(-0.08rem, -0.08rem);
+  filter: brightness(1.1);
+}
+.modifier-draft-card {
+  width: min(100%, 54rem);
+}
+.modifier-draft-head {
+  margin-bottom: 0.7rem;
+}
+button.modifier-draft-option {
+  display: flex;
+  min-height: 9.5rem;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.modifier-difficulty {
+  display: flex;
+  width: 100%;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.modifier-difficulty > b {
+  color: #7a1010;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.36rem;
+}
+.modifier-difficulty > i {
+  display: flex;
+  gap: 0.13rem;
+}
+.modifier-difficulty em {
+  width: 0.42rem;
+  height: 0.42rem;
+  border: 0.08rem solid #1a0f08;
+  background: transparent;
+}
+.modifier-difficulty em.on {
+  background: #cc3322;
+}
+.modifier-draft-option small {
+  display: flex;
+  gap: 0.28rem;
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.modifier-draft-option small i {
+  padding: 0.22rem 0.28rem;
+  color: #f4e4bc;
+  border: 0.08rem solid #000;
+  background: #5a2a0f;
+  font-family: "VT323", monospace;
+  font-size: 0.9rem;
+  font-style: normal;
+  line-height: 1;
+}
+button.modifier-draft-option:disabled {
+  color: #3b3028;
+  background: #b7a98a;
+  opacity: 1;
+  filter: grayscale(0.75);
 }
 .tally {
   display: flex;
@@ -4095,6 +5178,17 @@ footer {
   .week-summary-title {
     align-items: start;
   }
+  .week-summary-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .week-status {
+    grid-column: 1 / -1;
+    width: fit-content;
+  }
+  .week-goal-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
   .week-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -4105,11 +5199,42 @@ footer {
   .week-next {
     grid-template-columns: 1fr;
   }
+  .week-next > div + div {
+    padding-top: 0.6rem;
+    padding-left: 0;
+    border-top: 0.12rem dashed #8d5a2b;
+    border-left: 0;
+  }
+  .week-report-grid,
+  .recovery-plan-options,
+  .modifier-draft-grid {
+    grid-template-columns: 1fr;
+  }
+  button.recovery-plan-option,
+  button.modifier-draft-option {
+    min-height: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tutorial-spotlight {
+  .tutorial-spotlight,
+  .week-summary,
+  .week-status,
+  .week-goal-bar > div,
+  .week-stat,
+  .week-debt-card,
+  .week-pack-gift,
+  .week-red-card,
+  .week-report-grid,
+  .week-unlock,
+  .recovery-plan-card,
+  .modifier-draft-card,
+  button.recovery-plan-option,
+  button.modifier-draft-option {
     animation: none;
+  }
+  .week-report-details summary > i {
+    transition: none;
   }
 }
 
@@ -4149,6 +5274,24 @@ footer {
 }
 
 /* accessibility: reduce motion */
+body.reduce-motion .week-summary,
+body.reduce-motion .week-status,
+body.reduce-motion .week-goal-bar > div,
+body.reduce-motion .week-stat,
+body.reduce-motion .week-debt-card,
+body.reduce-motion .week-pack-gift,
+body.reduce-motion .week-red-card,
+body.reduce-motion .week-report-grid,
+body.reduce-motion .week-unlock,
+body.reduce-motion .recovery-plan-card,
+body.reduce-motion .modifier-draft-card,
+body.reduce-motion button.recovery-plan-option,
+body.reduce-motion button.modifier-draft-option {
+  animation: none !important;
+}
+body.reduce-motion .week-report-details summary > i {
+  transition: none;
+}
 body.reduce-motion .table-backdrop {
   animation: none;
   opacity: 0.12 !important;

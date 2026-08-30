@@ -899,6 +899,7 @@ const PACK_MASTERY_UPGRADES = {
   freeCoffee: {
     name: "FREE COFFEE",
     cost: 5,
+    costRatio: 2,
     requires: "kuntsButton",
     desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy. All free coffee is capped at 3 per day.",
     branch: "market",

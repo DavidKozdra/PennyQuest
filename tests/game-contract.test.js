@@ -692,7 +692,7 @@ describe("game contract", () => {
     expect(source).toContain("<div>${escapeHtml(p.year)}</div>");
     expect(source).toContain('${escapeHtml(p.mint || "•")}');
     expect(source).toContain(
-      '${escapeHtml(t("summary.best"))}: <b>${escapeHtml(b.best.year)}',
+      '${escapeHtml(t("summary.best"))}</span><b>${escapeHtml(b.best.year)}',
     );
     expect(source).toContain(
       "const foundAt = finiteNumber(entry.firstFoundAt, 0);",

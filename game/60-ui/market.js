@@ -222,10 +222,12 @@ function hypeChartHtml(ns) {
     )
     .join("");
 
-  const markers = geo.markers
+  // Only the dashed drop-line belongs in the stretched space; the diamond
+  // itself is drawn in the square overlay below so it stays a diamond.
+  const markerRules = geo.markers
     .map(
       (m) =>
-        `<g class="hype-marker" data-cause="${m.cause}"><line x1="${m.x.toFixed(2)}" y1="${m.y.toFixed(2)}" x2="${m.x.toFixed(2)}" y2="${HYPE_VIEW_H}" stroke="${HYPE_CAUSE_COLORS[m.cause]}" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity="0.55" /><rect x="${(m.x - 3).toFixed(2)}" y="${(m.y - 3).toFixed(2)}" width="6" height="6" transform="rotate(45 ${m.x.toFixed(2)} ${m.y.toFixed(2)})" fill="${HYPE_CAUSE_COLORS[m.cause]}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"><title>${escapeHtml(HYPE_CAUSE_LABELS[m.cause])} — ${m.v.toFixed(2)}x, ${escapeHtml(hypeAgoLabel(Date.now() - m.t))}</title></rect></g>`,
+        `<line class="hype-marker-rule" data-cause="${m.cause}" x1="${m.x.toFixed(2)}" y1="${m.y.toFixed(2)}" x2="${m.x.toFixed(2)}" y2="${HYPE_VIEW_H}" stroke="${HYPE_CAUSE_COLORS[m.cause]}" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity="0.55" />`,
     )
     .join("");
 
@@ -268,10 +270,22 @@ function hypeChartHtml(ns) {
             <div class="hype-plot" data-hype-plot role="img" aria-label="${escapeHtml(summary)}">
               <svg viewBox="0 0 ${HYPE_VIEW_W} ${HYPE_VIEW_H}" preserveAspectRatio="none" focusable="false" aria-hidden="true">
                 <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.42" /><stop offset="100%" stop-color="${color}" stop-opacity="0.02" /></linearGradient></defs>
-                ${grid}${areas}${lines}${markers}
-                <g class="hype-cursor" hidden><line y1="0" y2="${HYPE_VIEW_H}" stroke="#f4e4bc" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" /><circle r="3.5" fill="#f4e4bc" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" /></g>
-                <circle class="hype-last" cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="3" fill="${color}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" />
+                ${grid}${areas}${lines}${markerRules}
+                <g class="hype-cursor" hidden><line y1="0" y2="${HYPE_VIEW_H}" stroke="#f4e4bc" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" /></g>
               </svg>
+              <!-- Round marks live in their own square-scaled overlay: the plot
+                   above stretches to fill the panel, which would squash a
+                   circle into an ellipse and a diamond into a lozenge. -->
+              <div class="hype-marks">
+                ${geo.markers
+                  .map(
+                    (m) =>
+                      `<i class="hype-marker" data-cause="${m.cause}" style="left:${((m.x / HYPE_VIEW_W) * 100).toFixed(3)}%;top:${((m.y / HYPE_VIEW_H) * 100).toFixed(3)}%;background:${HYPE_CAUSE_COLORS[m.cause]};" title="${escapeHtml(HYPE_CAUSE_LABELS[m.cause])} — ${m.v.toFixed(2)}x, ${escapeHtml(hypeAgoLabel(Date.now() - m.t))}"></i>`,
+                  )
+                  .join("")}
+                <i class="hype-cursor-dot" hidden></i>
+                <i class="hype-last" style="left:${((last.x / HYPE_VIEW_W) * 100).toFixed(3)}%;top:${((last.y / HYPE_VIEW_H) * 100).toFixed(3)}%;background:${color};"></i>
+              </div>
               <div class="hype-tooltip" hidden></div>
             </div>
           </div>
@@ -337,20 +351,24 @@ function wireHypeChart(root, ns) {
 
 function paintHypeCursor(chart, geo, point) {
   const cursor = chart.querySelector(".hype-cursor");
+  const dot = chart.querySelector(".hype-cursor-dot");
   const tip = chart.querySelector(".hype-tooltip");
   if (!cursor || !tip) return;
   if (!point) {
     cursor.setAttribute("hidden", "");
+    if (dot) dot.setAttribute("hidden", "");
     tip.setAttribute("hidden", "");
     return;
   }
   cursor.removeAttribute("hidden");
   const line = cursor.querySelector("line");
-  const dot = cursor.querySelector("circle");
   line.setAttribute("x1", point.x.toFixed(2));
   line.setAttribute("x2", point.x.toFixed(2));
-  dot.setAttribute("cx", point.x.toFixed(2));
-  dot.setAttribute("cy", point.y.toFixed(2));
+  if (dot) {
+    dot.removeAttribute("hidden");
+    dot.style.left = `${((point.x / HYPE_VIEW_W) * 100).toFixed(3)}%`;
+    dot.style.top = `${((point.y / HYPE_VIEW_H) * 100).toFixed(3)}%`;
+  }
 
   tip.removeAttribute("hidden");
   tip.innerHTML = `<b>${point.v.toFixed(2)}x</b><span>${escapeHtml(hypeAgoLabel(Date.now() - point.t))}</span>${point.cause ? `<i style="color:${HYPE_CAUSE_COLORS[point.cause]};">${escapeHtml(HYPE_CAUSE_LABELS[point.cause])}</i>` : ""}`;

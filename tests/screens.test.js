@@ -324,6 +324,21 @@ describe("the open screen is never left showing an empty roll", () => {
     );
   });
 
+  test("the Shop cannot sell daily Red Pack access before Red Packs unlock", () => {
+    core.G.week = 1;
+    core.G.cash = core.RED_PACK_DAILY_CASH_COST;
+    core.G.redPennies = core.RED_PACK_DAILY_RED_COST;
+    core.gsm.setState("shop");
+    document.querySelector('[data-shop-tab="red"]').click();
+
+    expect(document.querySelector("#shop-red-pack").disabled).toBe(true);
+    expect(document.querySelector("#shop-red-pack").textContent).toContain(
+      "Unlocks week 2",
+    );
+    expect(document.querySelector("#shop-red-daily-cash").disabled).toBe(true);
+    expect(document.querySelector("#shop-red-daily-red").disabled).toBe(true);
+  });
+
   test("the counter surfaces buyer progress and opens the contract board directly", () => {
     core.G.settings.tutorialSeen = true;
     core.gsm.setState("counter");
@@ -401,6 +416,115 @@ describe("the open screen is never left showing an empty roll", () => {
     );
   });
 
+  test("the roll summary renders as a collector receipt with pack art and staged stats", () => {
+    const penny = core.generateRoll(78, {}, "premium")[0];
+    penny.collectedValue = 321;
+    core.G.settings.reduceMotion = true;
+
+    core.showRollSummary(core.computeBreakdown([penny]), "premium");
+
+    const wrap = document.querySelector(".roll-summary-wrap");
+    const card = wrap.querySelector(".roll-summary-card");
+    expect(card.classList).toContain("paper-bg");
+    expect(card.classList).toContain("pixel-border");
+    expect(card.classList).toContain("summary-tier-rare");
+    expect(card.getAttribute("role")).toBe("dialog");
+    expect(card.querySelector("#roll-summary-title").textContent).toBe(
+      core.t("pack.premium.name"),
+    );
+    const packArt = card.querySelector('[data-pack-icon="premium"]');
+    expect(packArt).not.toBeNull();
+    expect(packArt.dataset.painted).toBe("1");
+    expect(card.querySelector("#sum-total-value").textContent).toBe("$3.21");
+    expect(
+      card.querySelector("#sum-total-value").getAttribute("aria-label"),
+    ).toBe("$3.21");
+    expect(card.classList).toContain("is-settled");
+    expect(card.querySelectorAll(".roll-summary-grade")).toHaveLength(1);
+    expect(
+      card
+        .querySelector(".roll-summary-grade")
+        .style.getPropertyValue("--grade-share"),
+    ).toBe("100%");
+    expect(card.querySelector(".roll-summary-best").textContent).toContain(
+      "$3.21",
+    );
+
+    wrap.remove();
+    core.G.settings.reduceMotion = false;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = () => ({
+      matches: true,
+      addListener() {},
+      removeListener() {},
+    });
+    core.showRollSummary(core.computeBreakdown([penny]), "premium");
+    expect(document.querySelector("#sum-total-value").textContent).toBe(
+      "$3.21",
+    );
+    expect(document.querySelector(".roll-summary-card").classList).toContain(
+      "is-settled",
+    );
+    window.matchMedia = originalMatchMedia;
+  });
+
+  test("the roll total counts up and settles on the exact formatted value", () => {
+    const penny = core.generateRoll(79, {}, "standard")[0];
+    penny.collectedValue = 321;
+    const frames = [];
+    window.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+      return frames.length;
+    };
+
+    core.showRollSummary(core.computeBreakdown([penny]), "standard");
+
+    const total = document.querySelector("#sum-total-value");
+    expect(total.textContent).toBe("$0.00");
+    expect(total.getAttribute("aria-label")).toBe("$3.21");
+    expect(frames).toHaveLength(1);
+
+    frames.shift()(performance.now() + 350);
+    expect(total.textContent).not.toBe("$0.00");
+    expect(total.textContent).not.toBe("$3.21");
+
+    frames.shift()(performance.now() + 1000);
+    expect(total.textContent).toBe("$3.21");
+    expect(total.closest(".roll-summary-card").classList).toContain(
+      "is-settled",
+    );
+  });
+
+  test("key dates stay compact in an expandable dropdown", () => {
+    const keyDates = ["1909-S", "1914-D", "1922"];
+    const pennies = keyDates.map((year, index) => {
+      const penny = core.generateRoll(90 + index, {}, "premium")[0];
+      penny.year = year;
+      penny.isKey = true;
+      return penny;
+    });
+    core.G.settings.reduceMotion = true;
+
+    core.showRollSummary(core.computeBreakdown(pennies), "premium");
+
+    const details = document.querySelector(".roll-summary-key-details");
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.querySelector("summary").textContent).toContain(
+      core.t("summary.keyDates"),
+    );
+    expect(details.querySelector("summary").textContent).toContain("×3");
+    expect(
+      details.querySelectorAll(".roll-summary-key-list > span"),
+    ).toHaveLength(3);
+
+    details.querySelector("summary").click();
+    expect(details.open).toBe(true);
+    expect(
+      details.querySelector(".roll-summary-key-list").textContent,
+    ).toContain("1914-D");
+  });
+
   test("an energy-starved crew member shows their next-bell recovery", () => {
     core.G.crewUnlocked = true;
     core.G.pennyWorkers = [
@@ -440,6 +564,120 @@ describe("the open screen is never left showing an empty roll", () => {
         Object.values(core.PACKS).some((pack) =>
           choice.textContent.includes(pack.name),
         ),
+      ),
+    ).toBe(true);
+  });
+
+  test("the weekly summary reads as a compact settlement receipt", () => {
+    core.G.settings.reduceMotion = true;
+    core.G.week = 2;
+    core.G.weeklyGoal = core.weeklyGoalForWeek(2);
+    core.G.cash = core.weeklyRent();
+    core.G.weekStats = {
+      earned: 12_345,
+      crewEarned: 0,
+      opened: 87,
+      rolls: 4,
+      keys: 3,
+      errors: 2,
+      smudges: 1,
+      best: 321,
+      bestPack: "premium",
+    };
+
+    core.endWeek();
+
+    const summary = document.querySelector(".week-summary");
+    expect(summary).not.toBeNull();
+    expect(summary.classList).toContain("paper-bg");
+    expect(summary.classList).toContain("pixel-border");
+    expect(summary.classList).toContain("week-summary-success");
+    expect(summary.getAttribute("role")).toBe("dialog");
+    expect(summary.querySelector("#week-summary-title").textContent).toContain(
+      "WEEK 2 COMPLETE",
+    );
+    const paid = summary.querySelector(".week-goal-total b");
+    expect(paid.textContent).toBe(paid.getAttribute("aria-label"));
+    expect(summary.querySelector(".week-goal-bar").getAttribute("role")).toBe(
+      "progressbar",
+    );
+    expect(summary.querySelector(".week-stat-grid").textContent).toContain(
+      "$123.45",
+    );
+    expect(
+      summary.querySelector(".week-red-card.mastery").textContent,
+    ).toContain("+20 MP");
+    expect(summary.classList).toContain("is-settled");
+
+    const report = summary.querySelector(".week-report-details");
+    expect(report.open).toBe(false);
+    expect(report.querySelector("summary").textContent).toContain("4 NOTES");
+    report.querySelector("summary").click();
+    expect(report.open).toBe(true);
+    expect(report.querySelectorAll(".week-report-grid > div")).toHaveLength(4);
+    expect(report.textContent).toContain("BEST PACK");
+    expect(summary.querySelector(".week-next").textContent).toContain(
+      "NEXT OBJECTIVE",
+    );
+  });
+
+  test("weekly receipt totals count up and keep their final accessible labels", () => {
+    const frames = [];
+    window.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+      return frames.length;
+    };
+    core.G.weekStats.earned = 12_345;
+    core.G.cash = core.weeklyRent();
+
+    core.endWeek();
+
+    const summary = document.querySelector(".week-summary");
+    const earned = summary.querySelector(
+      '.week-stat [data-week-format="cash"][data-week-value="12345"]',
+    );
+    expect(earned.textContent).toBe("$0.00");
+    expect(earned.getAttribute("aria-label")).toBe("$123.45");
+    expect(frames).toHaveLength(1);
+
+    const now = performance.now();
+    frames.shift()(now + 400);
+    expect(earned.textContent).not.toBe("$0.00");
+    expect(earned.textContent).not.toBe("$123.45");
+
+    frames.shift()(now + 1_000);
+    expect(earned.textContent).toBe("$123.45");
+    expect(summary.classList).toContain("is-settled");
+  });
+
+  test("post-week decisions use the same visual card hierarchy", () => {
+    core.G.recoveryPlanPending = true;
+    core.showRecoveryPlan();
+
+    const recovery = document.querySelector(".recovery-plan-card");
+    expect(recovery.getAttribute("role")).toBe("dialog");
+    expect(recovery.querySelectorAll(".recovery-plan-option")).toHaveLength(3);
+    expect(
+      [...recovery.querySelectorAll(".recovery-plan-option")].every(
+        (option) => option.querySelector(".spr") !== null,
+      ),
+    ).toBe(true);
+
+    recovery.closest(".modal-wrap").remove();
+    core.G.week = 3;
+    core.G.modifierDraftPending = true;
+    core.G.modifiers = [];
+    core.G.modifierOffers = [];
+    core.showModifierDraft();
+
+    const modifier = document.querySelector(".modifier-draft-card");
+    expect(modifier.getAttribute("role")).toBe("dialog");
+    const choices = [...modifier.querySelectorAll(".modifier-draft-option")];
+    expect(choices).toHaveLength(3);
+    expect(
+      choices.every(
+        (choice) =>
+          choice.querySelectorAll(".modifier-difficulty em").length === 5,
       ),
     ).toBe(true);
   });
@@ -1134,7 +1372,7 @@ describe("Copper speculation chart", () => {
 
     const marker = el.querySelector('.hype-marker[data-cause="trump"]');
     expect(marker).not.toBeNull();
-    expect(marker.querySelector("title").textContent).toContain("TRUMP LIE");
+    expect(marker.title).toContain("TRUMP LIE");
     expect(el.querySelector(".hype-legend").textContent).toContain("TRUMP LIE");
   });
 

@@ -596,7 +596,10 @@ const PRINTER_PART_DEFS = {
   },
 };
 const PREMIUM_COST = 500; // $5 premium pack: guaranteed Mints, heavier high-value pool
-const PREMIUM_ROLL_MIN = 200;
+// The floor is the promise Premium makes: a bad roll still returns 80% of the
+// ticket. Deliberately below PREMIUM_COST -- a floor at cost would make the pack
+// risk-free and strictly dominant, which collapses the route tradeoff.
+const PREMIUM_ROLL_MIN = 400;
 const PREMIUM_ROLL_MAX = 4000;
 const RED_PENNY_VALUE = 100; // a found red penny is worth a dollar
 // Per-penny red odds. Reds are prestige currency, not normal income.
@@ -2102,6 +2105,7 @@ const PACK_MASTERY_UPGRADES = {
   freeCoffee: {
     name: "FREE COFFEE",
     cost: 5,
+    costRatio: 2,
     requires: "kuntsButton",
     desc: "+25% max energy. Auto-free coffee triggers once per day below 15% energy. All free coffee is capped at 3 per day.",
     branch: "market",
@@ -3361,12 +3365,25 @@ function balanceAuctionRoll(rollSeed, pennies) {
   return pennies;
 }
 
+// Premium is the reliable early route, so the target band is shaped to keep the
+// typical roll close to the average rather than letting a rare jackpot carry it.
+// The old spread ran 200-749 for three quarters of all rolls, which put most of
+// the distribution at or under the 500 ticket and made the advertised 1.55
+// return a lie the player never actually saw. The floor is raised and the tail
+// compressed to pay for it: median/mean moves 0.81 -> 0.86 and the share of
+// rolls that lose money drops from ~37% to ~14%, at the same 1.55 average.
+//
+// These bands are calibrated against premiumTargetMultiplier, which is always
+// >= 1 and lifts the realized payout about 9% above the raw target. Retune the
+// two together: changing the caps below moves the average multiplier, not just
+// the ceiling, and the bands have to absorb that or the advertised return
+// drifts again. Verify with `node tools/balance-simulator.js 1`.
 function premiumRollTarget(rollSeed) {
   const rng = new SeededStream((rollSeed >>> 0) ^ fnv1a("premium-roll-target"));
   const tier = rng.random();
-  if (tier < 0.75) return 200 + Math.floor(rng.random() * 550); // $2.00-$7.49
-  if (tier < 0.96) return 750 + Math.floor(rng.random() * 750); // $7.50-$14.99
-  return 1500 + Math.floor(rng.random() * 2501); // $15.00-$40.00
+  if (tier < 0.72) return 400 + Math.floor(rng.random() * 300); // $4.00-$6.99
+  if (tier < 0.95) return 700 + Math.floor(rng.random() * 455); // $7.00-$11.54
+  return 1150 + Math.floor(rng.random() * 1740); // $11.50-$28.89
 }
 
 function premiumNonRedTotal(pennies) {
@@ -3398,8 +3415,12 @@ function premiumTargetMultiplier(rollSeed, pennies, upgrades) {
   const shopBonus = Math.max(1, actual / Math.max(1, withoutShopUpgrades));
   const charmBonus = Math.max(1, actual / Math.max(1, withoutRollCharms));
   // Cap each source so a lucky quality roll remains a quality roll rather
-  // than turning an otherwise bounded Premium pack into an exploit.
-  return Math.min(1.5, Math.min(1.25, shopBonus) * Math.min(1.25, charmBonus));
+  // than turning an otherwise bounded Premium pack into an exploit. The caps
+  // are loose enough that Premium keeps answering the player's build instead of
+  // flatlining: at the 2.0 ceiling the richest target reaches 5998, which stays
+  // just inside the PREMIUM_ROLL_MAX * 1.5 clamp below so the clamp never
+  // silently truncates a fully invested roll.
+  return Math.min(2.0, Math.min(1.5, shopBonus) * Math.min(1.4, charmBonus));
 }
 
 function balancePremiumRoll(rollSeed, pennies, upgrades) {
@@ -16840,6 +16861,37 @@ function finishRoll(showSummary = true, options = {}) {
   scheduleSave();
 }
 
+function rollSummaryReducedMotion() {
+  return (
+    !!G.settings.reduceMotion ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+function animateRollSummaryTotal(element, total, duration = 700) {
+  if (!element) return;
+  const finalValue = Math.round(Number(total) || 0);
+  const finalLabel = fmt$(finalValue);
+  element.setAttribute("aria-label", finalLabel);
+  if (rollSummaryReducedMotion() || !finalValue) {
+    element.textContent = finalLabel;
+    element.closest(".roll-summary-card")?.classList.add("is-settled");
+    return;
+  }
+
+  const startedAt = performance.now();
+  const step = (now) => {
+    if (!element.isConnected) return;
+    const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = fmt$(Math.round(finalValue * eased));
+    if (progress < 1) requestAnimationFrame(step);
+    else element.closest(".roll-summary-card")?.classList.add("is-settled");
+  };
+  step(startedAt);
+}
+
 function showRollSummary(b, packKey = selPack, newTableRecord = false) {
   const typeId =
     b.total <= 49
@@ -16850,25 +16902,31 @@ function showRollSummary(b, packKey = selPack, newTableRecord = false) {
           ? "good"
           : "rare";
   const type = t(`summary.type.${typeId}`);
-  const badgeBg =
-    typeId === "rare"
-      ? "var(--accent)"
-      : typeId === "good"
-        ? "var(--mint)"
-        : typeId === "bad"
-          ? "#ff4444"
-          : "#1a0f08";
-  const badgeCol = typeId === "good" ? "#1a0f08" : "white";
   const quip = t(`summary.quip.${typeId}`);
+  const nextPack = PACKS[packKey] ? packKey : selPack;
+  const bestValue = b.best
+    ? b.best.collectedValue != null
+      ? b.best.collectedValue
+      : b.best.value
+    : 0;
   const gradeRows = GRADES.filter((g) => b.byGrade[g.name])
-    .map(
-      (g) => `
-      <div style="display:flex;justify-content:space-between;gap:0.75rem;font-family:'VT323';font-size:1.1875rem;">
-        <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
-        <span style="flex:1;text-align:left;">${escapeHtml(gradeName(g))}</span><b>×${b.byGrade[g.name]}</b>
-      </div>`,
-    )
+    .map((g, index) => {
+      const count = b.byGrade[g.name];
+      const share = b.count > 0 ? Math.max(4, (count / b.count) * 100) : 0;
+      const color = g.color === "#f4e4bc" ? "#8d5a2b" : g.color;
+      return `
+      <div class="roll-summary-grade" style="--grade-color:${color};--grade-share:${share}%;--summary-index:${index};">
+        <div class="roll-summary-grade-line"><span class="roll-summary-grade-swatch" aria-hidden="true"></span><span>${escapeHtml(gradeName(g))}</span><b>×${count}</b></div>
+        <div class="roll-summary-grade-track" aria-hidden="true"><i></i></div>
+      </div>`;
+    })
     .join("");
+  const keyDateDetails = b.keys.length
+    ? `<details class="roll-summary-key-details">
+        <summary><span>${icon("calendar")} ${escapeHtml(t("summary.keyDates"))}</span><b>×${b.keys.length}</b><i aria-hidden="true"></i></summary>
+        <div class="roll-summary-key-list">${b.keys.map((keyDate) => `<span>${escapeHtml(keyDate)}</span>`).join("")}</div>
+      </details>`
+    : "";
   // A completed roll already has the matching pennies in the collection.
   // Surface the nearest buyer here, at the moment that progress feels earned,
   // and only add the turn-in action once it is actually available.
@@ -16893,35 +16951,45 @@ function showRollSummary(b, packKey = selPack, newTableRecord = false) {
       )[0] || null;
   const buyerSummary = buyerTarget
     ? `
-      <div style="margin:0.75rem auto 0;max-width:21rem;padding:0.5rem 0.625rem;border:0.125rem solid #1a0f08;background:${buyerTarget.ready ? "var(--mint)" : "#ead5a4"};font-family:'VT323';font-size:1.1rem;text-align:left;">
-        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t(buyerTarget.ready ? "summary.buyerReady" : "summary.buyerBoard"))}</b>
-        <span style="display:block;margin-top:0.25rem;">${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span>
+      <div class="roll-summary-buyer${buyerTarget.ready ? " is-ready" : ""}">
+        <span class="roll-summary-buyer-icon" aria-hidden="true">${icon("receipt")}</span>
+        <div><b>${escapeHtml(t(buyerTarget.ready ? "summary.buyerReady" : "summary.buyerBoard"))}</b>
+        <span>${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span></div>
       </div>`
     : "";
 
   const wrap = document.createElement("div");
-  wrap.className = "modal-wrap";
+  wrap.className = "modal-wrap roll-summary-wrap";
   wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:28.75rem;width:100%;text-align:center;">
-        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">${escapeHtml(t("summary.title"))}</div>
-        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">${escapeHtml(t("summary.totalValue"))}: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${escapeHtml(t("summary.pennyCount", { count: b.count }))})</span></div>
-        <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
-        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">${escapeHtml(t("summary.newRecord"))} · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
-        <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
-        <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
-          ${escapeHtml(t("summary.marked"))}: <b>${b.errors}</b>${b.keys.length ? ` • ${escapeHtml(t("summary.keyDates"))}: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+      <div class="paper-bg pixel-border roll-summary-card summary-tier-${typeId}" role="dialog" aria-modal="true" aria-labelledby="roll-summary-title">
+        <header class="roll-summary-head">
+          <div class="roll-summary-pack-art">${packMiniIcon(nextPack, "width:4.5rem;height:3.12rem;")}</div>
+          <div class="roll-summary-heading"><span>${icon("receipt")} ${escapeHtml(t("summary.title"))}</span><h2 id="roll-summary-title">${escapeHtml(packName(nextPack))}</h2></div>
+          <div class="roll-summary-tier-stamp">${type.toUpperCase()}</div>
+        </header>
+        <section class="roll-summary-value-panel">
+          <span>${escapeHtml(t("summary.totalValue"))}</span>
+          <b id="sum-total-value" aria-label="${escapeHtml(fmt$(b.total))}">${fmt$(rollSummaryReducedMotion() ? b.total : 0)}</b>
+          <small>${escapeHtml(t("summary.pennyCount", { count: b.count }))}</small>
+        </section>
+        ${newTableRecord ? `<div class="roll-summary-record">${icon("trophy")}<span>${escapeHtml(t("summary.newRecord"))} · <b>${fmt$(bestValue)}</b></span></div>` : ""}
+        <section class="roll-summary-grades" aria-label="${escapeHtml(t("summary.title"))}">${gradeRows}</section>
+        <div class="roll-summary-stat-grid">
+          <div class="roll-summary-stat roll-summary-marked"><span>${icon("penny")} ${escapeHtml(t("summary.marked"))}</span><b>${b.errors}</b></div>
+          ${b.best ? `<div class="roll-summary-stat roll-summary-best"><span>${icon("trophy")} ${escapeHtml(t("summary.best"))}</span><b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b><em>${fmt$(bestValue)}</em></div>` : ""}
         </div>
-        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">${escapeHtml(t("summary.best"))}: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${keyDateDetails}
         ${buyerSummary}
-        <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
-        <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-          <button id="sum-continue" style="background:var(--accent);color:white;">${escapeHtml(t("summary.continue"))}</button>
-          <button id="sum-again" style="background:var(--copper);color:white;">${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}</button>
-          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">${escapeHtml(t("open.endDay"))} ${icon("moon")} (${escapeHtml(t("summary.refill"))} ${icon("energy")})</button>
+        <div class="roll-summary-quip">“${escapeHtml(quip)}”</div>
+        <div class="roll-summary-actions">
+          <button id="sum-continue" class="roll-summary-continue">${escapeHtml(t("summary.continue"))}</button>
+          <button id="sum-again" class="roll-summary-again">${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}</button>
+          <button id="sum-endday" class="roll-summary-endday">${escapeHtml(t("open.endDay"))} ${icon("moon")} (${escapeHtml(t("summary.refill"))} ${icon("energy")})</button>
         </div>
       </div>`;
   overlayRoot.appendChild(wrap);
-  const nextPack = PACKS[packKey] ? packKey : selPack;
+  paintPackIcons(wrap);
+  animateRollSummaryTotal(wrap.querySelector("#sum-total-value"), b.total);
   const nextOwned = G.packs[nextPack] || 0;
   const nextEnergy = packEnergyCost(nextPack);
   const again = wrap.querySelector("#sum-again");
@@ -18798,20 +18866,22 @@ function renderShop() {
     redPackCurrency === "red"
       ? `${icon("redpenny2")} ${redPackBuyCost}`
       : fmt$(redPackBuyCost);
+  const redPackUnlocked = packUnlocked("red");
+  const redPackPurchaseBlocked = packBuyingLocked() || !redPackUnlocked;
   const redPackDisabled =
-    packBuyingLocked() ||
+    redPackPurchaseBlocked ||
     !redPackAvailable() ||
     (redPackCurrency === "red"
       ? G.redPennies < redPackBuyCost
       : G.cash < redPackBuyCost);
   const redPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? escapeHtml(t("shop.packBuyingLocked")) : `${escapeHtml(t("pack.red.name"))} — ${redPackBuyLabel} · ${escapeHtml(redPackLimitLabel())}${redPackAvailable() ? "" : ` · ${escapeHtml(redPackCooldownLabel())}`}`}</button>
+        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? escapeHtml(t("shop.packBuyingLocked")) : !redPackUnlocked ? `${escapeHtml(t("pack.red.name"))} — ${escapeHtml(packLockLabel("red"))}` : `${escapeHtml(t("pack.red.name"))} — ${redPackBuyLabel} · ${escapeHtml(redPackLimitLabel())}${redPackAvailable() ? "" : ` · ${escapeHtml(redPackCooldownLabel())}`}`}</button>
         ${
           G.redPackDaily
             ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} ${escapeHtml(t("shop.dailyRedOwned"))}</div>`
-            : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("shop.dailyRedAccess"))} — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
-             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">${escapeHtml(t("shop.dailyRedAccess"))} — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`
+            : `<button id="shop-red-daily-cash" ${redPackPurchaseBlocked || G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("shop.dailyRedAccess"))} — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
+             <button id="shop-red-daily-red" ${redPackPurchaseBlocked || G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">${escapeHtml(t("shop.dailyRedAccess"))} — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`
         }
         <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">${escapeHtml(t("shop.fullRecharge"))} — ${icon("redpenny2")} ${RED_RECHARGE_COST} · ${escapeHtml(t("shop.energyBackTo"))} ${currentEnergyMax()}${icon("energy")}</button>
         ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("debt.payWithCash", { amount: fmt$(Math.min(G.cash, G.debt)) }))}</button>` : ``}
@@ -19195,10 +19265,12 @@ function hypeChartHtml(ns) {
     )
     .join("");
 
-  const markers = geo.markers
+  // Only the dashed drop-line belongs in the stretched space; the diamond
+  // itself is drawn in the square overlay below so it stays a diamond.
+  const markerRules = geo.markers
     .map(
       (m) =>
-        `<g class="hype-marker" data-cause="${m.cause}"><line x1="${m.x.toFixed(2)}" y1="${m.y.toFixed(2)}" x2="${m.x.toFixed(2)}" y2="${HYPE_VIEW_H}" stroke="${HYPE_CAUSE_COLORS[m.cause]}" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity="0.55" /><rect x="${(m.x - 3).toFixed(2)}" y="${(m.y - 3).toFixed(2)}" width="6" height="6" transform="rotate(45 ${m.x.toFixed(2)} ${m.y.toFixed(2)})" fill="${HYPE_CAUSE_COLORS[m.cause]}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"><title>${escapeHtml(HYPE_CAUSE_LABELS[m.cause])} — ${m.v.toFixed(2)}x, ${escapeHtml(hypeAgoLabel(Date.now() - m.t))}</title></rect></g>`,
+        `<line class="hype-marker-rule" data-cause="${m.cause}" x1="${m.x.toFixed(2)}" y1="${m.y.toFixed(2)}" x2="${m.x.toFixed(2)}" y2="${HYPE_VIEW_H}" stroke="${HYPE_CAUSE_COLORS[m.cause]}" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity="0.55" />`,
     )
     .join("");
 
@@ -19241,10 +19313,22 @@ function hypeChartHtml(ns) {
             <div class="hype-plot" data-hype-plot role="img" aria-label="${escapeHtml(summary)}">
               <svg viewBox="0 0 ${HYPE_VIEW_W} ${HYPE_VIEW_H}" preserveAspectRatio="none" focusable="false" aria-hidden="true">
                 <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.42" /><stop offset="100%" stop-color="${color}" stop-opacity="0.02" /></linearGradient></defs>
-                ${grid}${areas}${lines}${markers}
-                <g class="hype-cursor" hidden><line y1="0" y2="${HYPE_VIEW_H}" stroke="#f4e4bc" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" /><circle r="3.5" fill="#f4e4bc" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" /></g>
-                <circle class="hype-last" cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="3" fill="${color}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" />
+                ${grid}${areas}${lines}${markerRules}
+                <g class="hype-cursor" hidden><line y1="0" y2="${HYPE_VIEW_H}" stroke="#f4e4bc" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" /></g>
               </svg>
+              <!-- Round marks live in their own square-scaled overlay: the plot
+                   above stretches to fill the panel, which would squash a
+                   circle into an ellipse and a diamond into a lozenge. -->
+              <div class="hype-marks">
+                ${geo.markers
+                  .map(
+                    (m) =>
+                      `<i class="hype-marker" data-cause="${m.cause}" style="left:${((m.x / HYPE_VIEW_W) * 100).toFixed(3)}%;top:${((m.y / HYPE_VIEW_H) * 100).toFixed(3)}%;background:${HYPE_CAUSE_COLORS[m.cause]};" title="${escapeHtml(HYPE_CAUSE_LABELS[m.cause])} — ${m.v.toFixed(2)}x, ${escapeHtml(hypeAgoLabel(Date.now() - m.t))}"></i>`,
+                  )
+                  .join("")}
+                <i class="hype-cursor-dot" hidden></i>
+                <i class="hype-last" style="left:${((last.x / HYPE_VIEW_W) * 100).toFixed(3)}%;top:${((last.y / HYPE_VIEW_H) * 100).toFixed(3)}%;background:${color};"></i>
+              </div>
               <div class="hype-tooltip" hidden></div>
             </div>
           </div>
@@ -19310,20 +19394,24 @@ function wireHypeChart(root, ns) {
 
 function paintHypeCursor(chart, geo, point) {
   const cursor = chart.querySelector(".hype-cursor");
+  const dot = chart.querySelector(".hype-cursor-dot");
   const tip = chart.querySelector(".hype-tooltip");
   if (!cursor || !tip) return;
   if (!point) {
     cursor.setAttribute("hidden", "");
+    if (dot) dot.setAttribute("hidden", "");
     tip.setAttribute("hidden", "");
     return;
   }
   cursor.removeAttribute("hidden");
   const line = cursor.querySelector("line");
-  const dot = cursor.querySelector("circle");
   line.setAttribute("x1", point.x.toFixed(2));
   line.setAttribute("x2", point.x.toFixed(2));
-  dot.setAttribute("cx", point.x.toFixed(2));
-  dot.setAttribute("cy", point.y.toFixed(2));
+  if (dot) {
+    dot.removeAttribute("hidden");
+    dot.style.left = `${((point.x / HYPE_VIEW_W) * 100).toFixed(3)}%`;
+    dot.style.top = `${((point.y / HYPE_VIEW_H) * 100).toFixed(3)}%`;
+  }
 
   tip.removeAttribute("hidden");
   tip.innerHTML = `<b>${point.v.toFixed(2)}x</b><span>${escapeHtml(hypeAgoLabel(Date.now() - point.t))}</span>${point.cause ? `<i style="color:${HYPE_CAUSE_COLORS[point.cause]};">${escapeHtml(HYPE_CAUSE_LABELS[point.cause])}</i>` : ""}`;
@@ -21824,24 +21912,26 @@ function showModifierDraft(onDone) {
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap modifier-draft-wrap";
   wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="width:min(54rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
-        <div style="font-family:'Press Start 2P';font-size:.75rem;">WEEK ${G.week} MODIFIER DRAFT</div>
-        <p style="font-family:'VT323';font-size:1.2rem;margin:.5rem 0 1rem;">Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;">
+      <section class="paper-bg pixel-border modifier-draft-card" role="dialog" aria-modal="true" aria-labelledby="modifier-draft-title">
+        <header class="modifier-draft-head">
+          <div>${pixelIcon("raymond", 3)}</div>
+          <div><span>WEEK ${G.week} CONTRACT DESK</span><h2 id="modifier-draft-title">MODIFIER DRAFT</h2><p>Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p></div>
+        </header>
+        <div class="modifier-draft-grid">
           ${offers
             .map((key) => {
               const def = modifierDef(key);
               const viable = modifierDraftCandidateViable(key, G.week);
-              return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
-              <span style="font-family:'Press Start 2P';font-size:.5rem;color:#7a1010;">DIFFICULTY ${def.difficultyRating}/5</span>
-              <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${escapeHtml(def.name)}</b>
-              <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.description)}</span>
-              <small style="display:block;margin-top:.5rem;font-family:'VT323';">Tags: ${escapeHtml(def.minimumViableStrategyTags.join(" · "))}</small>
+              return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border modifier-draft-option">
+              <span class="modifier-difficulty"><b>DIFFICULTY</b><i aria-label="${def.difficultyRating} out of 5">${Array.from({ length: 5 }, (_, index) => `<em class="${index < def.difficultyRating ? "on" : ""}"></em>`).join("")}</i></span>
+              <strong>${escapeHtml(def.name)}</strong>
+              <span class="modifier-description">${escapeHtml(def.description)}</span>
+              <small>${def.minimumViableStrategyTags.map((tag) => `<i>${escapeHtml(tag)}</i>`).join("")}</small>
             </button>`;
             })
             .join("")}
         </div>
-      </div>`;
+      </section>`;
   overlayRoot.appendChild(wrap);
   // The modifier is an overlay on the new week; the underlying destination is
   // still the counter, which keeps keyboard/navigation flows consistent.
@@ -22164,6 +22254,62 @@ function duplicateWeeklyBoxPacks(random = () => marketRng.random()) {
   return total;
 }
 
+function weeklySummaryReducedMotion() {
+  return (
+    !!G.settings.reduceMotion ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+function weeklySummaryValueLabel(value, format) {
+  const amount = Math.max(0, Math.round(Number(value) || 0));
+  if (format === "cash") return fmt$(amount);
+  if (format === "bonus") return `+${amount}`;
+  if (format === "mastery") return `+${amount} MP`;
+  return String(amount);
+}
+
+function animateWeeklySummary(card, duration = 800) {
+  if (!card) return;
+  const values = [...card.querySelectorAll("[data-week-value]")];
+  const settle = (progress = 1) => {
+    values.forEach((element) => {
+      const finalValue = Number(element.dataset.weekValue) || 0;
+      element.textContent = weeklySummaryValueLabel(
+        Math.round(finalValue * progress),
+        element.dataset.weekFormat,
+      );
+    });
+  };
+  values.forEach((element) => {
+    element.setAttribute(
+      "aria-label",
+      weeklySummaryValueLabel(
+        element.dataset.weekValue,
+        element.dataset.weekFormat,
+      ),
+    );
+  });
+  if (weeklySummaryReducedMotion()) {
+    settle();
+    card.classList.add("is-settled");
+    return;
+  }
+
+  settle(0);
+  const startedAt = performance.now();
+  const step = (now) => {
+    if (!card.isConnected) return;
+    const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    settle(eased);
+    if (progress < 1) requestAnimationFrame(step);
+    else card.classList.add("is-settled");
+  };
+  requestAnimationFrame(step);
+}
+
 function showRecoveryPlan(onDone) {
   if (!G.recoveryPlanPending) {
     if (onDone) onDone();
@@ -22172,17 +22318,20 @@ function showRecoveryPlan(onDone) {
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap recovery-plan-wrap";
   wrap.innerHTML = `
-      <section class="paper-bg pixel-border" style="width:min(42rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
-        <div style="font-family:'Press Start 2P';font-size:.65rem;color:#7a1010;">RAYMOND'S RECOVERY PLAN</div>
-        <h2 style="font-family:'Press Start 2P';font-size:.9rem;line-height:1.45;margin:.5rem 0;">ONE BAD WEEK IS A STORY, NOT THE END.</h2>
-        <p style="font-family:VT323,monospace;font-size:1.25rem;margin:.4rem 0 1rem;">Pick one rescue. Raymond will only make this offer once per run.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;">
-          <button data-recovery-plan="debt" class="pixel-border" style="padding:.75rem;text-align:left;background:#7a1010;color:#f4e4bc;"><b style="font-family:'Press Start 2P';font-size:.58rem;">CUT THE LEDGER</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Erase all current debt and reset the streak.</span></button>
-          <button data-recovery-plan="premium" class="pixel-border" style="padding:.75rem;text-align:left;background:#4b0082;color:#f4e4bc;"><b style="font-family:'Press Start 2P';font-size:.58rem;">TAKE A SHOT</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Receive one free Premium pack.</span></button>
-          <button data-recovery-plan="red" class="pixel-border" style="padding:.75rem;text-align:left;background:#1a0f08;color:#ff6b6b;"><b style="font-family:'Press Start 2P';font-size:.58rem;">KEEP THE RED</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Gain 5 permanent Red Pennies.</span></button>
+      <section class="paper-bg pixel-border recovery-plan-card" role="dialog" aria-modal="true" aria-labelledby="recovery-plan-title">
+        <header class="recovery-plan-head">
+          <div class="recovery-plan-raymond">${pixelIcon("raymond", 3)}</div>
+          <div><span>RAYMOND'S RECOVERY PLAN</span><h2 id="recovery-plan-title">ONE BAD WEEK IS A STORY, NOT THE END.</h2></div>
+        </header>
+        <p>Pick one rescue. Raymond will only make this offer once per run.</p>
+        <div class="recovery-plan-options">
+          <button data-recovery-plan="debt" class="pixel-border recovery-plan-option debt">${icon("receipt", "spr-lg")}<b>CUT THE LEDGER</b><span>Erase all current debt and reset the streak.</span><em>DEBT RELIEF</em></button>
+          <button data-recovery-plan="premium" class="pixel-border recovery-plan-option premium">${icon("pack", "spr-lg")}<b>TAKE A SHOT</b><span>Receive one free Premium pack.</span><em>+1 PACK</em></button>
+          <button data-recovery-plan="red" class="pixel-border recovery-plan-option red">${icon("redpenny2", "spr-lg")}<b>KEEP THE RED</b><span>Gain 5 permanent Red Pennies.</span><em>+5 PERMANENT</em></button>
         </div>
       </section>`;
   overlayRoot.appendChild(wrap);
+  paintIcons(wrap);
   wrap.querySelectorAll("[data-recovery-plan]").forEach((button) =>
     button.addEventListener("click", () => {
       const choice = button.dataset.recoveryPlan;
@@ -22463,51 +22612,57 @@ function endWeek() {
     )
     .join("");
   const wrap = document.createElement("div");
-  wrap.className = "modal-wrap";
+  wrap.className = "modal-wrap week-summary-wrap";
   wrap.innerHTML = `
-      <div class="paper-bg pixel-border week-summary">
-        <div class="week-summary-hero">
+      <div class="paper-bg pixel-border week-summary week-summary-${resultClass}" role="dialog" aria-modal="true" aria-labelledby="week-summary-title">
+        <header class="week-summary-hero">
           <div class="week-raymond">${pixelIcon("raymond", 4)}</div>
           <div class="week-summary-title">
-        <div class="week-kicker">WEEK ${finishedWeek} COMPLETE${G.overdrive ? " · OVERDRIVE" : ""}</div>
-            <div class="week-status ${resultClass}">${resultState}</div>
+            <span class="week-kicker">RAYMOND'S WEEKLY RECEIPT</span>
+            <h2 id="week-summary-title">WEEK ${finishedWeek} COMPLETE${G.overdrive ? " · OVERDRIVE" : ""}</h2>
           </div>
-        </div>
+          <div class="week-status ${resultClass}">${resultState}</div>
+        </header>
 
-        <div class="week-stat-grid">
-          <div class="week-stat pixel-border">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b>${s.opened}</b><small>${s.rolls} rolls</small></div></div>
-          <div class="week-stat pixel-border">${icon("cash", "spr-lg")}<div><span>EARNED</span><b>${fmt$(s.earned)}</b><small>this week</small></div></div>
-          <div class="week-stat pixel-border">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b>${s.keys}</b><small>${s.errors} marked · ${s.smudges || 0} Smudge</small></div></div>
-          <div class="week-stat pixel-border">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b>${fmt$(s.best)}</b><small>single penny</small></div></div>
-        </div>
-
-        <div class="week-goal pixel-border">
+        <section class="week-goal pixel-border" aria-labelledby="week-goal-title" style="--week-goal-progress:${goalPct}%;">
           <div class="week-goal-head">
-            <div>${icon("goal")} RAYMOND'S QUOTA</div>
-            <b>${fmt$(cut)} / ${fmt$(owed)}</b>
+            <div><span>${icon("goal")} WEEKLY QUOTA</span><strong id="week-goal-title">${shortfall > 0 ? `${fmt$(shortfall)} SHORT` : "PAID IN FULL"}</strong></div>
+            <div class="week-goal-total"><b data-week-value="${cut}" data-week-format="cash">${fmt$(cut)}</b><span>/ ${fmt$(owed)}</span></div>
           </div>
-          <div class="week-goal-bar"><div style="width:${goalPct}%;"></div></div>
+          <div class="week-goal-bar" role="progressbar" aria-label="Raymond's weekly quota" aria-valuemin="0" aria-valuemax="${owed}" aria-valuenow="${cut}"><div></div></div>
           <div class="week-goal-foot">
-            <span>${shortfall > 0 ? `${fmt$(shortfall)} short` : "Paid in full"}</span>
-            ${previousDebt > 0 ? `<span>Previous debt paid: ${fmt$(debtPayment)}${remainingPreviousDebt > 0 ? ` / ${fmt$(remainingPreviousDebt)} remained` : ""}</span>` : `<span>${Math.round(goalPct)}%</span>`}
+            <span>${Math.round(goalPct)}% covered</span>
+            ${previousDebt > 0 ? `<span>Previous debt paid: ${fmt$(debtPayment)}${remainingPreviousDebt > 0 ? ` / ${fmt$(remainingPreviousDebt)} remained` : ""}</span>` : `<span>${shortfall > 0 ? `${fmt$(shortfall)} moved to debt` : "No debt added"}</span>`}
           </div>
-        </div>
+        </section>
 
-        <div class="week-card-row">
+        <section class="week-summary-section" aria-labelledby="week-results-title">
+          <div class="week-section-heading"><span id="week-results-title">WEEK AT A GLANCE</span><i aria-hidden="true"></i></div>
+          <div class="week-stat-grid">
+            <div class="week-stat pixel-border" style="--week-index:0;">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b data-week-value="${s.opened}">${s.opened}</b><small>${s.rolls} rolls</small></div></div>
+            <div class="week-stat pixel-border" style="--week-index:1;">${icon("cash", "spr-lg")}<div><span>EARNED</span><b data-week-value="${s.earned}" data-week-format="cash">${fmt$(s.earned)}</b><small>this week</small></div></div>
+            <div class="week-stat pixel-border" style="--week-index:2;">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b data-week-value="${s.keys}">${s.keys}</b><small>${s.errors} marked · ${s.smudges || 0} Smudge</small></div></div>
+            <div class="week-stat pixel-border" style="--week-index:3;">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b data-week-value="${s.best}" data-week-format="cash">${fmt$(s.best)}</b><small>single penny</small></div></div>
+          </div>
+        </section>
+
+        <section class="week-summary-section" aria-labelledby="week-rewards-title">
+          <div class="week-section-heading"><span id="week-rewards-title">WEEKLY SETTLEMENT</span><i aria-hidden="true"></i></div>
+          <div class="week-card-row">
           ${
             shortfall > 0
               ? `
-            <div class="week-debt-card pixel-border">
+            <div class="week-debt-card pixel-border" style="--week-index:0;">
               <span>DEBT ADDED</span>
-              <b>${fmt$(shortfall)}</b>
-                  <small>Debt streak ${G.debtWeeks}/${difficultyDef().debtWeeksToLose}. Ledger can clear it with cash or Red Pennies.</small>
+              <b data-week-value="${shortfall}" data-week-format="cash">${fmt$(shortfall)}</b>
+              <small>Debt streak ${G.debtWeeks}/${difficultyDef().debtWeeksToLose}. Ledger can clear it with cash or Red Pennies.</small>
             </div>`
               : ""
           }
           ${
             packGift
               ? `
-            <div class="week-pack-gift pixel-border" style="${packGiftStyle}">
+            <div class="week-pack-gift pixel-border" style="${packGiftStyle}--week-index:1;">
               <span>RAYMOND GAVE YOU</span>
               <b>${escapeHtml(packGift.name)}</b>
               <small>+1 free pack</small>
@@ -22517,7 +22672,7 @@ function endWeek() {
           ${
             recoveryPlanAvailable
               ? `
-            <div class="week-pack-gift pixel-border" style="background:#7a1010;">
+            <div class="week-pack-gift pixel-border recovery" style="--week-index:1;">
               <span>RECOVERY PLAN</span>
               <b>ONE RESCUE CHOICE</b>
               <small>Choose it before the new week starts.</small>
@@ -22527,44 +22682,49 @@ function endWeek() {
           ${
             duelResult
               ? `
-            <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
+            <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}" style="--week-index:1;">
               ${icon("pack", "spr-lg")}
               <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "QUOTA x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
             </div>`
               : ""
           }
-          <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
+          <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}" style="--week-index:2;">
             ${icon("redpenny2", "spr-lg")}
-                <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""} · ${difficultyDef().name} ×${difficultyDef().rewardMult}</small></div>
+            <div><span>RED PENNIES</span><b data-week-value="${red}" data-week-format="bonus">+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""} · ${difficultyDef().name} ×${difficultyDef().rewardMult}</small></div>
           </div>
-          <div class="week-red-card pixel-border hot">
+          <div class="week-red-card pixel-border mastery" style="--week-index:3;">
             ${icon("trophy", "spr-lg")}
-                <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} · ${difficultyDef().name} ×${difficultyDef().rewardMult}${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
+            <div><span>WEEKLY MASTERY</span><b data-week-value="${weeklyMasteryAwarded}" data-week-format="mastery">+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} · ${difficultyDef().name} ×${difficultyDef().rewardMult}${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
           </div>
-        </div>
+          </div>
+        </section>
 
-        <div class="week-next pixel-border" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem;">
-          <div><span>MODIFIER</span><b>${escapeHtml((G.lastWeeklySummary.modifierChoice || []).join(" · ") || "None")}</b></div>
-          <div><span>TREE ROUTE</span><b>${escapeHtml((G.lastWeeklySummary.treeChoices || []).slice(-2).join(" · ") || "Choose a branch")}</b></div>
-          <div><span>CREW</span><b>${G.lastWeeklySummary.crewContribution.workers ? `${G.lastWeeklySummary.crewContribution.workers} workers · ${fmt$(G.lastWeeklySummary.crewContribution.earned)}` : "No crew yet"}</b></div>
-          <div><span>BEST PACK</span><b>${escapeHtml(packName(G.lastWeeklySummary.bestPack))} · ${fmt$(G.lastWeeklySummary.bestFind)}</b></div>
-        </div>
+        <details class="week-report-details">
+          <summary><span>${icon("receipt")} RUN REPORT</span><b>4 NOTES</b><i aria-hidden="true"></i></summary>
+          <div class="week-report-grid">
+            <div>${icon("card")}<span>MODIFIER</span><b>${escapeHtml((G.lastWeeklySummary.modifierChoice || []).join(" · ") || "None")}</b></div>
+            <div>${icon("tab-tree")}<span>TREE ROUTE</span><b>${escapeHtml((G.lastWeeklySummary.treeChoices || []).slice(-2).join(" · ") || "Choose a branch")}</b></div>
+            <div>${icon("briefcase")}<span>CREW</span><b>${G.lastWeeklySummary.crewContribution.workers ? `${G.lastWeeklySummary.crewContribution.workers} workers · ${fmt$(G.lastWeeklySummary.crewContribution.earned)}` : "No crew yet"}</b></div>
+            <div>${icon("pack")}<span>BEST PACK</span><b>${escapeHtml(packName(G.lastWeeklySummary.bestPack))} · ${fmt$(G.lastWeeklySummary.bestFind)}</b></div>
+          </div>
+        </details>
 
-        ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
+        ${unlockRows ? `<section class="week-summary-section"><div class="week-section-heading"><span>NEW THIS WEEK</span><i aria-hidden="true"></i></div><div class="week-unlocks">${unlockRows}</div></section>` : ""}
 
-        <div class="week-next pixel-border">
-          <div><span>NEXT QUOTA</span><b>${fmt$(G.weeklyGoal)}</b></div>
+        <section class="week-next pixel-border" aria-label="Next week">
+          <div class="week-next-quota">${icon("goal", "spr-lg")}<div><span>NEXT QUOTA</span><b>${fmt$(G.weeklyGoal)}</b></div></div>
           <div><span>NEXT OBJECTIVE</span><b>${escapeHtml(G.lastWeeklySummary.nextObjective)}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
-        </div>
+        </section>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
-        <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;">
+        <div class="week-summary-actions">
           <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : canBankVictory ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
-          ${canBankVictory ? `<button id="week-bank-victory" class="week-continue" style="background:#7a1010;color:#fff;">BANK THE WIN · +${icon("redpenny2")} ${bankVictoryRed}</button>` : ""}
+          ${canBankVictory ? `<button id="week-bank-victory" class="week-continue week-bank-victory">BANK THE WIN · +${icon("redpenny2")} ${bankVictoryRed}</button>` : ""}
         </div>
       </div>`;
   overlayRoot.appendChild(wrap);
   paintIcons(wrap);
+  animateWeeklySummary(wrap.querySelector(".week-summary"));
   wrap.querySelector("#week-continue").addEventListener("click", () => {
     wrap.remove();
     play("pop");
@@ -22729,12 +22889,13 @@ function buyBedding(level) {
 }
 
 function buyRedPackDailyAccess(currency) {
-  if (G.redPackDaily) return;
+  if (G.redPackDaily || !packUnlocked("red") || packBuyingLocked())
+    return false;
   if (currency === "red") {
-    if (G.redPennies < RED_PACK_DAILY_RED_COST) return;
+    if (G.redPennies < RED_PACK_DAILY_RED_COST) return false;
     G.redPennies -= RED_PACK_DAILY_RED_COST;
   } else {
-    if (G.cash < RED_PACK_DAILY_CASH_COST) return;
+    if (G.cash < RED_PACK_DAILY_CASH_COST) return false;
     G.cash -= RED_PACK_DAILY_CASH_COST;
   }
   G.redPackDaily = true;
@@ -22745,6 +22906,7 @@ function buyRedPackDailyAccess(currency) {
   });
   scheduleSave();
   refreshAll();
+  return true;
 }
 
 // Press release. Cost escalates within the week. Once you have already run
@@ -23683,13 +23845,13 @@ addEventListener("keydown", (e) => {
       DIFFICULTY_DEFS, normalizeDifficulty, difficultyDef, showDifficultySelection,
       normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
-      endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade,
+      endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade, buyRedPackDailyAccess,
       collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, contractSettlementReward, recordPennypedia,
       WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       HYPE_HISTORY_LEN, HYPE_TICK_MS, HYPE_BASELINE, normalizeHypeSamples, hypeChartGeometry, hypeAgoLabel, renderMarket,
       gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,
-      showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft,
+      showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft, showModifierDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,
       buyPackMasteryUpgrade, masteryUpgradeCost, packSaveChance, trainSelectedPack, checkAchievements,
       packEnergyCost, workerPackCost, packUnlockWeek, packLockLabel, printerCost, printerTuneCost, printerPenniesPerPrinter, printerPenniesPerDay, factoryCost, factoryUpgradeCost, factoryDailyIncome, mineCost, mineUpgradeCost, mineDailyPipes, processPackMasteryDaily, recordPackOpen, packMasteryUpgradeLevel, masteryItemBonus, gainMasteryPoints,
@@ -23705,8 +23867,8 @@ addEventListener("keydown", (e) => {
       ensureContracts, refreshContractsForRunTerms, contractProgress, contractRewardMult, contractTitle, pinContract, completeContract, grantDebtReliefPack,
       grantFreeCoffee, freeCoffeeDailyLimit,
       albumProgress, albumBonuses, achievementProgress,
-      normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus,
-      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK, GUMBALL_MISS_REFUND_MP,
+      normalizeEnergy, refillEnergy, energyCharmCarryover, setNextDayDollarBonus, redPackAvailable, redPackLimitLabel, redPackCooldownLabel,
+      HALF_DRINK, FULL_DRINK, CASH_OUT_RATE, STARTING_CASH, SHOP_PROMPT_CASH, TREE_PROMPT_MP, DAYS_PER_WEEK, GUMBALL_MISS_REFUND_MP, RED_PACK_DAILY_CASH_COST, RED_PACK_DAILY_RED_COST,
       ENERGY_CHARM_RETAIN_CHANCE, ERROR_CHARM_CHANCE, BANANA_CHARM_EFFICIENCY, BANANA_CHARM_COST_DISCOUNT, OVERDRIVE_DAILY_LEAD_MULT,
       SNOW_CHARM_DEBT_REDUCTION, FOLEY_CHARM_DEMAND_BOOST, PACK_PRINCESS_CHARM_DISCOUNT,
       AUTO_CHARM_INTERVAL_MS, AUTO_CHARM_TOAST_CENTS, BLAZE_CHARM_GOAL_DISCOUNT, RED_CHIPPED_CHARM_CHANCE, MASTERY_CHARM_BONUS_CHANCE, MASTERY_DOLLAR_BONUS_CHANCE,

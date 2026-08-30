@@ -276,6 +276,37 @@ function finishRoll(showSummary = true, options = {}) {
   scheduleSave();
 }
 
+function rollSummaryReducedMotion() {
+  return (
+    !!G.settings.reduceMotion ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+function animateRollSummaryTotal(element, total, duration = 700) {
+  if (!element) return;
+  const finalValue = Math.round(Number(total) || 0);
+  const finalLabel = fmt$(finalValue);
+  element.setAttribute("aria-label", finalLabel);
+  if (rollSummaryReducedMotion() || !finalValue) {
+    element.textContent = finalLabel;
+    element.closest(".roll-summary-card")?.classList.add("is-settled");
+    return;
+  }
+
+  const startedAt = performance.now();
+  const step = (now) => {
+    if (!element.isConnected) return;
+    const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = fmt$(Math.round(finalValue * eased));
+    if (progress < 1) requestAnimationFrame(step);
+    else element.closest(".roll-summary-card")?.classList.add("is-settled");
+  };
+  step(startedAt);
+}
+
 function showRollSummary(b, packKey = selPack, newTableRecord = false) {
   const typeId =
     b.total <= 49
@@ -286,25 +317,31 @@ function showRollSummary(b, packKey = selPack, newTableRecord = false) {
           ? "good"
           : "rare";
   const type = t(`summary.type.${typeId}`);
-  const badgeBg =
-    typeId === "rare"
-      ? "var(--accent)"
-      : typeId === "good"
-        ? "var(--mint)"
-        : typeId === "bad"
-          ? "#ff4444"
-          : "#1a0f08";
-  const badgeCol = typeId === "good" ? "#1a0f08" : "white";
   const quip = t(`summary.quip.${typeId}`);
+  const nextPack = PACKS[packKey] ? packKey : selPack;
+  const bestValue = b.best
+    ? b.best.collectedValue != null
+      ? b.best.collectedValue
+      : b.best.value
+    : 0;
   const gradeRows = GRADES.filter((g) => b.byGrade[g.name])
-    .map(
-      (g) => `
-      <div style="display:flex;justify-content:space-between;gap:0.75rem;font-family:'VT323';font-size:1.1875rem;">
-        <span style="color:${g.color === "#f4e4bc" ? "#5a2a0f" : g.color};">■</span>
-        <span style="flex:1;text-align:left;">${escapeHtml(gradeName(g))}</span><b>×${b.byGrade[g.name]}</b>
-      </div>`,
-    )
+    .map((g, index) => {
+      const count = b.byGrade[g.name];
+      const share = b.count > 0 ? Math.max(4, (count / b.count) * 100) : 0;
+      const color = g.color === "#f4e4bc" ? "#8d5a2b" : g.color;
+      return `
+      <div class="roll-summary-grade" style="--grade-color:${color};--grade-share:${share}%;--summary-index:${index};">
+        <div class="roll-summary-grade-line"><span class="roll-summary-grade-swatch" aria-hidden="true"></span><span>${escapeHtml(gradeName(g))}</span><b>×${count}</b></div>
+        <div class="roll-summary-grade-track" aria-hidden="true"><i></i></div>
+      </div>`;
+    })
     .join("");
+  const keyDateDetails = b.keys.length
+    ? `<details class="roll-summary-key-details">
+        <summary><span>${icon("calendar")} ${escapeHtml(t("summary.keyDates"))}</span><b>×${b.keys.length}</b><i aria-hidden="true"></i></summary>
+        <div class="roll-summary-key-list">${b.keys.map((keyDate) => `<span>${escapeHtml(keyDate)}</span>`).join("")}</div>
+      </details>`
+    : "";
   // A completed roll already has the matching pennies in the collection.
   // Surface the nearest buyer here, at the moment that progress feels earned,
   // and only add the turn-in action once it is actually available.
@@ -329,35 +366,45 @@ function showRollSummary(b, packKey = selPack, newTableRecord = false) {
       )[0] || null;
   const buyerSummary = buyerTarget
     ? `
-      <div style="margin:0.75rem auto 0;max-width:21rem;padding:0.5rem 0.625rem;border:0.125rem solid #1a0f08;background:${buyerTarget.ready ? "var(--mint)" : "#ead5a4"};font-family:'VT323';font-size:1.1rem;text-align:left;">
-        <b style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t(buyerTarget.ready ? "summary.buyerReady" : "summary.buyerBoard"))}</b>
-        <span style="display:block;margin-top:0.25rem;">${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span>
+      <div class="roll-summary-buyer${buyerTarget.ready ? " is-ready" : ""}">
+        <span class="roll-summary-buyer-icon" aria-hidden="true">${icon("receipt")}</span>
+        <div><b>${escapeHtml(t(buyerTarget.ready ? "summary.buyerReady" : "summary.buyerBoard"))}</b>
+        <span>${escapeHtml(buyerTarget.title)} · ${Math.min(buyerTarget.have, buyerTarget.count)}/${buyerTarget.count}</span></div>
       </div>`
     : "";
 
   const wrap = document.createElement("div");
-  wrap.className = "modal-wrap";
+  wrap.className = "modal-wrap roll-summary-wrap";
   wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="padding:1.125rem;max-width:28.75rem;width:100%;text-align:center;">
-        <div style="font-family:'Press Start 2P';font-size:0.875rem;margin-bottom:0.625rem;">${escapeHtml(t("summary.title"))}</div>
-        <div style="font-family:'VT323';font-size:1.5rem;margin-bottom:0.375rem;">${escapeHtml(t("summary.totalValue"))}: <b>${fmt$(b.total)}</b> <span style="font-size:1rem;opacity:.7;">(${escapeHtml(t("summary.pennyCount", { count: b.count }))})</span></div>
-        <div style="display:inline-block;font-family:'Press Start 2P';font-size:0.6875rem;padding:0.375rem 0.625rem;background:${badgeBg};color:${badgeCol};border:0.1875rem solid #000;">${type.toUpperCase()}</div>
-        ${newTableRecord ? `<div style="margin:0.625rem auto 0;display:table;padding:0.375rem 0.55rem;background:var(--accent);color:#fff;border:0.125rem solid #000;font-family:'Press Start 2P';font-size:0.5rem;line-height:1.5;">${escapeHtml(t("summary.newRecord"))} · ${fmt$(b.best.collectedValue != null ? b.best.collectedValue : b.best.value)}</div>` : ""}
-        <div style="margin:0.875rem auto 0;max-width:18.75rem;text-align:left;">${gradeRows}</div>
-        <div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.5rem;">
-          ${escapeHtml(t("summary.marked"))}: <b>${b.errors}</b>${b.keys.length ? ` • ${escapeHtml(t("summary.keyDates"))}: <b style="color:var(--accent)">${b.keys.join(", ")}</b>` : ""}
+      <div class="paper-bg pixel-border roll-summary-card summary-tier-${typeId}" role="dialog" aria-modal="true" aria-labelledby="roll-summary-title">
+        <header class="roll-summary-head">
+          <div class="roll-summary-pack-art">${packMiniIcon(nextPack, "width:4.5rem;height:3.12rem;")}</div>
+          <div class="roll-summary-heading"><span>${icon("receipt")} ${escapeHtml(t("summary.title"))}</span><h2 id="roll-summary-title">${escapeHtml(packName(nextPack))}</h2></div>
+          <div class="roll-summary-tier-stamp">${type.toUpperCase()}</div>
+        </header>
+        <section class="roll-summary-value-panel">
+          <span>${escapeHtml(t("summary.totalValue"))}</span>
+          <b id="sum-total-value" aria-label="${escapeHtml(fmt$(b.total))}">${fmt$(rollSummaryReducedMotion() ? b.total : 0)}</b>
+          <small>${escapeHtml(t("summary.pennyCount", { count: b.count }))}</small>
+        </section>
+        ${newTableRecord ? `<div class="roll-summary-record">${icon("trophy")}<span>${escapeHtml(t("summary.newRecord"))} · <b>${fmt$(bestValue)}</b></span></div>` : ""}
+        <section class="roll-summary-grades" aria-label="${escapeHtml(t("summary.title"))}">${gradeRows}</section>
+        <div class="roll-summary-stat-grid">
+          <div class="roll-summary-stat roll-summary-marked"><span>${icon("penny")} ${escapeHtml(t("summary.marked"))}</span><b>${b.errors}</b></div>
+          ${b.best ? `<div class="roll-summary-stat roll-summary-best"><span>${icon("trophy")} ${escapeHtml(t("summary.best"))}</span><b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b><em>${fmt$(bestValue)}</em></div>` : ""}
         </div>
-        ${b.best ? `<div style="font-family:'VT323';font-size:1.1875rem;margin-top:0.25rem;">${escapeHtml(t("summary.best"))}: <b>${escapeHtml(b.best.year)}${b.best.mint ? " " + escapeHtml(b.best.mint) : ""}</b> — ${fmt$(b.best.collectedValue ?? b.best.value)}</div>` : ""}
+        ${keyDateDetails}
         ${buyerSummary}
-        <div style="font-family:'VT323';font-size:1rem;margin-top:0.625rem;opacity:.8;">${quip}</div>
-        <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-          <button id="sum-continue" style="background:var(--accent);color:white;">${escapeHtml(t("summary.continue"))}</button>
-          <button id="sum-again" style="background:var(--copper);color:white;">${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}</button>
-          <button id="sum-endday" style="display:none;background:#1a0f08;color:#f4e4bc;">${escapeHtml(t("open.endDay"))} ${icon("moon")} (${escapeHtml(t("summary.refill"))} ${icon("energy")})</button>
+        <div class="roll-summary-quip">“${escapeHtml(quip)}”</div>
+        <div class="roll-summary-actions">
+          <button id="sum-continue" class="roll-summary-continue">${escapeHtml(t("summary.continue"))}</button>
+          <button id="sum-again" class="roll-summary-again">${escapeHtml(t("summary.crackAnother"))} ${icon("pack")}</button>
+          <button id="sum-endday" class="roll-summary-endday">${escapeHtml(t("open.endDay"))} ${icon("moon")} (${escapeHtml(t("summary.refill"))} ${icon("energy")})</button>
         </div>
       </div>`;
   overlayRoot.appendChild(wrap);
-  const nextPack = PACKS[packKey] ? packKey : selPack;
+  paintPackIcons(wrap);
+  animateRollSummaryTotal(wrap.querySelector("#sum-total-value"), b.total);
   const nextOwned = G.packs[nextPack] || 0;
   const nextEnergy = packEnergyCost(nextPack);
   const again = wrap.querySelector("#sum-again");

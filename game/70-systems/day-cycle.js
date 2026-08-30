@@ -282,24 +282,26 @@ function showModifierDraft(onDone) {
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap modifier-draft-wrap";
   wrap.innerHTML = `
-      <div class="paper-bg pixel-border" style="width:min(54rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
-        <div style="font-family:'Press Start 2P';font-size:.75rem;">WEEK ${G.week} MODIFIER DRAFT</div>
-        <p style="font-family:'VT323';font-size:1.2rem;margin:.5rem 0 1rem;">Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.625rem;">
+      <section class="paper-bg pixel-border modifier-draft-card" role="dialog" aria-modal="true" aria-labelledby="modifier-draft-title">
+        <header class="modifier-draft-head">
+          <div>${pixelIcon("raymond", 3)}</div>
+          <div><span>WEEK ${G.week} CONTRACT DESK</span><h2 id="modifier-draft-title">MODIFIER DRAFT</h2><p>Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p></div>
+        </header>
+        <div class="modifier-draft-grid">
           ${offers
             .map((key) => {
               const def = modifierDef(key);
               const viable = modifierDraftCandidateViable(key, G.week);
-              return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border" style="padding:.75rem;text-align:left;background:#f4e4bc;color:#1a0f08;">
-              <span style="font-family:'Press Start 2P';font-size:.5rem;color:#7a1010;">DIFFICULTY ${def.difficultyRating}/5</span>
-              <b style="display:block;font-family:'Press Start 2P';font-size:.62rem;margin:.45rem 0;">${escapeHtml(def.name)}</b>
-              <span style="display:block;font-family:'VT323';font-size:1.05rem;line-height:1.1;">${escapeHtml(def.description)}</span>
-              <small style="display:block;margin-top:.5rem;font-family:'VT323';">Tags: ${escapeHtml(def.minimumViableStrategyTags.join(" · "))}</small>
+              return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border modifier-draft-option">
+              <span class="modifier-difficulty"><b>DIFFICULTY</b><i aria-label="${def.difficultyRating} out of 5">${Array.from({ length: 5 }, (_, index) => `<em class="${index < def.difficultyRating ? "on" : ""}"></em>`).join("")}</i></span>
+              <strong>${escapeHtml(def.name)}</strong>
+              <span class="modifier-description">${escapeHtml(def.description)}</span>
+              <small>${def.minimumViableStrategyTags.map((tag) => `<i>${escapeHtml(tag)}</i>`).join("")}</small>
             </button>`;
             })
             .join("")}
         </div>
-      </div>`;
+      </section>`;
   overlayRoot.appendChild(wrap);
   // The modifier is an overlay on the new week; the underlying destination is
   // still the counter, which keeps keyboard/navigation flows consistent.
@@ -622,6 +624,62 @@ function duplicateWeeklyBoxPacks(random = () => marketRng.random()) {
   return total;
 }
 
+function weeklySummaryReducedMotion() {
+  return (
+    !!G.settings.reduceMotion ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+function weeklySummaryValueLabel(value, format) {
+  const amount = Math.max(0, Math.round(Number(value) || 0));
+  if (format === "cash") return fmt$(amount);
+  if (format === "bonus") return `+${amount}`;
+  if (format === "mastery") return `+${amount} MP`;
+  return String(amount);
+}
+
+function animateWeeklySummary(card, duration = 800) {
+  if (!card) return;
+  const values = [...card.querySelectorAll("[data-week-value]")];
+  const settle = (progress = 1) => {
+    values.forEach((element) => {
+      const finalValue = Number(element.dataset.weekValue) || 0;
+      element.textContent = weeklySummaryValueLabel(
+        Math.round(finalValue * progress),
+        element.dataset.weekFormat,
+      );
+    });
+  };
+  values.forEach((element) => {
+    element.setAttribute(
+      "aria-label",
+      weeklySummaryValueLabel(
+        element.dataset.weekValue,
+        element.dataset.weekFormat,
+      ),
+    );
+  });
+  if (weeklySummaryReducedMotion()) {
+    settle();
+    card.classList.add("is-settled");
+    return;
+  }
+
+  settle(0);
+  const startedAt = performance.now();
+  const step = (now) => {
+    if (!card.isConnected) return;
+    const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    settle(eased);
+    if (progress < 1) requestAnimationFrame(step);
+    else card.classList.add("is-settled");
+  };
+  requestAnimationFrame(step);
+}
+
 function showRecoveryPlan(onDone) {
   if (!G.recoveryPlanPending) {
     if (onDone) onDone();
@@ -630,17 +688,20 @@ function showRecoveryPlan(onDone) {
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap recovery-plan-wrap";
   wrap.innerHTML = `
-      <section class="paper-bg pixel-border" style="width:min(42rem,calc(100vw - 2rem));padding:1rem;color:#1a0f08;">
-        <div style="font-family:'Press Start 2P';font-size:.65rem;color:#7a1010;">RAYMOND'S RECOVERY PLAN</div>
-        <h2 style="font-family:'Press Start 2P';font-size:.9rem;line-height:1.45;margin:.5rem 0;">ONE BAD WEEK IS A STORY, NOT THE END.</h2>
-        <p style="font-family:VT323,monospace;font-size:1.25rem;margin:.4rem 0 1rem;">Pick one rescue. Raymond will only make this offer once per run.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;">
-          <button data-recovery-plan="debt" class="pixel-border" style="padding:.75rem;text-align:left;background:#7a1010;color:#f4e4bc;"><b style="font-family:'Press Start 2P';font-size:.58rem;">CUT THE LEDGER</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Erase all current debt and reset the streak.</span></button>
-          <button data-recovery-plan="premium" class="pixel-border" style="padding:.75rem;text-align:left;background:#4b0082;color:#f4e4bc;"><b style="font-family:'Press Start 2P';font-size:.58rem;">TAKE A SHOT</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Receive one free Premium pack.</span></button>
-          <button data-recovery-plan="red" class="pixel-border" style="padding:.75rem;text-align:left;background:#1a0f08;color:#ff6b6b;"><b style="font-family:'Press Start 2P';font-size:.58rem;">KEEP THE RED</b><span style="display:block;margin-top:.4rem;font-family:VT323,monospace;font-size:1.1rem;">Gain 5 permanent Red Pennies.</span></button>
+      <section class="paper-bg pixel-border recovery-plan-card" role="dialog" aria-modal="true" aria-labelledby="recovery-plan-title">
+        <header class="recovery-plan-head">
+          <div class="recovery-plan-raymond">${pixelIcon("raymond", 3)}</div>
+          <div><span>RAYMOND'S RECOVERY PLAN</span><h2 id="recovery-plan-title">ONE BAD WEEK IS A STORY, NOT THE END.</h2></div>
+        </header>
+        <p>Pick one rescue. Raymond will only make this offer once per run.</p>
+        <div class="recovery-plan-options">
+          <button data-recovery-plan="debt" class="pixel-border recovery-plan-option debt">${icon("receipt", "spr-lg")}<b>CUT THE LEDGER</b><span>Erase all current debt and reset the streak.</span><em>DEBT RELIEF</em></button>
+          <button data-recovery-plan="premium" class="pixel-border recovery-plan-option premium">${icon("pack", "spr-lg")}<b>TAKE A SHOT</b><span>Receive one free Premium pack.</span><em>+1 PACK</em></button>
+          <button data-recovery-plan="red" class="pixel-border recovery-plan-option red">${icon("redpenny2", "spr-lg")}<b>KEEP THE RED</b><span>Gain 5 permanent Red Pennies.</span><em>+5 PERMANENT</em></button>
         </div>
       </section>`;
   overlayRoot.appendChild(wrap);
+  paintIcons(wrap);
   wrap.querySelectorAll("[data-recovery-plan]").forEach((button) =>
     button.addEventListener("click", () => {
       const choice = button.dataset.recoveryPlan;
@@ -921,51 +982,57 @@ function endWeek() {
     )
     .join("");
   const wrap = document.createElement("div");
-  wrap.className = "modal-wrap";
+  wrap.className = "modal-wrap week-summary-wrap";
   wrap.innerHTML = `
-      <div class="paper-bg pixel-border week-summary">
-        <div class="week-summary-hero">
+      <div class="paper-bg pixel-border week-summary week-summary-${resultClass}" role="dialog" aria-modal="true" aria-labelledby="week-summary-title">
+        <header class="week-summary-hero">
           <div class="week-raymond">${pixelIcon("raymond", 4)}</div>
           <div class="week-summary-title">
-        <div class="week-kicker">WEEK ${finishedWeek} COMPLETE${G.overdrive ? " · OVERDRIVE" : ""}</div>
-            <div class="week-status ${resultClass}">${resultState}</div>
+            <span class="week-kicker">RAYMOND'S WEEKLY RECEIPT</span>
+            <h2 id="week-summary-title">WEEK ${finishedWeek} COMPLETE${G.overdrive ? " · OVERDRIVE" : ""}</h2>
           </div>
-        </div>
+          <div class="week-status ${resultClass}">${resultState}</div>
+        </header>
 
-        <div class="week-stat-grid">
-          <div class="week-stat pixel-border">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b>${s.opened}</b><small>${s.rolls} rolls</small></div></div>
-          <div class="week-stat pixel-border">${icon("cash", "spr-lg")}<div><span>EARNED</span><b>${fmt$(s.earned)}</b><small>this week</small></div></div>
-          <div class="week-stat pixel-border">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b>${s.keys}</b><small>${s.errors} marked · ${s.smudges || 0} Smudge</small></div></div>
-          <div class="week-stat pixel-border">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b>${fmt$(s.best)}</b><small>single penny</small></div></div>
-        </div>
-
-        <div class="week-goal pixel-border">
+        <section class="week-goal pixel-border" aria-labelledby="week-goal-title" style="--week-goal-progress:${goalPct}%;">
           <div class="week-goal-head">
-            <div>${icon("goal")} RAYMOND'S QUOTA</div>
-            <b>${fmt$(cut)} / ${fmt$(owed)}</b>
+            <div><span>${icon("goal")} WEEKLY QUOTA</span><strong id="week-goal-title">${shortfall > 0 ? `${fmt$(shortfall)} SHORT` : "PAID IN FULL"}</strong></div>
+            <div class="week-goal-total"><b data-week-value="${cut}" data-week-format="cash">${fmt$(cut)}</b><span>/ ${fmt$(owed)}</span></div>
           </div>
-          <div class="week-goal-bar"><div style="width:${goalPct}%;"></div></div>
+          <div class="week-goal-bar" role="progressbar" aria-label="Raymond's weekly quota" aria-valuemin="0" aria-valuemax="${owed}" aria-valuenow="${cut}"><div></div></div>
           <div class="week-goal-foot">
-            <span>${shortfall > 0 ? `${fmt$(shortfall)} short` : "Paid in full"}</span>
-            ${previousDebt > 0 ? `<span>Previous debt paid: ${fmt$(debtPayment)}${remainingPreviousDebt > 0 ? ` / ${fmt$(remainingPreviousDebt)} remained` : ""}</span>` : `<span>${Math.round(goalPct)}%</span>`}
+            <span>${Math.round(goalPct)}% covered</span>
+            ${previousDebt > 0 ? `<span>Previous debt paid: ${fmt$(debtPayment)}${remainingPreviousDebt > 0 ? ` / ${fmt$(remainingPreviousDebt)} remained` : ""}</span>` : `<span>${shortfall > 0 ? `${fmt$(shortfall)} moved to debt` : "No debt added"}</span>`}
           </div>
-        </div>
+        </section>
 
-        <div class="week-card-row">
+        <section class="week-summary-section" aria-labelledby="week-results-title">
+          <div class="week-section-heading"><span id="week-results-title">WEEK AT A GLANCE</span><i aria-hidden="true"></i></div>
+          <div class="week-stat-grid">
+            <div class="week-stat pixel-border" style="--week-index:0;">${icon("pack", "spr-lg")}<div><span>PENNIES</span><b data-week-value="${s.opened}">${s.opened}</b><small>${s.rolls} rolls</small></div></div>
+            <div class="week-stat pixel-border" style="--week-index:1;">${icon("cash", "spr-lg")}<div><span>EARNED</span><b data-week-value="${s.earned}" data-week-format="cash">${fmt$(s.earned)}</b><small>this week</small></div></div>
+            <div class="week-stat pixel-border" style="--week-index:2;">${icon("calendar", "spr-lg")}<div><span>KEY DATES</span><b data-week-value="${s.keys}">${s.keys}</b><small>${s.errors} marked · ${s.smudges || 0} Smudge</small></div></div>
+            <div class="week-stat pixel-border" style="--week-index:3;">${icon("trophy", "spr-lg")}<div><span>BEST FIND</span><b data-week-value="${s.best}" data-week-format="cash">${fmt$(s.best)}</b><small>single penny</small></div></div>
+          </div>
+        </section>
+
+        <section class="week-summary-section" aria-labelledby="week-rewards-title">
+          <div class="week-section-heading"><span id="week-rewards-title">WEEKLY SETTLEMENT</span><i aria-hidden="true"></i></div>
+          <div class="week-card-row">
           ${
             shortfall > 0
               ? `
-            <div class="week-debt-card pixel-border">
+            <div class="week-debt-card pixel-border" style="--week-index:0;">
               <span>DEBT ADDED</span>
-              <b>${fmt$(shortfall)}</b>
-                  <small>Debt streak ${G.debtWeeks}/${difficultyDef().debtWeeksToLose}. Ledger can clear it with cash or Red Pennies.</small>
+              <b data-week-value="${shortfall}" data-week-format="cash">${fmt$(shortfall)}</b>
+              <small>Debt streak ${G.debtWeeks}/${difficultyDef().debtWeeksToLose}. Ledger can clear it with cash or Red Pennies.</small>
             </div>`
               : ""
           }
           ${
             packGift
               ? `
-            <div class="week-pack-gift pixel-border" style="${packGiftStyle}">
+            <div class="week-pack-gift pixel-border" style="${packGiftStyle}--week-index:1;">
               <span>RAYMOND GAVE YOU</span>
               <b>${escapeHtml(packGift.name)}</b>
               <small>+1 free pack</small>
@@ -975,7 +1042,7 @@ function endWeek() {
           ${
             recoveryPlanAvailable
               ? `
-            <div class="week-pack-gift pixel-border" style="background:#7a1010;">
+            <div class="week-pack-gift pixel-border recovery" style="--week-index:1;">
               <span>RECOVERY PLAN</span>
               <b>ONE RESCUE CHOICE</b>
               <small>Choose it before the new week starts.</small>
@@ -985,44 +1052,49 @@ function endWeek() {
           ${
             duelResult
               ? `
-            <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}">
+            <div class="week-red-card pixel-border ${duelResult.won ? "hot" : ""}" style="--week-index:1;">
               ${icon("pack", "spr-lg")}
               <div><span>FIVE-WEEK TABLE</span><b>${duelResult.won ? `+${fmt$(duelResult.pot)}` : "QUOTA x2"}</b><small>You ${fmt$(duelResult.playerTotal)} · Raymond ${fmt$(duelResult.raymondTotal)}</small></div>
             </div>`
               : ""
           }
-          <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}">
+          <div class="week-red-card pixel-border ${red > 0 ? "hot" : ""}" style="--week-index:2;">
             ${icon("redpenny2", "spr-lg")}
-                <div><span>RED PENNIES</span><b>+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""} · ${difficultyDef().name} ×${difficultyDef().rewardMult}</small></div>
+            <div><span>RED PENNIES</span><b data-week-value="${red}" data-week-format="bonus">+${red}</b><small>${weeklyRed} week bonus${earnedRed > 0 ? ` + ${earnedRed} earnings bonus` : ""} · ${difficultyDef().name} ×${difficultyDef().rewardMult}</small></div>
           </div>
-          <div class="week-red-card pixel-border hot">
+          <div class="week-red-card pixel-border mastery" style="--week-index:3;">
             ${icon("trophy", "spr-lg")}
-                <div><span>WEEKLY MASTERY</span><b>+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} · ${difficultyDef().name} ×${difficultyDef().rewardMult}${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
+            <div><span>WEEKLY MASTERY</span><b data-week-value="${weeklyMasteryAwarded}" data-week-format="mastery">+${weeklyMasteryAwarded} MP</b><small>Week ${finishedWeek} · ${difficultyDef().name} ×${difficultyDef().rewardMult}${weeklyMasteryAwarded > weeklyMasteryBase ? " · item bonus" : ""}</small></div>
           </div>
-        </div>
+          </div>
+        </section>
 
-        <div class="week-next pixel-border" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem;">
-          <div><span>MODIFIER</span><b>${escapeHtml((G.lastWeeklySummary.modifierChoice || []).join(" · ") || "None")}</b></div>
-          <div><span>TREE ROUTE</span><b>${escapeHtml((G.lastWeeklySummary.treeChoices || []).slice(-2).join(" · ") || "Choose a branch")}</b></div>
-          <div><span>CREW</span><b>${G.lastWeeklySummary.crewContribution.workers ? `${G.lastWeeklySummary.crewContribution.workers} workers · ${fmt$(G.lastWeeklySummary.crewContribution.earned)}` : "No crew yet"}</b></div>
-          <div><span>BEST PACK</span><b>${escapeHtml(packName(G.lastWeeklySummary.bestPack))} · ${fmt$(G.lastWeeklySummary.bestFind)}</b></div>
-        </div>
+        <details class="week-report-details">
+          <summary><span>${icon("receipt")} RUN REPORT</span><b>4 NOTES</b><i aria-hidden="true"></i></summary>
+          <div class="week-report-grid">
+            <div>${icon("card")}<span>MODIFIER</span><b>${escapeHtml((G.lastWeeklySummary.modifierChoice || []).join(" · ") || "None")}</b></div>
+            <div>${icon("tab-tree")}<span>TREE ROUTE</span><b>${escapeHtml((G.lastWeeklySummary.treeChoices || []).slice(-2).join(" · ") || "Choose a branch")}</b></div>
+            <div>${icon("briefcase")}<span>CREW</span><b>${G.lastWeeklySummary.crewContribution.workers ? `${G.lastWeeklySummary.crewContribution.workers} workers · ${fmt$(G.lastWeeklySummary.crewContribution.earned)}` : "No crew yet"}</b></div>
+            <div>${icon("pack")}<span>BEST PACK</span><b>${escapeHtml(packName(G.lastWeeklySummary.bestPack))} · ${fmt$(G.lastWeeklySummary.bestFind)}</b></div>
+          </div>
+        </details>
 
-        ${unlockRows ? `<div class="week-unlocks">${unlockRows}</div>` : ""}
+        ${unlockRows ? `<section class="week-summary-section"><div class="week-section-heading"><span>NEW THIS WEEK</span><i aria-hidden="true"></i></div><div class="week-unlocks">${unlockRows}</div></section>` : ""}
 
-        <div class="week-next pixel-border">
-          <div><span>NEXT QUOTA</span><b>${fmt$(G.weeklyGoal)}</b></div>
+        <section class="week-next pixel-border" aria-label="Next week">
+          <div class="week-next-quota">${icon("goal", "spr-lg")}<div><span>NEXT QUOTA</span><b>${fmt$(G.weeklyGoal)}</b></div></div>
           <div><span>NEXT OBJECTIVE</span><b>${escapeHtml(G.lastWeeklySummary.nextObjective)}</b><small class="market-change ${completedMarketChange.direction}">${completedMarketChange.text} ${completedMarketChange.label}</small></div>
-        </div>
+        </section>
 
         <div class="week-quote">"${red > 0 ? "Not bad, kid. Keep the red ones. They remember." : shortfall > 0 ? "Debt is just motivation with teeth." : "Copper was warm this week. Keep moving."}"</div>
-        <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;">
+        <div class="week-summary-actions">
           <button id="week-continue" class="week-continue">${recoveryPlanAvailable ? "CHOOSE RECOVERY PLAN" : crewUnlockedNow ? "HEAR RAYMOND OUT" : canBankVictory ? "ENTER OVERDRIVE" : `START WEEK ${G.week}`}</button>
-          ${canBankVictory ? `<button id="week-bank-victory" class="week-continue" style="background:#7a1010;color:#fff;">BANK THE WIN · +${icon("redpenny2")} ${bankVictoryRed}</button>` : ""}
+          ${canBankVictory ? `<button id="week-bank-victory" class="week-continue week-bank-victory">BANK THE WIN · +${icon("redpenny2")} ${bankVictoryRed}</button>` : ""}
         </div>
       </div>`;
   overlayRoot.appendChild(wrap);
   paintIcons(wrap);
+  animateWeeklySummary(wrap.querySelector(".week-summary"));
   wrap.querySelector("#week-continue").addEventListener("click", () => {
     wrap.remove();
     play("pop");

@@ -208,20 +208,22 @@ function renderShop() {
     redPackCurrency === "red"
       ? `${icon("redpenny2")} ${redPackBuyCost}`
       : fmt$(redPackBuyCost);
+  const redPackUnlocked = packUnlocked("red");
+  const redPackPurchaseBlocked = packBuyingLocked() || !redPackUnlocked;
   const redPackDisabled =
-    packBuyingLocked() ||
+    redPackPurchaseBlocked ||
     !redPackAvailable() ||
     (redPackCurrency === "red"
       ? G.redPennies < redPackBuyCost
       : G.cash < redPackBuyCost);
   const redPanel = `
       <div style="display:grid;gap:0.5rem;">
-        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? escapeHtml(t("shop.packBuyingLocked")) : `${escapeHtml(t("pack.red.name"))} — ${redPackBuyLabel} · ${escapeHtml(redPackLimitLabel())}${redPackAvailable() ? "" : ` · ${escapeHtml(redPackCooldownLabel())}`}`}</button>
+        <button id="shop-red-pack" ${redPackDisabled ? "disabled" : ""} style="background:#7a1010;color:white;">${packBuyingLocked() ? escapeHtml(t("shop.packBuyingLocked")) : !redPackUnlocked ? `${escapeHtml(t("pack.red.name"))} — ${escapeHtml(packLockLabel("red"))}` : `${escapeHtml(t("pack.red.name"))} — ${redPackBuyLabel} · ${escapeHtml(redPackLimitLabel())}${redPackAvailable() ? "" : ` · ${escapeHtml(redPackCooldownLabel())}`}`}</button>
         ${
           G.redPackDaily
             ? `<div style="background:#1a0f08;color:#f4e4bc;padding:0.5rem 0.75rem;font-family:VT323,monospace;font-size:1.125rem;border:0.1875rem solid #000;">${icon("redpenny2")} ${escapeHtml(t("shop.dailyRedOwned"))}</div>`
-            : `<button id="shop-red-daily-cash" ${G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("shop.dailyRedAccess"))} — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
-             <button id="shop-red-daily-red" ${G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">${escapeHtml(t("shop.dailyRedAccess"))} — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`
+            : `<button id="shop-red-daily-cash" ${redPackPurchaseBlocked || G.cash < RED_PACK_DAILY_CASH_COST ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("shop.dailyRedAccess"))} — ${fmt$(RED_PACK_DAILY_CASH_COST)}</button>
+             <button id="shop-red-daily-red" ${redPackPurchaseBlocked || G.redPennies < RED_PACK_DAILY_RED_COST ? "disabled" : ""} style="background:#7a1010;color:white;">${escapeHtml(t("shop.dailyRedAccess"))} — ${icon("redpenny2")} ${RED_PACK_DAILY_RED_COST}</button>`
         }
         <button id="shop-red-recharge" ${G.redPennies < RED_RECHARGE_COST || G.energy >= currentEnergyMax() ? "disabled" : ""} style="background:#cc3322;color:white;">${escapeHtml(t("shop.fullRecharge"))} — ${icon("redpenny2")} ${RED_RECHARGE_COST} · ${escapeHtml(t("shop.energyBackTo"))} ${currentEnergyMax()}${icon("energy")}</button>
         ${G.debt > 0 ? `<button id="shop-pay-debt" ${G.cash <= 0 ? "disabled" : ""} style="background:#f4e4bc;color:#1a0f08;">${escapeHtml(t("debt.payWithCash", { amount: fmt$(Math.min(G.cash, G.debt)) }))}</button>` : ``}
