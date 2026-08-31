@@ -14622,10 +14622,10 @@ function renderMenuBackground() {
     const size = (0.72 + (i % 5) * 0.13).toFixed(2);
     const drift = ((i % 11) - 5) * 0.45;
     // Roughly one in seven drops is a red penny — a rare-pull nod, same
-    // sprite sheet, just a different atlas offset (see .penny-rain-coin).
+    // sprite sheet. The atlas offset comes from the generated spr-<key> class
+    // (see .penny-rain-coin), so adding icons can't desync the rain.
     const isRed = i % 7 === 3;
-    const spriteX = isRed ? "-17.4rem" : "-15.95rem";
-    return `<i class="penny-rain-coin spr ${isRed ? "spr-redpenny2" : "spr-penny"}" style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;--sprite-x:${spriteX};"></i>`;
+    return `<i class="penny-rain-coin spr ${isRed ? "spr-redpenny2" : "spr-penny"}" style="--x:${left}%;--d:${delay}s;--t:${duration}s;--s:${size};--r:${(i * 41) % 360}deg;--dx:${drift}rem;"></i>`;
   }).join("");
 }
 

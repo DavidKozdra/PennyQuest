@@ -1844,12 +1844,21 @@ body[data-state="menu"] .tabrow {
   position: absolute;
   left: var(--x);
   top: -4rem;
-  width: calc(1.45rem * var(--s));
-  height: calc(1.45rem * var(--s));
-  /* Use the game's penny sprite rather than a CSS-drawn stand-in. Scale the
-     complete atlas so the selected 16px frame grows with each rain drop. */
-  background-size: calc(46.4rem * var(--s)) calc(1.45rem * var(--s));
-  background-position: calc(var(--sprite-x, -15.95rem) * var(--s)) 0;
+  --rain-frame: 1.45rem;
+  width: calc(var(--rain-frame) * var(--s));
+  height: calc(var(--rain-frame) * var(--s));
+  /* Use the game's penny sprite rather than a CSS-drawn stand-in. The atlas
+     geometry comes from the generated ui-icons.css (1rem frames, --spr-atlas-w
+     wide) rather than being restated here: hardcoding a frame count silently
+     breaks every drop the next time an icon is added to the sheet. */
+  background-size: calc(var(--spr-atlas-w) * var(--rain-frame) * var(--s))
+    calc(var(--rain-frame) * var(--s));
+  /* --spr-i comes from the generated .spr-<key> class, so the offset scales with
+     the drop instead of being pinned to a rem value valid at only one size. */
+  background-position: calc(
+      var(--spr-i, 11) * var(--rain-frame) * var(--s) * -1
+    )
+    0;
   filter: drop-shadow(0 0.25rem 0.35rem rgba(0, 0, 0, 0.34));
   transform: translate3d(0, 0, 0) rotate(var(--r));
   animation: pennyRainFall var(--t) linear var(--d) infinite;
