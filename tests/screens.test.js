@@ -1069,6 +1069,18 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.gsm.getState()).toBe("counter");
   });
 
+  test("Raymond's inspection panel paints its portrait for each reveal", () => {
+    showCurrentReveal();
+
+    const inspection = document.querySelector("#raymond-inspection");
+    const portrait = inspection.querySelector('canvas[data-icon="raymond"]');
+    expect(portrait.dataset.painted).toBe("1");
+    expect(inspection.dataset.tier).toBeTruthy();
+    expect(
+      document.querySelector("#raymond-inspection-line").textContent,
+    ).not.toBe("");
+  });
+
   test("NEXT pays one penny and immediately updates the visible cash balance", () => {
     jest.useFakeTimers();
     try {

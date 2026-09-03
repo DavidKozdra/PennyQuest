@@ -29,73 +29,73 @@ screensCtl.registerScreen("open", {
               <div id="combo-badge" class="combo-badge" style="display:none;"></div>
             </div>
             <div id="raymond-inspection" class="raymond-inspection" aria-live="polite">
-              <div class="raymond-inspection-portrait">${pixelIcon("raymond", 2.5)}</div>
+              <div class="raymond-inspection-portrait">${pixelIcon("raymond", 3.5)}</div>
               <div class="raymond-inspection-copy">
                 <span id="raymond-inspection-kicker"></span>
                 <strong id="raymond-inspection-line"></strong>
               </div>
             </div>
-            <div class="paper-bg pixel-border cards-3d" style="display:flex;gap:1.125rem;padding:1rem;flex-wrap:wrap;position:relative;min-height:20rem;">
-              <div style="display:flex;flex-direction:column;align-items:center;gap:0.625rem;min-width:12.5rem;flex:0 0 auto;">
+            <div class="paper-bg pixel-border cards-3d penny-inspection-workbench">
+              <div class="penny-specimen-bay">
                 <div class="pcard" id="pcard">
                   <div class="holo"></div>
                   <div class="penny-circle" id="penny-face"></div>
                   <div class="shine"></div>
-                  <div id="key-badge" style="display:none;position:absolute;top:-0.375rem;right:-0.375rem;background:var(--accent);color:white;font-family:'Press Start 2P';font-size:0.4375rem;padding:0.25rem 0.375rem;border:0.125rem solid #000;"></div>
+                  <div id="key-badge" class="penny-key-badge" style="display:none;"></div>
                 </div>
-                <div id="base-line" style="font-family:'Press Start 2P';font-size:0.5rem;background:#1a0f08;color:white;padding:0.375rem 0.5rem;"></div>
-                <div id="gold-line" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:var(--accent);animation:casinoPop 400ms ease-out;"></div>
-                <div id="sad-line" style="display:none;font-family:'VT323';font-size:1.25rem;color:#8d5a2b;"></div>
+                <div id="base-line" class="penny-base-line"></div>
+                <div id="gold-line" class="penny-gold-line" style="display:none;"></div>
+                <div id="sad-line" class="penny-sad-line" style="display:none;"></div>
               </div>
 
-              <div style="flex:1;min-width:16.25rem;color:#1a0f08;">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.625rem;flex-wrap:wrap;">
-                  <div>
-                    <div id="p-year" style="font-family:'Press Start 2P';font-size:1.375rem;line-height:1.1;"></div>
-                    <div id="p-mintline" style="font-family:'VT323';font-size:1.125rem;color:#5a2a0f;"></div>
+              <div class="penny-analysis">
+                <div class="penny-analysis-head">
+                  <div class="penny-identity">
+                    <div id="p-year" class="penny-year"></div>
+                    <div id="p-mintline" class="penny-mintline"></div>
                   </div>
-                  <div id="p-sofar" style="font-family:'Press Start 2P';font-size:0.625rem;background:#1a0f08;color:white;padding:0.375rem 0.5rem;"></div>
+                  <div id="p-sofar" class="penny-roll-total"></div>
                 </div>
-                <div style="margin-top:0.75rem;display:grid;grid-template-columns:1fr;gap:0.5rem;">
-                  <div class="pixel-border" style="background:#fff;padding:0.5rem;position:relative;overflow:hidden;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span id="open-grade-label" style="font-family:'Press Start 2P';font-size:0.5625rem;"></span>
-                      <span id="p-grademult" style="font-family:'Press Start 2P';font-size:0.5625rem;color:#fff;background:#1a0f08;padding:0.125rem 0.375rem;"></span>
+                <div class="penny-dossier-stack">
+                  <div class="pixel-border penny-dossier penny-grade-dossier">
+                    <div class="penny-dossier-head">
+                      <span id="open-grade-label" class="penny-dossier-label"></span>
+                      <span id="p-grademult" class="penny-grade-mult"></span>
                     </div>
-                    <div style="display:flex;align-items:center;gap:0.625rem;margin-top:0.375rem;position:relative;height:1.75rem;">
-                      <span id="p-gradename" style="font-family:'VT323';font-size:1.375rem;"></span>
-                      <span id="p-stamp" style="display:none;font-family:'Press Start 2P';font-size:0.6875rem;color:white;background:#1a0f08;padding:0.25rem 0.5rem;transform:rotate(-12deg);animation:stampSlam 220ms ease-out;position:absolute;left:8.125rem;top:-0.125rem;"></span>
+                    <div class="penny-grade-row">
+                      <span id="p-gradename" class="penny-grade-name"></span>
+                      <span id="p-stamp" class="penny-grade-stamp" style="display:none;"></span>
                     </div>
-                    <div id="p-gradeflavor" style="font-family:'VT323';font-size:1rem;opacity:.8;margin-top:0.25rem;"></div>
+                    <div id="p-gradeflavor" class="penny-grade-flavor"></div>
                   </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
-                    <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div id="open-marks-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></div>
-                      <div id="p-error" style="font-family:'VT323';font-size:1.125rem;margin-top:0.25rem;"></div>
+                  <div class="penny-evidence-pair">
+                    <div class="pixel-border penny-dossier">
+                      <div id="open-marks-label" class="penny-dossier-label"></div>
+                      <div id="p-error" class="penny-dossier-value"></div>
                     </div>
-                    <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                      <div id="open-auth-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></div>
-                      <div id="p-auth" style="font-family:'VT323';font-size:1rem;margin-top:0.25rem;line-height:1.1;"></div>
+                    <div class="pixel-border penny-dossier">
+                      <div id="open-auth-label" class="penny-dossier-label"></div>
+                      <div id="p-auth" class="penny-dossier-value penny-auth-value"></div>
                     </div>
                   </div>
-                  <div class="pixel-border" style="background:#fff;padding:0.5rem;">
-                    <div style="display:flex;justify-content:space-between;">
-                      <span id="open-market-label" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
-                      <span id="p-demandnum" style="font-family:'Press Start 2P';font-size:0.5rem;"></span>
+                  <div class="pixel-border penny-dossier penny-market-dossier">
+                    <div class="penny-market-head">
+                      <span id="open-market-label" class="penny-dossier-label"></span>
+                      <span id="p-demandnum" class="penny-demand-number"></span>
                     </div>
-                    <div class="demand-bar" style="margin-top:0.375rem;"><div id="p-demandfill" class="demand-fill"></div></div>
+                    <div class="demand-bar"><div id="p-demandfill" class="demand-fill"></div></div>
                   </div>
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-top:0.25rem;">
-                    <div style="font-family:'Press Start 2P';font-size:0.625rem;display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap;">
-                      <span id="open-value-label" style="opacity:.7;"></span>
-                      <span id="p-final" style="font-size:1.75rem;"></span>
-                      <span id="p-jackpot" style="display:none;font-size:0.625rem;background:var(--accent);color:white;padding:0.125rem 0.375rem;"></span>
+                  <div class="penny-settlement">
+                    <div class="penny-value">
+                      <span id="open-value-label" class="penny-value-label"></span>
+                      <span id="p-final" class="penny-final-value"></span>
+                      <span id="p-jackpot" class="penny-jackpot" style="display:none;"></span>
                     </div>
-                    <div style="display:flex;gap:0.5rem;">
-                      <button id="btn-princess-mark" style="display:none;background:#ff8fcb;color:#1a0f08;"></button>
-                      <button id="btn-keep" style="background:var(--mint);min-width:5.625rem;"></button>
-                      <button id="btn-collect-all" style="background:var(--copper);color:white;"></button>
-                      <button id="btn-open-endday" style="display:none;background:#1a0f08;color:#f4e4bc;"></button>
+                    <div class="penny-open-actions">
+                      <button id="btn-princess-mark" class="penny-action-princess" style="display:none;"></button>
+                      <button id="btn-keep" class="penny-action-next"></button>
+                      <button id="btn-collect-all" class="penny-action-collect"></button>
+                      <button id="btn-open-endday" class="penny-action-end" style="display:none;"></button>
                     </div>
                   </div>
                 </div>
@@ -104,6 +104,7 @@ screensCtl.registerScreen("open", {
             <div class="tally" id="live-tally"></div>
           </div>
         </div>`;
+    paintIcons(s.el);
     s.el
       .querySelector("#btn-go-counter")
       .addEventListener("click", () => gsm.setState("counter"));
@@ -462,9 +463,14 @@ function renderCurrentPenny() {
     p.value <= 1
       ? "thud 260ms ease-out"
       : "popIn 420ms cubic-bezier(.2,1.5,.6,1)";
-  face.style.background = p.isRed
-    ? "radial-gradient(circle at 30% 30%, #ff9a8a 0%, #cc3322 40%, #661111 100%)"
-    : "";
+  if (p.isRed) {
+    face.style.setProperty(
+      "--penny-face-fill",
+      "radial-gradient(circle at 30% 30%, #ffb0a4 0 16%, #ff6b5e 16% 34%, #cc3322 34% 62%, #8f1717 62% 80%, #4a0808 80% 100%)",
+    );
+  } else {
+    face.style.removeProperty("--penny-face-fill");
+  }
   el.querySelector("#pcard").classList.toggle(
     "rare",
     p.isKey || p.isRed || finalValue > 60,

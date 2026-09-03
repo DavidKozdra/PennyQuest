@@ -2685,37 +2685,103 @@ body[data-state="menu"] .tabrow {
 
 /* ---- penny + roll ---- */
 .penny-circle {
+  --pixel-coin-shape: polygon(
+    25% 0,
+    75% 0,
+    75% 3.125%,
+    87.5% 3.125%,
+    87.5% 9.375%,
+    93.75% 9.375%,
+    93.75% 18.75%,
+    100% 18.75%,
+    100% 81.25%,
+    93.75% 81.25%,
+    93.75% 90.625%,
+    87.5% 90.625%,
+    87.5% 96.875%,
+    75% 96.875%,
+    75% 100%,
+    25% 100%,
+    25% 96.875%,
+    12.5% 96.875%,
+    12.5% 90.625%,
+    6.25% 90.625%,
+    6.25% 81.25%,
+    0 81.25%,
+    0 18.75%,
+    6.25% 18.75%,
+    6.25% 9.375%,
+    12.5% 9.375%,
+    12.5% 3.125%,
+    25% 3.125%
+  );
+  --penny-face-fill: radial-gradient(
+    circle at 30% 30%,
+    #ffd08a 0 13%,
+    #e8a75d 13% 30%,
+    #b87333 30% 56%,
+    #8d4a1f 56% 76%,
+    #5a2a0f 76% 100%
+  );
   width: 8.25rem;
   height: 8.25rem;
-  border-radius: 50%;
-  border: 0.25rem solid #1a0f08;
-  box-shadow:
-    0.25rem 0.375rem 0 #000,
-    inset -0.5rem -0.625rem 0 rgba(0, 0, 0, 0.25),
-    inset 0.5rem 0.5rem 0 rgba(255, 255, 255, 0.25);
-  background: radial-gradient(
-    circle at 30% 30%,
-    #e8a75d 0%,
-    #b87333 35%,
-    #8d4a1f 70%,
-    #5a2a0f 100%
-  );
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #1a0f08;
+  clip-path: var(--pixel-coin-shape);
+  filter: drop-shadow(0.28rem 0.38rem 0 #000) contrast(1.06);
   font-family: "Press Start 2P";
   font-size: 0.625rem;
   color: #2a1a0f;
   text-align: center;
   line-height: 1.2;
 }
+.penny-circle::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0.25rem;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 50%, transparent 50%) 0 0 /
+      0.5rem 0.5rem,
+    linear-gradient(rgba(0, 0, 0, 0.07) 50%, transparent 50%) 0 0 / 0.5rem
+      0.5rem,
+    var(--penny-face-fill);
+  clip-path: var(--pixel-coin-shape);
+  box-shadow:
+    inset -0.5rem -0.625rem 0 rgba(0, 0, 0, 0.2),
+    inset 0.45rem 0.45rem 0 rgba(255, 255, 255, 0.16);
+}
 .penny-circle::after {
   content: "";
   position: absolute;
+  z-index: 1;
   inset: 0.625rem;
-  border: 0.125rem dashed rgba(0, 0, 0, 0.25);
-  border-radius: 50%;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(#2a1a0f, #2a1a0f) top / calc(100% - 1.5rem) 0.125rem
+      no-repeat,
+    linear-gradient(#2a1a0f, #2a1a0f) bottom / calc(100% - 1.5rem) 0.125rem
+      no-repeat,
+    linear-gradient(#2a1a0f, #2a1a0f) left / 0.125rem calc(100% - 1.5rem)
+      no-repeat,
+    linear-gradient(#2a1a0f, #2a1a0f) right / 0.125rem calc(100% - 1.5rem)
+      no-repeat;
+  clip-path: var(--pixel-coin-shape);
+  opacity: 0.42;
+}
+#penny-face > div {
+  position: relative;
+  z-index: 2;
+  text-shadow:
+    0.0625rem 0.0625rem 0 rgba(255, 224, 165, 0.42),
+    -0.0625rem -0.0625rem 0 rgba(0, 0, 0, 0.2);
 }
 .roll-rect {
   width: 7.5rem;
@@ -2744,56 +2810,119 @@ body[data-state="menu"] .tabrow {
 
 .raymond-inspection {
   --inspection-accent: #b87333;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 46rem;
+  --inspection-glow: rgba(184, 115, 51, 0.22);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  min-height: 6.25rem;
+  overflow: hidden;
   margin: 0 auto 0.75rem;
-  padding: 0.55rem 0.8rem;
+  padding: 0;
   color: #f4e4bc;
-  background: #1a0f08;
+  background:
+    linear-gradient(90deg, var(--inspection-glow), transparent 48%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0 0.08rem,
+      transparent 0.08rem 0.32rem
+    ),
+    #1a0f08;
   border: 0.1875rem solid #000;
-  border-left: 0.5rem solid var(--inspection-accent);
-  box-shadow: 0.3rem 0.3rem 0 #000;
+  box-shadow:
+    0.3rem 0.3rem 0 #000,
+    inset 0 -0.22rem 0 var(--inspection-accent);
+}
+.raymond-inspection::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.38rem;
+  border: 0.0625rem solid rgba(244, 228, 188, 0.12);
+  pointer-events: none;
 }
 .raymond-inspection[data-tier="good"] {
   --inspection-accent: var(--mint);
+  --inspection-glow: rgba(0, 255, 157, 0.18);
 }
 .raymond-inspection[data-tier="rare"] {
   --inspection-accent: #9b5de5;
+  --inspection-glow: rgba(155, 93, 229, 0.24);
 }
 .raymond-inspection[data-tier="jackpot"],
 .raymond-inspection[data-tier="legendary"] {
   --inspection-accent: #ffd700;
+  --inspection-glow: rgba(255, 215, 0, 0.24);
 }
 .raymond-inspection[data-tier="red"] {
   --inspection-accent: #ff3b30;
+  --inspection-glow: rgba(255, 59, 48, 0.24);
 }
 .raymond-inspection[data-tier="trash"] {
   --inspection-accent: #777;
+  --inspection-glow: rgba(153, 153, 153, 0.13);
 }
 .raymond-inspection-portrait {
-  flex: 0 0 auto;
-  filter: drop-shadow(0.15rem 0.15rem 0 #000);
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  padding: 0.65rem;
+  background:
+    linear-gradient(135deg, var(--inspection-glow), transparent 68%), #2a1a0f;
+  border-right: 0.1875rem solid #000;
+  box-shadow: inset -0.18rem 0 0 var(--inspection-accent);
+}
+.raymond-inspection-portrait canvas {
+  filter: drop-shadow(0.18rem 0.18rem 0 #000);
 }
 .raymond-inspection-copy {
+  position: relative;
+  z-index: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.8rem 1rem;
   text-align: left;
 }
 .raymond-inspection-copy span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   color: var(--inspection-accent);
   font-family: "Press Start 2P";
   font-size: 0.5rem;
   line-height: 1.35;
+  text-shadow: 0.08rem 0.08rem 0 #000;
+}
+.raymond-inspection-copy span::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: 0 0 auto;
+  background: var(--inspection-accent);
+  border: 0.1rem solid #000;
+  box-shadow: 0 0 0.45rem var(--inspection-accent);
+}
+.raymond-inspection-copy span::after {
+  content: "";
+  min-width: 1rem;
+  height: 0.1rem;
+  flex: 1;
+  opacity: 0.6;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--inspection-accent) 0 0.45rem,
+    transparent 0.45rem 0.75rem
+  );
 }
 .raymond-inspection-copy strong {
   font-family: "VT323";
-  font-size: 1.3rem;
+  font-size: 1.45rem;
   font-weight: normal;
-  line-height: 1.05;
+  line-height: 1.15;
+  text-shadow: 0.08rem 0.08rem 0 #000;
 }
 .raymond-inspection.arrive {
   animation: raymondInspectIn 320ms cubic-bezier(0.2, 1.4, 0.45, 1);
@@ -2818,13 +2947,20 @@ body[data-state="menu"] .tabrow {
 
 @media (max-width: 37.5rem) {
   .raymond-inspection {
-    align-items: flex-start;
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    min-height: 4.8rem;
     margin-bottom: 0.6rem;
   }
   .raymond-inspection-portrait {
-    transform: scale(0.8);
-    transform-origin: top left;
-    width: 2.25rem;
+    padding: 0.4rem;
+  }
+  .raymond-inspection-portrait canvas {
+    width: 2.35rem !important;
+    height: 2.35rem !important;
+  }
+  .raymond-inspection-copy {
+    gap: 0.25rem;
+    padding: 0.6rem 0.7rem;
   }
   .raymond-inspection-copy strong {
     font-size: 1.1rem;
@@ -2865,6 +3001,402 @@ body[data-state="menu"] .tabrow {
   box-shadow: 0.1875rem 0.1875rem 0 #000;
   padding: 0.375rem 0.625rem;
   white-space: nowrap;
+}
+
+/* ---- live penny inspection workbench ---- */
+.penny-inspection-workbench {
+  --reveal-accent: #b87333;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(13.5rem, 0.72fr) minmax(0, 2fr);
+  min-height: 23rem;
+  overflow: hidden;
+  padding: 0;
+  color: #1a0f08;
+  background: #e7d39b;
+  box-shadow:
+    0.35rem 0.35rem 0 #000,
+    inset 0 0 0 0.12rem rgba(255, 255, 255, 0.35);
+}
+.screen[data-reveal-tier="trash"] .penny-inspection-workbench {
+  --reveal-accent: #777;
+}
+.screen[data-reveal-tier="good"] .penny-inspection-workbench {
+  --reveal-accent: var(--mint);
+}
+.screen[data-reveal-tier="rare"] .penny-inspection-workbench {
+  --reveal-accent: #9b5de5;
+}
+.screen[data-reveal-tier="jackpot"] .penny-inspection-workbench,
+.screen[data-reveal-tier="legendary"] .penny-inspection-workbench {
+  --reveal-accent: #ffd700;
+}
+.screen[data-reveal-tier="red"] .penny-inspection-workbench {
+  --reveal-accent: #ff3b30;
+}
+.penny-inspection-workbench::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 0.3rem;
+  background: var(--reveal-accent);
+  box-shadow: 0 -0.1rem 0 #000;
+  pointer-events: none;
+}
+.penny-specimen-bay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 1.15rem;
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      rgba(255, 209, 102, 0.17),
+      transparent 9rem
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0 0.08rem,
+      transparent 0.08rem 0.34rem
+    ),
+    #2a1a0f;
+  border-right: 0.22rem solid #000;
+  box-shadow: inset -0.12rem 0 0 var(--reveal-accent);
+}
+.penny-specimen-bay::before,
+.penny-specimen-bay::after {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.penny-specimen-bay::before {
+  top: 0.65rem;
+  left: 0.65rem;
+  border-top: 0.14rem solid var(--reveal-accent);
+  border-left: 0.14rem solid var(--reveal-accent);
+}
+.penny-specimen-bay::after {
+  right: 0.65rem;
+  bottom: 0.65rem;
+  border-right: 0.14rem solid var(--reveal-accent);
+  border-bottom: 0.14rem solid var(--reveal-accent);
+}
+.penny-key-badge {
+  position: absolute;
+  z-index: 4;
+  top: -0.375rem;
+  right: -0.375rem;
+  padding: 0.3rem 0.42rem;
+  color: #fff;
+  background: var(--accent);
+  border: 0.125rem solid #000;
+  box-shadow: 0.12rem 0.12rem 0 #000;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.4375rem;
+}
+.penny-base-line {
+  position: relative;
+  z-index: 2;
+  padding: 0.42rem 0.55rem;
+  color: #fff;
+  background: #120b07;
+  border: 0.125rem solid #000;
+  box-shadow: 0.14rem 0.14rem 0 #000;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.5rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.penny-gold-line {
+  color: #ffd166;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-align: center;
+  text-shadow: 0.08rem 0.08rem 0 #000;
+  animation: casinoPop 400ms ease-out;
+}
+.penny-sad-line {
+  color: #c9a86a;
+  font-family: "VT323", monospace;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  text-align: center;
+}
+.penny-analysis {
+  min-width: 0;
+  padding: 1rem;
+  background:
+    linear-gradient(rgba(90, 42, 15, 0.055) 0.0625rem, transparent 0.0625rem),
+    linear-gradient(
+      90deg,
+      rgba(90, 42, 15, 0.035) 0.0625rem,
+      transparent 0.0625rem
+    ),
+    #f4e4bc;
+  background-size: 1.1rem 1.1rem;
+}
+.penny-analysis-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.4rem;
+  padding: 0.1rem 0.15rem 0.75rem;
+  border-bottom: 0.16rem dashed rgba(90, 42, 15, 0.38);
+}
+.penny-identity {
+  min-width: 0;
+}
+.penny-year {
+  font-family: "Press Start 2P", monospace;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  text-shadow: 0.1rem 0.1rem 0 rgba(184, 115, 51, 0.28);
+}
+.penny-mintline {
+  margin-top: 0.22rem;
+  color: #5a2a0f;
+  font-family: "VT323", monospace;
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+.penny-roll-total {
+  flex: 0 0 auto;
+  padding: 0.48rem 0.6rem;
+  color: #fff;
+  background: #1a0f08;
+  border: 0.125rem solid #000;
+  box-shadow:
+    0.14rem 0.14rem 0 #000,
+    inset 0 -0.12rem 0 var(--reveal-accent);
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.5625rem;
+  line-height: 1.35;
+}
+.penny-dossier-stack {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.58rem;
+  margin-top: 0.75rem;
+}
+.penny-dossier {
+  min-width: 0;
+  padding: 0.58rem 0.65rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.88);
+  border-left-color: var(--reveal-accent);
+  box-shadow: 0.14rem 0.14rem 0 rgba(26, 15, 8, 0.78);
+}
+.penny-grade-dossier {
+  position: relative;
+  min-height: 5.7rem;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.96),
+      rgba(255, 255, 255, 0.76)
+    ),
+    var(--reveal-accent);
+}
+.penny-dossier-head,
+.penny-market-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.penny-dossier-label,
+.penny-demand-number {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.5rem;
+  line-height: 1.35;
+}
+.penny-grade-mult {
+  padding: 0.18rem 0.4rem;
+  color: #fff;
+  background: #1a0f08;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.5625rem;
+  line-height: 1.15;
+}
+.penny-grade-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+  margin-top: 0.32rem;
+}
+.penny-grade-name {
+  font-family: "VT323", monospace;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+.penny-grade-stamp {
+  position: absolute;
+  top: -0.08rem;
+  left: 8.125rem;
+  padding: 0.25rem 0.5rem;
+  color: #fff;
+  background: #1a0f08;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  transform: rotate(-9deg);
+  animation: stampSlam 220ms ease-out;
+}
+.penny-grade-flavor {
+  margin-top: 0.15rem;
+  opacity: 0.8;
+  font-family: "VT323", monospace;
+  font-size: 1rem;
+  line-height: 1.15;
+}
+.penny-evidence-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.58rem;
+}
+.penny-dossier-value {
+  margin-top: 0.28rem;
+  font-family: "VT323", monospace;
+  font-size: 1.125rem;
+  line-height: 1.12;
+}
+.penny-auth-value {
+  font-size: 1rem;
+}
+.penny-market-dossier {
+  padding-bottom: 0.65rem;
+}
+.penny-demand-number {
+  text-align: right;
+}
+.penny-market-dossier .demand-bar {
+  margin-top: 0.45rem;
+}
+.penny-settlement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.08rem;
+  padding: 0.7rem;
+  background: rgba(184, 115, 51, 0.13);
+  border: 0.14rem solid rgba(90, 42, 15, 0.45);
+  box-shadow: inset 0 0 0 0.08rem rgba(255, 255, 255, 0.4);
+}
+.penny-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.625rem;
+}
+.penny-value-label {
+  opacity: 0.7;
+}
+.penny-final-value {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.penny-jackpot {
+  padding: 0.2rem 0.4rem;
+  color: #fff;
+  background: var(--accent);
+  font-size: 0.625rem;
+}
+.penny-open-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+.penny-open-actions button {
+  min-height: 2.55rem;
+}
+.penny-action-princess {
+  color: #1a0f08;
+  background: #ff8fcb;
+}
+.penny-action-next {
+  min-width: 5.625rem;
+  background: var(--mint);
+}
+.penny-action-collect {
+  color: #fff;
+  background: var(--copper);
+}
+.penny-action-end {
+  color: #f4e4bc;
+  background: #1a0f08;
+}
+
+@media (max-width: 44rem) {
+  .penny-inspection-workbench {
+    grid-template-columns: 1fr;
+  }
+  .penny-specimen-bay {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: repeat(3, auto);
+    display: grid;
+    padding: 0.85rem;
+    border-right: 0;
+    border-bottom: 0.22rem solid #000;
+    box-shadow: inset 0 -0.12rem 0 var(--reveal-accent);
+  }
+  .penny-specimen-bay .pcard {
+    grid-row: 1 / span 3;
+  }
+  .penny-base-line,
+  .penny-gold-line,
+  .penny-sad-line {
+    justify-self: stretch;
+  }
+  .penny-analysis {
+    padding: 0.75rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .penny-specimen-bay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .penny-specimen-bay .pcard {
+    grid-row: auto;
+    justify-self: center;
+  }
+  .penny-analysis-head,
+  .penny-settlement {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .penny-roll-total {
+    align-self: flex-start;
+  }
+  .penny-evidence-pair {
+    grid-template-columns: 1fr;
+  }
+  .penny-open-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .penny-open-actions button {
+    width: 100%;
+  }
 }
 
 /* ---- balatro card treatment (from demo.html) ---- */
