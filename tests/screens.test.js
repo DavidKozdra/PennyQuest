@@ -126,6 +126,35 @@ describe("the open screen is never left showing an empty roll", () => {
     );
   });
 
+  test("Raymond's ledger separates balances and shows debt-adjusted quota progress", () => {
+    core.G.cash = 4200;
+    core.G.debt = 1800;
+    core.G.debtWeeks = 1;
+    core.G.weeklyGoal = 5000;
+    core.G.week = 4;
+    core.G.day = 5;
+    core.G.weekStats = { earned: 3650, opened: 82, rolls: 16 };
+
+    core.gsm.setState("debt");
+
+    const ledger = document.querySelector("#debt-body");
+    expect(ledger.querySelectorAll(".debt-stat")).toHaveLength(4);
+    expect(ledger.querySelector(".debt-quota-foot").textContent).toContain(
+      "$24.00 available after debt",
+    );
+    expect(ledger.querySelector(".debt-quota-foot").textContent).toContain(
+      "$26.00 still needed",
+    );
+    expect(ledger.querySelector(".debt-progress").style.width).toBe("");
+    expect(ledger.querySelector(".debt-progress > span").style.width).toBe(
+      "48%",
+    );
+    expect(ledger.querySelector(".debt-alert").textContent).toContain(
+      "Debt streak 1/2",
+    );
+    expect(ledger.textContent).not.toContain("<b>");
+  });
+
   test("the opening tutorial spotlights quota, MP, and Red Pennies in order", () => {
     core.gsm.setState("counter");
 
@@ -169,6 +198,49 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#tutorial-title").textContent).toContain(
       "WEEKLY QUOTA",
     );
+  });
+
+  test("accessibility settings use clear native checkbox controls", () => {
+    core.gsm.setState("settings");
+    document.querySelector('[data-settings-tab="access"]').click();
+
+    const toggles = [...document.querySelectorAll(".settings-toggle-input")];
+    expect(toggles).toHaveLength(6);
+    for (const input of toggles) {
+      expect(input.type).toBe("checkbox");
+      expect(input.labels).toHaveLength(1);
+      expect(input.labels[0].classList).toContain("settings-toggle-row");
+      expect(input.nextElementSibling.classList).toContain(
+        "settings-toggle-box",
+      );
+    }
+
+    const motion = document.querySelector("#set-motion");
+    expect(motion.checked).toBe(false);
+    motion.labels[0].click();
+    expect(motion.checked).toBe(true);
+    expect(core.G.settings.reduceMotion).toBe(true);
+    expect(document.body.classList).toContain("reduce-motion");
+  });
+
+  test("settings sliders expose and update their visual progress", () => {
+    core.gsm.setState("settings");
+    document.querySelector('[data-settings-tab="sound"]').click();
+
+    const volume = document.querySelector("#set-volume");
+    expect(volume.classList).toContain("settings-range");
+    expect(volume.style.getPropertyValue("--settings-range-progress")).toBe(
+      "20%",
+    );
+
+    volume.value = "70";
+    volume.dispatchEvent(new Event("input"));
+
+    expect(core.G.settings.volume).toBe(0.7);
+    expect(volume.style.getPropertyValue("--settings-range-progress")).toBe(
+      "70%",
+    );
+    expect(document.querySelector("#set-volume-num").textContent).toBe("70%");
   });
 
   test("a new day auto-assigns one Opening Bell lead the player can review", () => {

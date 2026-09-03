@@ -21143,10 +21143,23 @@ async function importSaveBackupFile(file) {
 }
 
 function settingsToggleRow(id, checked, label, hint) {
-  return `<label style="display:flex;gap:0.5rem;align-items:flex-start;font-family:'VT323';font-size:1.1875rem;cursor:pointer;margin-top:0.375rem;line-height:1.15;">
-        <input id="${id}" type="checkbox" ${checked ? "checked" : ""} style="margin-top:0.15rem;flex-shrink:0;">
-        <span>${label}${hint ? `<br><small style="color:#5a2a0f;">${hint}</small>` : ""}</span>
+  return `<label class="settings-toggle-row">
+        <input class="settings-toggle-input" id="${id}" type="checkbox" ${checked ? "checked" : ""}>
+        <span class="settings-toggle-box" aria-hidden="true"></span>
+        <span class="settings-toggle-copy">
+          <strong>${escapeHtml(label)}</strong>
+          ${hint ? `<small>${escapeHtml(hint)}</small>` : ""}
+        </span>
       </label>`;
+}
+
+function updateSettingsRange(input) {
+  if (!input) return;
+  const min = Number(input.min) || 0;
+  const max = Number(input.max) || 100;
+  const value = Number(input.value) || 0;
+  const progress = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  input.style.setProperty("--settings-range-progress", `${progress}%`);
 }
 
 function renderSettings() {
@@ -21203,15 +21216,15 @@ function renderSettings() {
   const soundPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.volume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
-        <input id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 0.2) * 100)}" style="flex:1;">
-        <span id="set-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.volume ?? 0.2) * 100)}%</span>
+        <input class="settings-range" id="set-volume" type="range" min="0" max="100" value="${Math.round((G.settings.volume ?? 0.2) * 100)}">
+        <span class="settings-range-value" id="set-volume-num">${Math.round((G.settings.volume ?? 0.2) * 100)}%</span>
       </div>
       ${settingsToggleRow("set-mute", G.settings.muteSfx, t("settings.muteSfx"), t("settings.muteSfxHint"))}
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.musicVolume"))}</div>
       <div style="display:flex;align-items:center;gap:0.625rem;">
-        <input id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 0.2) * 100)}" style="flex:1;">
-        <span id="set-music-volume-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.musicVolume ?? 0.2) * 100)}%</span>
+        <input class="settings-range" id="set-music-volume" type="range" min="0" max="100" value="${Math.round((G.settings.musicVolume ?? 0.2) * 100)}">
+        <span class="settings-range-value" id="set-music-volume-num">${Math.round((G.settings.musicVolume ?? 0.2) * 100)}%</span>
       </div>
       ${settingsToggleRow("set-mute-music", G.settings.muteMusic, t("settings.muteMusic"), t("settings.muteMusicHint"))}
 
@@ -21225,8 +21238,8 @@ function renderSettings() {
   const visualsPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.uiScale"))}</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
-        <input id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}" style="flex:1;">
-        <span id="set-scale-num" style="font-family:'Press Start 2P';font-size:0.625rem;min-width:2.75rem;text-align:right;">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
+        <input class="settings-range" id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}">
+        <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
       </div>
 
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.visualFilter"))}</div>
@@ -21329,12 +21342,14 @@ function renderSettings() {
     .forEach((b) =>
       b.addEventListener("click", () => play(b.dataset.soundTest)),
     );
+  body.querySelectorAll(".settings-range").forEach(updateSettingsRange);
 
   const vol = body.querySelector("#set-volume");
   if (vol) {
     vol.addEventListener("input", () => {
       G.settings.volume = vol.value / 100;
       body.querySelector("#set-volume-num").textContent = `${vol.value}%`;
+      updateSettingsRange(vol);
       scheduleSave();
     });
     vol.addEventListener("change", () => play("pop"));
@@ -21353,6 +21368,7 @@ function renderSettings() {
       G.settings.musicVolume = musicVol.value / 100;
       body.querySelector("#set-music-volume-num").textContent =
         `${musicVol.value}%`;
+      updateSettingsRange(musicVol);
       applyMusicVolume();
       scheduleSave();
     });
@@ -21370,6 +21386,7 @@ function renderSettings() {
     sc.addEventListener("input", () => {
       G.settings.uiScale = Number(sc.value) / 100;
       body.querySelector("#set-scale-num").textContent = `${sc.value}%`;
+      updateSettingsRange(sc);
       applySettings();
       scheduleSave();
     });

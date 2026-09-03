@@ -2287,6 +2287,169 @@ body[data-state="menu"] .tabrow {
   top: 0.75rem;
   right: 0.75rem;
 }
+.settings-toggle-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.25rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.7rem;
+  color: #1a0f08;
+  border: 0.15rem solid #9a6534;
+  background: #fff8e3;
+  box-shadow: 0.14rem 0.14rem 0 #5a2a0f;
+  cursor: pointer;
+  transition:
+    border-color 90ms,
+    background 90ms,
+    transform 90ms;
+}
+.settings-toggle-row:hover {
+  border-color: #1a0f08;
+  background: #fff;
+  transform: translateY(-0.05rem);
+}
+.settings-toggle-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.settings-toggle-box {
+  position: relative;
+  display: grid;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  color: #1a0f08;
+  border: 0.18rem solid #1a0f08;
+  background: #fff;
+  box-shadow: inset -0.14rem -0.14rem 0 #c8aa72;
+}
+.settings-toggle-box::after {
+  content: "✓";
+  opacity: 0;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.8rem;
+  line-height: 1;
+  transform: scale(0.5);
+  transition:
+    opacity 90ms,
+    transform 90ms;
+}
+.settings-toggle-input:checked + .settings-toggle-box {
+  background: var(--mint);
+  box-shadow: inset -0.14rem -0.14rem 0 #08734f;
+}
+.settings-toggle-input:checked + .settings-toggle-box::after {
+  opacity: 1;
+  transform: scale(1);
+}
+.settings-toggle-input:focus-visible + .settings-toggle-box {
+  outline: 0.2rem solid #08734f;
+  outline-offset: 0.16rem;
+}
+.settings-toggle-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+  font-family: "VT323", monospace;
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+.settings-toggle-copy strong {
+  font-weight: 400;
+}
+.settings-toggle-copy small {
+  color: #5a2a0f;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+.settings-toggle-input:checked ~ .settings-toggle-copy strong {
+  color: #08734f;
+}
+.settings-range {
+  --settings-range-progress: 0%;
+  flex: 1;
+  min-width: 5rem;
+  height: 1.8rem;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+}
+.settings-range::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 0.72rem;
+  border: 0.14rem solid #1a0f08;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0 var(--settings-range-progress),
+    #3a1c10 var(--settings-range-progress) 100%
+  );
+  box-shadow: inset 0.1rem 0.1rem 0 rgba(0, 0, 0, 0.45);
+}
+.settings-range::-webkit-slider-thumb {
+  width: 1.35rem;
+  height: 1.55rem;
+  margin-top: -0.55rem;
+  border: 0.16rem solid #1a0f08;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #ffd166;
+  box-shadow:
+    0.14rem 0.14rem 0 #1a0f08,
+    inset -0.16rem -0.16rem 0 #d68a2f;
+}
+.settings-range::-moz-range-track {
+  width: 100%;
+  height: 0.46rem;
+  border: 0.14rem solid #1a0f08;
+  border-radius: 0;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0 var(--settings-range-progress),
+    #3a1c10 var(--settings-range-progress) 100%
+  );
+  box-shadow: inset 0.1rem 0.1rem 0 rgba(0, 0, 0, 0.45);
+}
+.settings-range::-moz-range-thumb {
+  width: 1.05rem;
+  height: 1.25rem;
+  border: 0.16rem solid #1a0f08;
+  border-radius: 0;
+  background: #ffd166;
+  box-shadow:
+    0.14rem 0.14rem 0 #1a0f08,
+    inset -0.16rem -0.16rem 0 #d68a2f;
+}
+.settings-range:focus-visible {
+  outline: 0.2rem solid #08734f;
+  outline-offset: 0.08rem;
+}
+.settings-range-value {
+  display: grid;
+  flex: 0 0 auto;
+  min-width: 3.4rem;
+  min-height: 1.8rem;
+  padding: 0.35rem 0.4rem;
+  place-items: center;
+  color: #f4e4bc;
+  border: 0.14rem solid #1a0f08;
+  background: #3a1c10;
+  box-shadow: 0.12rem 0.12rem 0 #8d5a2b;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.55rem;
+  line-height: 1;
+  text-align: center;
+}
 .paper-bg {
   background: var(--paper);
   color: var(--dark);
