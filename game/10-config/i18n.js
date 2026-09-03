@@ -307,17 +307,19 @@ const STRINGS = {
 
     "debt.ledger": "RAYMOND'S LEDGER",
     "debt.weekDay": ({ week, day, days }) =>
-      `Week <b>${week}</b> — Day <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Energy left:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Earned this week: ${amount} (${pennies} pennies, ${rolls} rolls)`,
-    "debt.goal": ({ amount }) =>
-      `Raymond's quota is ${amount} when the week ends.`,
-    "debt.cash": ({ amount }) => `Current cash: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Debt owed: ${amount} — debt streak ${streak}/2.`,
-    "debt.redBoost": ({ mult }) =>
-      `— current value boost ${mult}x, kept through resets.`,
+      `Week ${week} — Day ${day} / ${days}`,
+    "debt.energyLeft": "ENERGY LEFT",
+    "debt.earned": "EARNED THIS WEEK",
+    "debt.goal": "WEEKLY QUOTA",
+    "debt.cash": "CURRENT CASH",
+    "debt.owed": "DEBT OWED",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} pennies · ${rolls} rolls`,
+    "debt.quotaRemaining": ({ amount }) => `${amount} still needed`,
+    "debt.quotaMet": "Quota covered",
+    "debt.availableAfterDebt": ({ amount }) => `${amount} available after debt`,
+    "debt.streak": ({ streak, limit }) => `Debt streak ${streak}/${limit}`,
+    "debt.redBoost": ({ mult }) => `${mult}x value · kept through resets`,
     "debt.payWithCash": ({ amount }) => `PAY ${amount} DEBT WITH CASH`,
     "debt.tradeToClear": "TRADE TO CLEAR DEBT",
     "debt.backToTable": "BACK TO TABLE",
@@ -1117,17 +1119,21 @@ const STRINGS = {
 
     "debt.ledger": "EL LIBRO DE RAYMOND",
     "debt.weekDay": ({ week, day, days }) =>
-      `Semana <b>${week}</b> — Día <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Energía restante:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Ganado esta semana: ${amount} (${pennies} centavos, ${rolls} rollos)`,
-    "debt.goal": ({ amount }) =>
-      `El objetivo de Raymond es ${amount} al terminar la semana.`,
-    "debt.cash": ({ amount }) => `Efectivo actual: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Deuda pendiente: ${amount} — racha de deuda ${streak}/2.`,
+      `Semana ${week} — Día ${day} / ${days}`,
+    "debt.energyLeft": "ENERGÍA RESTANTE",
+    "debt.earned": "GANADO ESTA SEMANA",
+    "debt.goal": "OBJETIVO SEMANAL",
+    "debt.cash": "EFECTIVO ACTUAL",
+    "debt.owed": "DEUDA PENDIENTE",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} centavos · ${rolls} rollos`,
+    "debt.quotaRemaining": ({ amount }) => `Faltan ${amount}`,
+    "debt.quotaMet": "Objetivo cubierto",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `${amount} disponible después de la deuda`,
+    "debt.streak": ({ streak, limit }) => `Racha de deuda ${streak}/${limit}`,
     "debt.redBoost": ({ mult }) =>
-      `— bono de valor actual ${mult}x, se conserva tras reiniciar.`,
+      `Valor ${mult}x · se conserva tras reiniciar`,
     "debt.payWithCash": ({ amount }) => `PAGAR ${amount} DE DEUDA EN EFECTIVO`,
     "debt.tradeToClear": "CANJEAR PARA SALDAR LA DEUDA",
     "debt.backToTable": "VOLVER A LA MESA",
@@ -1954,17 +1960,21 @@ const STRINGS = {
 
     "debt.ledger": "LE REGISTRE DE RAYMOND",
     "debt.weekDay": ({ week, day, days }) =>
-      `Semaine <b>${week}</b> — Jour <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Énergie restante :",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Gagné cette semaine : ${amount} (${pennies} centimes, ${rolls} rouleaux)`,
-    "debt.goal": ({ amount }) =>
-      `L'objectif de Raymond est de ${amount} à la fin de la semaine.`,
-    "debt.cash": ({ amount }) => `Liquidités : ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Dette due : ${amount} — série de dettes ${streak}/2.`,
+      `Semaine ${week} — Jour ${day} / ${days}`,
+    "debt.energyLeft": "ÉNERGIE RESTANTE",
+    "debt.earned": "GAGNÉ CETTE SEMAINE",
+    "debt.goal": "QUOTA HEBDOMADAIRE",
+    "debt.cash": "LIQUIDITÉS",
+    "debt.owed": "DETTE DUE",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} centimes · ${rolls} rouleaux`,
+    "debt.quotaRemaining": ({ amount }) => `Encore ${amount} requis`,
+    "debt.quotaMet": "Quota couvert",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `${amount} disponible après la dette`,
+    "debt.streak": ({ streak, limit }) => `Série de dettes ${streak}/${limit}`,
     "debt.redBoost": ({ mult }) =>
-      `— bonus de valeur actuel ${mult}x, conservé après réinitialisation.`,
+      `Valeur ${mult}x · conservé après réinitialisation`,
     "debt.payWithCash": ({ amount }) => `PAYER ${amount} DE DETTE EN LIQUIDE`,
     "debt.tradeToClear": "ÉCHANGER POUR SOLDER LA DETTE",
     "debt.backToTable": "RETOUR À LA TABLE",
@@ -2791,16 +2801,21 @@ const STRINGS = {
 
     "debt.ledger": "RAYMONDS KONTOBUCH",
     "debt.weekDay": ({ week, day, days }) =>
-      `Woche <b>${week}</b> — Tag <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Restenergie:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Diese Woche verdient: ${amount} (${pennies} Pennys, ${rolls} Rollen)`,
-    "debt.goal": ({ amount }) => `Raymonds Ziel ist ${amount} zum Wochenende.`,
-    "debt.cash": ({ amount }) => `Aktuelles Bargeld: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Offene Schulden: ${amount} — Schuldenserie ${streak}/2.`,
+      `Woche ${week} — Tag ${day} / ${days}`,
+    "debt.energyLeft": "RESTENERGIE",
+    "debt.earned": "DIESE WOCHE VERDIENT",
+    "debt.goal": "WOCHENZIEL",
+    "debt.cash": "AKTUELLES BARGELD",
+    "debt.owed": "OFFENE SCHULDEN",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} Pennys · ${rolls} Rollen`,
+    "debt.quotaRemaining": ({ amount }) => `${amount} fehlen noch`,
+    "debt.quotaMet": "Ziel gedeckt",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `${amount} nach Schulden verfügbar`,
+    "debt.streak": ({ streak, limit }) => `Schuldenserie ${streak}/${limit}`,
     "debt.redBoost": ({ mult }) =>
-      `— aktueller Wertbonus ${mult}x, bleibt nach Neustart erhalten.`,
+      `Wert ${mult}x · bleibt nach Neustart erhalten`,
     "debt.payWithCash": ({ amount }) => `${amount} SCHULDEN BAR ZAHLEN`,
     "debt.tradeToClear": "EINTAUSCHEN, UM SCHULDEN ZU TILGEN",
     "debt.backToTable": "ZURÜCK ZUM TISCH",
@@ -3599,15 +3614,18 @@ const STRINGS = {
     "debt.ledger": "レイモンドの帳簿",
     "debt.weekDay": ({ week, day, days }) =>
       `第${week}週 — ${day} / ${days}日目 •`,
-    "debt.energyLeft": "残りエネルギー:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `今週の稼ぎ: ${amount} (${pennies}枚、${rolls}ロール)`,
-    "debt.goal": ({ amount }) => `週末時点でのレイモンドのノルマは ${amount}。`,
-    "debt.cash": ({ amount }) => `現在の所持金: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `未払いの借金: ${amount} — 連続 ${streak}/2。`,
-    "debt.redBoost": ({ mult }) =>
-      `— 現在の価値ボーナス ${mult}倍、リセット後も保持。`,
+    "debt.energyLeft": "残りエネルギー",
+    "debt.earned": "今週の稼ぎ",
+    "debt.goal": "週間ノルマ",
+    "debt.cash": "現在の所持金",
+    "debt.owed": "未払いの借金",
+    "debt.activity": ({ pennies, rolls }) => `${pennies}枚 · ${rolls}ロール`,
+    "debt.quotaRemaining": ({ amount }) => `あと ${amount} 必要`,
+    "debt.quotaMet": "ノルマ達成",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `借金返済後に ${amount} 利用可能`,
+    "debt.streak": ({ streak, limit }) => `借金連続 ${streak}/${limit}`,
+    "debt.redBoost": ({ mult }) => `価値 ${mult}倍 · リセット後も保持`,
     "debt.payWithCash": ({ amount }) => `現金で借金 ${amount} を返済`,
     "debt.tradeToClear": "借金を清算する",
     "debt.backToTable": "テーブルへ戻る",

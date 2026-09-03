@@ -4836,17 +4836,19 @@ const STRINGS = {
 
     "debt.ledger": "RAYMOND'S LEDGER",
     "debt.weekDay": ({ week, day, days }) =>
-      `Week <b>${week}</b> — Day <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Energy left:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Earned this week: ${amount} (${pennies} pennies, ${rolls} rolls)`,
-    "debt.goal": ({ amount }) =>
-      `Raymond's quota is ${amount} when the week ends.`,
-    "debt.cash": ({ amount }) => `Current cash: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Debt owed: ${amount} — debt streak ${streak}/2.`,
-    "debt.redBoost": ({ mult }) =>
-      `— current value boost ${mult}x, kept through resets.`,
+      `Week ${week} — Day ${day} / ${days}`,
+    "debt.energyLeft": "ENERGY LEFT",
+    "debt.earned": "EARNED THIS WEEK",
+    "debt.goal": "WEEKLY QUOTA",
+    "debt.cash": "CURRENT CASH",
+    "debt.owed": "DEBT OWED",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} pennies · ${rolls} rolls`,
+    "debt.quotaRemaining": ({ amount }) => `${amount} still needed`,
+    "debt.quotaMet": "Quota covered",
+    "debt.availableAfterDebt": ({ amount }) => `${amount} available after debt`,
+    "debt.streak": ({ streak, limit }) => `Debt streak ${streak}/${limit}`,
+    "debt.redBoost": ({ mult }) => `${mult}x value · kept through resets`,
     "debt.payWithCash": ({ amount }) => `PAY ${amount} DEBT WITH CASH`,
     "debt.tradeToClear": "TRADE TO CLEAR DEBT",
     "debt.backToTable": "BACK TO TABLE",
@@ -5646,17 +5648,21 @@ const STRINGS = {
 
     "debt.ledger": "EL LIBRO DE RAYMOND",
     "debt.weekDay": ({ week, day, days }) =>
-      `Semana <b>${week}</b> — Día <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Energía restante:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Ganado esta semana: ${amount} (${pennies} centavos, ${rolls} rollos)`,
-    "debt.goal": ({ amount }) =>
-      `El objetivo de Raymond es ${amount} al terminar la semana.`,
-    "debt.cash": ({ amount }) => `Efectivo actual: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Deuda pendiente: ${amount} — racha de deuda ${streak}/2.`,
+      `Semana ${week} — Día ${day} / ${days}`,
+    "debt.energyLeft": "ENERGÍA RESTANTE",
+    "debt.earned": "GANADO ESTA SEMANA",
+    "debt.goal": "OBJETIVO SEMANAL",
+    "debt.cash": "EFECTIVO ACTUAL",
+    "debt.owed": "DEUDA PENDIENTE",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} centavos · ${rolls} rollos`,
+    "debt.quotaRemaining": ({ amount }) => `Faltan ${amount}`,
+    "debt.quotaMet": "Objetivo cubierto",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `${amount} disponible después de la deuda`,
+    "debt.streak": ({ streak, limit }) => `Racha de deuda ${streak}/${limit}`,
     "debt.redBoost": ({ mult }) =>
-      `— bono de valor actual ${mult}x, se conserva tras reiniciar.`,
+      `Valor ${mult}x · se conserva tras reiniciar`,
     "debt.payWithCash": ({ amount }) => `PAGAR ${amount} DE DEUDA EN EFECTIVO`,
     "debt.tradeToClear": "CANJEAR PARA SALDAR LA DEUDA",
     "debt.backToTable": "VOLVER A LA MESA",
@@ -6483,17 +6489,21 @@ const STRINGS = {
 
     "debt.ledger": "LE REGISTRE DE RAYMOND",
     "debt.weekDay": ({ week, day, days }) =>
-      `Semaine <b>${week}</b> — Jour <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Énergie restante :",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Gagné cette semaine : ${amount} (${pennies} centimes, ${rolls} rouleaux)`,
-    "debt.goal": ({ amount }) =>
-      `L'objectif de Raymond est de ${amount} à la fin de la semaine.`,
-    "debt.cash": ({ amount }) => `Liquidités : ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Dette due : ${amount} — série de dettes ${streak}/2.`,
+      `Semaine ${week} — Jour ${day} / ${days}`,
+    "debt.energyLeft": "ÉNERGIE RESTANTE",
+    "debt.earned": "GAGNÉ CETTE SEMAINE",
+    "debt.goal": "QUOTA HEBDOMADAIRE",
+    "debt.cash": "LIQUIDITÉS",
+    "debt.owed": "DETTE DUE",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} centimes · ${rolls} rouleaux`,
+    "debt.quotaRemaining": ({ amount }) => `Encore ${amount} requis`,
+    "debt.quotaMet": "Quota couvert",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `${amount} disponible après la dette`,
+    "debt.streak": ({ streak, limit }) => `Série de dettes ${streak}/${limit}`,
     "debt.redBoost": ({ mult }) =>
-      `— bonus de valeur actuel ${mult}x, conservé après réinitialisation.`,
+      `Valeur ${mult}x · conservé après réinitialisation`,
     "debt.payWithCash": ({ amount }) => `PAYER ${amount} DE DETTE EN LIQUIDE`,
     "debt.tradeToClear": "ÉCHANGER POUR SOLDER LA DETTE",
     "debt.backToTable": "RETOUR À LA TABLE",
@@ -7320,16 +7330,21 @@ const STRINGS = {
 
     "debt.ledger": "RAYMONDS KONTOBUCH",
     "debt.weekDay": ({ week, day, days }) =>
-      `Woche <b>${week}</b> — Tag <b>${day} / ${days}</b> •`,
-    "debt.energyLeft": "Restenergie:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `Diese Woche verdient: ${amount} (${pennies} Pennys, ${rolls} Rollen)`,
-    "debt.goal": ({ amount }) => `Raymonds Ziel ist ${amount} zum Wochenende.`,
-    "debt.cash": ({ amount }) => `Aktuelles Bargeld: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `Offene Schulden: ${amount} — Schuldenserie ${streak}/2.`,
+      `Woche ${week} — Tag ${day} / ${days}`,
+    "debt.energyLeft": "RESTENERGIE",
+    "debt.earned": "DIESE WOCHE VERDIENT",
+    "debt.goal": "WOCHENZIEL",
+    "debt.cash": "AKTUELLES BARGELD",
+    "debt.owed": "OFFENE SCHULDEN",
+    "debt.activity": ({ pennies, rolls }) =>
+      `${pennies} Pennys · ${rolls} Rollen`,
+    "debt.quotaRemaining": ({ amount }) => `${amount} fehlen noch`,
+    "debt.quotaMet": "Ziel gedeckt",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `${amount} nach Schulden verfügbar`,
+    "debt.streak": ({ streak, limit }) => `Schuldenserie ${streak}/${limit}`,
     "debt.redBoost": ({ mult }) =>
-      `— aktueller Wertbonus ${mult}x, bleibt nach Neustart erhalten.`,
+      `Wert ${mult}x · bleibt nach Neustart erhalten`,
     "debt.payWithCash": ({ amount }) => `${amount} SCHULDEN BAR ZAHLEN`,
     "debt.tradeToClear": "EINTAUSCHEN, UM SCHULDEN ZU TILGEN",
     "debt.backToTable": "ZURÜCK ZUM TISCH",
@@ -8128,15 +8143,18 @@ const STRINGS = {
     "debt.ledger": "レイモンドの帳簿",
     "debt.weekDay": ({ week, day, days }) =>
       `第${week}週 — ${day} / ${days}日目 •`,
-    "debt.energyLeft": "残りエネルギー:",
-    "debt.earned": ({ amount, pennies, rolls }) =>
-      `今週の稼ぎ: ${amount} (${pennies}枚、${rolls}ロール)`,
-    "debt.goal": ({ amount }) => `週末時点でのレイモンドのノルマは ${amount}。`,
-    "debt.cash": ({ amount }) => `現在の所持金: ${amount}`,
-    "debt.owed": ({ amount, streak }) =>
-      `未払いの借金: ${amount} — 連続 ${streak}/2。`,
-    "debt.redBoost": ({ mult }) =>
-      `— 現在の価値ボーナス ${mult}倍、リセット後も保持。`,
+    "debt.energyLeft": "残りエネルギー",
+    "debt.earned": "今週の稼ぎ",
+    "debt.goal": "週間ノルマ",
+    "debt.cash": "現在の所持金",
+    "debt.owed": "未払いの借金",
+    "debt.activity": ({ pennies, rolls }) => `${pennies}枚 · ${rolls}ロール`,
+    "debt.quotaRemaining": ({ amount }) => `あと ${amount} 必要`,
+    "debt.quotaMet": "ノルマ達成",
+    "debt.availableAfterDebt": ({ amount }) =>
+      `借金返済後に ${amount} 利用可能`,
+    "debt.streak": ({ streak, limit }) => `借金連続 ${streak}/${limit}`,
+    "debt.redBoost": ({ mult }) => `価値 ${mult}倍 · リセット後も保持`,
     "debt.payWithCash": ({ amount }) => `現金で借金 ${amount} を返済`,
     "debt.tradeToClear": "借金を清算する",
     "debt.backToTable": "テーブルへ戻る",
@@ -20040,52 +20058,85 @@ screensCtl.registerScreen("debt", {
 function renderDebt() {
   const scr = screensCtl.screens.debt;
   if (!scr || !scr.container) return;
-  const goalProgress = Math.min(1, Math.max(0, G.day / DAYS_PER_WEEK));
-  const dayLabel = G.day >= DAYS_PER_WEEK ? "#ff4444" : "var(--mint)";
+  const goal = weeklyRent();
+  const debtFirst = Math.max(0, Number(G.debt) || 0);
+  const quotaCash = Math.max(0, (Number(G.cash) || 0) - debtFirst);
+  const quotaRemaining = Math.max(0, goal - quotaCash);
+  const quotaProgress = goal > 0 ? Math.min(1, quotaCash / goal) : 1;
+  const quotaMet = quotaRemaining === 0;
   const weekDayText = escapeHtml(
     t("debt.weekDay", { week: G.week, day: G.day, days: DAYS_PER_WEEK }),
-  ).replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/g, "<strong>$1</strong>");
+  );
 
   const payWithCashLabel = fmt$(Math.min(G.cash, G.debt));
   const payWithCashBtn =
     G.debt > 0
-      ? `<button id="btn-pay-debt" ${G.cash <= 0 ? "disabled" : ""}>${escapeHtml(t("debt.payWithCash", { amount: payWithCashLabel }))}</button>`
+      ? `<button class="debt-pay-btn" id="btn-pay-debt" ${G.cash <= 0 ? "disabled" : ""}>${escapeHtml(t("debt.payWithCash", { amount: payWithCashLabel }))}</button>`
       : "";
   const bailoutBtn =
     G.debt > 0
-      ? `<button id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""}>${escapeHtml(t("debt.tradeToClear"))} ${icon("redpenny2")} ${bailOutCost()}</button>`
+      ? `<button class="debt-bailout-btn" id="btn-bailout" ${G.redPennies < bailOutCost() ? "disabled" : ""}>${escapeHtml(t("debt.tradeToClear"))} ${icon("redpenny2")} ${bailOutCost()}</button>`
       : "";
-  const owedLine =
+  const debtAlert =
     G.debt > 0
-      ? `<div class="debt-grid-row"><div class="debt-warning debt-grid-label">${escapeHtml(t("debt.owed", { amount: fmt$(G.debt), streak: G.debtWeeks }))}</div></div>`
+      ? `<section class="debt-alert" aria-label="${escapeHtml(t("debt.owed"))}">
+          <div class="debt-alert-copy">
+            <span class="debt-stat-label">${escapeHtml(t("debt.owed"))}</span>
+            <strong>${fmt$(G.debt)}</strong>
+            <small>${escapeHtml(t("debt.streak", { streak: G.debtWeeks, limit: difficultyDef().debtWeeksToLose }))}</small>
+          </div>
+          <div class="debt-pay-actions">${payWithCashBtn}${bailoutBtn}</div>
+        </section>`
       : "";
 
   scr.container.el.querySelector("#debt-body").innerHTML = `
-    <h2 class="debt-title">${escapeHtml(t("debt.ledger"))}</h2>
-    <div class="debt-progress"><span style="width:${goalProgress * 100}%;background:${dayLabel};"></span></div>
-    <div class="debt-grid">
-      <div class="debt-grid-row">
-        <div class="debt-grid-label">${weekDayText}</div>
-        <div class="debt-value">${escapeHtml(t("debt.energyLeft"))} ${G.energy}/${currentEnergyMax()}${icon("energy")}</div>
+    <header class="debt-header">
+      <div>
+        <span class="debt-kicker">${icon("goal")}</span>
+        <h2 class="debt-title">${escapeHtml(t("debt.ledger"))}</h2>
       </div>
-      <div class="debt-grid-row">
-        <div class="debt-grid-label">${escapeHtml(t("debt.earned", { amount: fmt$(G.weekStats.earned), pennies: G.weekStats.opened, rolls: G.weekStats.rolls }))}</div>
-        <div class="debt-value">${escapeHtml(t("debt.goal", { amount: fmt$(weeklyRent()) }))}</div>
+      <span class="debt-date">${weekDayText}</span>
+    </header>
+    <section class="debt-quota" aria-labelledby="debt-quota-label">
+      <div class="debt-quota-head">
+        <span class="debt-stat-label" id="debt-quota-label">${escapeHtml(t("debt.goal"))}</span>
+        <strong>${fmt$(goal)}</strong>
       </div>
-      <div class="debt-grid-row">
-        <div class="debt-grid-label">${escapeHtml(t("debt.cash", { amount: fmt$(G.cash) }))}</div>
-        <div class="debt-value">${escapeHtml(t("settings.redPennies"))} ${icon("redpenny2")} ${G.redPennies} ${escapeHtml(t("debt.redBoost", { mult: redPennyValueMult().toFixed(2) }))}</div>
+      <div class="debt-progress${quotaMet ? " met" : ""}" role="progressbar" aria-labelledby="debt-quota-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(quotaProgress * 100)}">
+        <span style="width:${quotaProgress * 100}%;"></span>
       </div>
-      ${owedLine}
+      <div class="debt-quota-foot">
+        <span>${debtFirst > 0 ? escapeHtml(t("debt.availableAfterDebt", { amount: fmt$(quotaCash) })) : escapeHtml(t("debt.cash", { amount: fmt$(G.cash) }))}</span>
+        <strong class="${quotaMet ? "met" : "short"}">${escapeHtml(quotaMet ? t("debt.quotaMet") : t("debt.quotaRemaining", { amount: fmt$(quotaRemaining) }))}</strong>
+      </div>
+    </section>
+    <div class="debt-stats">
+      <article class="debt-stat">
+        <span class="debt-stat-icon" aria-hidden="true">${icon("cash")}</span>
+        <div><span class="debt-stat-label">${escapeHtml(t("debt.cash"))}</span><strong>${fmt$(G.cash)}</strong></div>
+      </article>
+      <article class="debt-stat">
+        <span class="debt-stat-icon" aria-hidden="true">${icon("goal")}</span>
+        <div><span class="debt-stat-label">${escapeHtml(t("debt.earned"))}</span><strong>${fmt$(G.weekStats.earned)}</strong><small>${escapeHtml(t("debt.activity", { pennies: G.weekStats.opened, rolls: G.weekStats.rolls }))}</small></div>
+      </article>
+      <article class="debt-stat">
+        <span class="debt-stat-icon" aria-hidden="true">${icon("energy")}</span>
+        <div><span class="debt-stat-label">${escapeHtml(t("debt.energyLeft"))}</span><strong>${G.energy}/${currentEnergyMax()}</strong></div>
+      </article>
+      <article class="debt-stat debt-stat-red">
+        <span class="debt-stat-icon" aria-hidden="true">${icon("redpenny2")}</span>
+        <div><span class="debt-stat-label">${escapeHtml(t("settings.redPennies"))}</span><strong>${G.redPennies}</strong><small>${escapeHtml(t("debt.redBoost", { mult: redPennyValueMult().toFixed(2) }))}</small></div>
+      </article>
     </div>
+    ${debtAlert}
     <div class="debt-actions">
-      <button id="btn-end-day-2">${escapeHtml(t("counter.endDay"))} ${icon("moon")}</button>
-      ${payWithCashBtn}
-      ${bailoutBtn}
-      <button id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""}>${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
-      <button id="btn-debt-back">${escapeHtml(t("debt.backToTable"))}</button>
+      <button class="debt-end-day-btn" id="btn-end-day-2">${escapeHtml(t("counter.endDay"))} ${icon("moon")}</button>
+      <button class="debt-back-btn" id="btn-debt-back">${escapeHtml(t("debt.backToTable"))}</button>
     </div>
-    <div class="debt-note">${escapeHtml(t("debt.raymondQuote"))}</div>`;
+    <footer class="debt-footer">
+      <div class="debt-note">${escapeHtml(t("debt.raymondQuote"))}</div>
+      <button class="debt-reset-btn" id="btn-reset-run" ${G.debt > 0 ? "disabled" : ""}>${escapeHtml(t("settings.resetRun"))} ${icon("redpenny2")} (+${redPenniesOnReset()})</button>
+    </footer>`;
 
   scr.container.el
     .querySelector("#btn-end-day-2")
