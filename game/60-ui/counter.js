@@ -16,7 +16,9 @@ screensCtl.registerScreen("counter", {
               </div>
             </header>
             <div class="counter-stage">
-              <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" class="counter-sprite"></canvas>
+              <div class="counter-preview">
+                <canvas id="counter-sprite" width="256" height="176" role="img" aria-label="Raymond waiting at the penny counter" class="counter-sprite"></canvas>
+              </div>
               <div class="pack-picker">
                 <button id="pack-prev" class="pack-nav" aria-label="Previous penny roll pack">◀</button>
                 <div id="pack-card" class="pixel-border pack-card">

@@ -421,6 +421,15 @@ describe("the open screen is never left showing an empty roll", () => {
   test("the counter keeps the pack choice compact during a free sample", () => {
     core.gsm.setState("counter");
 
+    const stage = document.querySelector(".counter-stage");
+    expect([...stage.children].map((child) => child.className)).toEqual([
+      "counter-preview",
+      "pack-picker",
+      "counter-actions",
+    ]);
+    expect(
+      stage.querySelector(".counter-preview > #counter-sprite"),
+    ).not.toBeNull();
     expect(document.querySelector("#pack-route")).toBeNull();
     expect(document.querySelector("#pack-progress")).toBeNull();
     expect(
