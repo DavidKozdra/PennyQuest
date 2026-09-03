@@ -1218,7 +1218,7 @@ const PACKS = {
     expectedReturnRatio: 1.41,
     variance: 0.12,
     colors: ["#8d5a2b", "#e8c07a"],
-    desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
+    desc: "50 bank pennies at face value. ",
   },
   lucky: {
     name: "LUCKY STARS",
@@ -4746,8 +4746,7 @@ const STRINGS = {
 
     // ---- Packs ----
     "pack.standard.name": "COPPER GOLD",
-    "pack.standard.desc":
-      "50 bank pennies at face value. Raymond hunts copper for the spread.",
+    "pack.standard.desc": "50 bank pennies at face value. ",
     "pack.standard.role": "reliable baseline",
     "pack.lucky.name": "LUCKY STARS",
     "pack.lucky.desc":
@@ -4961,6 +4960,12 @@ const STRINGS = {
     "crew.off": "OFF",
     "crew.name": "NAME",
     "crew.assignment": "ASSIGNMENT",
+    "crew.specialization": "SPECIALIZATION",
+    "crew.renameTitle": "NAME THIS PENNY MONKEY",
+    "crew.renameHint": "MONKEY NAME",
+    "crew.cancel": "CANCEL",
+    "crew.saveName": "SAVE NAME",
+    "crew.renameRequired": "Enter a name.",
     "crew.budget": "BUDGET",
     "crew.nextPack": ({ cost }) => `Next pack: ${cost}`,
     "crew.energy": "ENERGY",
@@ -5777,6 +5782,12 @@ const STRINGS = {
     "crew.off": "NO",
     "crew.name": "NOMBRE",
     "crew.assignment": "ASIGNACIÓN",
+    "crew.specialization": "ESPECIALIZACIÓN",
+    "crew.renameTitle": "NOMBRA ESTE MONO DE CENTAVOS",
+    "crew.renameHint": "NOMBRE DEL MONO",
+    "crew.cancel": "CANCELAR",
+    "crew.saveName": "GUARDAR NOMBRE",
+    "crew.renameRequired": "Introduce un nombre.",
     "crew.budget": "PRESUPUESTO",
     "crew.nextPack": ({ cost }) => `Siguiente paquete: ${cost}`,
     "crew.energy": "ENERGÍA",
@@ -6619,6 +6630,12 @@ const STRINGS = {
     "crew.off": "NON",
     "crew.name": "NOM",
     "crew.assignment": "AFFECTATION",
+    "crew.specialization": "SPÉCIALISATION",
+    "crew.renameTitle": "NOMMEZ CE SINGE À CENTIMES",
+    "crew.renameHint": "NOM DU SINGE",
+    "crew.cancel": "ANNULER",
+    "crew.saveName": "ENREGISTRER LE NOM",
+    "crew.renameRequired": "Saisissez un nom.",
     "crew.budget": "BUDGET",
     "crew.nextPack": ({ cost }) => `Pack suivant : ${cost}`,
     "crew.energy": "ÉNERGIE",
@@ -7459,6 +7476,12 @@ const STRINGS = {
     "crew.off": "AUS",
     "crew.name": "NAME",
     "crew.assignment": "ZUWEISUNG",
+    "crew.specialization": "SPEZIALISIERUNG",
+    "crew.renameTitle": "BENENNE DIESEN PENNY-AFFEN",
+    "crew.renameHint": "AFFENNAME",
+    "crew.cancel": "ABBRECHEN",
+    "crew.saveName": "NAMEN SPEICHERN",
+    "crew.renameRequired": "Gib einen Namen ein.",
     "crew.budget": "BUDGET",
     "crew.nextPack": ({ cost }) => `Nächstes Pack: ${cost}`,
     "crew.energy": "ENERGIE",
@@ -8266,6 +8289,12 @@ const STRINGS = {
     "crew.off": "停止",
     "crew.name": "名前",
     "crew.assignment": "担当",
+    "crew.specialization": "専門化",
+    "crew.renameTitle": "ペニーモンキーに名前をつける",
+    "crew.renameHint": "モンキーの名前",
+    "crew.cancel": "キャンセル",
+    "crew.saveName": "名前を保存",
+    "crew.renameRequired": "名前を入力してください。",
     "crew.budget": "予算",
     "crew.nextPack": ({ cost }) => `次のパック: ${cost}`,
     "crew.energy": "エネルギー",
@@ -19684,21 +19713,26 @@ function renderCrew() {
               <div style="font-family:'VT323';font-size:1rem;opacity:.82;margin-top:0.25rem;">${escapeHtml(worker.specialization ? t(`spec.${worker.specialization}.name`) : t("crew.noSpecialty"))} · ${escapeHtml(t("crew.metaLine", { packs: worker.packsOpened, pennies: worker.opened, earned: fmt$(worker.earned) }))}</div>
             </div>
             <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
-              <button class="crew-action-btn ${worker.enabled ? "good" : "dark"}" data-worker-toggle="${worker.id}">${escapeHtml(worker.enabled ? t("crew.on") : t("crew.off"))}</button>
-              <button class="crew-action-btn" data-worker-rename="${worker.id}">${escapeHtml(t("crew.name"))}</button>
+              <button type="button" class="crew-action-btn ${worker.enabled ? "good" : "dark"}" data-worker-toggle="${worker.id}" aria-pressed="${worker.enabled ? "true" : "false"}">${escapeHtml(worker.enabled ? t("crew.on") : t("crew.off"))}</button>
+              <button type="button" class="crew-action-btn" data-worker-rename="${worker.id}">${escapeHtml(t("crew.name"))}</button>
             </div>
           </div>
           <div class="crew-worker-grid">
             <div class="crew-panel-block assignment">
-              <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.assignment"))}</div>
-              <select data-worker-preset="${worker.id}" style="width:100%;margin:.375rem 0;font-family:'VT323';font-size:1.125rem;">
-                ${Object.entries(WORKER_PRESETS)
-                  .map(
-                    ([key, preset]) =>
-                      `<option value="${key}" ${worker.preset === key ? "selected" : ""}>${escapeHtml(preset.name)} · ${escapeHtml(preset.tag)}</option>`,
-                  )
-                  .join("")}
-              </select>
+              <label class="pixel-field-label" for="worker-preset-${worker.id}">
+                <span>${escapeHtml(t("crew.assignment"))}</span>
+                <span class="pixel-select-wrap">
+                  <select class="pixel-select" id="worker-preset-${worker.id}" data-worker-preset="${worker.id}">
+                    ${Object.entries(WORKER_PRESETS)
+                      .map(
+                        ([key, preset]) =>
+                          `<option value="${key}" ${worker.preset === key ? "selected" : ""}>${escapeHtml(preset.name)} · ${escapeHtml(preset.tag)}</option>`,
+                      )
+                      .join("")}
+                  </select>
+                  <span class="pixel-select-arrow" aria-hidden="true">▼</span>
+                </span>
+              </label>
               <div class="crew-pack-dropdown">
                 <button class="crew-pack-current" data-worker-pack-menu="${worker.id}">
                   ${packMiniIcon(worker.packKey)}
@@ -19710,7 +19744,13 @@ function renderCrew() {
                 </button>
                 ${openWorkerPackMenu === worker.id ? `<div class="crew-pack-menu">${packTiles}</div>` : ""}
               </div>
-              <select data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"} style="width:100%;margin-top:0.375rem;font-family:'VT323';font-size:1.125rem;">${specOptions}</select>
+              <label class="pixel-field-label crew-specialization-field" for="worker-spec-${worker.id}">
+                <span>${escapeHtml(t("crew.specialization"))}</span>
+                <span class="pixel-select-wrap">
+                  <select class="pixel-select" id="worker-spec-${worker.id}" data-worker-spec="${worker.id}" ${worker.xp >= 50 || worker.specialization ? "" : "disabled"}>${specOptions}</select>
+                  <span class="pixel-select-arrow" aria-hidden="true">▼</span>
+                </span>
+              </label>
             </div>
             <div class="crew-panel-block">
               <div style="font-family:'Press Start 2P';font-size:0.5rem;">${escapeHtml(t("crew.budget"))}</div>
@@ -19939,14 +19979,59 @@ function hirePennyWorker() {
 function renamePennyWorker(id) {
   const worker = findPennyWorker(id);
   if (!worker) return;
-  const next = prompt("Name this penny monkey:", worker.name);
-  if (next == null) return;
-  const clean = next.trim().slice(0, 24);
-  if (!clean) return;
-  worker.name = clean;
-  play("pop");
-  scheduleSave();
-  renderCrew();
+  const existing = overlayRoot.querySelector(".crew-rename-modal");
+  if (existing) existing.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "modal-wrap crew-rename-modal";
+  wrap.innerHTML = `
+    <div class="paper-bg pixel-border menu-modal-card" role="dialog" aria-modal="true" aria-labelledby="crew-rename-title">
+      <div class="menu-modal-head">
+        <div>
+          <div class="menu-modal-kicker">${escapeHtml(t("crew.name"))}</div>
+          <h2 id="crew-rename-title">${escapeHtml(t("crew.renameTitle"))}</h2>
+        </div>
+        <button type="button" data-crew-rename-cancel aria-label="${escapeHtml(t("crew.cancel"))}">×</button>
+      </div>
+      <form class="crew-rename-form">
+        <label class="pixel-field-label" for="crew-rename-input">
+          <span>${escapeHtml(t("crew.renameHint"))}</span>
+          <input class="pixel-input" id="crew-rename-input" maxlength="24" value="${escapeHtml(worker.name)}" autocomplete="off" required>
+        </label>
+        <div class="crew-rename-actions">
+          <button type="button" data-crew-rename-cancel>${escapeHtml(t("crew.cancel"))}</button>
+          <button type="submit" class="crew-action-btn good">${escapeHtml(t("crew.saveName"))}</button>
+        </div>
+      </form>
+    </div>`;
+  const close = () => wrap.remove();
+  wrap.addEventListener("click", (event) => {
+    if (event.target === wrap) close();
+  });
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  wrap
+    .querySelectorAll("[data-crew-rename-cancel]")
+    .forEach((button) => button.addEventListener("click", close));
+  wrap.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = wrap.querySelector("#crew-rename-input");
+    const clean = input.value.trim().slice(0, 24);
+    if (!clean) {
+      input.setCustomValidity(t("crew.renameRequired"));
+      input.reportValidity();
+      return;
+    }
+    worker.name = clean;
+    close();
+    play("pop");
+    scheduleSave();
+    renderCrew();
+  });
+  overlayRoot.appendChild(wrap);
+  const input = wrap.querySelector("#crew-rename-input");
+  input.focus();
+  input.select();
 }
 
 function togglePennyWorker(id) {
@@ -20466,8 +20551,11 @@ function renderLeaderboard() {
           </div>
           <button id="leaderboard-refresh" type="button" ${busy ? "disabled" : ""}>${icon("book")} ${leaderboardState.status === "loading" ? "LOADING" : "REFRESH"}</button>
         </div>
-        <div style="display:grid;grid-template-columns:minmax(12rem,1fr) auto;gap:0.5rem;margin-top:0.875rem;">
-          <input id="leaderboard-name" maxlength="20" placeholder="Tree Lover 2000" autocomplete="nickname" style="min-width:0;font-family:'VT323';font-size:1.25rem;padding:0.5rem;border:0.1875rem solid #000;background:#fff;color:#1a0f08;">
+        <div style="display:grid;grid-template-columns:minmax(12rem,1fr) auto;gap:0.5rem;align-items:end;margin-top:0.875rem;">
+          <label class="pixel-field-label" for="leaderboard-name">
+            <span>PLAYER NAME</span>
+            <input class="pixel-input" id="leaderboard-name" maxlength="20" placeholder="Tree Lover 2000" autocomplete="nickname">
+          </label>
           <button id="leaderboard-submit" type="button" ${disabled ? "disabled" : ""}>${leaderboardState.status === "submitting" ? "POSTING..." : "POST SCORE"}</button>
         </div>
         <div style="font-family:'VT323';font-size:1.05rem;color:#5a2a0f;margin-top:0.375rem;">Player key: ${escapeHtml(identity.playerId.slice(0, 8))} · This browser updates one leaderboard slot.</div>
@@ -20787,8 +20875,11 @@ function multiplayerDuelHome(error) {
         <button id="duel-public" type="button">FIND PUBLIC MATCH</button>
         <button id="duel-private" type="button">CREATE PRIVATE LOBBY</button>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;margin-top:0.75rem;">
-        <input id="duel-code" maxlength="20" placeholder="PRIVATE CODE" autocomplete="off" style="min-width:0;font-family:'Press Start 2P';font-size:0.7rem;padding:0.65rem;border:0.1875rem solid #000;text-transform:uppercase;">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;align-items:end;margin-top:0.75rem;">
+        <label class="pixel-field-label" for="duel-code">
+          <span>PRIVATE LOBBY CODE</span>
+          <input class="pixel-input" id="duel-code" maxlength="20" placeholder="PRIVATE CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:'Press Start 2P';font-size:0.7rem;text-transform:uppercase;">
+        </label>
         <button id="duel-join" type="button">JOIN</button>
       </div>
       <button id="duel-main-menu" type="button" style="width:100%;margin-top:0.75rem;">MAIN MENU</button>
@@ -21242,10 +21333,15 @@ function renderSettings() {
         <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.visualFilter"))}</div>
-      <select id="set-filter" style="width:100%;font-family:'VT323';font-size:1.25rem;padding:0.375rem;background:#fff;color:#1a0f08;border:0.1875rem solid #000;">
-        ${VISUAL_FILTERS.map((id) => `<option value="${id}" ${visualFilter === id ? "selected" : ""}>${escapeHtml(filterLabel(id))}</option>`).join("")}
-      </select>
+      <label class="pixel-field-label" for="set-filter" style="margin-top:1rem;">
+        <span>${escapeHtml(t("settings.visualFilter"))}</span>
+        <span class="pixel-select-wrap">
+          <select class="pixel-select" id="set-filter">
+            ${VISUAL_FILTERS.map((id) => `<option value="${id}" ${visualFilter === id ? "selected" : ""}>${escapeHtml(filterLabel(id))}</option>`).join("")}
+          </select>
+          <span class="pixel-select-arrow" aria-hidden="true">▼</span>
+        </span>
+      </label>
       <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(filterDesc(visualFilter))}</div>`;
 
   const accessPanel = `

@@ -12,7 +12,7 @@ const PACKS = {
     expectedReturnRatio: 1.41,
     variance: 0.12,
     colors: ["#8d5a2b", "#e8c07a"],
-    desc: "50 bank pennies at face value. Raymond hunts copper for the spread.",
+    desc: "50 bank pennies at face value. ",
   },
   lucky: {
     name: "LUCKY STARS",

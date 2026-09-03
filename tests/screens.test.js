@@ -59,6 +59,12 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(document.querySelector("#duel-code").placeholder).toBe(
       "PRIVATE CODE",
     );
+    expect(document.querySelector("#duel-code").classList).toContain(
+      "pixel-input",
+    );
+    expect(
+      document.querySelector("#duel-code").labels[0].textContent,
+    ).toContain("PRIVATE LOBBY CODE");
     expect(
       document.querySelector("#multiplayer-duel-body").textContent,
     ).toContain("First to two round wins");
@@ -241,6 +247,63 @@ describe("the open screen is never left showing an empty roll", () => {
       "70%",
     );
     expect(document.querySelector("#set-volume-num").textContent).toBe("70%");
+  });
+
+  test("player-facing text and select fields use persistent labels", () => {
+    core.gsm.setState("settings");
+    document.querySelector('[data-settings-tab="visuals"]').click();
+    const filter = document.querySelector("#set-filter");
+    expect(filter.classList).toContain("pixel-select");
+    expect(filter.labels[0].textContent).toContain("VISUAL FILTER");
+
+    core.gsm.setState("leaderboard");
+    const playerName = document.querySelector("#leaderboard-name");
+    expect(playerName.classList).toContain("pixel-input");
+    expect(playerName.labels[0].textContent).toContain("PLAYER NAME");
+  });
+
+  test("Crew fields are labeled and rename workers without a browser prompt", () => {
+    core.G.crewUnlocked = true;
+    core.G.pennyWorkers = [
+      {
+        id: 1,
+        name: "Penny Monkey 1",
+        enabled: true,
+        packKey: "standard",
+        budget: 0,
+        energy: 60,
+        earned: 0,
+        opened: 0,
+        packsOpened: 0,
+        xp: 0,
+        specialization: "",
+        preset: "safe",
+      },
+    ];
+    core.gsm.setState("crew");
+
+    const preset = document.querySelector("[data-worker-preset]");
+    const specialty = document.querySelector("[data-worker-spec]");
+    expect(preset.classList).toContain("pixel-select");
+    expect(preset.labels[0].textContent).toContain("ASSIGNMENT");
+    expect(specialty.labels[0].textContent).toContain("SPECIALIZATION");
+
+    let toggle = document.querySelector("[data-worker-toggle]");
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    toggle.click();
+    toggle = document.querySelector("[data-worker-toggle]");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+    document.querySelector("[data-worker-rename]").click();
+    const dialog = document.querySelector(".crew-rename-modal [role=dialog]");
+    const name = dialog.querySelector("#crew-rename-input");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(name);
+    name.value = "Copper Scout";
+    dialog.querySelector('button[type="submit"]').click();
+
+    expect(core.G.pennyWorkers[0].name).toBe("Copper Scout");
+    expect(document.querySelector(".crew-rename-modal")).toBeNull();
   });
 
   test("a new day auto-assigns one Opening Bell lead the player can review", () => {

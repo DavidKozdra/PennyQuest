@@ -185,10 +185,15 @@ function renderSettings() {
         <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
       </div>
 
-      <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:1rem 0 0.375rem;">${escapeHtml(t("settings.visualFilter"))}</div>
-      <select id="set-filter" style="width:100%;font-family:'VT323';font-size:1.25rem;padding:0.375rem;background:#fff;color:#1a0f08;border:0.1875rem solid #000;">
-        ${VISUAL_FILTERS.map((id) => `<option value="${id}" ${visualFilter === id ? "selected" : ""}>${escapeHtml(filterLabel(id))}</option>`).join("")}
-      </select>
+      <label class="pixel-field-label" for="set-filter" style="margin-top:1rem;">
+        <span>${escapeHtml(t("settings.visualFilter"))}</span>
+        <span class="pixel-select-wrap">
+          <select class="pixel-select" id="set-filter">
+            ${VISUAL_FILTERS.map((id) => `<option value="${id}" ${visualFilter === id ? "selected" : ""}>${escapeHtml(filterLabel(id))}</option>`).join("")}
+          </select>
+          <span class="pixel-select-arrow" aria-hidden="true">▼</span>
+        </span>
+      </label>
       <div id="set-filter-desc" style="font-family:'VT323';font-size:1.05rem;line-height:1.2;margin-top:0.375rem;color:#5a2a0f;">${escapeHtml(filterDesc(visualFilter))}</div>`;
 
   const accessPanel = `

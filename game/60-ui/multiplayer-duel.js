@@ -182,8 +182,11 @@ function multiplayerDuelHome(error) {
         <button id="duel-public" type="button">FIND PUBLIC MATCH</button>
         <button id="duel-private" type="button">CREATE PRIVATE LOBBY</button>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;margin-top:0.75rem;">
-        <input id="duel-code" maxlength="20" placeholder="PRIVATE CODE" autocomplete="off" style="min-width:0;font-family:'Press Start 2P';font-size:0.7rem;padding:0.65rem;border:0.1875rem solid #000;text-transform:uppercase;">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;align-items:end;margin-top:0.75rem;">
+        <label class="pixel-field-label" for="duel-code">
+          <span>PRIVATE LOBBY CODE</span>
+          <input class="pixel-input" id="duel-code" maxlength="20" placeholder="PRIVATE CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:'Press Start 2P';font-size:0.7rem;text-transform:uppercase;">
+        </label>
         <button id="duel-join" type="button">JOIN</button>
       </div>
       <button id="duel-main-menu" type="button" style="width:100%;margin-top:0.75rem;">MAIN MENU</button>

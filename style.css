@@ -375,6 +375,68 @@ select:focus-visible,
   outline: 0.1875rem solid var(--mint);
   outline-offset: 0.1875rem;
 }
+.pixel-field-label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: #1a0f08;
+}
+.pixel-field-label > span:first-child {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.48rem;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.pixel-input,
+.pixel-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.15rem;
+  padding: 0.5rem 0.6rem;
+  color: #1a0f08;
+  border: 0.16rem solid #1a0f08;
+  border-radius: 0;
+  background: #fff8e3;
+  box-shadow:
+    inset 0.12rem 0.12rem 0 #d6b978,
+    0.12rem 0.12rem 0 #8d5a2b;
+  font-family: "VT323", monospace;
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+.pixel-input::placeholder {
+  color: #785b42;
+  opacity: 1;
+}
+.pixel-select-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.pixel-select {
+  padding-right: 2.25rem;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.pixel-select-arrow {
+  position: absolute;
+  top: 50%;
+  right: 0.65rem;
+  color: #1a0f08;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.52rem;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.pixel-select:disabled {
+  color: #6f6258;
+  background: #d5cbbb;
+  cursor: not-allowed;
+}
+.pixel-select:disabled + .pixel-select-arrow {
+  color: #6f6258;
+}
 .skip-link {
   position: fixed;
   left: 0.75rem;
@@ -2312,11 +2374,15 @@ body[data-state="menu"] .tabrow {
 }
 .settings-toggle-input {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  z-index: 1;
+  left: 0.7rem;
+  top: 50%;
+  width: 2rem;
+  height: 2rem;
   margin: 0;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
+  transform: translateY(-50%);
 }
 .settings-toggle-box {
   position: relative;
@@ -4791,6 +4857,9 @@ button.modifier-draft-option:disabled {
   position: relative;
   margin-top: 0.5rem;
 }
+.crew-specialization-field {
+  margin-top: 0.5rem;
+}
 .crew-pack-current {
   width: 100%;
   min-height: 3.35rem;
@@ -4854,6 +4923,16 @@ button.modifier-draft-option:disabled {
 .crew-pack-copy small {
   font-family: "VT323";
   font-size: 0.95rem;
+}
+.crew-rename-form {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+.crew-rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 .crew-budget-row,
 .crew-scale-actions {
@@ -5478,6 +5557,13 @@ footer {
     min-height: 44px;
     white-space: normal;
     line-height: 1.25;
+  }
+  .screen .pixel-input,
+  .screen .pixel-select,
+  .screen .settings-range,
+  .modal-wrap .pixel-input,
+  .modal-wrap .pixel-select {
+    min-height: 44px;
   }
   .screen .pixel-border {
     min-width: 0;

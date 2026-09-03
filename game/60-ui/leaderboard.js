@@ -312,8 +312,11 @@ function renderLeaderboard() {
           </div>
           <button id="leaderboard-refresh" type="button" ${busy ? "disabled" : ""}>${icon("book")} ${leaderboardState.status === "loading" ? "LOADING" : "REFRESH"}</button>
         </div>
-        <div style="display:grid;grid-template-columns:minmax(12rem,1fr) auto;gap:0.5rem;margin-top:0.875rem;">
-          <input id="leaderboard-name" maxlength="20" placeholder="Tree Lover 2000" autocomplete="nickname" style="min-width:0;font-family:'VT323';font-size:1.25rem;padding:0.5rem;border:0.1875rem solid #000;background:#fff;color:#1a0f08;">
+        <div style="display:grid;grid-template-columns:minmax(12rem,1fr) auto;gap:0.5rem;align-items:end;margin-top:0.875rem;">
+          <label class="pixel-field-label" for="leaderboard-name">
+            <span>PLAYER NAME</span>
+            <input class="pixel-input" id="leaderboard-name" maxlength="20" placeholder="Tree Lover 2000" autocomplete="nickname">
+          </label>
           <button id="leaderboard-submit" type="button" ${disabled ? "disabled" : ""}>${leaderboardState.status === "submitting" ? "POSTING..." : "POST SCORE"}</button>
         </div>
         <div style="font-family:'VT323';font-size:1.05rem;color:#5a2a0f;margin-top:0.375rem;">Player key: ${escapeHtml(identity.playerId.slice(0, 8))} · This browser updates one leaderboard slot.</div>
