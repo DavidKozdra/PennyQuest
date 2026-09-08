@@ -1756,6 +1756,8 @@ const MODIFIER_DEFS = {
     id: "bank_markup",
     name: "BANK MARKUP",
     description: "Penny packs cost more, but pack mastery rewards are doubled.",
+    penaltyCopy: "Penny packs cost 25% more.",
+    rewardCopy: "Every pack awards 2× mastery points.",
     affectedSystems: ["packs", "mastery"],
     penalty: { packCost: 1.25 },
     reward: { masteryPoints: 2 },
@@ -1770,6 +1772,9 @@ const MODIFIER_DEFS = {
     name: "SEALED PREMIUM",
     description:
       "Premium is blocked, but Certified unlocks one week early and gains a bonus floor.",
+    penaltyCopy: "Premium packs are unavailable.",
+    rewardCopy:
+      "Certified unlocks 1 week early with a 20% weekly-quota value floor.",
     affectedSystems: ["packs", "certified"],
     penalty: { blocks: ["premium"] },
     reward: { certifiedUnlockWeeks: 1, certifiedFloor: 0.2 },
@@ -1784,6 +1789,8 @@ const MODIFIER_DEFS = {
     name: "ZINC PANIC",
     description:
       "Zinc pennies gain value, copper loses value, and Mold packs are discounted.",
+    penaltyCopy: "Copper penny value drops 15%.",
+    rewardCopy: "Zinc gains 80% value and Mold packs cost 30% less.",
     affectedSystems: ["market", "packs"],
     penalty: { copperValue: 0.85 },
     reward: { zincValue: 1.8, moldPackCost: 0.7 },
@@ -1800,6 +1807,8 @@ const MODIFIER_DEFS = {
     name: "HUNGRY CREW",
     description:
       "Workers cost more to fund, but crew earnings gain a multiplier.",
+    penaltyCopy: "Worker pack funding costs 35% more.",
+    rewardCopy: "Crew earnings increase by 50%.",
     affectedSystems: ["crew"],
     penalty: { crewCost: 1.35 },
     reward: { crewIncome: 1.5 },
@@ -1814,6 +1823,8 @@ const MODIFIER_DEFS = {
     id: "raymonds_share",
     name: "RAYMOND'S SHARE",
     description: "The goal increases, but contracts pay more.",
+    penaltyCopy: "Weekly quotas increase by 15%.",
+    rewardCopy: "Contracts pay 50% more.",
     affectedSystems: ["goal", "contracts"],
     penalty: { goal: 1.15 },
     reward: { contract: 1.5 },
@@ -1829,6 +1840,8 @@ const MODIFIER_DEFS = {
     name: "ENERGY CRUNCH",
     description:
       "Daily energy is lower, but energy upgrades and drinks are stronger.",
+    penaltyCopy: "Maximum daily energy drops 20%.",
+    rewardCopy: "Energy upgrades gain 35%; drinks restore 40% more.",
     affectedSystems: ["energy", "supplies"],
     penalty: { energyMax: 0.8 },
     reward: { energyUpgrade: 1.35, drinkEnergy: 1.4 },
@@ -1844,6 +1857,8 @@ const MODIFIER_DEFS = {
     name: "RED WEATHER",
     description:
       "Red pennies are more common, but ordinary penny pack value is reduced.",
+    penaltyCopy: "Ordinary penny pack value drops 10%.",
+    rewardCopy: "Red penny odds are doubled.",
     affectedSystems: ["red", "packs"],
     penalty: { value: 0.9 },
     reward: { redChance: 2 },
@@ -1858,6 +1873,8 @@ const MODIFIER_DEFS = {
     id: "auction_heat",
     name: "AUCTION HEAT",
     description: "Auction becomes available early with a wider jackpot spread.",
+    penaltyCopy: "Auction outcomes become 50% more volatile.",
+    rewardCopy: "Auction unlocks early and its jackpot ceiling rises 75%.",
     affectedSystems: ["auction", "variance"],
     penalty: { auctionVariance: 1.5 },
     reward: { auctionUnlockWeek: 1, jackpot: 1.75 },
@@ -3636,7 +3653,7 @@ const G = {
     highContrast: false,
     largeText: false,
     analyticsOptOut: false,
-    uiScale: 2,
+    uiScale: 1.5,
     visualFilter: "film",
     language: "en",
   },
@@ -4511,7 +4528,7 @@ function loadSave() {
         highContrast: false,
         largeText: false,
         analyticsOptOut: false,
-        uiScale: 2,
+        uiScale: 1.5,
         visualFilter: "film",
         language: "en",
       },
@@ -11408,7 +11425,7 @@ function applySettings() {
   // pixel-art sizing, so changing body's inherited font-size has no effect.
   // Fold the accessibility boost into the root rem scale instead. Keep the
   // saved UI-scale value untouched so its slider still reports user intent.
-  const uiScale = Math.max(1, Math.min(2.5, Number(G.settings.uiScale) || 2));
+  const uiScale = Math.max(1, Math.min(2.5, Number(G.settings.uiScale) || 1.5));
   const textScale = G.settings.largeText ? 1.15 : 1;
   const accessibleScale = uiScale * textScale;
   document.documentElement.style.setProperty(
@@ -21337,8 +21354,8 @@ function renderSettings() {
   const visualsPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.uiScale"))}</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
-        <input class="settings-range" id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}">
-        <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
+        <input class="settings-range" id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 1.5) * 100)}">
+        <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 1.5) * 100)}%</span>
       </div>
 
       <label class="pixel-field-label" for="set-filter" style="margin-top:1rem;">
@@ -22081,53 +22098,129 @@ function showModifierDraft(onDone) {
     if (onDone) onDone();
     return;
   }
+  const committed = activeModifiers();
+  const draftNumber = committed.length + 1;
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap modifier-draft-wrap";
   wrap.innerHTML = `
-      <section class="paper-bg pixel-border modifier-draft-card" role="dialog" aria-modal="true" aria-labelledby="modifier-draft-title">
+      <section class="paper-bg pixel-border modifier-draft-card" role="dialog" aria-modal="true" aria-labelledby="modifier-draft-title" aria-describedby="modifier-draft-copy">
         <header class="modifier-draft-head">
           <div>${pixelIcon("raymond", 3)}</div>
-          <div><span>WEEK ${G.week} CONTRACT DESK</span><h2 id="modifier-draft-title">MODIFIER DRAFT</h2><p>Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p></div>
+          <div>
+            <div class="modifier-draft-kicker"><span>WEEK ${G.week} CONTRACT DESK</span><b>RUN MODIFIER ${draftNumber} / 3</b></div>
+            <h2 id="modifier-draft-title">CHOOSE YOUR TRADEOFF</h2>
+            <p id="modifier-draft-copy">Every card has a cost and an upside. Your choice lasts for the rest of this run.</p>
+          </div>
         </header>
+        ${
+          committed.length
+            ? `<aside class="modifier-current" aria-label="Already filed modifiers"><b>ALREADY FILED · ${committed.length}/3</b><div>${committed.map((key) => `<span>${escapeHtml(modifierDef(key)?.name || key)}</span>`).join("")}</div></aside>`
+            : ""
+        }
         <div class="modifier-draft-grid">
           ${offers
-            .map((key) => {
+            .map((key, index) => {
               const def = modifierDef(key);
               const viable = modifierDraftCandidateViable(key, G.week);
-              return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border modifier-draft-option">
-              <span class="modifier-difficulty"><b>DIFFICULTY</b><i aria-label="${def.difficultyRating} out of 5">${Array.from({ length: 5 }, (_, index) => `<em class="${index < def.difficultyRating ? "on" : ""}"></em>`).join("")}</i></span>
+              return `<button type="button" data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border modifier-draft-option" aria-pressed="false">
+              <span class="modifier-option-top"><b>PICK 0${index + 1}</b><span class="modifier-difficulty"><b>RISK ${def.difficultyRating}/5</b><i aria-hidden="true">${Array.from({ length: 5 }, (_, pipIndex) => `<em class="${pipIndex < def.difficultyRating ? "on" : ""}"></em>`).join("")}</i></span></span>
               <strong>${escapeHtml(def.name)}</strong>
-              <span class="modifier-description">${escapeHtml(def.description)}</span>
-              <small>${def.minimumViableStrategyTags.map((tag) => `<i>${escapeHtml(tag)}</i>`).join("")}</small>
+              <span class="modifier-tradeoffs">
+                <span class="modifier-tradeoff cost"><b>COST</b><span>${escapeHtml(def.penaltyCopy || def.description)}</span></span>
+                <span class="modifier-tradeoff reward"><b>UPSIDE</b><span>${escapeHtml(def.rewardCopy || def.description)}</span></span>
+              </span>
+              <small><b>PLAYS WELL WITH</b><span>${def.minimumViableStrategyTags.map((tag) => `<i>${escapeHtml(tag.replaceAll("-", " "))}</i>`).join("")}</span></small>
+              <span class="modifier-card-action">REVIEW THIS MODIFIER</span>
             </button>`;
             })
             .join("")}
         </div>
+        <footer class="modifier-draft-review" aria-live="polite">
+          <div><span id="modifier-review-status">NO CARD SELECTED</span><b id="modifier-review-name">Compare the cost and upside above.</b><small>Nothing is filed until you confirm.</small></div>
+          <button type="button" id="modifier-draft-confirm" disabled>SELECT A CARD</button>
+        </footer>
       </section>`;
   overlayRoot.appendChild(wrap);
   // The modifier is an overlay on the new week; the underlying destination is
   // still the counter, which keeps keyboard/navigation flows consistent.
   if (!gsm.is("counter")) gsm.setState("counter");
-  wrap.querySelectorAll("[data-modifier-pick]").forEach((button) =>
-    button.addEventListener("click", () => {
-      const key = button.dataset.modifierPick;
-      if (!modifierDraftCandidateViable(key, G.week)) return;
-      G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
-      G.modifierOffers = [];
-      G.modifierDraftPending = false;
-      refreshContractsForRunTerms();
-      G.weeklyGoal = calculateCurrentWeeklyGoal();
-      wrap.remove();
-      toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, {
-        html: true,
-      });
-      play("win");
-      moneyBurst();
-      scheduleSave();
-      refreshAll();
-      if (onDone) onDone();
-    }),
-  );
+  const optionButtons = [...wrap.querySelectorAll("[data-modifier-pick]")];
+  const review = wrap.querySelector(".modifier-draft-review");
+  const reviewStatus = wrap.querySelector("#modifier-review-status");
+  const reviewName = wrap.querySelector("#modifier-review-name");
+  const confirmButton = wrap.querySelector("#modifier-draft-confirm");
+  let selectedKey = "";
+  function selectModifier(key = "") {
+    selectedKey = modifierDraftCandidateViable(key, G.week) ? key : "";
+    optionButtons.forEach((button) => {
+      const selected = button.dataset.modifierPick === selectedKey;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.querySelector(".modifier-card-action").textContent = selected
+        ? "SELECTED FOR REVIEW"
+        : "REVIEW THIS MODIFIER";
+    });
+    const def = modifierDef(selectedKey);
+    review.classList.toggle("ready", !!def);
+    reviewStatus.textContent = def ? "READY TO FILE" : "NO CARD SELECTED";
+    reviewName.textContent = def
+      ? def.name
+      : "Compare the cost and upside above.";
+    confirmButton.disabled = !def;
+    confirmButton.textContent = def ? `FILE ${def.name}` : "SELECT A CARD";
+  }
+  optionButtons.forEach((button, index) => {
+    button.addEventListener("click", () =>
+      selectModifier(button.dataset.modifierPick),
+    );
+    button.addEventListener("keydown", (event) => {
+      const direction =
+        event.key === "ArrowRight" || event.key === "ArrowDown"
+          ? 1
+          : event.key === "ArrowLeft" || event.key === "ArrowUp"
+            ? -1
+            : 0;
+      if (!direction) return;
+      event.preventDefault();
+      optionButtons[
+        (index + direction + optionButtons.length) % optionButtons.length
+      ].focus();
+    });
+  });
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !selectedKey) return;
+    const selectedButton = optionButtons.find(
+      (button) => button.dataset.modifierPick === selectedKey,
+    );
+    selectModifier();
+    selectedButton?.focus();
+  });
+  confirmButton.addEventListener("click", () => {
+    const key = selectedKey;
+    if (!modifierDraftCandidateViable(key, G.week)) {
+      selectModifier();
+      return;
+    }
+    G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
+    G.modifierOffers = [];
+    G.modifierDraftPending = false;
+    refreshContractsForRunTerms();
+    G.weeklyGoal = calculateCurrentWeeklyGoal();
+    wrap.remove();
+    toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, {
+      html: true,
+    });
+    play("win");
+    moneyBurst();
+    scheduleSave();
+    refreshAll();
+    if (onDone) onDone();
+  });
+  optionButtons
+    .find((button) => !button.disabled)
+    ?.focus({
+      preventScroll: true,
+    });
 }
 
 // Opening Bell now picks one lead from the full pool and applies it to today.

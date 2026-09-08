@@ -23,7 +23,7 @@ function applySettings() {
   // pixel-art sizing, so changing body's inherited font-size has no effect.
   // Fold the accessibility boost into the root rem scale instead. Keep the
   // saved UI-scale value untouched so its slider still reports user intent.
-  const uiScale = Math.max(1, Math.min(2.5, Number(G.settings.uiScale) || 2));
+  const uiScale = Math.max(1, Math.min(2.5, Number(G.settings.uiScale) || 1.5));
   const textScale = G.settings.largeText ? 1.15 : 1;
   const accessibleScale = uiScale * textScale;
   document.documentElement.style.setProperty(

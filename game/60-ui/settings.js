@@ -181,8 +181,8 @@ function renderSettings() {
   const visualsPanel = `
       <div style="font-family:'Press Start 2P';font-size:0.625rem;margin:0 0 0.375rem;">${escapeHtml(t("settings.uiScale"))}</div>
       <div style="display:flex;align-items:center;gap:0.75rem;">
-        <input class="settings-range" id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 2) * 100)}">
-        <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 2) * 100)}%</span>
+        <input class="settings-range" id="set-scale" type="range" min="100" max="250" step="25" value="${Math.round((G.settings.uiScale ?? 1.5) * 100)}">
+        <span class="settings-range-value" id="set-scale-num">${Math.round((G.settings.uiScale ?? 1.5) * 100)}%</span>
       </div>
 
       <label class="pixel-field-label" for="set-filter" style="margin-top:1rem;">

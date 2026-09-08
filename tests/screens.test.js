@@ -824,6 +824,30 @@ describe("the open screen is never left showing an empty roll", () => {
           choice.querySelectorAll(".modifier-difficulty em").length === 5,
       ),
     ).toBe(true);
+    expect(modifier.textContent).toContain(
+      "Every card has a cost and an upside",
+    );
+    expect(modifier.querySelectorAll(".modifier-tradeoff.cost")).toHaveLength(
+      3,
+    );
+    expect(modifier.querySelectorAll(".modifier-tradeoff.reward")).toHaveLength(
+      3,
+    );
+
+    const confirm = modifier.querySelector("#modifier-draft-confirm");
+    expect(confirm.disabled).toBe(true);
+    const pickedKey = choices[0].dataset.modifierPick;
+    choices[0].click();
+    expect(choices[0].getAttribute("aria-pressed")).toBe("true");
+    expect(confirm.disabled).toBe(false);
+    expect(confirm.textContent).toContain(core.MODIFIER_DEFS[pickedKey].name);
+    expect(core.G.modifiers).toEqual([]);
+    expect(core.G.modifierDraftPending).toBe(true);
+
+    confirm.click();
+    expect(core.G.modifiers).toEqual([pickedKey]);
+    expect(core.G.modifierDraftPending).toBe(false);
+    expect(document.querySelector(".modifier-draft-card")).toBeNull();
   });
 
   test("a clean week-six victory offers a visible choice to bank the run or enter overdrive", () => {

@@ -550,6 +550,8 @@ const MODIFIER_DEFS = {
     id: "bank_markup",
     name: "BANK MARKUP",
     description: "Penny packs cost more, but pack mastery rewards are doubled.",
+    penaltyCopy: "Penny packs cost 25% more.",
+    rewardCopy: "Every pack awards 2× mastery points.",
     affectedSystems: ["packs", "mastery"],
     penalty: { packCost: 1.25 },
     reward: { masteryPoints: 2 },
@@ -564,6 +566,9 @@ const MODIFIER_DEFS = {
     name: "SEALED PREMIUM",
     description:
       "Premium is blocked, but Certified unlocks one week early and gains a bonus floor.",
+    penaltyCopy: "Premium packs are unavailable.",
+    rewardCopy:
+      "Certified unlocks 1 week early with a 20% weekly-quota value floor.",
     affectedSystems: ["packs", "certified"],
     penalty: { blocks: ["premium"] },
     reward: { certifiedUnlockWeeks: 1, certifiedFloor: 0.2 },
@@ -578,6 +583,8 @@ const MODIFIER_DEFS = {
     name: "ZINC PANIC",
     description:
       "Zinc pennies gain value, copper loses value, and Mold packs are discounted.",
+    penaltyCopy: "Copper penny value drops 15%.",
+    rewardCopy: "Zinc gains 80% value and Mold packs cost 30% less.",
     affectedSystems: ["market", "packs"],
     penalty: { copperValue: 0.85 },
     reward: { zincValue: 1.8, moldPackCost: 0.7 },
@@ -594,6 +601,8 @@ const MODIFIER_DEFS = {
     name: "HUNGRY CREW",
     description:
       "Workers cost more to fund, but crew earnings gain a multiplier.",
+    penaltyCopy: "Worker pack funding costs 35% more.",
+    rewardCopy: "Crew earnings increase by 50%.",
     affectedSystems: ["crew"],
     penalty: { crewCost: 1.35 },
     reward: { crewIncome: 1.5 },
@@ -608,6 +617,8 @@ const MODIFIER_DEFS = {
     id: "raymonds_share",
     name: "RAYMOND'S SHARE",
     description: "The goal increases, but contracts pay more.",
+    penaltyCopy: "Weekly quotas increase by 15%.",
+    rewardCopy: "Contracts pay 50% more.",
     affectedSystems: ["goal", "contracts"],
     penalty: { goal: 1.15 },
     reward: { contract: 1.5 },
@@ -623,6 +634,8 @@ const MODIFIER_DEFS = {
     name: "ENERGY CRUNCH",
     description:
       "Daily energy is lower, but energy upgrades and drinks are stronger.",
+    penaltyCopy: "Maximum daily energy drops 20%.",
+    rewardCopy: "Energy upgrades gain 35%; drinks restore 40% more.",
     affectedSystems: ["energy", "supplies"],
     penalty: { energyMax: 0.8 },
     reward: { energyUpgrade: 1.35, drinkEnergy: 1.4 },
@@ -638,6 +651,8 @@ const MODIFIER_DEFS = {
     name: "RED WEATHER",
     description:
       "Red pennies are more common, but ordinary penny pack value is reduced.",
+    penaltyCopy: "Ordinary penny pack value drops 10%.",
+    rewardCopy: "Red penny odds are doubled.",
     affectedSystems: ["red", "packs"],
     penalty: { value: 0.9 },
     reward: { redChance: 2 },
@@ -652,6 +667,8 @@ const MODIFIER_DEFS = {
     id: "auction_heat",
     name: "AUCTION HEAT",
     description: "Auction becomes available early with a wider jackpot spread.",
+    penaltyCopy: "Auction outcomes become 50% more volatile.",
+    rewardCopy: "Auction unlocks early and its jackpot ceiling rises 75%.",
     affectedSystems: ["auction", "variance"],
     penalty: { auctionVariance: 1.5 },
     reward: { auctionUnlockWeek: 1, jackpot: 1.75 },

@@ -18,7 +18,7 @@ html {
   font-size: clamp(
     11px,
     min(
-      calc(16px * var(--ui-scale, 2)),
+      calc(16px * var(--ui-scale, 1.5)),
       calc((100vw / 66) * var(--text-scale, 1))
     ),
     32px
@@ -297,7 +297,7 @@ textarea,
 /* Raymond's Penny Quest presentation layer. Sections follow the screen and
  * component ownership used in game/60-ui so selectors are easy to trace. */
 :root {
-  --ui-scale: 2;
+  --ui-scale: 1.5;
 
   --bg: #2a1a0f;
   --table: #8d5a2b;
@@ -5176,23 +5176,86 @@ button.modifier-draft-option:focus-visible {
   filter: brightness(1.1);
 }
 .modifier-draft-card {
-  width: min(100%, 54rem);
+  width: min(100%, 58rem);
+  padding-bottom: 0;
 }
 .modifier-draft-head {
   margin-bottom: 0.7rem;
 }
+.modifier-draft-kicker {
+  display: flex;
+  gap: 0.45rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.modifier-draft-kicker b {
+  padding: 0.25rem 0.35rem;
+  color: #f4e4bc;
+  border: 0.1rem solid #1a0f08;
+  background: #7a1010;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.38rem;
+  line-height: 1.25;
+}
+.modifier-current {
+  display: flex;
+  gap: 0.45rem 0.65rem;
+  align-items: center;
+  margin: -0.05rem 0 0.7rem;
+  padding: 0.45rem 0.55rem;
+  border: 0.1rem dashed #8d5a2b;
+  background: rgba(141, 90, 43, 0.12);
+}
+.modifier-current > b {
+  flex: 0 0 auto;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.38rem;
+  line-height: 1.35;
+}
+.modifier-current > div {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.modifier-current span {
+  padding: 0.2rem 0.3rem;
+  color: #f4e4bc;
+  border: 0.08rem solid #000;
+  background: #5a2a0f;
+  font-family: "VT323", monospace;
+  font-size: 0.9rem;
+  line-height: 1;
+}
 button.modifier-draft-option {
   display: flex;
-  min-height: 9.5rem;
+  min-height: 17rem;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.58rem;
+  position: relative;
+  border-color: #1a0f08;
+  transition:
+    transform 90ms steps(2, end),
+    filter 90ms steps(2, end),
+    background-color 90ms steps(2, end);
 }
-.modifier-difficulty {
+.modifier-option-top {
   display: flex;
   width: 100%;
   gap: 0.4rem;
   align-items: center;
   justify-content: space-between;
+}
+.modifier-option-top > b {
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.36rem;
+  line-height: 1.25;
+}
+.modifier-difficulty {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
 }
 .modifier-difficulty > b {
   color: #7a1010;
@@ -5212,10 +5275,53 @@ button.modifier-draft-option {
 .modifier-difficulty em.on {
   background: #cc3322;
 }
+.modifier-tradeoffs {
+  display: grid;
+  gap: 0.38rem;
+}
+.modifier-tradeoff {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  min-height: 3rem;
+  border: 0.1rem solid #1a0f08;
+  background: rgba(255, 255, 255, 0.22);
+}
+.modifier-tradeoff > b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.25rem;
+  color: #f4e4bc;
+  background: #7a1010;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.34rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.modifier-tradeoff.reward > b {
+  color: #1a0f08;
+  background: #4fd49a;
+}
+.modifier-tradeoff > span {
+  padding: 0.42rem;
+  font-family: "VT323", monospace;
+  font-size: 1.02rem;
+  line-height: 1.05;
+}
 .modifier-draft-option small {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: auto;
+}
+.modifier-draft-option small > b {
+  color: #5a2a0f;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.32rem;
+  line-height: 1.35;
+}
+.modifier-draft-option small > span {
   display: flex;
   gap: 0.28rem;
-  margin-top: auto;
   flex-wrap: wrap;
 }
 .modifier-draft-option small i {
@@ -5227,6 +5333,83 @@ button.modifier-draft-option {
   font-size: 0.9rem;
   font-style: normal;
   line-height: 1;
+  text-transform: uppercase;
+}
+.modifier-card-action {
+  width: 100%;
+  padding-top: 0.45rem;
+  color: #7a1010;
+  border-top: 0.1rem dashed #8d5a2b;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.34rem;
+  line-height: 1.35;
+  text-align: center;
+}
+button.modifier-draft-option.selected {
+  border-color: #08734f;
+  background: #fff2cd;
+  box-shadow:
+    0.25rem 0.25rem 0 #08734f,
+    inset 0 0 0 0.16rem #4fd49a;
+  transform: translate(-0.08rem, -0.08rem);
+  filter: none;
+}
+button.modifier-draft-option.selected .modifier-card-action {
+  color: #08734f;
+}
+.modifier-draft-review {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0.75rem -0.9rem 0;
+  padding: 0.65rem 0.9rem 0.9rem;
+  color: #f4e4bc;
+  border-top: 0.18rem solid #000;
+  background: #2a1a0f;
+  box-shadow: 0 -0.18rem 0 rgba(141, 90, 43, 0.55);
+}
+.modifier-draft-review > div {
+  display: grid;
+  gap: 0.16rem;
+  min-width: 0;
+}
+.modifier-draft-review span {
+  color: #d7ad78;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.34rem;
+  line-height: 1.35;
+}
+.modifier-draft-review b {
+  overflow: hidden;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.46rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.modifier-draft-review small {
+  color: #d7ad78;
+  font-family: "VT323", monospace;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+.modifier-draft-review.ready span,
+.modifier-draft-review.ready b {
+  color: #63e6a8;
+}
+#modifier-draft-confirm {
+  min-width: 12rem;
+  padding: 0.7rem;
+  color: #1a0f08;
+  background: #63e6a8;
+}
+#modifier-draft-confirm:disabled {
+  color: #aa9d88;
+  background: #4b4036;
+  cursor: not-allowed;
 }
 button.modifier-draft-option:disabled {
   color: #3b3028;
@@ -5895,11 +6078,11 @@ footer {
   }
   html {
     /* Keep the narrow-screen viewport fit, but preserve the user's UI scale.
-       At the default 200% this resolves to the previous 12px–16px range. */
+       At the default 150% this resolves to a 9px–12px range. */
     font-size: clamp(
-      calc(6px * var(--ui-scale, 2)),
-      calc((100vw / 64) * var(--ui-scale, 2)),
-      calc(8px * var(--ui-scale, 2))
+      calc(6px * var(--ui-scale, 1.5)),
+      calc((100vw / 64) * var(--ui-scale, 1.5)),
+      calc(8px * var(--ui-scale, 1.5))
     );
   }
   .scene {
@@ -6203,9 +6386,22 @@ footer {
   .modifier-draft-grid {
     grid-template-columns: 1fr;
   }
+  .modifier-draft-card {
+    max-height: 100%;
+  }
+  .modifier-current {
+    align-items: flex-start;
+    flex-direction: column;
+  }
   button.recovery-plan-option,
   button.modifier-draft-option {
     min-height: 0;
+  }
+  .modifier-draft-review {
+    grid-template-columns: 1fr;
+  }
+  #modifier-draft-confirm {
+    width: 100%;
   }
 }
 
@@ -6234,11 +6430,11 @@ footer {
 @media (max-width: 420px) {
   html {
     /* Preserve the phone-fit curve while honoring both UI Scale and Larger
-       Text. At the default scale of 2 these resolve to the old 12–14px range. */
+       Text. At the default scale of 1.5 these resolve to a 9–10.5px range. */
     font-size: clamp(
-      calc(6px * var(--ui-scale, 2)),
-      calc((100vw / 60) * var(--ui-scale, 2)),
-      calc(7px * var(--ui-scale, 2))
+      calc(6px * var(--ui-scale, 1.5)),
+      calc((100vw / 60) * var(--ui-scale, 1.5)),
+      calc(7px * var(--ui-scale, 1.5))
     );
   }
   .topbar .chip:not(.chip-goal) {

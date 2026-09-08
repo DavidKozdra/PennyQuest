@@ -279,53 +279,129 @@ function showModifierDraft(onDone) {
     if (onDone) onDone();
     return;
   }
+  const committed = activeModifiers();
+  const draftNumber = committed.length + 1;
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap modifier-draft-wrap";
   wrap.innerHTML = `
-      <section class="paper-bg pixel-border modifier-draft-card" role="dialog" aria-modal="true" aria-labelledby="modifier-draft-title">
+      <section class="paper-bg pixel-border modifier-draft-card" role="dialog" aria-modal="true" aria-labelledby="modifier-draft-title" aria-describedby="modifier-draft-copy">
         <header class="modifier-draft-head">
           <div>${pixelIcon("raymond", 3)}</div>
-          <div><span>WEEK ${G.week} CONTRACT DESK</span><h2 id="modifier-draft-title">MODIFIER DRAFT</h2><p>Choose one pressure with a matching reward. Raymond checks the route before it goes live.</p></div>
+          <div>
+            <div class="modifier-draft-kicker"><span>WEEK ${G.week} CONTRACT DESK</span><b>RUN MODIFIER ${draftNumber} / 3</b></div>
+            <h2 id="modifier-draft-title">CHOOSE YOUR TRADEOFF</h2>
+            <p id="modifier-draft-copy">Every card has a cost and an upside. Your choice lasts for the rest of this run.</p>
+          </div>
         </header>
+        ${
+          committed.length
+            ? `<aside class="modifier-current" aria-label="Already filed modifiers"><b>ALREADY FILED · ${committed.length}/3</b><div>${committed.map((key) => `<span>${escapeHtml(modifierDef(key)?.name || key)}</span>`).join("")}</div></aside>`
+            : ""
+        }
         <div class="modifier-draft-grid">
           ${offers
-            .map((key) => {
+            .map((key, index) => {
               const def = modifierDef(key);
               const viable = modifierDraftCandidateViable(key, G.week);
-              return `<button data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border modifier-draft-option">
-              <span class="modifier-difficulty"><b>DIFFICULTY</b><i aria-label="${def.difficultyRating} out of 5">${Array.from({ length: 5 }, (_, index) => `<em class="${index < def.difficultyRating ? "on" : ""}"></em>`).join("")}</i></span>
+              return `<button type="button" data-modifier-pick="${key}" ${viable ? "" : "disabled"} class="pixel-border modifier-draft-option" aria-pressed="false">
+              <span class="modifier-option-top"><b>PICK 0${index + 1}</b><span class="modifier-difficulty"><b>RISK ${def.difficultyRating}/5</b><i aria-hidden="true">${Array.from({ length: 5 }, (_, pipIndex) => `<em class="${pipIndex < def.difficultyRating ? "on" : ""}"></em>`).join("")}</i></span></span>
               <strong>${escapeHtml(def.name)}</strong>
-              <span class="modifier-description">${escapeHtml(def.description)}</span>
-              <small>${def.minimumViableStrategyTags.map((tag) => `<i>${escapeHtml(tag)}</i>`).join("")}</small>
+              <span class="modifier-tradeoffs">
+                <span class="modifier-tradeoff cost"><b>COST</b><span>${escapeHtml(def.penaltyCopy || def.description)}</span></span>
+                <span class="modifier-tradeoff reward"><b>UPSIDE</b><span>${escapeHtml(def.rewardCopy || def.description)}</span></span>
+              </span>
+              <small><b>PLAYS WELL WITH</b><span>${def.minimumViableStrategyTags.map((tag) => `<i>${escapeHtml(tag.replaceAll("-", " "))}</i>`).join("")}</span></small>
+              <span class="modifier-card-action">REVIEW THIS MODIFIER</span>
             </button>`;
             })
             .join("")}
         </div>
+        <footer class="modifier-draft-review" aria-live="polite">
+          <div><span id="modifier-review-status">NO CARD SELECTED</span><b id="modifier-review-name">Compare the cost and upside above.</b><small>Nothing is filed until you confirm.</small></div>
+          <button type="button" id="modifier-draft-confirm" disabled>SELECT A CARD</button>
+        </footer>
       </section>`;
   overlayRoot.appendChild(wrap);
   // The modifier is an overlay on the new week; the underlying destination is
   // still the counter, which keeps keyboard/navigation flows consistent.
   if (!gsm.is("counter")) gsm.setState("counter");
-  wrap.querySelectorAll("[data-modifier-pick]").forEach((button) =>
-    button.addEventListener("click", () => {
-      const key = button.dataset.modifierPick;
-      if (!modifierDraftCandidateViable(key, G.week)) return;
-      G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
-      G.modifierOffers = [];
-      G.modifierDraftPending = false;
-      refreshContractsForRunTerms();
-      G.weeklyGoal = calculateCurrentWeeklyGoal();
-      wrap.remove();
-      toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, {
-        html: true,
-      });
-      play("win");
-      moneyBurst();
-      scheduleSave();
-      refreshAll();
-      if (onDone) onDone();
-    }),
-  );
+  const optionButtons = [...wrap.querySelectorAll("[data-modifier-pick]")];
+  const review = wrap.querySelector(".modifier-draft-review");
+  const reviewStatus = wrap.querySelector("#modifier-review-status");
+  const reviewName = wrap.querySelector("#modifier-review-name");
+  const confirmButton = wrap.querySelector("#modifier-draft-confirm");
+  let selectedKey = "";
+  function selectModifier(key = "") {
+    selectedKey = modifierDraftCandidateViable(key, G.week) ? key : "";
+    optionButtons.forEach((button) => {
+      const selected = button.dataset.modifierPick === selectedKey;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.querySelector(".modifier-card-action").textContent = selected
+        ? "SELECTED FOR REVIEW"
+        : "REVIEW THIS MODIFIER";
+    });
+    const def = modifierDef(selectedKey);
+    review.classList.toggle("ready", !!def);
+    reviewStatus.textContent = def ? "READY TO FILE" : "NO CARD SELECTED";
+    reviewName.textContent = def
+      ? def.name
+      : "Compare the cost and upside above.";
+    confirmButton.disabled = !def;
+    confirmButton.textContent = def ? `FILE ${def.name}` : "SELECT A CARD";
+  }
+  optionButtons.forEach((button, index) => {
+    button.addEventListener("click", () =>
+      selectModifier(button.dataset.modifierPick),
+    );
+    button.addEventListener("keydown", (event) => {
+      const direction =
+        event.key === "ArrowRight" || event.key === "ArrowDown"
+          ? 1
+          : event.key === "ArrowLeft" || event.key === "ArrowUp"
+            ? -1
+            : 0;
+      if (!direction) return;
+      event.preventDefault();
+      optionButtons[
+        (index + direction + optionButtons.length) % optionButtons.length
+      ].focus();
+    });
+  });
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !selectedKey) return;
+    const selectedButton = optionButtons.find(
+      (button) => button.dataset.modifierPick === selectedKey,
+    );
+    selectModifier();
+    selectedButton?.focus();
+  });
+  confirmButton.addEventListener("click", () => {
+    const key = selectedKey;
+    if (!modifierDraftCandidateViable(key, G.week)) {
+      selectModifier();
+      return;
+    }
+    G.modifiers = normalizeModifiers([...(G.modifiers || []), key]);
+    G.modifierOffers = [];
+    G.modifierDraftPending = false;
+    refreshContractsForRunTerms();
+    G.weeklyGoal = calculateCurrentWeeklyGoal();
+    wrap.remove();
+    toast(`${MODIFIER_DEFS[key].name} filed. Build around its reward.`, {
+      html: true,
+    });
+    play("win");
+    moneyBurst();
+    scheduleSave();
+    refreshAll();
+    if (onDone) onDone();
+  });
+  optionButtons
+    .find((button) => !button.disabled)
+    ?.focus({
+      preventScroll: true,
+    });
 }
 
 // Opening Bell now picks one lead from the full pool and applies it to today.
