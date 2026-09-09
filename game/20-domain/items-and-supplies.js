@@ -60,8 +60,15 @@ function drinkPriceGrowth() {
 }
 function drinkCost(drink) {
   const uses = normalizeSupplyUses(G.supplyUses).cups;
+  const completedWeeks = Math.max(0, Math.floor(Number(G.week) || 1) - 1);
+  const weeklyCostIncrease = DRINK_WEEKLY_COST_INCREASE * completedWeeks;
   const escalatingPrice = Math.pow(1 + drinkPriceGrowth(), uses);
-  return Math.max(1, Math.round(drink.cost * cupPriceMult() * escalatingPrice));
+  return Math.max(
+    1,
+    Math.round(
+      (drink.cost + weeklyCostIncrease) * cupPriceMult() * escalatingPrice,
+    ),
+  );
 }
 function dailyCupLimit() {
   const bonus = cupUpgradeBonus();

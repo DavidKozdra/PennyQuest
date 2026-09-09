@@ -515,6 +515,7 @@ const CRACK_ENERGY = 20;
 const COPPER_GOLD_ENERGY = 15;
 const HALF_DRINK = { cost: 25, energy: 20 };
 const FULL_DRINK = { cost: 200, energy: 35 };
+const DRINK_WEEKLY_COST_INCREASE = 2500; // $25 for each completed week
 const BASE_DAILY_CUPS = 2;
 const BASE_DAILY_GLIZZIES = 1;
 const GLIZZY_GOAL_RATE = 0.1;
@@ -11838,8 +11839,15 @@ function drinkPriceGrowth() {
 }
 function drinkCost(drink) {
   const uses = normalizeSupplyUses(G.supplyUses).cups;
+  const completedWeeks = Math.max(0, Math.floor(Number(G.week) || 1) - 1);
+  const weeklyCostIncrease = DRINK_WEEKLY_COST_INCREASE * completedWeeks;
   const escalatingPrice = Math.pow(1 + drinkPriceGrowth(), uses);
-  return Math.max(1, Math.round(drink.cost * cupPriceMult() * escalatingPrice));
+  return Math.max(
+    1,
+    Math.round(
+      (drink.cost + weeklyCostIncrease) * cupPriceMult() * escalatingPrice,
+    ),
+  );
 }
 function dailyCupLimit() {
   const bonus = cupUpgradeBonus();

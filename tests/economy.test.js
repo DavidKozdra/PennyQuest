@@ -164,6 +164,22 @@ describe("weekly goal", () => {
 });
 
 describe("energy drink pricing", () => {
+  test("adds $25 to every drink for each completed week", () => {
+    core.G.supplyUses = { cups: 0 };
+
+    core.G.week = 1;
+    expect(core.drinkCost(core.HALF_DRINK)).toBe(25);
+    expect(core.drinkCost(core.FULL_DRINK)).toBe(200);
+
+    core.G.week = 2;
+    expect(core.drinkCost(core.HALF_DRINK)).toBe(2525);
+    expect(core.drinkCost(core.FULL_DRINK)).toBe(2700);
+
+    core.G.week = 5;
+    expect(core.drinkCost(core.HALF_DRINK)).toBe(10025);
+    expect(core.drinkCost(core.FULL_DRINK)).toBe(10200);
+  });
+
   test.each([
     ["easy", 0.5, 38],
     ["meh", 0.7, 43],

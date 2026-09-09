@@ -488,6 +488,7 @@ const CRACK_ENERGY = 20;
 const COPPER_GOLD_ENERGY = 15;
 const HALF_DRINK = { cost: 25, energy: 20 };
 const FULL_DRINK = { cost: 200, energy: 35 };
+const DRINK_WEEKLY_COST_INCREASE = 2500; // $25 for each completed week
 const BASE_DAILY_CUPS = 2;
 const BASE_DAILY_GLIZZIES = 1;
 const GLIZZY_GOAL_RATE = 0.1;
