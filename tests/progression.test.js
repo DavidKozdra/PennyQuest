@@ -192,9 +192,7 @@ describe("full restart (startOverAfterLoss)", () => {
     expect(new Set(goals)).toEqual(new Set([core.FIRST_WEEK_GOAL]));
   });
 
-  test("drawn terms stay dormant until TERMS_START_WEEK, then bite", () => {
-    // The grace period is the actual rule, and it is easy to break by moving the
-    // week reset or the goal recompute. Pin both halves of it.
+  test("drawn tradeoffs only activate on Hard or higher", () => {
     core.G.lost = true;
     core.startOverAfterLoss();
 
@@ -203,12 +201,24 @@ describe("full restart (startOverAfterLoss)", () => {
       .filter((v) => typeof v === "number")
       .reduce((product, v) => product * v, 1);
 
-    // Before the start week: dormant, whatever was drawn.
-    core.G.week = core.TERMS_START_WEEK - 1;
+    core.G.week = 10;
+    for (const difficulty of ["easy", "meh"]) {
+      core.G.difficulty = difficulty;
+      expect(core.difficultyRequiresTradeoffs()).toBe(false);
+      expect(core.runTermTotal("goal", 1)).toBe(1);
+    }
+
+    core.G.difficulty = "hard";
+    expect(core.difficultyRequiresTradeoffs()).toBe(true);
+    core.G.week = core.DIFFICULTY_DEFS.hard.termsStartWeek - 1;
     expect(core.runTermTotal("goal", 1)).toBe(1);
 
-    // From the start week: the drawn multipliers apply.
-    core.G.week = core.TERMS_START_WEEK;
+    core.G.week = core.DIFFICULTY_DEFS.hard.termsStartWeek;
+    expect(core.runTermTotal("goal", 1)).toBeCloseTo(goalMult, 10);
+
+    core.G.difficulty = "redchip";
+    core.G.week = 1;
+    expect(core.difficultyRequiresTradeoffs()).toBe(true);
     expect(core.runTermTotal("goal", 1)).toBeCloseTo(goalMult, 10);
   });
 

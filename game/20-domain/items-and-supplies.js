@@ -883,6 +883,7 @@ function ensureModifierOffers(week = G.week) {
   return G.modifierOffers;
 }
 function activeModifiers() {
+  if (!difficultyRequiresTradeoffs()) return [];
   try {
     return G.modifiers && G.modifiers.length
       ? normalizeModifiers(G.modifiers)
@@ -891,9 +892,13 @@ function activeModifiers() {
     return [];
   }
 }
-// Raymond normally waits until week 3. Hard contracts move that deadline up,
-// and Red Chip makes all three clauses live from the opening week.
+function difficultyRequiresTradeoffs() {
+  return difficultyDef().requiresTradeoffs === true;
+}
+// Easy and Meh have no run trade-offs. Hard activates them from week 2, while
+// Red Chip makes its legacy clauses live from the opening week.
 function activeRunTerms() {
+  if (!difficultyRequiresTradeoffs()) return [];
   let week = 1;
   try {
     week = G.week;

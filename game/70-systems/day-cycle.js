@@ -266,7 +266,12 @@ function showCopperDraft(onDone) {
 }
 
 function showModifierDraft(onDone) {
-  if (!G.modifierDraftPending || G.week < 2 || activeModifiers().length >= 3) {
+  if (
+    !difficultyRequiresTradeoffs() ||
+    !G.modifierDraftPending ||
+    G.week < 2 ||
+    activeModifiers().length >= 3
+  ) {
     G.modifierDraftPending = false;
     if (onDone) onDone();
     return;
@@ -925,10 +930,11 @@ function endWeek() {
   ]
     .filter(([, level]) => level > 0)
     .map(([key, level]) => `${key} ×${level}`);
-  const modifierChoice =
-    G.modifierDraftPending || (finishedWeek + 1 >= 2 && !G.modifiers.length)
+  const modifierChoice = difficultyRequiresTradeoffs()
+    ? G.modifierDraftPending || (finishedWeek + 1 >= 2 && !G.modifiers.length)
       ? ["Draft available next"]
-      : activeRunTerms().map((key) => modifierDef(key)?.name || key);
+      : activeRunTerms().map((key) => modifierDef(key)?.name || key)
+    : [];
   G.lastWeeklySummary = {
     finishedWeek,
     goalAchieved: shortfall <= 0,
@@ -969,7 +975,10 @@ function endWeek() {
   G.marketWeekStartHype = G.hype;
   resetDailySupplies();
   G.draftPending = true;
-  G.modifierDraftPending = G.week >= 2 && activeModifiers().length < 3;
+  G.modifierDraftPending =
+    difficultyRequiresTradeoffs() &&
+    G.week >= 2 &&
+    activeModifiers().length < 3;
   G.draftOffers = [];
   // The target is derived only from the week, so debt and wallet balance
   // cannot be used to manipulate the next week's requirement.

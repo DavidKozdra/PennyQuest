@@ -623,6 +623,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: true,
     rewardMult: 0.75,
     drinkPriceGrowth: 0.5,
+    requiresTradeoffs: false,
     termsStartWeek: 3,
     lossMessage:
       "Three debt weeks in a row. Raymond finally closes the ledger and takes the table.",
@@ -638,6 +639,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: true,
     rewardMult: 1,
     drinkPriceGrowth: 0.7,
+    requiresTradeoffs: false,
     termsStartWeek: 3,
     lossMessage:
       "Two debt weeks in a row. Raymond closes the ledger and takes the table.",
@@ -653,6 +655,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: false,
     rewardMult: 1.25,
     drinkPriceGrowth: 0.9,
+    requiresTradeoffs: true,
     termsStartWeek: 2,
     lossMessage:
       "Two debt weeks in a row. Raymond tears up the contract and takes the table.",
@@ -668,6 +671,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: false,
     rewardMult: 1.75,
     drinkPriceGrowth: 1.1,
+    requiresTradeoffs: true,
     termsStartWeek: 1,
     lossMessage:
       "One missed quota. Red Chip repossesses the table before Raymond can pretend he was in charge.",
@@ -1691,9 +1695,9 @@ const ALBUM_TIERS = [
   { name: "Insane", requirement: 4, reward: 2.5 },
 ];
 
-// Raymond writes three hostile clauses into every new run. The clauses are
-// deliberately mixed: some are pure pressure, while others create builds.
-// He holds them back until week 3 so the opening run stays clean.
+// Legacy saves can contain three randomly drawn clauses. They only become
+// active on difficulties that require trade-offs; current runs use the drafted
+// modifier cards below instead.
 const TERMS_START_WEEK = 3;
 const RUN_TERM_DEFS = {
   bank_markup: {
@@ -12662,6 +12666,7 @@ function ensureModifierOffers(week = G.week) {
   return G.modifierOffers;
 }
 function activeModifiers() {
+  if (!difficultyRequiresTradeoffs()) return [];
   try {
     return G.modifiers && G.modifiers.length
       ? normalizeModifiers(G.modifiers)
@@ -12670,9 +12675,13 @@ function activeModifiers() {
     return [];
   }
 }
-// Raymond normally waits until week 3. Hard contracts move that deadline up,
-// and Red Chip makes all three clauses live from the opening week.
+function difficultyRequiresTradeoffs() {
+  return difficultyDef().requiresTradeoffs === true;
+}
+// Easy and Meh have no run trade-offs. Hard activates them from week 2, while
+// Red Chip makes its legacy clauses live from the opening week.
 function activeRunTerms() {
+  if (!difficultyRequiresTradeoffs()) return [];
   let week = 1;
   try {
     week = G.week;
@@ -22093,7 +22102,12 @@ function showCopperDraft(onDone) {
 }
 
 function showModifierDraft(onDone) {
-  if (!G.modifierDraftPending || G.week < 2 || activeModifiers().length >= 3) {
+  if (
+    !difficultyRequiresTradeoffs() ||
+    !G.modifierDraftPending ||
+    G.week < 2 ||
+    activeModifiers().length >= 3
+  ) {
     G.modifierDraftPending = false;
     if (onDone) onDone();
     return;
@@ -22752,10 +22766,11 @@ function endWeek() {
   ]
     .filter(([, level]) => level > 0)
     .map(([key, level]) => `${key} ×${level}`);
-  const modifierChoice =
-    G.modifierDraftPending || (finishedWeek + 1 >= 2 && !G.modifiers.length)
+  const modifierChoice = difficultyRequiresTradeoffs()
+    ? G.modifierDraftPending || (finishedWeek + 1 >= 2 && !G.modifiers.length)
       ? ["Draft available next"]
-      : activeRunTerms().map((key) => modifierDef(key)?.name || key);
+      : activeRunTerms().map((key) => modifierDef(key)?.name || key)
+    : [];
   G.lastWeeklySummary = {
     finishedWeek,
     goalAchieved: shortfall <= 0,
@@ -22796,7 +22811,10 @@ function endWeek() {
   G.marketWeekStartHype = G.hype;
   resetDailySupplies();
   G.draftPending = true;
-  G.modifierDraftPending = G.week >= 2 && activeModifiers().length < 3;
+  G.modifierDraftPending =
+    difficultyRequiresTradeoffs() &&
+    G.week >= 2 &&
+    activeModifiers().length < 3;
   G.draftOffers = [];
   // The target is derived only from the week, so debt and wallet balance
   // cannot be used to manipulate the next week's requirement.
@@ -24116,7 +24134,7 @@ addEventListener("keydown", (e) => {
       resetRun, startOverAfterLoss,
       RUN_TERM_DEFS, MODIFIER_DEFS, RUN_MODIFIER_DEFS, runTermTotal, rollRunTerms, TERMS_START_WEEK, DAILY_LEAD_DEFS,
       DIFFICULTY_DEFS, normalizeDifficulty, difficultyDef, showDifficultySelection,
-      normalizeModifiers, normalizeModifierOffers, activeModifiers, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
+      normalizeModifiers, normalizeModifierOffers, activeModifiers, difficultyRequiresTradeoffs, modifierCardsForWeek, modifierViability, modifierDraftCandidateViable, ensureModifierOffers, ensureDraftOffers, activeCopperRoutes, copperRouteMultiplier, draftRoutePartnerKeys,
       // week / debt / economy actions
       endWeek, payDebtWithCash, bailOut, bailOutCost, buyDrink, buyUpgrade, buyRedPackDailyAccess,
       collectPenny, buyPack, crackRoll, openPackBatch, processPennyCrew, copperGodOpen, contractSettlementReward, recordPennypedia,

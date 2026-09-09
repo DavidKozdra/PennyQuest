@@ -596,6 +596,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: true,
     rewardMult: 0.75,
     drinkPriceGrowth: 0.5,
+    requiresTradeoffs: false,
     termsStartWeek: 3,
     lossMessage:
       "Three debt weeks in a row. Raymond finally closes the ledger and takes the table.",
@@ -611,6 +612,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: true,
     rewardMult: 1,
     drinkPriceGrowth: 0.7,
+    requiresTradeoffs: false,
     termsStartWeek: 3,
     lossMessage:
       "Two debt weeks in a row. Raymond closes the ledger and takes the table.",
@@ -626,6 +628,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: false,
     rewardMult: 1.25,
     drinkPriceGrowth: 0.9,
+    requiresTradeoffs: true,
     termsStartWeek: 2,
     lossMessage:
       "Two debt weeks in a row. Raymond tears up the contract and takes the table.",
@@ -641,6 +644,7 @@ const DIFFICULTY_DEFS = {
     recoveryPlan: false,
     rewardMult: 1.75,
     drinkPriceGrowth: 1.1,
+    requiresTradeoffs: true,
     termsStartWeek: 1,
     lossMessage:
       "One missed quota. Red Chip repossesses the table before Raymond can pretend he was in charge.",

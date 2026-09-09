@@ -505,6 +505,7 @@ describe("contract rewards", () => {
   });
 
   test("Raymond's Share pays its advertised 50% bonus once terms are active", () => {
+    core.G.difficulty = "hard";
     core.G.week = core.TERMS_START_WEEK;
     core.G.modifiers = ["raymonds_share"];
     core.G.contractStats.tier = 1;
@@ -513,6 +514,7 @@ describe("contract rewards", () => {
   });
 
   test("a new contract modifier immediately reprices today's unpinned board", () => {
+    core.G.difficulty = "hard";
     core.G.week = core.TERMS_START_WEEK;
     core.ensureContracts(true);
     const before = core.G.contracts.map((contract) => ({
@@ -584,6 +586,10 @@ describe("contract rewards", () => {
 });
 
 describe("modifier card payoffs", () => {
+  beforeEach(() => {
+    core.G.difficulty = "hard";
+  });
+
   test("persistent modifier drafts never offer a duplicate or a fake fourth card", () => {
     core.G.week = 4;
     core.G.modifiers = ["bank_markup"];
@@ -1031,6 +1037,7 @@ describe("pack unlock schedule", () => {
   });
 
   test("the sealed_premium run term still blocks premium and certified", () => {
+    core.G.difficulty = "hard";
     core.G.runTerms = ["sealed_premium"];
     core.G.week = 5; // past both unlock weeks and past TERMS_START_WEEK
 

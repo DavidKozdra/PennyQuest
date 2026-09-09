@@ -484,9 +484,9 @@ const ALBUM_TIERS = [
   { name: "Insane", requirement: 4, reward: 2.5 },
 ];
 
-// Raymond writes three hostile clauses into every new run. The clauses are
-// deliberately mixed: some are pure pressure, while others create builds.
-// He holds them back until week 3 so the opening run stays clean.
+// Legacy saves can contain three randomly drawn clauses. They only become
+// active on difficulties that require trade-offs; current runs use the drafted
+// modifier cards below instead.
 const TERMS_START_WEEK = 3;
 const RUN_TERM_DEFS = {
   bank_markup: {

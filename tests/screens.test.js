@@ -808,6 +808,7 @@ describe("the open screen is never left showing an empty roll", () => {
     ).toBe(true);
 
     recovery.closest(".modal-wrap").remove();
+    core.G.difficulty = "hard";
     core.G.week = 3;
     core.G.modifierDraftPending = true;
     core.G.modifiers = [];
@@ -849,6 +850,22 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(core.G.modifierDraftPending).toBe(false);
     expect(document.querySelector(".modifier-draft-card")).toBeNull();
   });
+
+  test.each(["easy", "meh"])(
+    "%s skips a pending tradeoff draft",
+    (difficulty) => {
+      core.G.difficulty = difficulty;
+      core.G.week = 3;
+      core.G.modifierDraftPending = true;
+      const onDone = jest.fn();
+
+      core.showModifierDraft(onDone);
+
+      expect(core.G.modifierDraftPending).toBe(false);
+      expect(document.querySelector(".modifier-draft-card")).toBeNull();
+      expect(onDone).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test("a clean week-six victory offers a visible choice to bank the run or enter overdrive", () => {
     core.G.week = 6;
