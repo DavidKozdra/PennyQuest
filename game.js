@@ -11470,11 +11470,18 @@ function attachTilt(card, maxY = 22, maxX = 18) {
 function toast(msg, opts) {
   const box = document.getElementById("toasts");
   const el = document.createElement("div");
-  el.className = "toast";
+  const extraClass =
+    opts && typeof opts.className === "string" ? opts.className.trim() : "";
+  el.className = `toast${extraClass ? ` ${extraClass}` : ""}`;
   if (opts && opts.html) el.innerHTML = msg;
   else el.textContent = msg;
   box.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  const requestedDuration = Number(opts && opts.duration);
+  const duration =
+    Number.isFinite(requestedDuration) && requestedDuration > 0
+      ? requestedDuration
+      : 2600;
+  setTimeout(() => el.remove(), duration);
 }
 
 const fmt$ = (cents) => {
@@ -13178,7 +13185,8 @@ function checkAchievements(showToasts) {
     changed = true;
     if (showToasts && unlocked)
       toast(
-        `Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}${reward ? ` · +${reward} MP.` : "."}`,
+        `<div class="achievement-toast-kicker">${icon("trophy")} ACHIEVEMENT UNLOCKED ${icon("trophy")}</div><div class="achievement-toast-title">${escapeHtml(ACHIEVEMENT_DEFS[key].title)}</div>${reward ? `<div class="achievement-toast-reward">+${reward} MASTERY POINTS</div>` : ""}`,
+        { html: true, className: "toast-achievement", duration: 6000 },
       );
     else if (showToasts && reward)
       toast(

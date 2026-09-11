@@ -5452,6 +5452,59 @@ button.modifier-draft-option:disabled {
   padding: 0.625rem 0.75rem;
   animation: toastIn 200ms ease-out;
 }
+.toast.toast-achievement {
+  position: fixed;
+  top: 4.75rem;
+  left: 50%;
+  width: min(42rem, calc(100vw - 2rem));
+  overflow: hidden;
+  padding: 1rem 1.25rem 1.125rem;
+  transform: translateX(-50%);
+  text-align: center;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 3%,
+      rgba(255, 255, 255, 0.08) 3% 4%,
+      transparent 4% 96%,
+      rgba(255, 255, 255, 0.08) 96% 97%,
+      transparent 97%
+    ),
+    #1a0f08;
+  border: 0.25rem solid #ffd166;
+  box-shadow:
+    0 0 0 0.1875rem #7a3f0b,
+    0.5rem 0.5rem 0 #000,
+    0 0 1.5rem rgba(255, 209, 102, 0.45);
+  animation: achievementToastIn 420ms cubic-bezier(0.2, 0.9, 0.25, 1.2);
+}
+.achievement-toast-kicker {
+  color: #ffd166;
+  font-size: 0.625rem;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+}
+.achievement-toast-title {
+  margin-top: 0.5rem;
+  color: #fff8df;
+  font-size: clamp(0.8rem, 2.4vw, 1.25rem);
+  line-height: 1.5;
+  text-shadow: 0.1875rem 0.1875rem 0 #7a1010;
+}
+.achievement-toast-reward {
+  display: inline-block;
+  margin-top: 0.625rem;
+  padding: 0.375rem 0.625rem;
+  color: #1a0f08;
+  background: #ffd166;
+  border: 0.125rem solid #000;
+  box-shadow: 0.1875rem 0.1875rem 0 #7a1010;
+  font-size: 0.625rem;
+  line-height: 1.4;
+}
+body.reduce-motion .toast.toast-achievement {
+  animation: none;
+}
 
 /* ---- crew operations ---- */
 .crew-layout {
@@ -6040,6 +6093,20 @@ body.reduce-motion .crack-wave span {
     opacity: 1;
   }
 }
+@keyframes achievementToastIn {
+  0% {
+    transform: translate(-50%, -1.5rem) scale(0.88);
+    opacity: 0;
+  }
+  70% {
+    transform: translate(-50%, 0.125rem) scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+}
 
 footer {
   position: relative;
@@ -6343,6 +6410,10 @@ footer {
   .toast {
     width: 100%;
   }
+  .toast.toast-achievement {
+    top: 4rem;
+    width: calc(100% - 1.5rem);
+  }
   .modal-card {
     grid-template-columns: 1fr;
   }
@@ -6406,6 +6477,9 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toast.toast-achievement {
+    animation: none;
+  }
   .tutorial-spotlight,
   .week-summary,
   .week-status,

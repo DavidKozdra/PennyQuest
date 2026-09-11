@@ -63,11 +63,18 @@ function attachTilt(card, maxY = 22, maxX = 18) {
 function toast(msg, opts) {
   const box = document.getElementById("toasts");
   const el = document.createElement("div");
-  el.className = "toast";
+  const extraClass =
+    opts && typeof opts.className === "string" ? opts.className.trim() : "";
+  el.className = `toast${extraClass ? ` ${extraClass}` : ""}`;
   if (opts && opts.html) el.innerHTML = msg;
   else el.textContent = msg;
   box.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  const requestedDuration = Number(opts && opts.duration);
+  const duration =
+    Number.isFinite(requestedDuration) && requestedDuration > 0
+      ? requestedDuration
+      : 2600;
+  setTimeout(() => el.remove(), duration);
 }
 
 const fmt$ = (cents) => {

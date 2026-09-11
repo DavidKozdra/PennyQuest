@@ -231,10 +231,12 @@ describe("achievement rewards", () => {
 
     const toasts = [...document.querySelectorAll("#toasts .toast")];
     expect(toasts).toHaveLength(1);
+    expect(toasts[0].classList.contains("toast-achievement")).toBe(true);
+    expect(toasts[0].textContent).toContain("ACHIEVEMENT UNLOCKED");
+    expect(toasts[0].textContent).toContain("Two Yachts Money !");
     expect(toasts[0].textContent).toContain(
-      "Achievement unlocked: Two Yachts Money !",
+      `+${yachts.masteryPoints} MASTERY POINTS`,
     );
-    expect(toasts[0].textContent).toContain(`+${yachts.masteryPoints} MP`);
   });
 
   test("pays each achievement's permanent MP reward exactly once", () => {

@@ -150,7 +150,8 @@ function checkAchievements(showToasts) {
     changed = true;
     if (showToasts && unlocked)
       toast(
-        `Achievement unlocked: ${ACHIEVEMENT_DEFS[key].title}${reward ? ` · +${reward} MP.` : "."}`,
+        `<div class="achievement-toast-kicker">${icon("trophy")} ACHIEVEMENT UNLOCKED ${icon("trophy")}</div><div class="achievement-toast-title">${escapeHtml(ACHIEVEMENT_DEFS[key].title)}</div>${reward ? `<div class="achievement-toast-reward">+${reward} MASTERY POINTS</div>` : ""}`,
+        { html: true, className: "toast-achievement", duration: 6000 },
       );
     else if (showToasts && reward)
       toast(
