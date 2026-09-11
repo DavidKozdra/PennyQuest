@@ -122,7 +122,7 @@ const PACKS = {
     name: "RED PACK",
     cost: RED_PREMIUM_COST,
     currency: "red",
-    size: 50,
+    size: 100,
     energy: 5,
     unlockWeek: 2,
     role: "red currency supply",

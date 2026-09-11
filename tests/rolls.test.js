@@ -53,6 +53,11 @@ describe("determinism", () => {
 });
 
 describe("shape and bounds", () => {
+  test("red packs contain 100 pennies", () => {
+    expect(core.PACKS.red.size).toBe(100);
+    expect(core.generateRoll(999, core.G.upgrades, "red")).toHaveLength(100);
+  });
+
   test("every pack yields exactly its declared size, with sane pennies", () => {
     for (const [key, pack] of Object.entries(core.PACKS)) {
       const roll = core.generateRoll(999, core.G.upgrades, key);
