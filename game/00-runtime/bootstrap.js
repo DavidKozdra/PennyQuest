@@ -217,6 +217,7 @@
       WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       HYPE_HISTORY_LEN, HYPE_TICK_MS, HYPE_BASELINE, normalizeHypeSamples, hypeChartGeometry, hypeAgoLabel, renderMarket,
+      LEADERBOARD_TOP_HOLD_SECONDS, LEADERBOARD_POLL_MS, recordLeaderboardStanding, pollLeaderboardStanding,
       gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,
       showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft, showModifierDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,

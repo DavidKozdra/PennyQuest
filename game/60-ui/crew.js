@@ -90,11 +90,14 @@ function renderCrew() {
           ? "var(--mint)"
           : "#ffb000";
       const spriteFrame = (worker.id + G.day) % 3;
+      const monkeySprite = ["monkey", "monkey-penny", "monkey-roll"][
+        spriteFrame
+      ];
       return `
         <div class="crew-worker-card pixel-border">
           <div class="crew-worker-main">
             <div class="crew-worker-sprite sprite-${spriteFrame}">
-              ${pixelIcon("monkey", 4)}
+              ${pixelIcon(monkeySprite, 4)}
               <div class="crew-worker-shadow"></div>
             </div>
             <div class="crew-worker-info">

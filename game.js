@@ -1427,6 +1427,14 @@ const ACHIEVEMENT_DEFS = {
     scope: "lifetime",
     masteryPoints: 12,
   },
+  king_of_copper: {
+    title: "KING OF COPPER",
+    requirement:
+      "Hold the #1 online leaderboard rank for 1 continuous minute while viewing the leaderboard",
+    target: 60,
+    scope: "lifetime",
+    masteryPoints: 20,
+  },
 };
 
 const WORKER_SPECS = {
@@ -10986,27 +10994,90 @@ const ICONS = {
   monkey: {
     pal: {
       O: "#1a0f08",
-      B: "#6b3f20",
-      M: "#9b6a38",
-      F: "#d8a66a",
+      B: "#5a321b",
+      M: "#9b6335",
+      F: "#e2ad70",
       E: "#050302",
       R: "#cc3322",
+      C: "#b87333",
+      H: "#ffd08a",
     },
     rows: [
-      "...OO....OO...",
-      "..OBBO..OBBO..",
-      ".OBMMOOOOBMO..",
-      "OBMMFFFFFFMMO.",
-      "OBMFEFFFEFMMO.",
-      "OBMMFFFFFMMMO.",
-      ".OBMMMRMMMMO..",
-      "..OBMMMMMMO...",
-      "...OMMMMMO....",
-      "..OBMMMMBO....",
-      ".OBBMMMMBBO...",
-      "OBBOMMMMO BBO.".replace(/\s/g, "."),
-      "...OM..MO.....",
-      "..OB....BO....",
+      "................",
+      "....OO....OO....",
+      "...OBBO..OBBO...",
+      "..OBMMOOOOMBBO..",
+      ".OBMMFFFFFFMMBO.",
+      ".OBMFEEFFEEFMBO.",
+      ".OBMFFFFFFFFMBO.",
+      "..OBMMFRFMMBO...",
+      "...OBMMMMMMBO...",
+      "..OOBMMMMMMBOO..",
+      ".OBBOBMMMMOBBBO.",
+      "OBBO.OMMMMO.OBBO",
+      ".OO..OMMMMO..OO.",
+      ".....OM..MO.....",
+      "....OB....BO....",
+      "....OO....OO....",
+    ],
+  },
+  "monkey-penny": {
+    pal: {
+      O: "#1a0f08",
+      B: "#5a321b",
+      M: "#9b6335",
+      F: "#e2ad70",
+      E: "#050302",
+      R: "#cc3322",
+      C: "#b87333",
+      H: "#ffd08a",
+    },
+    rows: [
+      "................",
+      "....OO....OO....",
+      "...OBBO..OBBO...",
+      "..OBMMOOOOMBBO..",
+      ".OBMMFFFFFFMMBO.",
+      ".OBMFEEFFEEFMBO.",
+      ".OBMFFFFFFFFMBO.",
+      "..OBMMFRFMMBO...",
+      "...OBMMMMMMBO...",
+      "..OCOMMMMMMBO...",
+      ".OCHCOBMMMMBO...",
+      "..OCO.OMMMMO....",
+      "...O.OBMMMMBO...",
+      ".....OM..MO.....",
+      "....OB....BO....",
+      "....OO....OO....",
+    ],
+  },
+  "monkey-roll": {
+    pal: {
+      O: "#1a0f08",
+      B: "#5a321b",
+      M: "#9b6335",
+      F: "#e2ad70",
+      E: "#050302",
+      R: "#cc3322",
+      P: "#f4e4bc",
+    },
+    rows: [
+      "................",
+      "....OO....OO....",
+      "...OBBO..OBBO...",
+      "..OBMMOOOOMBBO..",
+      ".OBMMFFFFFFMMBO.",
+      ".OBMFEEFFEEFMBO.",
+      ".OBMFFFFFFFFMBO.",
+      "..OBMMFRFMMBO...",
+      "...OBMMMMMMBO...",
+      "...OBMMMMMMBO...",
+      "..OBOPPPPPPOBO..",
+      "..OBOPPRPPPOBO..",
+      "...OOPPPPPPOO...",
+      "....OOOOOOOO....",
+      "....OB....BO....",
+      "....OO....OO....",
     ],
   },
 };
@@ -13082,6 +13153,10 @@ function normalizeStats(value) {
       0,
       Math.floor(Number(source.redPenniesFound) || 0),
     ),
+    leaderboardTopSeconds: Math.max(
+      0,
+      Math.min(60, Math.floor(Number(source.leaderboardTopSeconds) || 0)),
+    ),
     tutorialCompletionsThisRun: Math.max(
       0,
       Math.floor(Number(source.tutorialCompletionsThisRun) || 0),
@@ -13150,6 +13225,7 @@ function achievementProgress(key) {
   else if (key === "cut_throat_new_york")
     value = stats.cutThroatRaymondWin ? 1 : 0;
   else if (key === "redshit_losers") value = stats.redPenniesFound;
+  else if (key === "king_of_copper") value = stats.leaderboardTopSeconds;
   const target = Math.max(1, Number(def.target) || 1);
   return {
     value,
@@ -13185,8 +13261,8 @@ function checkAchievements(showToasts) {
     changed = true;
     if (showToasts && unlocked)
       toast(
-        `<div class="achievement-toast-kicker">${icon("trophy")} ACHIEVEMENT UNLOCKED ${icon("trophy")}</div><div class="achievement-toast-title">${escapeHtml(ACHIEVEMENT_DEFS[key].title)}</div>${reward ? `<div class="achievement-toast-reward">+${reward} MASTERY POINTS</div>` : ""}`,
-        { html: true, className: "toast-achievement", duration: 6000 },
+        `<div class="achievement-toast-kicker">${icon("trophy")} ACHIEVEMENT UNLOCKED ${icon("trophy")}</div><div class="achievement-toast-title">${escapeHtml(ACHIEVEMENT_DEFS[key].title)}</div><div class="achievement-toast-reason"><span>COMPLETED</span>${escapeHtml(ACHIEVEMENT_DEFS[key].requirement)}</div>${reward ? `<div class="achievement-toast-reward">+${reward} MASTERY POINTS</div>` : ""}`,
+        { html: true, className: "toast-achievement", duration: 7000 },
       );
     else if (showToasts && reward)
       toast(
@@ -19748,11 +19824,14 @@ function renderCrew() {
           ? "var(--mint)"
           : "#ffb000";
       const spriteFrame = (worker.id + G.day) % 3;
+      const monkeySprite = ["monkey", "monkey-penny", "monkey-roll"][
+        spriteFrame
+      ];
       return `
         <div class="crew-worker-card pixel-border">
           <div class="crew-worker-main">
             <div class="crew-worker-sprite sprite-${spriteFrame}">
-              ${pixelIcon("monkey", 4)}
+              ${pixelIcon(monkeySprite, 4)}
               <div class="crew-worker-shadow"></div>
             </div>
             <div class="crew-worker-info">
@@ -20292,6 +20371,8 @@ const LEADERBOARD_API = "/api/leaderboard";
 const LOCAL_LEADERBOARD_KEY = "pq-leaderboard-local-scores";
 const LEADERBOARD_PAGE_SIZE = 10;
 const LEADERBOARD_MAX_SCORES = 25;
+const LEADERBOARD_TOP_HOLD_SECONDS = 60;
+const LEADERBOARD_POLL_MS = 10_000;
 const LEADERBOARD_OBJECTS = [
   "Tree",
   "Coin",
@@ -20327,7 +20408,13 @@ let leaderboardState = {
   totalPages: 1,
   total: 0,
   playerRank: null,
+  playerRankVerified: false,
 };
+let leaderboardPollTimer = null;
+let leaderboardTopSince = null;
+let leaderboardLastVerifiedAt = null;
+let leaderboardCurrentTopSeconds = 0;
+let leaderboardTopVerified = false;
 
 function randomLeaderboardName() {
   const object =
@@ -20450,6 +20537,7 @@ function localLeaderboardPayload(page, playerId, score) {
         : scoreIndex >= 0
           ? scoreIndex + 1
           : null,
+    playerRankVerified: playerIndex >= 0,
     writable: false,
     error:
       "Online leaderboard unavailable. Showing scores saved on this browser.",
@@ -20503,6 +20591,7 @@ screensCtl.registerScreen("leaderboard", {
   },
   show() {
     renderLeaderboard();
+    startLeaderboardPolling();
     const score = currentLeaderboardScore();
     const lastPosted = Math.floor(
       Number(localStorage.getItem("pq-leaderboard-last-posted")) || 0,
@@ -20510,6 +20599,9 @@ screensCtl.registerScreen("leaderboard", {
     if (score > 0 && score > lastPosted)
       submitLeaderboardScore(leaderboardIdentity().name, true);
     else loadLeaderboard(leaderboardState.page || 1);
+  },
+  hide() {
+    stopLeaderboardPolling();
   },
 });
 
@@ -20539,8 +20631,136 @@ function applyLeaderboardPayload(data, status) {
       data.playerRank == null
         ? null
         : Math.max(1, Math.floor(Number(data.playerRank) || 1)),
+    playerRankVerified: data.playerRankVerified === true,
   };
+  recordLeaderboardStanding(data);
 }
+
+function leaderboardPageActive() {
+  return gsm.is("leaderboard") && document.visibilityState !== "hidden";
+}
+
+function leaderboardAchievementComplete() {
+  return !!(
+    G.achievements.king_of_copper && G.achievements.king_of_copper.completed
+  );
+}
+
+function resetLeaderboardTopHold() {
+  leaderboardTopSince = null;
+  leaderboardLastVerifiedAt = null;
+  leaderboardCurrentTopSeconds = 0;
+  leaderboardTopVerified = false;
+  renderLeaderboardTopHold();
+}
+
+function recordLeaderboardStanding(data, now = Date.now()) {
+  const source = data && typeof data === "object" ? data : {};
+  const verifiedTop =
+    leaderboardPageActive() &&
+    source.writable === true &&
+    source.playerRankVerified === true &&
+    Number(source.playerRank) === 1;
+  if (!verifiedTop) {
+    resetLeaderboardTopHold();
+    return 0;
+  }
+
+  const stamp = Math.max(0, Number(now) || 0);
+  const verificationGap =
+    leaderboardLastVerifiedAt == null ? 0 : stamp - leaderboardLastVerifiedAt;
+  if (
+    leaderboardTopSince == null ||
+    verificationGap < 0 ||
+    verificationGap > LEADERBOARD_POLL_MS * 2.5
+  )
+    leaderboardTopSince = stamp;
+  leaderboardLastVerifiedAt = stamp;
+  leaderboardTopVerified = true;
+  leaderboardCurrentTopSeconds = Math.min(
+    LEADERBOARD_TOP_HOLD_SECONDS,
+    Math.max(0, Math.floor((stamp - leaderboardTopSince) / 1000)),
+  );
+
+  G.stats = normalizeStats(G.stats);
+  if (leaderboardCurrentTopSeconds > G.stats.leaderboardTopSeconds) {
+    G.stats.leaderboardTopSeconds = leaderboardCurrentTopSeconds;
+    scheduleSave();
+  }
+  if (leaderboardCurrentTopSeconds >= LEADERBOARD_TOP_HOLD_SECONDS)
+    checkAchievements(true);
+  renderLeaderboardTopHold();
+  return leaderboardCurrentTopSeconds;
+}
+
+function leaderboardTopHoldCopy() {
+  if (leaderboardAchievementComplete())
+    return "KING OF COPPER earned — you held #1 for one minute.";
+  if (leaderboardTopVerified)
+    return `#1 HOLD: ${leaderboardCurrentTopSeconds} / ${LEADERBOARD_TOP_HOLD_SECONDS} seconds verified`;
+  return "Reach #1 and remain on this page for one minute. Online rank is checked every 10 seconds.";
+}
+
+function renderLeaderboardTopHold() {
+  const el = document.getElementById("leaderboard-top-hold");
+  if (!el) return;
+  el.textContent = leaderboardTopHoldCopy();
+  el.classList.toggle("is-leading", leaderboardTopVerified);
+  el.classList.toggle("is-complete", leaderboardAchievementComplete());
+}
+
+function stopLeaderboardPolling() {
+  if (leaderboardPollTimer != null) clearTimeout(leaderboardPollTimer);
+  leaderboardPollTimer = null;
+  resetLeaderboardTopHold();
+}
+
+function scheduleLeaderboardPoll() {
+  if (leaderboardPollTimer != null) clearTimeout(leaderboardPollTimer);
+  leaderboardPollTimer = null;
+  if (!leaderboardPageActive() || leaderboardAchievementComplete()) return;
+  leaderboardPollTimer = setTimeout(
+    pollLeaderboardStanding,
+    LEADERBOARD_POLL_MS,
+  );
+}
+
+function startLeaderboardPolling() {
+  stopLeaderboardPolling();
+  scheduleLeaderboardPoll();
+}
+
+async function pollLeaderboardStanding() {
+  leaderboardPollTimer = null;
+  if (!leaderboardPageActive() || leaderboardAchievementComplete()) {
+    resetLeaderboardTopHold();
+    return false;
+  }
+  try {
+    const identity = leaderboardIdentity();
+    const params = new URLSearchParams({
+      page: "1",
+      pageSize: "1",
+      playerId: identity.playerId,
+    });
+    const res = await fetch(leaderboardApiUrl(params), {
+      headers: { accept: "application/json" },
+    });
+    if (!res.ok) throw new Error("Leaderboard request failed.");
+    recordLeaderboardStanding(await res.json());
+  } catch (_error) {
+    recordLeaderboardStanding(null);
+  }
+  scheduleLeaderboardPoll();
+  return true;
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (leaderboardPageActive()) {
+    startLeaderboardPolling();
+    void pollLeaderboardStanding();
+  } else stopLeaderboardPolling();
+});
 
 function leaderboardSkeletonRows() {
   return Array.from(
@@ -20598,6 +20818,7 @@ function renderLeaderboard() {
           <div>
             <div style="font-family:'Press Start 2P';font-size:0.75rem;margin-bottom:0.5rem;">${icon("trophy")} LEADERBOARD</div>
             <div style="font-family:'VT323';font-size:1.2rem;color:#5a2a0f;">Best run score: <b>${fmt$(score)}</b> · ${rankText} · ${leaderboardState.total} posted</div>
+            <div id="leaderboard-top-hold" class="leaderboard-top-hold">${escapeHtml(leaderboardTopHoldCopy())}</div>
           </div>
           <button id="leaderboard-refresh" type="button" ${busy ? "disabled" : ""}>${icon("book")} ${leaderboardState.status === "loading" ? "LOADING" : "REFRESH"}</button>
         </div>
@@ -24149,6 +24370,7 @@ addEventListener("keydown", (e) => {
       WORKER_PRESETS, effectiveWorkerUpgrades, projectedWorkerEconomy,
       pushHype, publishPressRelease, hireIrFirm, buyTrumpLie, pressReleaseCost,
       HYPE_HISTORY_LEN, HYPE_TICK_MS, HYPE_BASELINE, normalizeHypeSamples, hypeChartGeometry, hypeAgoLabel, renderMarket,
+      LEADERBOARD_TOP_HOLD_SECONDS, LEADERBOARD_POLL_MS, recordLeaderboardStanding, pollLeaderboardStanding,
       gsm, screensCtl, renderTopbar, endDay, duplicateWeeklyBoxPacks, showRecoveryPlan, showDailyLead, collectAllAndContinue, finishRoll, showRollSummary,
       showRaymondDuel, raymondDuelPackKeys, makeRaymondDuelTable, showCopperDraft, showModifierDraft,
       showTutorial, showCrewUnlockCutscene, dismissTutorialForProgression,

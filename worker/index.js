@@ -199,6 +199,10 @@ function pagePayload(scores, url, env) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
   const start = (safePage - 1) * pageSize;
+  const storedPlayerRank = rankForPlayer(
+    scores,
+    url.searchParams.get("playerId"),
+  );
   return {
     scores: scores.slice(start, start + pageSize),
     page: safePage,
@@ -206,8 +210,8 @@ function pagePayload(scores, url, env) {
     total,
     totalPages,
     playerRank:
-      rankForPlayer(scores, url.searchParams.get("playerId")) ||
-      rankForScore(scores, url.searchParams.get("score")),
+      storedPlayerRank || rankForScore(scores, url.searchParams.get("score")),
+    playerRankVerified: storedPlayerRank != null,
     writable: Boolean(env.LEADERBOARD),
   };
 }

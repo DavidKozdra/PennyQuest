@@ -216,6 +216,14 @@ const ACHIEVEMENT_DEFS = {
     scope: "lifetime",
     masteryPoints: 12,
   },
+  king_of_copper: {
+    title: "KING OF COPPER",
+    requirement:
+      "Hold the #1 online leaderboard rank for 1 continuous minute while viewing the leaderboard",
+    target: 60,
+    scope: "lifetime",
+    masteryPoints: 20,
+  },
 };
 
 const WORKER_SPECS = {

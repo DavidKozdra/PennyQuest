@@ -5491,6 +5491,21 @@ button.modifier-draft-option:disabled {
   line-height: 1.5;
   text-shadow: 0.1875rem 0.1875rem 0 #7a1010;
 }
+.achievement-toast-reason {
+  margin: 0.625rem auto 0;
+  color: #f4e4bc;
+  font-family: "VT323", monospace;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.achievement-toast-reason span {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #ffcf4a;
+  font-family: "Press Start 2P";
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+}
 .achievement-toast-reward {
   display: inline-block;
   margin-top: 0.625rem;
@@ -5504,6 +5519,27 @@ button.modifier-draft-option:disabled {
 }
 body.reduce-motion .toast.toast-achievement {
   animation: none;
+}
+
+.leaderboard-top-hold {
+  display: inline-block;
+  margin-top: 0.625rem;
+  padding: 0.4rem 0.55rem;
+  color: #5a2a0f;
+  background: #ead8a8;
+  border: 0.125rem solid #1a0f08;
+  box-shadow: 0.125rem 0.125rem 0 #1a0f08;
+  font-family: "VT323", monospace;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+.leaderboard-top-hold.is-leading {
+  color: #1a0f08;
+  background: #ffd166;
+}
+.leaderboard-top-hold.is-complete {
+  color: #fff8df;
+  background: #146b48;
 }
 
 /* ---- crew operations ---- */

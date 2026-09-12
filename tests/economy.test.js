@@ -223,6 +223,34 @@ describe("energy drink pricing", () => {
 });
 
 describe("achievement rewards", () => {
+  test("awards KING OF COPPER only after 60 continuously verified seconds at #1", () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(() => new Promise(() => {}));
+    try {
+      core.gsm.setState("leaderboard");
+      const verifiedFirst = {
+        writable: true,
+        playerRank: 1,
+        playerRankVerified: true,
+      };
+
+      for (let seconds = 0; seconds <= 60; seconds += 10)
+        core.recordLeaderboardStanding(verifiedFirst, seconds * 1000);
+
+      expect(core.G.stats.leaderboardTopSeconds).toBe(60);
+      expect(core.G.achievements.king_of_copper).toMatchObject({
+        completed: true,
+        rewardClaimed: true,
+      });
+      expect(document.querySelector("#toasts").textContent).toContain(
+        core.ACHIEVEMENT_DEFS.king_of_copper.requirement,
+      );
+    } finally {
+      core.gsm.setState("counter");
+      global.fetch = originalFetch;
+    }
+  });
+
   test("combines a fresh unlock and its payout into one toast", () => {
     const yachts = core.ACHIEVEMENT_DEFS.two_yachts_money;
     core.G.stats.raymondPaidCents = yachts.target;
@@ -234,6 +262,8 @@ describe("achievement rewards", () => {
     expect(toasts[0].classList.contains("toast-achievement")).toBe(true);
     expect(toasts[0].textContent).toContain("ACHIEVEMENT UNLOCKED");
     expect(toasts[0].textContent).toContain("Two Yachts Money !");
+    expect(toasts[0].textContent).toContain("COMPLETED");
+    expect(toasts[0].textContent).toContain(yachts.requirement);
     expect(toasts[0].textContent).toContain(
       `+${yachts.masteryPoints} MASTERY POINTS`,
     );

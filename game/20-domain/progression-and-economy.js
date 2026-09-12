@@ -47,6 +47,10 @@ function normalizeStats(value) {
       0,
       Math.floor(Number(source.redPenniesFound) || 0),
     ),
+    leaderboardTopSeconds: Math.max(
+      0,
+      Math.min(60, Math.floor(Number(source.leaderboardTopSeconds) || 0)),
+    ),
     tutorialCompletionsThisRun: Math.max(
       0,
       Math.floor(Number(source.tutorialCompletionsThisRun) || 0),
@@ -115,6 +119,7 @@ function achievementProgress(key) {
   else if (key === "cut_throat_new_york")
     value = stats.cutThroatRaymondWin ? 1 : 0;
   else if (key === "redshit_losers") value = stats.redPenniesFound;
+  else if (key === "king_of_copper") value = stats.leaderboardTopSeconds;
   const target = Math.max(1, Number(def.target) || 1);
   return {
     value,
@@ -150,8 +155,8 @@ function checkAchievements(showToasts) {
     changed = true;
     if (showToasts && unlocked)
       toast(
-        `<div class="achievement-toast-kicker">${icon("trophy")} ACHIEVEMENT UNLOCKED ${icon("trophy")}</div><div class="achievement-toast-title">${escapeHtml(ACHIEVEMENT_DEFS[key].title)}</div>${reward ? `<div class="achievement-toast-reward">+${reward} MASTERY POINTS</div>` : ""}`,
-        { html: true, className: "toast-achievement", duration: 6000 },
+        `<div class="achievement-toast-kicker">${icon("trophy")} ACHIEVEMENT UNLOCKED ${icon("trophy")}</div><div class="achievement-toast-title">${escapeHtml(ACHIEVEMENT_DEFS[key].title)}</div><div class="achievement-toast-reason"><span>COMPLETED</span>${escapeHtml(ACHIEVEMENT_DEFS[key].requirement)}</div>${reward ? `<div class="achievement-toast-reward">+${reward} MASTERY POINTS</div>` : ""}`,
+        { html: true, className: "toast-achievement", duration: 7000 },
       );
     else if (showToasts && reward)
       toast(

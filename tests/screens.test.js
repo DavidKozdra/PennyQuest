@@ -262,8 +262,48 @@ describe("the open screen is never left showing an empty roll", () => {
     expect(playerName.labels[0].textContent).toContain("PLAYER NAME");
   });
 
+  test("polls online standing only while the leaderboard page is open", async () => {
+    const originalFetch = global.fetch;
+    jest.useFakeTimers();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        scores: [],
+        page: 1,
+        totalPages: 1,
+        total: 0,
+        playerRank: null,
+        playerRankVerified: false,
+        writable: true,
+      }),
+    });
+    try {
+      expect(await core.pollLeaderboardStanding()).toBe(false);
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      core.gsm.setState("leaderboard");
+      await Promise.resolve();
+      const initialQueries = global.fetch.mock.calls.length;
+      expect(initialQueries).toBeGreaterThan(0);
+
+      await jest.advanceTimersByTimeAsync(core.LEADERBOARD_POLL_MS);
+      expect(global.fetch.mock.calls.length).toBeGreaterThan(initialQueries);
+
+      core.gsm.setState("counter");
+      const queriesAfterLeaving = global.fetch.mock.calls.length;
+      await jest.advanceTimersByTimeAsync(core.LEADERBOARD_POLL_MS * 2);
+      expect(global.fetch).toHaveBeenCalledTimes(queriesAfterLeaving);
+    } finally {
+      core.gsm.setState("counter");
+      global.fetch = originalFetch;
+      jest.useRealTimers();
+    }
+  });
+
   test("Crew fields are labeled and rename workers without a browser prompt", () => {
     core.G.crewUnlocked = true;
+    core.G.day = 1;
     core.G.pennyWorkers = [
       {
         id: 1,
@@ -282,6 +322,9 @@ describe("the open screen is never left showing an empty roll", () => {
     ];
     core.gsm.setState("crew");
 
+    expect(
+      document.querySelector(".crew-worker-sprite canvas").dataset.icon,
+    ).toBe("monkey-roll");
     const preset = document.querySelector("[data-worker-preset]");
     const specialty = document.querySelector("[data-worker-spec]");
     expect(preset.classList).toContain("pixel-select");
