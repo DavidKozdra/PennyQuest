@@ -414,7 +414,8 @@ function generatePenny(
     base = 1,
     rarityMod = 1;
 
-  const tier = r();
+  const rolledTier = r();
+  const tier = options.forceOrdinary === true ? 1 : rolledTier;
   if (tier < keyChance || forceKey) {
     const keys = keyDateRegistry.values();
     let pickDef = null;
@@ -772,15 +773,21 @@ function generateRoll(rollSeed, upgrades, packKey, options = {}) {
 // contain one key date, so the opening session delivers a real "wow" instead of a
 // stingy all-zinc roll. Everything else uses the normal seeded path — this only
 // ever fires once per save (gated on totalOpened === 0 at the call site). The key
-// is forced into a random slot so it doesn't always land in position 0.
+// lands near the front, after one ordinary teaching reveal, so the payoff
+// cannot hide at the bottom of a fifty-penny pack.
 function generateWelcomeRoll(rollSeed, upgrades, packKey, options = {}) {
   const key = PACKS[packKey] ? packKey : "standard";
   const size = PACKS[key].size;
+  const earliestKeySlot = Math.min(1, Math.max(0, size - 1));
+  const latestKeySlot = Math.min(4, Math.max(0, size - 1));
   const luckySlot = new SeededStream(
     (rollSeed >>> 0) ^ fnv1a("welcome-slot"),
-  ).int(0, size - 1);
+  ).int(earliestKeySlot, latestKeySlot);
   const pennies = Array.from({ length: size }, (_, i) =>
-    generatePenny(rollSeed, i, upgrades, i === luckySlot, key, options),
+    generatePenny(rollSeed, i, upgrades, i === luckySlot, key, {
+      ...options,
+      forceOrdinary: i === 0,
+    }),
   );
   if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
   if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);

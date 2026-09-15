@@ -2902,7 +2902,8 @@ function generatePenny(
     base = 1,
     rarityMod = 1;
 
-  const tier = r();
+  const rolledTier = r();
+  const tier = options.forceOrdinary === true ? 1 : rolledTier;
   if (tier < keyChance || forceKey) {
     const keys = keyDateRegistry.values();
     let pickDef = null;
@@ -3260,15 +3261,21 @@ function generateRoll(rollSeed, upgrades, packKey, options = {}) {
 // contain one key date, so the opening session delivers a real "wow" instead of a
 // stingy all-zinc roll. Everything else uses the normal seeded path — this only
 // ever fires once per save (gated on totalOpened === 0 at the call site). The key
-// is forced into a random slot so it doesn't always land in position 0.
+// lands near the front, after one ordinary teaching reveal, so the payoff
+// cannot hide at the bottom of a fifty-penny pack.
 function generateWelcomeRoll(rollSeed, upgrades, packKey, options = {}) {
   const key = PACKS[packKey] ? packKey : "standard";
   const size = PACKS[key].size;
+  const earliestKeySlot = Math.min(1, Math.max(0, size - 1));
+  const latestKeySlot = Math.min(4, Math.max(0, size - 1));
   const luckySlot = new SeededStream(
     (rollSeed >>> 0) ^ fnv1a("welcome-slot"),
-  ).int(0, size - 1);
+  ).int(earliestKeySlot, latestKeySlot);
   const pennies = Array.from({ length: size }, (_, i) =>
-    generatePenny(rollSeed, i, upgrades, i === luckySlot, key, options),
+    generatePenny(rollSeed, i, upgrades, i === luckySlot, key, {
+      ...options,
+      forceOrdinary: i === 0,
+    }),
   );
   if (key === "premium") balancePremiumRoll(rollSeed, pennies, upgrades);
   if (key === "certified") balanceCertifiedRoll(rollSeed, pennies);
@@ -4233,6 +4240,10 @@ function normalizeOpenRoll(value) {
     phase,
     princessUsed: source.princessUsed === true,
     princessOptions: options,
+    keyDateToastPending: source.keyDateToastPending === true,
+    welcomeCoachStep: ["next", "collect"].includes(source.welcomeCoachStep)
+      ? source.welcomeCoachStep
+      : "",
     bestFindBefore: Math.max(
       0,
       Math.round(finiteNumber(source.bestFindBefore, 0)),
@@ -15663,7 +15674,7 @@ screensCtl.registerScreen("counter", {
               </div>
               <div class="counter-actions">
                 <button id="btn-buy-pack"></button>
-                <button id="btn-crack" class="counter-act-crack"></button>
+                <button id="btn-crack" class="counter-act-crack" data-tutorial-target="crack"></button>
                 <button id="btn-copper-god" class="counter-act-god"></button>
                 <button id="btn-end-day" class="counter-act-end"></button>
               </div>
@@ -15739,7 +15750,9 @@ const TUTORIAL_STEPS = [
   },
   {
     title: `${icon("cash")} COPPER SPREAD`,
-    body: "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Bad rolls can flop; hot copper turns trash into margin.",
+    body: "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Crack your first roll now and see what is inside.",
+    target: '[data-tutorial-target="crack"]',
+    targetName: "the CRACK button",
   },
 ];
 
@@ -15874,14 +15887,14 @@ function showTutorial() {
           <div style="font-family:'Press Start 2P';font-size:0.5rem;margin-top:0.75rem;opacity:.6;">${step + 1} / ${TUTORIAL_STEPS.length}</div>
           <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;">
             <button id="tut-skip">SKIP</button>
-            <button id="tut-next" style="background:var(--accent);color:white;">${last ? `LET'S GO ${icon("hammer")}` : "NEXT ▶"}</button>
+            <button id="tut-next" style="background:var(--accent);color:white;">${last ? `CRACK YOUR FIRST ROLL ${icon("hammer")}` : "NEXT ▶"}</button>
           </div>
         </section>`;
     wrap.dataset.tutorialTarget = tutorialStep.targetName || "";
-    wrap.querySelector("#tut-skip").addEventListener("click", done);
+    wrap.querySelector("#tut-skip").addEventListener("click", () => done());
     wrap.querySelector("#tut-next").addEventListener("click", () => {
       play("pop");
-      if (last) done();
+      if (last) done(true);
       else {
         step += 1;
         render();
@@ -15891,7 +15904,7 @@ function showTutorial() {
     requestAnimationFrame(positionCoachmark);
     wrap.querySelector("#tut-next").focus();
   };
-  const done = () => {
+  const done = (crackFirstRoll = false) => {
     if (activeTutorialCleanup) activeTutorialCleanup();
     wrap.remove();
     if (activeTutorialWrap === wrap) activeTutorialWrap = null;
@@ -15901,6 +15914,10 @@ function showTutorial() {
     G.settings.tutorialSeen = true;
     checkAchievements(true);
     scheduleSave();
+    if (crackFirstRoll) {
+      if (!gsm.is("counter")) gsm.setState("counter");
+      crackRoll(selPack);
+    }
   };
   window.addEventListener("resize", positionCoachmark, { passive: true });
   activeTutorialCleanup = () =>
@@ -16432,6 +16449,20 @@ function renderRaymondInspection(p) {
   box.classList.add("arrive");
 }
 
+function announceKeyDateFound(roll, penny = null) {
+  if (!roll || !roll.keyDateToastPending) return false;
+  const found = penny
+    ? penny.isKey
+    : roll.pennies.some((candidate) => candidate && candidate.isKey);
+  if (!found) return false;
+  roll.keyDateToastPending = false;
+  toast(`${icon("trophy")} KEY DATE FOUND — HUNT HEAT reset.`, {
+    html: true,
+  });
+  scheduleSave();
+  return true;
+}
+
 function revealPenny(index) {
   const roll = G.openRoll;
   if (!roll) return;
@@ -16580,6 +16611,9 @@ function renderCurrentPenny() {
   const el = openEls().el;
   const finalValue = finalPennyValue(p);
   const revealTier = pennyRevealTier(p);
+  announceKeyDateFound(roll, p);
+  if (roll.welcomeCoachStep === "next" && p.isKey)
+    roll.welcomeCoachStep = "collect";
   renderRaymondInspection(p);
   el.dataset.revealTier = revealTier.id;
 
@@ -16702,6 +16736,14 @@ function renderCurrentPenny() {
   })(t0);
 
   el.querySelector("#btn-keep").disabled = false;
+  el.querySelector("#btn-keep").classList.toggle(
+    "welcome-action-coach",
+    roll.welcomeCoachStep === "next",
+  );
+  el.querySelector("#btn-collect-all").classList.toggle(
+    "welcome-action-coach",
+    roll.welcomeCoachStep === "collect",
+  );
   const princess = el.querySelector("#btn-princess-mark");
   if (princess) {
     const available =
@@ -16968,6 +17010,7 @@ function collectAllAndContinue(showSummary = true, options = {}) {
     roll.collected.push(kept);
     roll.collectedCents += kept.value;
   }
+  announceKeyDateFound(roll);
   // Match repeated unshift ordering while settling the expensive
   // collection-wide work once for the entire roll.
   G.collection.unshift(...batch.collected.reverse());
@@ -17486,10 +17529,7 @@ function crackRoll(packKey) {
       `${icon("magnifier")} HUNT HEAT ${huntStreak}/${KEY_HUNT_STREAK_MAX}: next manual pack has +${(huntStreak * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}% key chance per penny.`,
       { html: true },
     );
-  else if (pennies.some((penny) => penny.isKey))
-    toast(`${icon("trophy")} KEY DATE FOUND — HUNT HEAT reset.`, {
-      html: true,
-    });
+  const keyDateFound = pennies.some((penny) => penny.isKey);
   if (magnetAdded) {
     toast(`${icon("penny")} MAGNET CHARM pulled in one extra penny.`, {
       html: true,
@@ -17513,6 +17553,8 @@ function crackRoll(packKey) {
     collectedCents: 0,
     phase: "crack",
     princessUsed: false,
+    keyDateToastPending: keyDateFound,
+    welcomeCoachStep: firstEverCrack ? "next" : "",
     bestFindBefore: Math.max(0, Number(G.bestFind) || 0),
   };
   play("buy");

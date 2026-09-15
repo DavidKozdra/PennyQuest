@@ -263,6 +263,15 @@ describe("welcome roll", () => {
       slots.add(roll.findIndex((p) => p.isKey));
     }
     expect(slots.size).toBeGreaterThan(1);
+    expect([...slots].every((slot) => slot >= 1 && slot <= 4)).toBe(true);
+  });
+
+  test("the welcome roll teaches one ordinary penny before its early key", () => {
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const roll = core.generateWelcomeRoll(seed, core.G.upgrades, "standard");
+      expect(roll[0].isKey).toBe(false);
+      expect(roll.slice(1, 5).some((penny) => penny.isKey)).toBe(true);
+    }
   });
 
   test("the welcome roll is still deterministic per seed", () => {

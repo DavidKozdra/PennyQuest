@@ -33,7 +33,7 @@ screensCtl.registerScreen("counter", {
               </div>
               <div class="counter-actions">
                 <button id="btn-buy-pack"></button>
-                <button id="btn-crack" class="counter-act-crack"></button>
+                <button id="btn-crack" class="counter-act-crack" data-tutorial-target="crack"></button>
                 <button id="btn-copper-god" class="counter-act-god"></button>
                 <button id="btn-end-day" class="counter-act-end"></button>
               </div>
@@ -109,7 +109,9 @@ const TUTORIAL_STEPS = [
   },
   {
     title: `${icon("cash")} COPPER SPREAD`,
-    body: "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Bad rolls can flop; hot copper turns trash into margin.",
+    body: "You pay the bank one cent per penny. Raymond sells the copper, key dates, marks, and hype for more. Crack your first roll now and see what is inside.",
+    target: '[data-tutorial-target="crack"]',
+    targetName: "the CRACK button",
   },
 ];
 
@@ -244,14 +246,14 @@ function showTutorial() {
           <div style="font-family:'Press Start 2P';font-size:0.5rem;margin-top:0.75rem;opacity:.6;">${step + 1} / ${TUTORIAL_STEPS.length}</div>
           <div style="margin-top:0.875rem;display:flex;gap:0.5rem;justify-content:center;">
             <button id="tut-skip">SKIP</button>
-            <button id="tut-next" style="background:var(--accent);color:white;">${last ? `LET'S GO ${icon("hammer")}` : "NEXT ▶"}</button>
+            <button id="tut-next" style="background:var(--accent);color:white;">${last ? `CRACK YOUR FIRST ROLL ${icon("hammer")}` : "NEXT ▶"}</button>
           </div>
         </section>`;
     wrap.dataset.tutorialTarget = tutorialStep.targetName || "";
-    wrap.querySelector("#tut-skip").addEventListener("click", done);
+    wrap.querySelector("#tut-skip").addEventListener("click", () => done());
     wrap.querySelector("#tut-next").addEventListener("click", () => {
       play("pop");
-      if (last) done();
+      if (last) done(true);
       else {
         step += 1;
         render();
@@ -261,7 +263,7 @@ function showTutorial() {
     requestAnimationFrame(positionCoachmark);
     wrap.querySelector("#tut-next").focus();
   };
-  const done = () => {
+  const done = (crackFirstRoll = false) => {
     if (activeTutorialCleanup) activeTutorialCleanup();
     wrap.remove();
     if (activeTutorialWrap === wrap) activeTutorialWrap = null;
@@ -271,6 +273,10 @@ function showTutorial() {
     G.settings.tutorialSeen = true;
     checkAchievements(true);
     scheduleSave();
+    if (crackFirstRoll) {
+      if (!gsm.is("counter")) gsm.setState("counter");
+      crackRoll(selPack);
+    }
   };
   window.addEventListener("resize", positionCoachmark, { passive: true });
   activeTutorialCleanup = () =>

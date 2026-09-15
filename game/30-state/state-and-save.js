@@ -708,6 +708,10 @@ function normalizeOpenRoll(value) {
     phase,
     princessUsed: source.princessUsed === true,
     princessOptions: options,
+    keyDateToastPending: source.keyDateToastPending === true,
+    welcomeCoachStep: ["next", "collect"].includes(source.welcomeCoachStep)
+      ? source.welcomeCoachStep
+      : "",
     bestFindBefore: Math.max(
       0,
       Math.round(finiteNumber(source.bestFindBefore, 0)),

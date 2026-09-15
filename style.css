@@ -3339,6 +3339,14 @@ body[data-state="menu"] .tabrow {
   color: #fff;
   background: var(--copper);
 }
+.penny-open-actions .welcome-action-coach {
+  outline: 0.2rem solid #ffd166;
+  outline-offset: 0.18rem;
+  box-shadow:
+    0.25rem 0.3rem 0 #000,
+    0 0 0.9rem 0.25rem rgba(255, 209, 102, 0.8);
+  animation: tutorialSpotlightPulse 1.1s steps(2, end) infinite;
+}
 .penny-action-end {
   color: #f4e4bc;
   background: #1a0f08;
@@ -6517,6 +6525,7 @@ footer {
     animation: none;
   }
   .tutorial-spotlight,
+  .penny-open-actions .welcome-action-coach,
   .week-summary,
   .week-status,
   .week-goal-bar > div,
@@ -6574,6 +6583,7 @@ footer {
 
 /* accessibility: reduce motion */
 body.reduce-motion .week-summary,
+body.reduce-motion .penny-open-actions .welcome-action-coach,
 body.reduce-motion .week-status,
 body.reduce-motion .week-goal-bar > div,
 body.reduce-motion .week-stat,

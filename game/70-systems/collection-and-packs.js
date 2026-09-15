@@ -210,6 +210,7 @@ function collectAllAndContinue(showSummary = true, options = {}) {
     roll.collected.push(kept);
     roll.collectedCents += kept.value;
   }
+  announceKeyDateFound(roll);
   // Match repeated unshift ordering while settling the expensive
   // collection-wide work once for the entire roll.
   G.collection.unshift(...batch.collected.reverse());
@@ -728,10 +729,7 @@ function crackRoll(packKey) {
       `${icon("magnifier")} HUNT HEAT ${huntStreak}/${KEY_HUNT_STREAK_MAX}: next manual pack has +${(huntStreak * KEY_HUNT_STREAK_BONUS * 100).toFixed(1)}% key chance per penny.`,
       { html: true },
     );
-  else if (pennies.some((penny) => penny.isKey))
-    toast(`${icon("trophy")} KEY DATE FOUND — HUNT HEAT reset.`, {
-      html: true,
-    });
+  const keyDateFound = pennies.some((penny) => penny.isKey);
   if (magnetAdded) {
     toast(`${icon("penny")} MAGNET CHARM pulled in one extra penny.`, {
       html: true,
@@ -755,6 +753,8 @@ function crackRoll(packKey) {
     collectedCents: 0,
     phase: "crack",
     princessUsed: false,
+    keyDateToastPending: keyDateFound,
+    welcomeCoachStep: firstEverCrack ? "next" : "",
     bestFindBefore: Math.max(0, Number(G.bestFind) || 0),
   };
   play("buy");

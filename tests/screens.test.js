@@ -186,6 +186,57 @@ describe("the open screen is never left showing an empty roll", () => {
     );
   });
 
+  test("the tutorial ends by cracking the selected first roll", () => {
+    core.gsm.setState("counter");
+
+    for (let step = 0; step < 6; step += 1)
+      document.querySelector("#tut-next").click();
+
+    const tutorial = document.querySelector(".tutorial-wrap");
+    expect(tutorial.dataset.tutorialTarget).toBe("the CRACK button");
+    expect(document.querySelector("#tut-next").textContent).toContain(
+      "CRACK YOUR FIRST ROLL",
+    );
+    expect(core.G.openRoll).toBeNull();
+
+    document.querySelector("#tut-next").click();
+
+    expect(document.querySelector(".tutorial-wrap")).toBeNull();
+    expect(core.gsm.is("open")).toBe(true);
+    expect(core.G.openRoll.pack).toBe("standard");
+    expect(core.G.openRoll.welcomeCoachStep).toBe("next");
+    expect(core.G.packs.standard).toBe(2);
+  });
+
+  test("a welcome key-date notification waits for the key reveal", () => {
+    const roll = showCurrentReveal();
+    expect(roll.keyDateToastPending).toBe(true);
+    expect(document.querySelector("#toasts").textContent).not.toContain(
+      "KEY DATE FOUND",
+    );
+    expect(
+      document
+        .querySelector("#btn-keep")
+        .classList.contains("welcome-action-coach"),
+    ).toBe(true);
+
+    const keyIndex = roll.pennies.findIndex((penny) => penny.isKey);
+    roll.index = keyIndex;
+    core.G.current = roll.pennies[keyIndex];
+    core.gsm.setState("counter");
+    core.gsm.setState("open");
+
+    expect(document.querySelector("#toasts").textContent).toContain(
+      "KEY DATE FOUND",
+    );
+    expect(roll.keyDateToastPending).toBe(false);
+    expect(
+      document
+        .querySelector("#btn-collect-all")
+        .classList.contains("welcome-action-coach"),
+    ).toBe(true);
+  });
+
   test("Play Tutorial works after the opening cutscene has been mounted", () => {
     core.G.settings.reduceMotion = true;
     document.querySelector("#menu-continue").click();

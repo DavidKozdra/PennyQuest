@@ -288,6 +288,20 @@ function renderRaymondInspection(p) {
   box.classList.add("arrive");
 }
 
+function announceKeyDateFound(roll, penny = null) {
+  if (!roll || !roll.keyDateToastPending) return false;
+  const found = penny
+    ? penny.isKey
+    : roll.pennies.some((candidate) => candidate && candidate.isKey);
+  if (!found) return false;
+  roll.keyDateToastPending = false;
+  toast(`${icon("trophy")} KEY DATE FOUND — HUNT HEAT reset.`, {
+    html: true,
+  });
+  scheduleSave();
+  return true;
+}
+
 function revealPenny(index) {
   const roll = G.openRoll;
   if (!roll) return;
@@ -436,6 +450,9 @@ function renderCurrentPenny() {
   const el = openEls().el;
   const finalValue = finalPennyValue(p);
   const revealTier = pennyRevealTier(p);
+  announceKeyDateFound(roll, p);
+  if (roll.welcomeCoachStep === "next" && p.isKey)
+    roll.welcomeCoachStep = "collect";
   renderRaymondInspection(p);
   el.dataset.revealTier = revealTier.id;
 
@@ -558,6 +575,14 @@ function renderCurrentPenny() {
   })(t0);
 
   el.querySelector("#btn-keep").disabled = false;
+  el.querySelector("#btn-keep").classList.toggle(
+    "welcome-action-coach",
+    roll.welcomeCoachStep === "next",
+  );
+  el.querySelector("#btn-collect-all").classList.toggle(
+    "welcome-action-coach",
+    roll.welcomeCoachStep === "collect",
+  );
   const princess = el.querySelector("#btn-princess-mark");
   if (princess) {
     const available =
