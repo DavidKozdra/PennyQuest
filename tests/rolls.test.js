@@ -274,6 +274,23 @@ describe("welcome roll", () => {
     }
   });
 
+  test("the welcome roll discounts its guaranteed key by 40%", () => {
+    const seed = 1234;
+    const roll = core.generateWelcomeRoll(seed, core.G.upgrades, "standard");
+    const keyIndex = roll.findIndex((penny) => penny.isKey);
+    const unscaledKey = core.generatePenny(
+      seed,
+      keyIndex,
+      core.G.upgrades,
+      true,
+      "standard",
+    );
+
+    expect(roll[keyIndex].value).toBe(
+      Math.max(1, Math.round(unscaledKey.value * 0.6)),
+    );
+  });
+
   test("the welcome roll is still deterministic per seed", () => {
     const a = core
       .generateWelcomeRoll(777, core.G.upgrades, "standard")

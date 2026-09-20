@@ -52,11 +52,11 @@ describe("weekly goal", () => {
     const ordered = [...values].sort((a, b) => a - b);
     const median = ordered[Math.floor(ordered.length / 2)];
     const upperQuartile = ordered[Math.floor(ordered.length * 0.75)];
-    // The welcome key-date creates a volatile opening, but half of ordinary
-    // starts should still fund a meaningful first-week route; a high roll is a
-    // thrilling runway, not the only way to survive.
+    // The welcome key-date creates a volatile opening, but it should only fund
+    // a meaningful head start after its 40% nerf—not clear the weekly quota in
+    // one lucky crack.
     expect(median).toBeGreaterThanOrEqual(core.FIRST_WEEK_GOAL * 0.4);
-    expect(upperQuartile).toBeGreaterThanOrEqual(core.FIRST_WEEK_GOAL);
+    expect(upperQuartile).toBeGreaterThanOrEqual(core.FIRST_WEEK_GOAL * 0.6);
   });
   test("week 1 is the fixed opening goal", () => {
     expect(core.calculateWeeklyGoal(1)).toBe(core.FIRST_WEEK_GOAL);

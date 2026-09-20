@@ -797,11 +797,11 @@ function generateWelcomeRoll(rollSeed, upgrades, packKey, options = {}) {
       generatePenny(bonusSeed, 0, upgrades, false, "standard", options),
     );
   }
-  // The first crack is the onboarding runway. Keep its forced key-date
-  // moment meaningful against the $50 opening quota without changing the
-  // ordinary-pack economy that follows.
+  // Keep the guaranteed key-date tutorial beat, but discount the entire
+  // welcome roll by 40%. The forced key is already a large head start; giving
+  // it the old 10% onboarding boost made the first pack dwarf normal rolls.
   for (const penny of pennies)
-    penny.value = Math.max(1, Math.round(penny.value * 1.1));
+    penny.value = Math.max(1, Math.round(penny.value * 0.6));
   const finished = applyDollarRollEffects(
     balanceDailyLeadRoll(pennies, options),
     rollSeed,
